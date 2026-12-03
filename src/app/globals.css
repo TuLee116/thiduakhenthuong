@@ -108,7 +108,7 @@
 /* Khối kim cương 3D, lớp gần dịch theo chuột nhiều hơn */
 .fx-layer { position: absolute; transform-style: preserve-3d;
   transform: translate3d(calc(var(--mx) * var(--d) * 40px), calc(var(--my) * var(--d) * 40px), calc(var(--d) * 60px)); }
-.fx-diamond { border: 2px solid; opacity: .55; transform-style: preserve-3d; animation: fx-tumble linear infinite; }
+.fx-diamond { border: 2px solid; opacity: .35; transform-style: preserve-3d; animation: fx-tumble linear infinite; }
 @keyframes fx-tumble {
   0% { transform: rotateX(0) rotateY(0) rotateZ(45deg); }
   50% { transform: rotateX(180deg) rotateY(90deg) rotateZ(45deg) translateY(-14px); }
@@ -128,3 +128,20 @@
   .fx-floor, .fx-orbit, .fx-diamond { animation: none; }
   .splash-stage, .tilt-card, .fx-layer, .fx-floor-wrap { transform: none !important; }
 }
+
+/* ───── Giao diện tối, tĩnh ───── */
+.splash-bg { background-color: #050f22; background-image: radial-gradient(ellipse at 50% -10%, rgba(42,65,119,.55), transparent 60%), radial-gradient(ellipse at 50% 120%, rgba(20,184,166,.08), transparent 55%); }
+.bg-navy-solid { background-color: #06142b; }
+/* Ô chọn: kính mờ tối, viền mảnh, vạch nhấn */
+.choice-card { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.12);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 24px 48px -24px rgba(0,0,0,.6); transition: border-color .3s, box-shadow .3s, transform .25s ease-out; }
+.choice-card:hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 30px 60px -28px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
+.choice-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.choice-accent { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--accent), transparent 85%); opacity: .9; }
+.choice-arrow { display: inline-flex; height: 2.5rem; width: 2.5rem; align-items: center; justify-content: center; border-radius: 9999px;
+  border: 1px solid rgba(255,255,255,.2); color: #fff; transition: background-color .3s, border-color .3s, translate .3s; }
+.choice-card:hover .choice-arrow { background-color: var(--accent); border-color: var(--accent); color: #04122a; translate: 4px 0; }
+
+/* Logo nền trong suốt + viền trắng (stroke) để nổi trên nền tối */
+.logo-stroke { filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
+@media (max-width: 640px) { .fx-diamond { opacity: .18; } }

@@ -47,7 +47,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           MÔI TRƯỜNG {env.appEnv.toUpperCase()} – DỮ LIỆU MINH HỌA, KHÔNG DÙNG CHO QUYẾT ĐỊNH KHEN THƯỞNG
         </div>
       )}
-      <header className="on-dark bg-brand-gradient animate-brand sticky top-0 z-20 text-white shadow-md">
+      <header className="on-dark bg-navy-solid sticky top-0 z-20 text-white shadow-md">
         <div className="digital-grid">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
           <Link href="/" className="flex items-center gap-2 text-white no-underline">
