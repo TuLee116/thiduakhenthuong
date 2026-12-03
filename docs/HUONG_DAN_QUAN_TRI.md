@@ -91,9 +91,9 @@ Không áp dụng — “loại khỏi mẫu, quy đổi”: tổng = Σ điểm
 
 Hệ thống giữ điểm tự chấm, điểm từng cấp, điểm chốt, trạng thái công bố. Mọi sửa điểm, chuyển tuyến, trả bổ sung, chốt, mở lại đều ghi nhật ký (người, thời gian, trước/sau, lý do). Khi gửi lại sau trả bổ sung, điểm các cấp cũ được lưu vào nhật ký rồi các cấp chấm lại từ đầu.
 
-### Trang chủ (màn hình chờ)
+### Trang chủ (Welcome)
 
-Vào `https://<tên-miền>/` → màn hình chờ chọn **Văn phòng** (`/danhgia/vp`) hoặc **Công trình** (`/danhgia/ct`). Chưa đăng nhập → đăng nhập xong tự về đúng màn hình đã chọn. Ảnh nền / logo: đặt file vào `public/theme/` (xem `public/theme/README.md`).
+`https://<tên-miền>/` → chọn **Văn phòng** (`/danhgia/vp`) hoặc **Công trình** (`/danhgia/ct`); **Đăng nhập** ở góc phải. Chưa đăng nhập → đăng nhập xong tự về đúng nhánh đã chọn. Chữ trên trang sửa ở `src/config/welcome.ts`; logo thay file trong `public/theme/` (xem README trong thư mục).
 
 ### Màn hình theo nơi làm việc
 

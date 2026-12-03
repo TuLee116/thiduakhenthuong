@@ -55,23 +55,13 @@
   .warn { @apply rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800; }
 }
 
-/* Màn hình chờ: hiện dần */
-@keyframes splash-in { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
-.splash-in { animation: splash-in .6s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .splash-in { animation: none; } }
-
 /* Dải chuyển màu thương hiệu */
-.bg-brand-gradient { background-image: linear-gradient(110deg, var(--color-navy-900) 0%, var(--color-navy-700) 40%, var(--color-brand-600) 72%, var(--color-teal-brand) 100%); }
 .text-brand-gradient { background-image: linear-gradient(90deg, var(--color-sky-light), var(--color-teal-brand)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 /* Digital: lưới kỹ thuật số trên nền tối */
 .digital-grid {
   background-image: linear-gradient(rgba(92, 200, 255, .08) 1px, transparent 1px), linear-gradient(90deg, rgba(92, 200, 255, .08) 1px, transparent 1px);
   background-size: 40px 40px;
 }
-/* Dynamic: dải sáng chạy chậm */
-@keyframes brand-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
-.animate-brand { background-size: 200% 200%; animation: brand-shift 14s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .animate-brand { animation: none; } }
 
 /* Nút trên nền tối (thanh tiêu đề, màn hình chờ) */
 .on-dark .btn { @apply border-white/30 bg-white/10 text-white hover:bg-white/20; }
@@ -84,64 +74,57 @@
 /* Số liệu lớn (KPI) */
 .text-3xl.font-semibold, .text-2xl.font-semibold { font-weight: 800; }
 
-/* ───── Màn hình chờ: 3D + thị sai theo chuột ───── */
-[data-splash] { --mx: 0; --my: 0; }
-.fx3d { perspective: 900px; }
-/* Mặt lưới phối cảnh */
-.fx-floor-wrap { position: absolute; left: -50%; right: -50%; bottom: -10%; height: 70%; perspective: 500px;
-  transform: translate3d(calc(var(--mx) * -30px), calc(var(--my) * -12px), 0); }
-.fx-floor { position: absolute; inset: 0; transform: rotateX(68deg); transform-origin: 50% 100%;
-  background-image: linear-gradient(rgba(92,200,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(92,200,255,.35) 1px, transparent 1px);
-  background-size: 60px 60px; animation: fx-floor 6s linear infinite;
-  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 85%); mask-image: linear-gradient(to top, #000 10%, transparent 85%); }
-@keyframes fx-floor { to { background-position: 0 60px; } }
-/* Vòng quỹ đạo */
-.fx-orbit-wrap { position: absolute; left: 50%; top: 52%; width: min(120vw, 1300px); aspect-ratio: 1; translate: -50% -50%;
-  transform: perspective(1000px) rotateX(calc(72deg + var(--my) * 6deg)) rotateZ(calc(var(--mx) * 8deg)); }
-.fx-orbit { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(92,200,255,.28);
-  box-shadow: 0 0 40px rgba(92,200,255,.15) inset; animation: fx-spin 40s linear infinite; }
-.fx-orbit span { position: absolute; width: 12px; height: 12px; border-radius: 50%; top: -6px; left: calc(50% - 6px);
-  background: var(--color-sky-light); box-shadow: 0 0 18px 4px var(--color-sky-light); }
-.fx-orbit span:nth-child(2) { top: auto; bottom: -6px; background: var(--color-tmn-red); box-shadow: 0 0 18px 4px var(--color-tmn-red); }
-.fx-orbit span:nth-child(3) { top: calc(50% - 6px); left: -6px; background: var(--color-teal-brand); box-shadow: 0 0 18px 4px var(--color-teal-brand); }
-@keyframes fx-spin { to { transform: rotate(360deg); } }
-/* Khối kim cương 3D, lớp gần dịch theo chuột nhiều hơn */
-.fx-layer { position: absolute; transform-style: preserve-3d;
-  transform: translate3d(calc(var(--mx) * var(--d) * 40px), calc(var(--my) * var(--d) * 40px), calc(var(--d) * 60px)); }
-.fx-diamond { border: 2px solid; opacity: .35; transform-style: preserve-3d; animation: fx-tumble linear infinite; }
-@keyframes fx-tumble {
-  0% { transform: rotateX(0) rotateY(0) rotateZ(45deg); }
-  50% { transform: rotateX(180deg) rotateY(90deg) rotateZ(45deg) translateY(-14px); }
-  100% { transform: rotateX(360deg) rotateY(180deg) rotateZ(45deg); }
-}
-/* Nội dung chính nghiêng nhẹ theo chuột */
-.splash-stage { transform: perspective(1400px) rotateX(calc(var(--my) * -3deg)) rotateY(calc(var(--mx) * 4deg)); }
-/* Ô chọn nghiêng 3D + vệt sáng */
-.tilt-card { --rx: 0deg; --ry: 0deg; --gx: 50%; --gy: 50%; transform-style: preserve-3d;
-  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .25s ease-out, box-shadow .3s; will-change: transform; }
-.tilt-card:hover { transition: transform .08s linear, box-shadow .3s; }
-.tilt-card > *:not(.tilt-glare) { transform: translateZ(30px); }
-.tilt-glare { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s;
-  background: radial-gradient(circle at var(--gx) var(--gy), rgba(255,255,255,.35), transparent 45%); }
-.tilt-card:hover .tilt-glare { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .fx-floor, .fx-orbit, .fx-diamond { animation: none; }
-  .splash-stage, .tilt-card, .fx-layer, .fx-floor-wrap { transform: none !important; }
-}
-
-/* ───── Giao diện tối, tĩnh ───── */
-.splash-bg { background-color: #050f22; background-image: radial-gradient(ellipse at 50% -10%, rgba(42,65,119,.55), transparent 60%), radial-gradient(ellipse at 50% 120%, rgba(20,184,166,.08), transparent 55%); }
 .bg-navy-solid { background-color: #06142b; }
-/* Ô chọn: kính mờ tối, viền mảnh, vạch nhấn */
-.choice-card { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.025)); border: 1px solid rgba(255,255,255,.12);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 24px 48px -24px rgba(0,0,0,.6); transition: border-color .3s, box-shadow .3s, transform .25s ease-out; }
-.choice-card:hover { border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 30px 60px -28px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent); }
-.choice-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.choice-accent { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, var(--accent), transparent 85%); opacity: .9; }
-.choice-arrow { display: inline-flex; height: 2.5rem; width: 2.5rem; align-items: center; justify-content: center; border-radius: 9999px;
-  border: 1px solid rgba(255,255,255,.2); color: #fff; transition: background-color .3s, border-color .3s, translate .3s; }
-.choice-card:hover .choice-arrow { background-color: var(--accent); border-color: var(--accent); color: #04122a; translate: 4px 0; }
 
-/* Logo nền trong suốt + viền trắng (stroke) để nổi trên nền tối */
-.logo-stroke { filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff) drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
-@media (max-width: 640px) { .fx-diamond { opacity: .18; } }
+/* ───── Trang Welcome "/" (giới hạn trong .tmn-welcome) ───── */
+.tmn-welcome {
+  --welcome-ink: #192447;
+  --welcome-accent: #4935aa;
+  --welcome-line: #d9def3;
+  display: flex; flex-direction: column;
+  min-block-size: 100vh;
+  color: var(--welcome-ink);
+  background:
+    radial-gradient(ellipse at 10% 16%, #e5f2ff, transparent 56%),
+    radial-gradient(ellipse at 90% 32%, #ede7ff, transparent 59%),
+    #f8faff;
+}
+.tmn-welcome__header {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: .75rem 1rem; padding: 1rem clamp(1rem, 5vw, 4rem);
+  background: #fff; border-block-end: 1px solid var(--welcome-line);
+}
+.tmn-welcome__brand { display: flex; align-items: center; flex-wrap: wrap; gap: .625rem 1rem; min-inline-size: 0; font-weight: 700; overflow-wrap: anywhere; }
+.tmn-welcome__brand-name { font-size: .95rem; line-height: 1.35; }
+.tmn-welcome__logo { display: inline-block; flex: none; max-inline-size: min(8rem, 40vw); block-size: 2.5rem; }
+.tmn-welcome__logo img { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
+.tmn-welcome__session { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; }
+.tmn-welcome__greet { color: #495675; font-size: .9rem; }
+.tmn-welcome__main {
+  box-sizing: border-box; inline-size: 100%; max-inline-size: 65rem; margin-inline: auto;
+  padding: clamp(3rem, 10vw, 8rem) clamp(1rem, 4vw, 2rem) 4rem; text-align: center; overflow-wrap: anywhere; flex: 1;
+}
+.tmn-welcome__main h1 { margin: 0; font-size: clamp(2rem, 5vw, 4rem); line-height: 1.12; font-weight: 800; color: var(--welcome-ink); text-transform: uppercase; letter-spacing: -.01em; }
+.tmn-welcome__main p { margin: .875rem auto 0; max-inline-size: 48ch; color: #495675; line-height: 1.6; }
+.tmn-welcome__choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.75rem, 2vw, 1.5rem); margin-block-start: clamp(1.5rem, 4vw, 3rem); }
+.tmn-welcome__choice, .tmn-welcome__login, .tmn-welcome .btn {
+  box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  border: 1px solid var(--welcome-line); background: #fff; color: var(--welcome-accent);
+  font: inherit; font-weight: 700; text-align: start; text-decoration: none; cursor: pointer;
+}
+.tmn-welcome__choice {
+  min-block-size: 7rem; min-inline-size: 0; padding: clamp(1rem, 3vw, 1.75rem); border-radius: 1.125rem;
+  box-shadow: 0 .65rem 1.75rem rgb(32 40 91 / 9%); font-size: clamp(1.125rem, 2.2vw, 1.5rem);
+  transition: border-color .2s, box-shadow .2s;
+}
+.tmn-welcome__choice-text { display: flex; flex-direction: column; gap: .25rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.tmn-welcome__choice-desc { color: #495675; font-size: .9rem; font-weight: 500; }
+.tmn-welcome__choice-arrow { flex: none; transition: translate .2s; }
+.tmn-welcome__choice:hover { box-shadow: 0 .9rem 2.2rem rgb(32 40 91 / 14%); }
+.tmn-welcome__choice:hover .tmn-welcome__choice-arrow { translate: 4px 0; }
+.tmn-welcome__login, .tmn-welcome .btn { min-block-size: 2.75rem; max-inline-size: 100%; padding: .625rem 1rem; border-radius: .75rem; font-size: .95rem; overflow-wrap: anywhere; }
+.tmn-welcome__choice:hover, .tmn-welcome__login:hover, .tmn-welcome .btn:hover { border-color: var(--welcome-accent); }
+.tmn-welcome__choice:focus-visible, .tmn-welcome__login:focus-visible, .tmn-welcome .btn:focus-visible { outline: 3px solid var(--welcome-accent); outline-offset: 3px; }
+.tmn-welcome__choice:disabled, .tmn-welcome__login:disabled, .tmn-welcome .btn:disabled { opacity: .65; cursor: default; }
+.tmn-welcome__footer { padding: 1.5rem clamp(1rem, 5vw, 4rem); text-align: center; font-size: .78rem; color: #56607e; border-block-start: 1px solid var(--welcome-line); }
+@media (max-width: 40rem) { .tmn-welcome__choices { grid-template-columns: minmax(0, 1fr); } }
