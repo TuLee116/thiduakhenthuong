@@ -30,7 +30,7 @@ export default function ChangePasswordForm({ forced }: { forced: boolean }) {
         <input type="password" className="input" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required />
       </div>
       <div>
-        <label className="label">Mật khẩu mới (≥10 ký tự, có chữ và số)</label>
+        <label className="label">Mật khẩu mới (tối thiểu 6 ký tự, gồm chữ thường, chữ hoa, số, ký tự đặc biệt)</label>
         <input type="password" className="input" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={10} />
       </div>
       <div>

@@ -25,13 +25,13 @@ describe("Tài khoản và đăng nhập", () => {
     const a = { ...(await actorOf(u)), sessionId: s!.id };
     expect(a.mustChangePassword).toBe(true);
     await expectCode(changePassword(a, r.tempPassword, "ngan1"), "VALIDATION");
-    await expectCode(changePassword(a, r.tempPassword, "EMPB12345678"), "VALIDATION"); // chứa mã CBNV
-    await changePassword(a, r.tempPassword, "MatKhauMoi2026");
-    const after = await login("EMPB", "MatKhauMoi2026", "1.1.1.1");
+    await expectCode(changePassword(a, r.tempPassword, "Empb@12345"), "VALIDATION"); // chứa mã CBNV
+    await changePassword(a, r.tempPassword, "MatKhauMoi@2026");
+    const after = await login("EMPB", "MatKhauMoi@2026", "1.1.1.1");
     expect(after.mustChangePassword).toBe(false);
     // Nhật ký không chứa mật khẩu
     const logs = await prisma.auditLog.findMany({ where: { entityId: f.empB.id } });
-    expect(JSON.stringify(logs)).not.toContain("MatKhauMoi2026");
+    expect(JSON.stringify(logs)).not.toContain("MatKhauMoi@2026");
     expect(JSON.stringify(logs)).not.toContain(r.tempPassword);
   });
 
@@ -79,3 +79,19 @@ describe("Tài khoản và đăng nhập", () => {
     env.adminMfaRequired = false;
   });
 });
+
+describe("Quy tắc mật khẩu", () => {
+  it("Tối thiểu 6 ký tự, đủ chữ thường, chữ hoa, số, ký tự đặc biệt; không chứa ID", async () => {
+    const { validateNewPassword } = await import("@/lib/password");
+    const bad = (pw: string, re: RegExp) => expect(() => validateNewPassword(pw, "test")).toThrow(re);
+    bad("Ab1@x", /tối thiểu 6/);
+    bad("ab1@xy", /chữ hoa/);
+    bad("AB1@XY", /chữ thường/);
+    bad("Abc@xy", /số/);
+    bad("Abc1xy", /ký tự đặc biệt/);
+    bad("Test@123", /không được chứa/);
+    expect(() => validateNewPassword("Ab1@xy", "test")).not.toThrow();
+    expect(() => validateNewPassword("Mk#2026 vui", "test")).not.toThrow(); // khoảng trắng tính là ký tự đặc biệt
+  });
+});
+

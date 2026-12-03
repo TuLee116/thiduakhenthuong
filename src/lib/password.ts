@@ -32,9 +32,18 @@ export function generateTempPassword(len = 12) {
   return s;
 }
 
+/** Độ dài tối thiểu mật khẩu người dùng tự đặt */
+export const PASSWORD_MIN = 6;
+
 export function validateNewPassword(pw: string, code: string) {
-  if (pw.length < 10) throw invalid("Mật khẩu tối thiểu 10 ký tự");
+  if (pw.length < PASSWORD_MIN) throw invalid(`Mật khẩu tối thiểu ${PASSWORD_MIN} ký tự`);
   if (pw.length > 128) throw invalid("Mật khẩu tối đa 128 ký tự");
-  if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) throw invalid("Mật khẩu phải có cả chữ và số");
+  const missing = [
+    !/[a-z]/.test(pw) && "chữ thường",
+    !/[A-Z]/.test(pw) && "chữ hoa",
+    !/\d/.test(pw) && "số",
+    !/[^A-Za-z0-9]/.test(pw) && "ký tự đặc biệt",
+  ].filter(Boolean);
+  if (missing.length) throw invalid(`Mật khẩu phải có đủ chữ thường, chữ hoa, số và ký tự đặc biệt (còn thiếu: ${missing.join(", ")})`);
   if (code.length >= 3 && pw.toLowerCase().includes(code.toLowerCase())) throw invalid("Mật khẩu không được chứa tên đăng nhập / email");
 }

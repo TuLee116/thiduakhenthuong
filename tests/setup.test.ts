@@ -7,7 +7,7 @@ import { buildFixture, expectCode, resetDb } from "./helpers";
 
 const TOKEN = "khoi-tao-bi-mat-0123456789abcdef";
 const input = (over: Partial<{ token: string; email: string; fullName: string; password: string }> = {}) => ({
-  token: TOKEN, email: "quantri@congty.vn", fullName: "Nguyễn Quản Trị", password: "MatKhauManh2026", ...over,
+  token: TOKEN, email: "quantri@congty.vn", fullName: "Nguyễn Quản Trị", password: "MatKhau@2026", ...over,
 });
 
 beforeEach(async () => {
@@ -25,8 +25,8 @@ describe("Khởi tạo chủ quản trị qua web (/khoi-tao)", () => {
     expect(u.isTempPassword).toBe(false);
     expect(u.roles.map((x) => x.role)).toEqual(["ADMIN"]);
     expect(u.department.code).toBe("QTHT");
-    expect(await verifyPassword(u.passwordHash!, "MatKhauManh2026")).toBe(true);
-    expect((await login("QuanTri@CongTy.vn", "MatKhauManh2026", "1.1.1.1")).mustChangePassword).toBe(false);
+    expect(await verifyPassword(u.passwordHash!, "MatKhau@2026")).toBe(true);
+    expect((await login("QuanTri@CongTy.vn", "MatKhau@2026", "1.1.1.1")).mustChangePassword).toBe(false);
 
     expect((await setupStatus()).needed).toBe(false);
     await expectCode(bootstrapAdminWeb(input({ email: "khac@congty.vn" }), "1.1.1.1"), "VALIDATION");
@@ -38,7 +38,7 @@ describe("Khởi tạo chủ quản trị qua web (/khoi-tao)", () => {
   it("Chỉ nhập ID → email công ty mặc định", async () => {
     const r = await bootstrapAdminWeb(input({ email: "QuanTri" }), "6.6.6.6");
     expect((await prisma.user.findUniqueOrThrow({ where: { id: r.userId } })).email).toBe("quantri@tanminhnhan.com.vn");
-    expect((await login("quantri", "MatKhauManh2026", "6.6.6.6")).needMfa).toBe(false);
+    expect((await login("quantri", "MatKhau@2026", "6.6.6.6")).needMfa).toBe(false);
   });
 
   it("Thiếu/ngắn SETUP_TOKEN hoặc sai mã → chặn; sai 5 lần → khóa tạm theo IP", async () => {
@@ -53,7 +53,7 @@ describe("Khởi tạo chủ quản trị qua web (/khoi-tao)", () => {
 
   it("Mật khẩu yếu bị từ chối; email đã có (nhập Excel) → gán quyền cho tài khoản đó", async () => {
     await expectCode(bootstrapAdminWeb(input({ password: "ngan1" }), "3.3.3.3"), "VALIDATION");
-    await expectCode(bootstrapAdminWeb(input({ password: "quantri2026abc" }), "3.3.3.3"), "VALIDATION"); // chứa tên email
+    await expectCode(bootstrapAdminWeb(input({ password: "Quantri@2026" }), "3.3.3.3"), "VALIDATION"); // chứa tên email
 
     const f = await buildFixture();
     await prisma.userRole.deleteMany({ where: { role: "ADMIN" } });

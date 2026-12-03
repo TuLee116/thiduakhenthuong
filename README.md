@@ -129,6 +129,7 @@ TARGET_DATABASE_URL=<CSDL rỗng để thử> TARGET_S3_BUCKET=<bucket thử> ..
 
 ## Bảo mật đã áp dụng
 
+- Mật khẩu tự đặt: tối thiểu 6 ký tự, có đủ chữ thường, chữ hoa, số, ký tự đặc biệt, không chứa ID đăng nhập.
 - Mật khẩu băm Argon2id; mật khẩu đã đổi không thể xem/xuất, kể cả quản trị. Mật khẩu tạm ngẫu nhiên 12 ký tự, có hạn, hiển thị đúng 1 lần, bắt buộc đổi trước khi vào nghiệp vụ (chặn cả ở API).
 - Cấp lại mã tạm, khóa tài khoản, đổi vai trò → thu hồi mọi phiên liên quan.
 - Giới hạn đăng nhập: 5 lần sai/tài khoản/15 phút, 30 lần/IP/15 phút; thông báo lỗi chung.
