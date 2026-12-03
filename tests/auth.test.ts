@@ -1,0 +1,81 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db";
+import { changePassword, issueTempCredential, login, setActive, setRoles } from "@/server/services/accounts";
+import { createSession, readSession } from "@/lib/session";
+import { assertAdmin } from "@/lib/auth";
+import { Role } from "@prisma/client";
+import { actorOf, buildFixture, expectCode } from "./helpers";
+
+let f: Awaited<ReturnType<typeof buildFixture>>;
+beforeAll(async () => {
+  f = await buildFixture({ open: false });
+});
+
+describe("Tài khoản và đăng nhập", () => {
+  it("Cấp mật khẩu tạm: lưu Argon2id, hiển thị 1 lần, bắt buộc đổi trước khi dùng", async () => {
+    const r = await issueTempCredential(f.adminA, f.empB.id);
+    expect(r.tempPassword).toHaveLength(12);
+    const u = await prisma.user.findUniqueOrThrow({ where: { id: f.empB.id } });
+    expect(u.passwordHash).toMatch(/^\$argon2id\$/);
+    expect(u.passwordHash).not.toContain(r.tempPassword);
+    const l = await login("empb", r.tempPassword, "1.1.1.1");
+    expect(l.mustChangePassword).toBe(true);
+    const sid = await createSession(f.empB.id, {});
+    const s = await readSession(sid);
+    const a = { ...(await actorOf(u)), sessionId: s!.id };
+    expect(a.mustChangePassword).toBe(true);
+    await expectCode(changePassword(a, r.tempPassword, "ngan1"), "VALIDATION");
+    await expectCode(changePassword(a, r.tempPassword, "EMPB12345678"), "VALIDATION"); // chứa mã CBNV
+    await changePassword(a, r.tempPassword, "MatKhauMoi2026");
+    const after = await login("EMPB", "MatKhauMoi2026", "1.1.1.1");
+    expect(after.mustChangePassword).toBe(false);
+    // Nhật ký không chứa mật khẩu
+    const logs = await prisma.auditLog.findMany({ where: { entityId: f.empB.id } });
+    expect(JSON.stringify(logs)).not.toContain("MatKhauMoi2026");
+    expect(JSON.stringify(logs)).not.toContain(r.tempPassword);
+  });
+
+  it("Mật khẩu tạm hết hạn không đăng nhập được", async () => {
+    const r = await issueTempCredential(f.adminA, f.cht.id);
+    await prisma.user.update({ where: { id: f.cht.id }, data: { tempPasswordExpires: new Date(Date.now() - 1000) } });
+    await expectCode(login("CHT", r.tempPassword, "2.2.2.2"), "UNAUTHENTICATED");
+  });
+
+  it("Cấp lại mã tạm thu hồi mọi phiên của người dùng", async () => {
+    const t1 = await createSession(f.tpB.id, {});
+    const t2 = await createSession(f.tpB.id, {});
+    expect(await readSession(t1)).not.toBeNull();
+    await issueTempCredential(f.adminA, f.tpB.id, "Quên mật khẩu");
+    expect(await readSession(t1)).toBeNull();
+    expect(await readSession(t2)).toBeNull();
+  });
+
+  it("Giới hạn thử đăng nhập: khóa sau 5 lần sai", async () => {
+    for (let i = 0; i < 5; i++) await expectCode(login("EMPVP", "sai-mat-khau", "3.3.3.3"), "UNAUTHENTICATED");
+    await expectCode(login("EMPVP", "Matkhau12345", "3.3.3.3"), "RATE_LIMITED");
+  });
+
+  it("Tài khoản không tồn tại trả lỗi chung", async () => {
+    await expectCode(login("KHONGCO", "x", "4.4.4.4"), "UNAUTHENTICATED");
+  });
+
+  it("Khóa tài khoản: không đăng nhập được, phiên bị thu hồi", async () => {
+    const t = await createSession(f.viewer.id, {});
+    await setActive(f.adminA, f.viewer.id, false, "Nghỉ việc");
+    expect(await readSession(t)).toBeNull();
+    await expectCode(login("VIEW", "Matkhau12345", "5.5.5.5"), "UNAUTHENTICATED");
+    await setActive(f.adminA, f.viewer.id, true, "Đi làm lại");
+  });
+
+  it("Tách quyền: chỉ ADMIN mới cấp mã/đổi vai trò; không qua MFA khi bắt buộc thì bị chặn", async () => {
+    const tp = await actorOf(f.tpA);
+    await expectCode(issueTempCredential(tp, f.emp.id), "FORBIDDEN");
+    await expectCode(setRoles(tp, f.emp.id, { roles: [Role.ADMIN], scopes: [] }, "x"), "FORBIDDEN");
+    process.env.ADMIN_MFA_REQUIRED = "true";
+    const { env } = await import("@/lib/env");
+    env.adminMfaRequired = true;
+    expect(() => assertAdmin({ ...f.adminA, mfaVerified: false })).toThrow(/MFA/);
+    expect(() => assertAdmin({ ...f.adminA, mfaVerified: true })).not.toThrow();
+    env.adminMfaRequired = false;
+  });
+});

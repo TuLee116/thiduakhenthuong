@@ -1,0 +1,476 @@
+// Hệ thống thi đua, khen thưởng — mô hình dữ liệu
+// Quy ước: mọi điểm lưu Decimal(8,2); mọi bản ghi nghiệp vụ có `version` để chống ghi đè.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Danh mục tổ chức ─────────────────────────
+
+/// Khối (đơn vị trực thuộc cấp 1)
+model Block {
+  id          String       @id @default(cuid())
+  code        String       @unique
+  name        String
+  active      Boolean      @default(true)
+  departments Department[]
+}
+
+/// Phòng ban (đơn vị trực thuộc cấp 2)
+model Department {
+  id        String      @id @default(cuid())
+  code      String      @unique
+  name      String
+  blockId   String
+  block     Block       @relation(fields: [blockId], references: [id])
+  active    Boolean     @default(true)
+  users     User[]
+  scopes    UserScope[]
+}
+
+enum LocationType {
+  OFFICE  // Văn phòng
+  CLUSTER // Cụm công trình
+}
+
+/// Nơi bố trí cấp 1: Văn phòng hoặc Cụm công trình
+model Location {
+  id     String       @id @default(cuid())
+  code   String       @unique
+  name   String
+  type   LocationType
+  active Boolean      @default(true)
+  sites  Site[]
+  users  User[]
+}
+
+/// Nơi bố trí cấp 2: Công trình cụ thể
+model Site {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  name       String
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id])
+  active     Boolean  @default(true)
+  users      User[]
+}
+
+model Position {
+  id     String  @id @default(cuid())
+  code   String  @unique
+  name   String
+  active Boolean @default(true)
+  users  User[]
+}
+
+model Grade {
+  id     String  @id @default(cuid())
+  code   String  @unique
+  name   String
+  level  Int     @default(0)
+  active Boolean @default(true)
+  users  User[]
+}
+
+// ───────────────────────── Tài khoản & phân quyền ─────────────────────────
+
+enum Role {
+  EMPLOYEE         // CBNV
+  MANAGER          // CBQL / BCH
+  FUNCTIONAL_BOARD // BĐH chức năng
+  FINALIZER        // Người có quyền chốt
+  REPORT_VIEWER    // Xem báo cáo theo phạm vi (Thường trực HĐ TĐKT)
+  ADMIN            // Chủ quản trị
+}
+
+model User {
+  id                  String     @id @default(cuid())
+  code                String     @unique // Mã CBNV
+  fullName            String
+  email               String?
+  positionId          String
+  position            Position   @relation(fields: [positionId], references: [id])
+  gradeId             String
+  grade               Grade      @relation(fields: [gradeId], references: [id])
+  departmentId        String
+  department          Department @relation(fields: [departmentId], references: [id])
+  locationId          String
+  location            Location   @relation(fields: [locationId], references: [id])
+  siteId              String?
+  site                Site?      @relation(fields: [siteId], references: [id])
+  active              Boolean    @default(true)
+
+  // Xác thực — chỉ lưu băm Argon2id
+  passwordHash        String?
+  isTempPassword      Boolean    @default(true)
+  tempPasswordExpires DateTime?
+  passwordChangedAt   DateTime?
+  credentialIssuedAt  DateTime?
+  lastLoginAt         DateTime?
+  failedLogins        Int        @default(0)
+  lockedUntil         DateTime?
+  mfaSecret           String?
+  mfaEnabled          Boolean    @default(false)
+
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  roles               UserRole[]
+  scopes              UserScope[]
+  sessions            Session[]
+  evaluations         Evaluation[] @relation("EvaluationSubject")
+  steps               EvaluationStep[]
+
+  @@index([departmentId])
+  @@index([locationId])
+  @@index([siteId])
+}
+
+model UserRole {
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role
+
+  @@id([userId, role])
+}
+
+/// Phạm vi của vai trò (BĐH chức năng, xem báo cáo). allDepartments = toàn công ty.
+model UserScope {
+  id             String      @id @default(cuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           Role
+  allDepartments Boolean     @default(false)
+  departmentId   String?
+  department     Department? @relation(fields: [departmentId], references: [id])
+
+  @@unique([userId, role, departmentId])
+  @@index([userId, role])
+}
+
+model Session {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  mfaVerified Boolean   @default(false)
+  ip          String?
+  userAgent   String?
+
+  @@index([userId])
+}
+
+/// Giới hạn thử đăng nhập theo tài khoản / IP
+model LoginThrottle {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+}
+
+// ───────────────────────── Hệ quy chiếu (bộ tiêu chí) ─────────────────────────
+
+enum EvalKind {
+  INDIVIDUAL // Phiếu cá nhân
+  DEPARTMENT // Phiếu phòng ban (tập thể)
+}
+
+enum VersionStatus {
+  DRAFT
+  PUBLISHED
+  LOCKED // đã dùng cho đợt mở → bất biến
+}
+
+model CriteriaSet {
+  id          String            @id @default(cuid())
+  code        String            @unique
+  name        String
+  kind        EvalKind
+  description String?
+  isDemo      Boolean           @default(false) // dữ liệu minh họa
+  versions    CriteriaVersion[]
+}
+
+enum ScoreMethod {
+  MANUAL // Nhập điểm trực tiếp 0..max
+  RATIO  // max × tử số / mẫu số
+  TIERS  // Mốc quy đổi: giá trị ≥ mốc → điểm
+}
+
+enum NaPolicy {
+  EXCLUDE   // Không áp dụng: loại khỏi mẫu, quy đổi lại thang điểm
+  FULL      // Tính đủ điểm tối đa
+  ZERO      // Tính 0 điểm
+}
+
+model CriteriaVersion {
+  id          String        @id @default(cuid())
+  setId       String
+  set         CriteriaSet   @relation(fields: [setId], references: [id])
+  version     Int
+  status      VersionStatus @default(DRAFT)
+  /// Đối tượng áp dụng: { positionIds: string[], gradeIds: string[] } — rỗng = tất cả
+  appliesTo   Json          @default("{}")
+  note        String?
+  createdAt   DateTime      @default(now())
+  lockedAt    DateTime?
+  criteria    Criterion[]
+
+  @@unique([setId, version])
+}
+
+model Criterion {
+  id             String          @id @default(cuid())
+  versionId      String
+  version        CriteriaVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  order          Int
+  code           String
+  name           String
+  description    String?
+  evidenceSource String?
+  maxScore       Decimal         @db.Decimal(8, 2)
+  weight         Decimal         @default(1) @db.Decimal(6, 3)
+  method         ScoreMethod
+  /// RATIO: { numeratorLabel, denominatorLabel, zeroDenominator: "FULL"|"ZERO"|"NA" }
+  /// TIERS: { valueLabel, tiers: [{ min: number, score: number }] }
+  params         Json            @default("{}")
+  decimals       Int             @default(2)
+  naPolicy       NaPolicy        @default(EXCLUDE)
+  allowNa        Boolean         @default(false)
+  requireEvidence Boolean        @default(false)
+  items          EvaluationItem[]
+
+  @@unique([versionId, code])
+}
+
+// ───────────────────────── Đợt xét ─────────────────────────
+
+enum PeriodStatus {
+  DRAFT     // Đang cấu hình
+  OPEN      // Đang chấm
+  CLOSED    // Hết hạn nộp, chỉ duyệt/chốt
+  PUBLISHED // Đã công bố
+}
+
+model Period {
+  id                    String       @id @default(cuid())
+  code                  String       @unique
+  name                  String
+  startDate             DateTime
+  endDate               DateTime
+  submitDeadline        DateTime
+  status                PeriodStatus @default(DRAFT)
+  isDemo                Boolean      @default(false)
+  /// Các bộ tiêu chí cá nhân (mỗi CBNV khớp đúng 1 bộ theo appliesTo)
+  individualVersionIds  String[]
+  departmentVersionId   String?
+  /// Đối tượng: { departmentIds: string[], locationIds: string[], positionIds: string[] } — rỗng = tất cả
+  audience              Json         @default("{}")
+  /// Ngưỡng xếp loại theo % thang điểm: [{ label, minPercent }]
+  gradingRules          Json         @default("[]")
+  /// Danh hiệu: [{ title, kind: "INDIVIDUAL"|"DEPARTMENT", minPercent, classifications?: string[] }]
+  awardRules            Json         @default("[]")
+  /// Điểm tập thể: { individualWeight: 0..1 } — 0 = không đưa điểm cá nhân vào
+  deptAggregation       Json         @default("{\"individualWeight\":0}")
+  /// Người chốt phiếu phòng ban mặc định
+  deptFinalizerId       String?
+  openedAt              DateTime?
+  publishedAt           DateTime?
+  version               Int          @default(1)
+  createdAt             DateTime     @default(now())
+  routeRules            RouteRule[]
+  deptAssignments       DeptAssignment[]
+  evaluations           Evaluation[]
+}
+
+/// Tuyến duyệt hồ sơ cá nhân. Quy tắc cụ thể nhất (điểm khớp cao nhất, rồi priority) được áp dụng.
+model RouteRule {
+  id           String   @id @default(cuid())
+  periodId     String
+  period       Period   @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  name         String
+  priority     Int      @default(0)
+  // Điều kiện khớp (null = mọi giá trị)
+  employeeId   String?  // phân công đầu mối cho cá nhân (CBNV làm nhiều nơi)
+  departmentId String?
+  locationId   String?
+  siteId       String?
+  positionId   String?
+  /// Các cấp duyệt nối tiếp: [userId, ...] (có thể 1 người duyệt chính)
+  reviewerIds  String[]
+  finalizerId  String
+  @@index([periodId])
+}
+
+/// Phân công chấm phiếu phòng ban trong đợt
+model DeptAssignment {
+  id           String  @id @default(cuid())
+  periodId     String
+  period       Period  @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  departmentId String
+  evaluatorId  String  // BĐH chức năng
+  finalizerId  String
+  @@unique([periodId, departmentId])
+}
+
+// ───────────────────────── Hồ sơ / phiếu ─────────────────────────
+
+enum EvalStatus {
+  DRAFT       // Nháp
+  IN_REVIEW   // Đang duyệt (currentLevel)
+  RETURNED    // Trả bổ sung
+  PENDING_FINAL // Chờ chốt
+  FINALIZED   // Đã chốt (khóa)
+}
+
+model Evaluation {
+  id                 String     @id @default(cuid())
+  periodId           String
+  period             Period     @relation(fields: [periodId], references: [id])
+  kind               EvalKind
+  subjectUserId      String?
+  subjectUser        User?      @relation("EvaluationSubject", fields: [subjectUserId], references: [id])
+  subjectDeptId      String?
+  // Ảnh chụp lúc mở đợt
+  snapBlockId        String
+  snapDepartmentId   String
+  snapLocationId     String?
+  snapSiteId         String?
+  snapPositionId     String?
+  snapGradeId        String?
+  snapshot           Json       @default("{}") // tên hiển thị tại thời điểm mở đợt
+  criteriaVersionId  String
+  status             EvalStatus @default(DRAFT)
+  currentLevel       Int        @default(0) // 0 = người lập; 1..n = cấp duyệt; n+1 = chốt
+  selfScore          Decimal?   @db.Decimal(8, 2)
+  finalScore         Decimal?   @db.Decimal(8, 2)
+  finalPercent       Decimal?   @db.Decimal(6, 2)
+  classification     String?
+  /// Phiếu phòng ban: điểm tập thể thuần & điểm tổng hợp có điểm cá nhân
+  collectivePercent  Decimal?   @db.Decimal(6, 2)
+  individualAvgPercent Decimal? @db.Decimal(6, 2)
+  published          Boolean    @default(false)
+  submittedAt        DateTime?
+  finalizedAt        DateTime?
+  finalizedById      String?
+  returnReason       String?
+  version            Int        @default(1)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  steps              EvaluationStep[]
+  items              EvaluationItem[]
+  evidences          Evidence[]
+
+  @@unique([periodId, subjectUserId])
+  @@unique([periodId, subjectDeptId])
+  @@index([periodId, status])
+  @@index([periodId, snapDepartmentId])
+  @@index([periodId, snapSiteId])
+}
+
+enum StepStatus {
+  WAITING   // chưa tới lượt
+  PENDING   // đang chờ người này
+  APPROVED
+  RETURNED
+}
+
+/// Tuyến của từng hồ sơ (ảnh chụp lúc mở đợt). level = n+1 với isFinal = người chốt.
+/// Với phiếu phòng ban: level 0 = BĐH chấm, level 1 = người chốt.
+model EvaluationStep {
+  id           String     @id @default(cuid())
+  evaluationId String
+  evaluation   Evaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  level        Int
+  isFinal      Boolean    @default(false)
+  approverId   String
+  approver     User       @relation(fields: [approverId], references: [id])
+  status       StepStatus @default(WAITING)
+  score        Decimal?   @db.Decimal(8, 2)
+  comment      String?
+  actedAt      DateTime?
+
+  @@unique([evaluationId, level])
+  @@index([approverId, status])
+}
+
+model EvaluationItem {
+  id           String       @id @default(cuid())
+  evaluationId String
+  evaluation   Evaluation   @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  criterionId  String
+  criterion    Criterion    @relation(fields: [criterionId], references: [id])
+  scores       ItemScore[]
+
+  @@unique([evaluationId, criterionId])
+}
+
+/// Điểm theo từng cấp: stage 0 = tự chấm (hoặc BĐH với phiếu phòng ban), 1..n = cấp duyệt, n+1 = chốt
+model ItemScore {
+  id         String         @id @default(cuid())
+  itemId     String
+  item       EvaluationItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  stage      Int
+  input      Json           // { value } | { numerator, denominator } | { na: true }
+  na         Boolean        @default(false)
+  score      Decimal?       @db.Decimal(8, 2)
+  note       String?
+  byUserId   String
+  updatedAt  DateTime       @updatedAt
+
+  @@unique([itemId, stage])
+}
+
+model Evidence {
+  id           String     @id @default(cuid())
+  evaluationId String
+  evaluation   Evaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  criterionId  String?
+  objectKey    String     @unique
+  fileName     String
+  mimeType     String
+  size         Int
+  uploadedById String
+  createdAt    DateTime   @default(now())
+  deletedAt    DateTime?
+
+  @@index([evaluationId])
+}
+
+// ───────────────────────── Nhập Excel & nhật ký ─────────────────────────
+
+model ImportBatch {
+  id          String   @id @default(cuid())
+  createdById String
+  createdAt   DateTime @default(now())
+  fileName    String
+  rows        Json
+  errorCount  Int
+  committedAt DateTime?
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  at         DateTime @default(now())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  before     Json?
+  after      Json?
+  reason     String?
+  ip         String?
+
+  @@index([entityType, entityId])
+  @@index([at])
+  @@index([actorId])
+}

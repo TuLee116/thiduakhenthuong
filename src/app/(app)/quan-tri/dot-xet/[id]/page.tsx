@@ -1,0 +1,35 @@
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/db";
+import PeriodConfig from "./config";
+
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const p = await prisma.period.findUnique({ where: { id }, include: { routeRules: { orderBy: { name: "asc" } }, deptAssignments: true } });
+  if (!p) notFound();
+  const [versions, depts, locs, sites, positions, counts] = await Promise.all([
+    prisma.criteriaVersion.findMany({ where: { status: { not: "DRAFT" } }, include: { set: true }, orderBy: [{ setId: "asc" }, { version: "desc" }] }),
+    prisma.department.findMany({ where: { active: true }, orderBy: { name: "asc" }, include: { block: true } }),
+    prisma.location.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    prisma.site.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    prisma.position.findMany({ where: { active: true }, orderBy: { code: "asc" } }),
+    prisma.evaluation.groupBy({ by: ["status"], where: { periodId: id }, _count: true }),
+  ]);
+  const userIds = new Set<string>();
+  p.routeRules.forEach((r) => { r.reviewerIds.forEach((x) => userIds.add(x)); userIds.add(r.finalizerId); if (r.employeeId) userIds.add(r.employeeId); });
+  p.deptAssignments.forEach((a) => { userIds.add(a.evaluatorId); userIds.add(a.finalizerId); });
+  if (p.deptFinalizerId) userIds.add(p.deptFinalizerId);
+  const users = await prisma.user.findMany({ where: { id: { in: [...userIds] } }, select: { id: true, code: true, fullName: true } });
+  const labels = Object.fromEntries(users.map((u) => [u.id, `${u.code} – ${u.fullName}`]));
+  return (
+    <PeriodConfig
+      period={JSON.parse(JSON.stringify(p))}
+      labels={labels}
+      counts={Object.fromEntries(counts.map((c) => [c.status, c._count]))}
+      versions={versions.map((v) => ({ id: v.id, label: `${v.set.name} v${v.version}${v.status === "LOCKED" ? " (đã khóa)" : ""}`, kind: v.set.kind }))}
+      depts={depts.map((d) => ({ id: d.id, label: d.name, group: d.block.name }))}
+      locs={locs.map((l) => ({ id: l.id, label: l.name }))}
+      sites={sites.map((s) => ({ id: s.id, label: s.name, parent: s.locationId }))}
+      positions={positions.map((x) => ({ id: x.id, label: `${x.code} – ${x.name}` }))}
+    />
+  );
+}

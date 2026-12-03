@@ -1,0 +1,138 @@
+import Link from "next/link";
+import { EvalKind, EvalStatus, PeriodStatus, Role } from "@prisma/client";
+import { requireActor } from "@/lib/auth";
+import { guard } from "@/lib/page";
+import { prisma } from "@/lib/db";
+import { progress, results, type ReportFilter } from "@/server/services/reports";
+import { EVAL_STATUS, fmtNum } from "@/lib/labels";
+import { Empty, StatusBadge } from "@/components/ui";
+
+type SP = Record<string, string | undefined>;
+
+export default async function Page({ searchParams }: { searchParams: Promise<SP> }) {
+  const a = await guard(requireActor());
+  const sp = await searchParams;
+  const periods = await prisma.period.findMany({ where: { status: { not: PeriodStatus.DRAFT } }, orderBy: { startDate: "desc" } });
+  if (!periods.length) return <Empty>Chưa có đợt xét nào được mở.</Empty>;
+  const periodId = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : periods[0].id;
+  const [blocks, depts, locs, sites] = await Promise.all([
+    prisma.block.findMany({ orderBy: { name: "asc" } }),
+    prisma.department.findMany({ orderBy: { name: "asc" }, where: sp.blockId ? { blockId: sp.blockId } : {} }),
+    prisma.location.findMany({ orderBy: { name: "asc" } }),
+    prisma.site.findMany({ orderBy: { name: "asc" }, where: sp.locationId ? { locationId: sp.locationId } : {} }),
+  ]);
+  const f: ReportFilter = {
+    periodId,
+    kind: (sp.kind as EvalKind) || undefined,
+    blockId: sp.blockId || undefined,
+    departmentId: sp.departmentId || undefined,
+    locationId: sp.locationId || undefined,
+    siteId: sp.siteId || undefined,
+    status: (sp.status as EvalStatus) || undefined,
+    search: sp.q?.trim() || undefined,
+  };
+  const page = Math.max(1, Number(sp.page ?? 1) || 1);
+  const [prog, res] = await Promise.all([progress(a, f), results(a, f, page)]);
+  const total = prog.byStatus.reduce((s, x) => s + x.count, 0);
+  const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, periodId, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
+  const onlyAdmin = a.roles.has(Role.ADMIN) && ![Role.MANAGER, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER].some((r) => a.roles.has(r));
+  const current: SP = { ...sp, periodId };
+  const sel = (name: string, opts: { v: string; l: string }[], all: string) => (
+    <select name={name} defaultValue={current[name] ?? ""} className="input">
+      <option value="">{all}</option>
+      {opts.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+    </select>
+  );
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1>Báo cáo tiến độ và kết quả</h1>
+        {!onlyAdmin && <a className="btn btn-primary" href={`/api/reports/export?${qs({})}`}>⬇ Xuất Excel (theo phạm vi của bạn)</a>}
+      </div>
+      {onlyAdmin && <div className="warn">Chủ quản trị xem tiến độ toàn công ty nhưng không xem/xuất điểm (tách quyền quản trị và quyền chấm).</div>}
+
+      <form className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-4" method="get">
+        <div className="sm:col-span-2"><label className="label">Đợt xét</label>{sel("periodId", periods.map((p) => ({ v: p.id, l: p.name })), "— Chọn đợt —")}</div>
+        <div><label className="label">Loại</label>{sel("kind", [{ v: "INDIVIDUAL", l: "Cá nhân" }, { v: "DEPARTMENT", l: "Phòng ban" }], "Tất cả")}</div>
+        <div><label className="label">Trạng thái</label>{sel("status", Object.entries(EVAL_STATUS).map(([v, x]) => ({ v, l: x.label })), "Tất cả")}</div>
+        <div><label className="label">Khối</label>{sel("blockId", blocks.map((b) => ({ v: b.id, l: b.name })), "Tất cả khối")}</div>
+        <div><label className="label">Phòng ban</label>{sel("departmentId", depts.map((d) => ({ v: d.id, l: d.name })), "Tất cả phòng ban")}</div>
+        <div><label className="label">Văn phòng / Cụm</label>{sel("locationId", locs.map((l) => ({ v: l.id, l: l.name })), "Tất cả")}</div>
+        <div><label className="label">Công trình</label>{sel("siteId", sites.map((s) => ({ v: s.id, l: s.name })), "Tất cả công trình")}</div>
+        <div className="sm:col-span-2"><label className="label">Tìm mã CBNV / họ tên</label><input name="q" defaultValue={sp.q ?? ""} className="input" /></div>
+        <div className="flex items-end gap-2 sm:col-span-2"><button className="btn btn-primary">Lọc</button><Link href="/bao-cao" className="btn">Xóa lọc</Link></div>
+      </form>
+
+      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="card"><div className="text-2xl font-semibold">{total}</div><div className="text-xs text-slate-500">Tổng hồ sơ/phiếu</div></div>
+        {Object.entries(EVAL_STATUS).map(([s, x]) => {
+          const n = prog.byStatus.filter((b) => b.status === s).reduce((t, b) => t + b.count, 0);
+          return (
+            <div key={s} className="card">
+              <div className="text-2xl font-semibold">{n}</div>
+              <div className="text-xs text-slate-500">{x.label} {total ? `· ${Math.round((n / total) * 100)}%` : ""}</div>
+            </div>
+          );
+        })}
+      </section>
+
+      {prog.byDept.length > 0 && (
+        <section className="space-y-2">
+          <h2>Tiến độ hồ sơ cá nhân theo phòng ban</h2>
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>Khối</th><th>Phòng ban</th>{Object.values(EVAL_STATUS).map((x) => <th key={x.label} className="text-right">{x.label}</th>)}<th className="text-right">Tổng</th><th>Đã chốt</th></tr></thead>
+              <tbody>
+                {prog.byDept.map((d) => (
+                  <tr key={d.departmentId}>
+                    <td className="text-xs text-slate-500">{d.block}</td>
+                    <td>{d.department}</td>
+                    {(Object.keys(EVAL_STATUS) as EvalStatus[]).map((s) => <td key={s} className="text-right">{d.counts[s] || ""}</td>)}
+                    <td className="text-right font-medium">{d.total}</td>
+                    <td className="min-w-28"><div className="h-2 rounded bg-slate-100"><div className="h-2 rounded bg-emerald-500" style={{ width: `${d.donePct}%` }} /></div><span className="text-xs">{d.donePct}%</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <section className="space-y-2">
+        <h2>Danh sách ({res.total})</h2>
+        {res.rows.length === 0 ? <Empty>Không có dữ liệu trong phạm vi của bạn.</Empty> : (
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>Mã</th><th>Họ tên / Phòng ban</th><th className="hidden md:table-cell">Phòng ban</th><th className="hidden lg:table-cell">Nơi làm</th><th>Trạng thái</th><th className="text-right">Tự chấm</th><th className="text-right">Điểm chốt</th><th className="text-right">%</th><th>Xếp loại</th><th className="hidden lg:table-cell">Đề xuất</th><th></th></tr></thead>
+              <tbody>
+                {res.rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="font-mono text-xs">{r.code}</td>
+                    <td>{r.kind === "DEPARTMENT" && <span className="badge mr-1 bg-indigo-100 text-indigo-800">PB</span>}{r.fullName}</td>
+                    <td className="hidden md:table-cell">{r.department}</td>
+                    <td className="hidden lg:table-cell">{r.site ?? r.location ?? "—"}</td>
+                    <td><StatusBadge s={r.status} /></td>
+                    <td className="text-right">{fmtNum(r.selfScore)}</td>
+                    <td className="text-right">{fmtNum(r.finalScore)}</td>
+                    <td className="text-right">{fmtNum(r.finalPercent)}</td>
+                    <td>{r.classification ?? "—"}</td>
+                    <td className="hidden text-xs lg:table-cell">{r.awards.join(", ")}</td>
+                    <td>{r.canOpen && <Link href={`/ho-so/${r.id}`} className="btn btn-sm">Mở</Link>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {res.pages > 1 && (
+          <div className="flex items-center gap-2 text-sm">
+            {page > 1 && <Link className="btn btn-sm" href={`?${qs({ page: String(page - 1) })}`}>← Trước</Link>}
+            <span>Trang {page}/{res.pages}</span>
+            {page < res.pages && <Link className="btn btn-sm" href={`?${qs({ page: String(page + 1) })}`}>Sau →</Link>}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}

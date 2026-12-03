@@ -1,0 +1,88 @@
+# Hướng dẫn quản trị
+
+Dành cho **chủ quản trị**. Chức năng quản trị (tài khoản, tổ chức, hệ quy chiếu, đợt xét, nhật ký) tách biệt với quyền chấm/chốt: quản trị chỉ xem **tiến độ**, không xem điểm, nội dung chấm hay minh chứng — trừ khi được giao thêm vai trò khác.
+
+## 1. Khởi tạo production
+
+1. Tạo chủ quản trị đầu tiên (một lần): `railway run --environment production -- env BOOTSTRAP_CODE=QT0001 BOOTSTRAP_NAME="Họ tên" npm run admin:bootstrap`. Mật khẩu tạm in ra màn hình một lần, hạn 24 giờ.
+2. Đăng nhập → đổi mật khẩu → **thiết lập MFA** (Quản trị → Tổng quan → Thiết lập MFA). Production đặt `ADMIN_MFA_REQUIRED=true`.
+3. **Quản trị → Tổ chức**: tạo Khối, Phòng ban, Văn phòng/Cụm công trình, Công trình, Chức danh, Cấp bậc. Không xóa danh mục đã dùng — chuyển “Ngừng dùng”.
+
+## 2. Cấp tài khoản lần đầu (Excel)
+
+1. **Quản trị → Nhập Excel** → tải file mẫu (`docs/mau-nhap-cbnv.xlsx` cũng có sẵn).
+2. Điền theo **mã CBNV** (duy nhất). Cột vai trò bổ sung: `QL` (CBQL/BCH), `BDH` (BĐH chức năng), `CHOT` (người chốt), `XEMBC` (xem báo cáo). Quyền quản trị không cấp qua Excel.
+3. Tải lên → **xem trước**: hệ thống báo lỗi từng dòng (mã trùng trong file, mã đã tồn tại, sai mã phòng ban/chức danh/cấp bậc/nơi bố trí, công trình không thuộc cụm, email sai…). Chưa ghi gì vào CSDL.
+4. Hết lỗi → **Ghi dữ liệu**. Danh sách mật khẩu tạm (ngẫu nhiên 12 ký tự, hạn `TEMP_PASSWORD_HOURS`, mặc định 72 giờ) **hiển thị đúng một lần** → tải CSV, giao an toàn cho từng người, rồi xóa file.
+5. CBNV đăng nhập bằng mã tạm → **bắt buộc đổi mật khẩu** trước khi dùng bất kỳ chức năng nào.
+
+## 3. Quản lý tài khoản
+
+**Quản trị → Tài khoản**: lọc theo phòng ban, trạng thái mật khẩu (Chưa cấp / Mã tạm còn hạn / Mã tạm hết hạn / Đã đổi mật khẩu), hoạt động/khóa.
+
+- **Cấp lại mã tạm** (quên mật khẩu): sinh mã mới, thu hồi mọi phiên đăng nhập của người đó. Mật khẩu đã đổi không ai xem được.
+- **Khóa/Mở khóa**: cần lý do; khóa sẽ đăng xuất người dùng ngay.
+- **Vai trò**: CBQL/BCH, BĐH chức năng (kèm phạm vi phòng ban hoặc toàn công ty), Người chốt, Xem báo cáo (kèm phạm vi), Chủ quản trị. Một tài khoản giữ được nhiều vai trò. Đổi vai trò → người dùng phải đăng nhập lại.
+
+## 4. Hệ quy chiếu (bộ tiêu chí)
+
+**Quản trị → Hệ quy chiếu**. Mỗi bộ (cá nhân hoặc tập thể) có nhiều **phiên bản**: Nháp → Ban hành → **Khóa** (tự động khi mở đợt). Kết quả luôn gắn với phiên bản đã dùng; muốn sửa bộ đã dùng thì tạo phiên bản mới.
+
+Mỗi tiêu chí: mã, tên, mô tả, nguồn minh chứng, điểm tối đa, trọng số, cách tính, làm tròn (0–2 chữ số, half-up), cho phép “không áp dụng” và cách xử lý, bắt buộc minh chứng.
+
+| Cách tính | Ví dụ |
+|---|---|
+| Nhập điểm trực tiếp | 0 → điểm tối đa |
+| Công thức tỷ lệ | Đúng hạn tối đa 20: `20 × số việc đúng hạn / số việc đến hạn` → 18/20 việc = 18 điểm. **Mẫu số = 0** (không có việc đến hạn): Không áp dụng (quy đổi) / Đủ điểm / 0 điểm |
+| Mốc quy đổi | `95:20, 85:16, 70:12` — giá trị ≥ mốc lớn nhất thỏa mãn → điểm của mốc |
+
+Không áp dụng — “loại khỏi mẫu, quy đổi”: tổng = Σ điểm áp dụng × (Σ điểm tối đa toàn bộ / Σ điểm tối đa các tiêu chí áp dụng). Phần trăm = tổng / tổng tối đa × 100. Toàn bộ tính ở máy chủ; giao diện chỉ hiển thị xem trước.
+
+**Đối tượng áp dụng** theo chức danh/cấp bậc: một đợt có thể dùng nhiều bộ cá nhân, mỗi CBNV phải khớp **đúng một** bộ.
+
+## 5. Đợt xét
+
+**Quản trị → Đợt xét → Tạo đợt** rồi cấu hình:
+
+1. **Thông tin chung, đối tượng** (phòng ban / nơi bố trí / chức danh), **bộ tiêu chí**, **ngưỡng xếp loại** (% thang điểm), **điều kiện danh hiệu** (% tối thiểu + xếp loại yêu cầu), **tỷ lệ đưa điểm cá nhân vào điểm phòng ban**.
+2. **Tuyến duyệt**: mỗi quy tắc khớp theo CBNV cụ thể / công trình / nơi bố trí / phòng ban / chức danh; **quy tắc cụ thể nhất thắng** (cá nhân > công trình > nơi bố trí > phòng ban > chức danh), trùng mức thì ưu tiên cao hơn. Mỗi quy tắc có 0–5 cấp duyệt nối tiếp và 1 người chốt.
+   - Nối tiếp: `BCH Công trình A → Trưởng phòng Kỹ thuật → chốt`.
+   - Một người duyệt chính: `BCH → chốt`.
+   - CBNV làm nhiều nơi: tạo quy tắc theo **CBNV cụ thể** để chỉ định đầu mối cho đợt.
+   - Trưởng phòng/BCH: tạo quy tắc cá nhân để không rơi vào tuyến do chính mình duyệt.
+3. **Phân công phiếu phòng ban**: mỗi phòng ban 1 BĐH chấm + 1 người chốt.
+4. **Kiểm tra tuyến & cấu hình**: báo lỗi thiếu bộ tiêu chí, khớp nhiều bộ, thiếu tuyến, người duyệt bị khóa/không tồn tại, **tự duyệt/tự chốt**, người chấm phiếu phòng ban đồng thời là người chốt; cảnh báo BĐH ngoài phạm vi chức năng.
+5. **Mở đợt**: khóa phiên bản tiêu chí và **chụp lại** đơn vị, nơi làm, chức danh, cấp bậc, tuyến của từng hồ sơ. Đổi phòng ban/nơi làm sau đó không ảnh hưởng đợt đang chạy.
+6. **Đóng nộp** (hết hạn): CBNV không gửi được nữa; các cấp vẫn duyệt/chốt.
+7. **Công bố**: chỉ khi mọi hồ sơ/phiếu đã chốt. CBNV chỉ thấy điểm các cấp và kết quả sau khi công bố.
+
+**Chuyển người duyệt giữa đợt** (mục 5 trang đợt): tra theo mã CBNV/phòng ban → chọn bước chưa thực hiện → người mới + lý do. Lịch sử lưu ở Nhật ký.
+
+## 6. Luồng nghiệp vụ
+
+| Bước | Ai | Việc |
+|---|---|---|
+| Tự chấm | CBNV | Lưu nháp, nhập số liệu, đính kèm minh chứng, gửi |
+| Duyệt cấp 1..n | CBQL/BCH theo tuyến | Kiểm tra số liệu, sửa nếu cần (lưu điểm riêng từng cấp), xác nhận hoặc **trả bổ sung có lý do** |
+| Chốt | Người có quyền chốt | Chốt → hồ sơ **khóa**. Mở lại: chỉ người chốt, bắt buộc lý do, khi chưa công bố |
+| Phiếu phòng ban | BĐH chức năng → người chốt | Chấm theo tiêu chí tập thể; điểm cuối = (1 − w) × tập thể + w × bình quân cá nhân đã chốt |
+
+Hệ thống giữ điểm tự chấm, điểm từng cấp, điểm chốt, trạng thái công bố. Mọi sửa điểm, chuyển tuyến, trả bổ sung, chốt, mở lại đều ghi nhật ký (người, thời gian, trước/sau, lý do). Khi gửi lại sau trả bổ sung, điểm các cấp cũ được lưu vào nhật ký rồi các cấp chấm lại từ đầu.
+
+## 7. Báo cáo
+
+**Báo cáo**: tiến độ theo trạng thái, theo phòng ban; lọc đợt, loại, trạng thái, khối, phòng ban, văn phòng/cụm, công trình, mã/tên. **Xuất Excel** gồm sheet Kết quả, Đề xuất khen thưởng, Thông tin — chỉ dữ liệu trong phạm vi của người xuất:
+
+- Mọi người: hồ sơ của mình + hồ sơ mình nằm trong tuyến.
+- BĐH chức năng, Xem báo cáo: phòng ban trong phạm vi được cấp (hoặc toàn công ty).
+- Chủ quản trị thuần: chỉ xem tiến độ, không xuất điểm.
+
+## 8. Nhật ký
+
+**Quản trị → Nhật ký**: lọc theo nhóm thao tác (`auth`, `account`, `import`, `period`, `criteria`, `evaluation`, `evidence`, `report`, `org`), mã người thao tác, ID đối tượng. Thông tin xác thực luôn được che.
+
+## 9. Vận hành
+
+- Health check: `GET /api/health` (kiểm tra CSDL + cấu hình kho).
+- Sao lưu: `scripts/backup.sh`; khôi phục thử: `scripts/restore.sh` vào CSDL/bucket **riêng**. Thực hiện và ghi biên bản trước mỗi đợt thật.
+- Tăng tải: tăng Replicas của dịch vụ web trên Railway (phiên lưu ở CSDL, không cần sticky session); giữ `connection_limit` × số bản chạy < giới hạn kết nối PostgreSQL.

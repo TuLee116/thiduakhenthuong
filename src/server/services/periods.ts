@@ -1,0 +1,414 @@
+import { randomUUID } from "crypto";
+import { EvalKind, PeriodStatus, StepStatus, VersionStatus, type Prisma, type RouteRule } from "@prisma/client";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { conflict, invalid, notFound } from "@/lib/errors";
+import { assertAdmin, type Actor } from "@/lib/auth";
+
+// ───────── Kiểu cấu hình ─────────
+
+export const gradingRulesSchema = z.array(z.object({ label: z.string().min(1), minPercent: z.number().min(0).max(100) }));
+export const awardRulesSchema = z.array(
+  z.object({
+    title: z.string().min(1),
+    kind: z.enum(["INDIVIDUAL", "DEPARTMENT"]),
+    minPercent: z.number().min(0).max(100),
+    classifications: z.array(z.string()).optional(),
+  }),
+);
+export const audienceSchema = z.object({
+  departmentIds: z.array(z.string()).optional(),
+  locationIds: z.array(z.string()).optional(),
+  positionIds: z.array(z.string()).optional(),
+});
+export const deptAggSchema = z.object({ individualWeight: z.number().min(0).max(1) });
+
+export const periodInputSchema = z.object({
+  code: z.string().trim().min(2).max(30),
+  name: z.string().trim().min(3).max(200),
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date(),
+  submitDeadline: z.coerce.date(),
+  individualVersionIds: z.array(z.string()).default([]),
+  departmentVersionId: z.string().nullable().optional(),
+  audience: audienceSchema.default({}),
+  gradingRules: gradingRulesSchema.default([]),
+  awardRules: awardRulesSchema.default([]),
+  deptAggregation: deptAggSchema.default({ individualWeight: 0 }),
+  deptFinalizerId: z.string().nullable().optional(),
+  isDemo: z.boolean().default(false),
+});
+export type PeriodInput = z.infer<typeof periodInputSchema>;
+
+function checkDates(p: { startDate: Date; endDate: Date; submitDeadline: Date }) {
+  if (p.endDate < p.startDate) throw invalid("Ngày kết thúc phải sau ngày bắt đầu");
+  if (p.submitDeadline < p.startDate) throw invalid("Hạn nộp phải sau ngày bắt đầu");
+}
+
+export async function createPeriod(admin: Actor, input: PeriodInput) {
+  assertAdmin(admin);
+  checkDates(input);
+  const p = await prisma.period.create({
+    data: { ...input, code: input.code.toUpperCase(), departmentVersionId: input.departmentVersionId ?? null },
+  });
+  await audit({ actorId: admin.id, action: "period.created", entityType: "Period", entityId: p.id, after: input });
+  return p;
+}
+
+/** Cập nhật cấu hình. Khi đã mở đợt chỉ được đổi tên, thời hạn, ngưỡng xếp loại và danh hiệu. */
+export async function updatePeriod(admin: Actor, id: string, version: number, input: PeriodInput, reason?: string) {
+  assertAdmin(admin);
+  checkDates(input);
+  const p = await prisma.period.findUnique({ where: { id } });
+  if (!p) throw notFound();
+  if (p.status === PeriodStatus.PUBLISHED) throw invalid("Đợt đã công bố, không thể sửa");
+  const data: Prisma.PeriodUpdateInput =
+    p.status === PeriodStatus.DRAFT
+      ? { ...input, code: input.code.toUpperCase(), departmentVersionId: input.departmentVersionId ?? null }
+      : {
+          name: input.name,
+          endDate: input.endDate,
+          submitDeadline: input.submitDeadline,
+          gradingRules: input.gradingRules,
+          awardRules: input.awardRules,
+        };
+  if (p.status !== PeriodStatus.DRAFT && !reason) throw invalid("Đợt đang mở: cần nhập lý do khi sửa cấu hình");
+  const r = await prisma.period.updateMany({ where: { id, version }, data: { ...(data as object), version: { increment: 1 } } });
+  if (r.count === 0) throw conflict();
+  await audit({ actorId: admin.id, action: "period.updated", entityType: "Period", entityId: id, before: p, after: data, reason });
+}
+
+export const routeRuleSchema = z.object({
+  name: z.string().trim().min(1),
+  priority: z.number().int().default(0),
+  employeeId: z.string().nullable().optional(),
+  departmentId: z.string().nullable().optional(),
+  locationId: z.string().nullable().optional(),
+  siteId: z.string().nullable().optional(),
+  positionId: z.string().nullable().optional(),
+  reviewerIds: z.array(z.string()).max(5),
+  finalizerId: z.string().min(1),
+});
+
+export async function saveRouteRules(admin: Actor, periodId: string, rules: z.infer<typeof routeRuleSchema>[]) {
+  assertAdmin(admin);
+  const p = await prisma.period.findUnique({ where: { id: periodId }, include: { routeRules: true } });
+  if (!p) throw notFound();
+  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt đã mở: dùng chức năng chuyển người duyệt cho từng hồ sơ");
+  await prisma.$transaction([
+    prisma.routeRule.deleteMany({ where: { periodId } }),
+    prisma.routeRule.createMany({
+      data: rules.map((r) => ({
+        periodId,
+        name: r.name,
+        priority: r.priority,
+        employeeId: r.employeeId || null,
+        departmentId: r.departmentId || null,
+        locationId: r.locationId || null,
+        siteId: r.siteId || null,
+        positionId: r.positionId || null,
+        reviewerIds: r.reviewerIds,
+        finalizerId: r.finalizerId,
+      })),
+    }),
+  ]);
+  await audit({ actorId: admin.id, action: "period.routes_saved", entityType: "Period", entityId: periodId, before: p.routeRules, after: rules });
+}
+
+export const deptAssignmentSchema = z.object({ departmentId: z.string(), evaluatorId: z.string(), finalizerId: z.string() });
+
+export async function saveDeptAssignments(admin: Actor, periodId: string, rows: z.infer<typeof deptAssignmentSchema>[]) {
+  assertAdmin(admin);
+  const p = await prisma.period.findUnique({ where: { id: periodId }, include: { deptAssignments: true } });
+  if (!p) throw notFound();
+  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt đã mở: không thể thay phân công tổng thể");
+  await prisma.$transaction([
+    prisma.deptAssignment.deleteMany({ where: { periodId } }),
+    prisma.deptAssignment.createMany({ data: rows.map((r) => ({ ...r, periodId })) }),
+  ]);
+  await audit({ actorId: admin.id, action: "period.dept_assignments_saved", entityType: "Period", entityId: periodId, before: p.deptAssignments, after: rows });
+}
+
+// ───────── Khớp tuyến & bộ tiêu chí ─────────
+
+type Emp = { id: string; departmentId: string; locationId: string; siteId: string | null; positionId: string; gradeId: string };
+
+/** Quy tắc cụ thể nhất thắng: cá nhân > công trình > nơi bố trí > phòng ban > chức danh; hòa → priority cao hơn */
+export function resolveRoute(rules: RouteRule[], e: Emp): RouteRule | null {
+  let best: RouteRule | null = null;
+  let bestScore = -1;
+  for (const r of rules) {
+    if (r.employeeId && r.employeeId !== e.id) continue;
+    if (r.siteId && r.siteId !== e.siteId) continue;
+    if (r.locationId && r.locationId !== e.locationId) continue;
+    if (r.departmentId && r.departmentId !== e.departmentId) continue;
+    if (r.positionId && r.positionId !== e.positionId) continue;
+    const s = (r.employeeId ? 16 : 0) + (r.siteId ? 8 : 0) + (r.locationId ? 4 : 0) + (r.departmentId ? 2 : 0) + (r.positionId ? 1 : 0);
+    const score = s * 1000 + r.priority;
+    if (score > bestScore) {
+      best = r;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+type AppliesTo = { positionIds?: string[]; gradeIds?: string[] };
+export function versionMatches(appliesTo: AppliesTo, e: Pick<Emp, "positionId" | "gradeId">) {
+  return (!appliesTo.positionIds?.length || appliesTo.positionIds.includes(e.positionId)) && (!appliesTo.gradeIds?.length || appliesTo.gradeIds.includes(e.gradeId));
+}
+
+export type Issue = { severity: "error" | "warning"; message: string; ref?: string };
+
+async function loadAudience(p: { audience: Prisma.JsonValue }) {
+  const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
+  return prisma.user.findMany({
+    where: {
+      active: true,
+      ...(a.departmentIds?.length ? { departmentId: { in: a.departmentIds } } : {}),
+      ...(a.locationIds?.length ? { locationId: { in: a.locationIds } } : {}),
+      ...(a.positionIds?.length ? { positionId: { in: a.positionIds } } : {}),
+    },
+    include: { department: { include: { block: true } }, location: true, site: true, position: true, grade: true },
+  });
+}
+
+/** Kiểm tra trước khi mở đợt: thiếu bộ tiêu chí, thiếu tuyến/người duyệt, người duyệt bị khóa, tự duyệt/tự chốt */
+export async function validatePeriod(periodId: string) {
+  const p = await prisma.period.findUnique({ where: { id: periodId }, include: { routeRules: true, deptAssignments: true } });
+  if (!p) throw notFound();
+  const issues: Issue[] = [];
+  const emps = await loadAudience(p);
+  const versions = await prisma.criteriaVersion.findMany({ where: { id: { in: p.individualVersionIds } } });
+  const activeUsers = new Set((await prisma.user.findMany({ where: { active: true }, select: { id: true } })).map((u) => u.id));
+
+  if (!emps.length) issues.push({ severity: "error", message: "Đợt không có CBNV nào thuộc đối tượng" });
+  if (!p.individualVersionIds.length) issues.push({ severity: "error", message: "Chưa chọn bộ tiêu chí cá nhân" });
+  for (const v of versions) if (v.status === VersionStatus.DRAFT) issues.push({ severity: "error", message: `Bộ tiêu chí phiên bản ${v.version} chưa ban hành` });
+  if (!(p.gradingRules as unknown[]).length) issues.push({ severity: "warning", message: "Chưa thiết lập ngưỡng xếp loại" });
+  if (p.submitDeadline > p.endDate) issues.push({ severity: "warning", message: "Hạn nộp sau ngày kết thúc đợt" });
+
+  const checkUser = (uid: string, what: string, ref: string) => {
+    if (!activeUsers.has(uid)) issues.push({ severity: "error", message: `${what} không tồn tại hoặc đã bị khóa`, ref });
+  };
+
+  for (const e of emps) {
+    const ref = `${e.code} – ${e.fullName}`;
+    const matched = versions.filter((v) => versionMatches(v.appliesTo as AppliesTo, e));
+    if (matched.length === 0) issues.push({ severity: "error", message: "Không có bộ tiêu chí áp dụng cho chức danh/cấp bậc", ref });
+    if (matched.length > 1) issues.push({ severity: "error", message: "Khớp nhiều bộ tiêu chí — cần thu hẹp đối tượng áp dụng", ref });
+    const rule = resolveRoute(p.routeRules, e);
+    if (!rule) {
+      issues.push({ severity: "error", message: "Thiếu tuyến duyệt (không có quy tắc nào khớp)", ref });
+      continue;
+    }
+    if (rule.reviewerIds.includes(e.id)) issues.push({ severity: "error", message: `Xung đột quyền: tự duyệt hồ sơ của mình (quy tắc "${rule.name}")`, ref });
+    if (rule.finalizerId === e.id) issues.push({ severity: "error", message: `Xung đột quyền: tự chốt hồ sơ của mình (quy tắc "${rule.name}")`, ref });
+    rule.reviewerIds.forEach((r, i) => checkUser(r, `Người duyệt cấp ${i + 1} (quy tắc "${rule.name}")`, ref));
+    checkUser(rule.finalizerId, `Người chốt (quy tắc "${rule.name}")`, ref);
+    if (new Set(rule.reviewerIds).size !== rule.reviewerIds.length) issues.push({ severity: "warning", message: `Một người xuất hiện ở nhiều cấp (quy tắc "${rule.name}")`, ref });
+  }
+
+  if (p.departmentVersionId) {
+    const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
+    const depts = await prisma.department.findMany({ where: { active: true, ...(a.departmentIds?.length ? { id: { in: a.departmentIds } } : {}) } });
+    const dv = await prisma.criteriaVersion.findUnique({ where: { id: p.departmentVersionId } });
+    if (!dv || dv.status === VersionStatus.DRAFT) issues.push({ severity: "error", message: "Bộ tiêu chí tập thể chưa ban hành" });
+    const scopes = await prisma.userScope.findMany({ where: { role: "FUNCTIONAL_BOARD" } });
+    for (const d of depts) {
+      const asg = p.deptAssignments.find((x) => x.departmentId === d.id);
+      const ref = `${d.code} – ${d.name}`;
+      if (!asg) {
+        issues.push({ severity: "error", message: "Phòng ban chưa phân công BĐH chấm / người chốt", ref });
+        continue;
+      }
+      checkUser(asg.evaluatorId, "BĐH chấm", ref);
+      checkUser(asg.finalizerId, "Người chốt phiếu tập thể", ref);
+      if (asg.evaluatorId === asg.finalizerId) issues.push({ severity: "error", message: "Xung đột quyền: người chấm đồng thời là người chốt", ref });
+      const inScope = scopes.some((s) => s.userId === asg.evaluatorId && (s.allDepartments || s.departmentId === d.id));
+      if (!inScope) issues.push({ severity: "warning", message: "BĐH được phân công nhưng phòng ban không thuộc phạm vi chức năng", ref });
+    }
+  }
+  return { issues, employeeCount: emps.length, ok: !issues.some((i) => i.severity === "error") };
+}
+
+/** Mở đợt: khóa phiên bản tiêu chí, chụp lại đơn vị/nơi làm/chức danh/tuyến của từng hồ sơ */
+export async function openPeriod(admin: Actor, periodId: string) {
+  assertAdmin(admin);
+  const v = await validatePeriod(periodId);
+  if (!v.ok) throw invalid("Cấu hình đợt còn lỗi, chưa thể mở", v.issues.filter((i) => i.severity === "error").slice(0, 200));
+  const p = await prisma.period.findUniqueOrThrow({ where: { id: periodId }, include: { routeRules: true, deptAssignments: true } });
+  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt không ở trạng thái cấu hình");
+  const emps = await loadAudience(p);
+  const versions = await prisma.criteriaVersion.findMany({ where: { id: { in: p.individualVersionIds } }, include: { criteria: true } });
+
+  const evals: Prisma.EvaluationCreateManyInput[] = [];
+  const steps: Prisma.EvaluationStepCreateManyInput[] = [];
+  const items: Prisma.EvaluationItemCreateManyInput[] = [];
+
+  for (const e of emps) {
+    const ver = versions.find((x) => versionMatches(x.appliesTo as AppliesTo, e))!;
+    const rule = resolveRoute(p.routeRules, e)!;
+    const id = randomUUID();
+    evals.push({
+      id,
+      periodId,
+      kind: EvalKind.INDIVIDUAL,
+      subjectUserId: e.id,
+      snapBlockId: e.department.blockId,
+      snapDepartmentId: e.departmentId,
+      snapLocationId: e.locationId,
+      snapSiteId: e.siteId,
+      snapPositionId: e.positionId,
+      snapGradeId: e.gradeId,
+      snapshot: {
+        code: e.code,
+        fullName: e.fullName,
+        block: e.department.block.name,
+        department: e.department.name,
+        location: e.location.name,
+        site: e.site?.name ?? null,
+        position: e.position.name,
+        grade: e.grade.name,
+        routeRule: rule.name,
+      },
+      criteriaVersionId: ver.id,
+    });
+    rule.reviewerIds.forEach((r, i) => steps.push({ id: randomUUID(), evaluationId: id, level: i + 1, approverId: r }));
+    steps.push({ id: randomUUID(), evaluationId: id, level: rule.reviewerIds.length + 1, approverId: rule.finalizerId, isFinal: true });
+    for (const c of ver.criteria) items.push({ id: randomUUID(), evaluationId: id, criterionId: c.id });
+  }
+
+  if (p.departmentVersionId) {
+    const dv = await prisma.criteriaVersion.findUniqueOrThrow({ where: { id: p.departmentVersionId }, include: { criteria: true } });
+    const depts = await prisma.department.findMany({ where: { id: { in: p.deptAssignments.map((a) => a.departmentId) } }, include: { block: true } });
+    for (const d of depts) {
+      const a = p.deptAssignments.find((x) => x.departmentId === d.id)!;
+      const id = randomUUID();
+      evals.push({
+        id,
+        periodId,
+        kind: EvalKind.DEPARTMENT,
+        subjectDeptId: d.id,
+        snapBlockId: d.blockId,
+        snapDepartmentId: d.id,
+        snapshot: { code: d.code, fullName: d.name, block: d.block.name, department: d.name },
+        criteriaVersionId: dv.id,
+      });
+      steps.push({ id: randomUUID(), evaluationId: id, level: 0, approverId: a.evaluatorId, status: StepStatus.PENDING });
+      steps.push({ id: randomUUID(), evaluationId: id, level: 1, approverId: a.finalizerId, isFinal: true });
+      for (const c of dv.criteria) items.push({ id: randomUUID(), evaluationId: id, criterionId: c.id });
+    }
+  }
+
+  await prisma.$transaction(
+    async (tx) => {
+      const r = await tx.period.updateMany({
+        where: { id: periodId, status: PeriodStatus.DRAFT },
+        data: { status: PeriodStatus.OPEN, openedAt: new Date(), version: { increment: 1 } },
+      });
+      if (r.count === 0) throw conflict("Đợt đã được mở bởi thao tác khác");
+      const vids = [...p.individualVersionIds, ...(p.departmentVersionId ? [p.departmentVersionId] : [])];
+      await tx.criteriaVersion.updateMany({ where: { id: { in: vids } }, data: { status: VersionStatus.LOCKED, lockedAt: new Date() } });
+      for (let i = 0; i < evals.length; i += 1000) await tx.evaluation.createMany({ data: evals.slice(i, i + 1000) });
+      for (let i = 0; i < steps.length; i += 2000) await tx.evaluationStep.createMany({ data: steps.slice(i, i + 2000) });
+      for (let i = 0; i < items.length; i += 5000) await tx.evaluationItem.createMany({ data: items.slice(i, i + 5000) });
+      await audit({ actorId: admin.id, action: "period.opened", entityType: "Period", entityId: periodId, after: { evaluations: evals.length } }, tx);
+    },
+    { timeout: 180_000 },
+  );
+  return { evaluations: evals.length };
+}
+
+export async function closePeriod(admin: Actor, periodId: string) {
+  assertAdmin(admin);
+  const r = await prisma.period.updateMany({ where: { id: periodId, status: PeriodStatus.OPEN }, data: { status: PeriodStatus.CLOSED, version: { increment: 1 } } });
+  if (!r.count) throw invalid("Chỉ đóng được đợt đang mở");
+  await audit({ actorId: admin.id, action: "period.closed", entityType: "Period", entityId: periodId });
+}
+
+/** Công bố: chỉ khi mọi hồ sơ đã chốt */
+export async function publishPeriod(admin: Actor, periodId: string) {
+  assertAdmin(admin);
+  const p = await prisma.period.findUnique({ where: { id: periodId } });
+  if (!p) throw notFound();
+  if (p.status !== PeriodStatus.CLOSED) throw invalid("Cần đóng đợt trước khi công bố");
+  const pending = await prisma.evaluation.count({ where: { periodId, status: { not: "FINALIZED" } } });
+  if (pending) throw invalid(`Còn ${pending} hồ sơ/phiếu chưa chốt`);
+  await prisma.$transaction(async (tx) => {
+    await tx.evaluation.updateMany({ where: { periodId }, data: { published: true } });
+    await tx.period.update({ where: { id: periodId }, data: { status: PeriodStatus.PUBLISHED, publishedAt: new Date(), version: { increment: 1 } } });
+    await audit({ actorId: admin.id, action: "period.published", entityType: "Period", entityId: periodId }, tx);
+  });
+}
+
+// ───────── Bộ tiêu chí ─────────
+
+export const criterionSchema = z.object({
+  code: z.string().trim().min(1).max(20),
+  name: z.string().trim().min(1).max(300),
+  description: z.string().max(2000).optional().nullable(),
+  evidenceSource: z.string().max(500).optional().nullable(),
+  maxScore: z.number().positive().max(1000),
+  weight: z.number().positive().max(100).default(1),
+  method: z.enum(["MANUAL", "RATIO", "TIERS"]),
+  params: z.record(z.unknown()).default({}),
+  decimals: z.number().int().min(0).max(2).default(2),
+  naPolicy: z.enum(["EXCLUDE", "FULL", "ZERO"]).default("EXCLUDE"),
+  allowNa: z.boolean().default(false),
+  requireEvidence: z.boolean().default(false),
+});
+
+function checkCriterionParams(c: z.infer<typeof criterionSchema>) {
+  if (c.method === "RATIO") {
+    const z0 = (c.params as { zeroDenominator?: string }).zeroDenominator;
+    if (!["FULL", "ZERO", "NA"].includes(z0 ?? "")) throw invalid(`Tiêu chí ${c.code}: cần quy tắc khi mẫu số = 0 (FULL/ZERO/NA)`);
+  }
+  if (c.method === "TIERS") {
+    const t = (c.params as { tiers?: { min: number; score: number }[] }).tiers;
+    if (!Array.isArray(t) || !t.length) throw invalid(`Tiêu chí ${c.code}: cần ít nhất 1 mốc quy đổi`);
+    for (const x of t) if (typeof x.min !== "number" || typeof x.score !== "number" || x.score > c.maxScore || x.score < 0) throw invalid(`Tiêu chí ${c.code}: mốc quy đổi không hợp lệ`);
+  }
+}
+
+export async function saveCriteriaVersion(
+  admin: Actor,
+  input: { setId: string; versionId?: string; appliesTo: AppliesTo; note?: string; criteria: z.infer<typeof criterionSchema>[] },
+) {
+  assertAdmin(admin);
+  const codes = new Set<string>();
+  for (const c of input.criteria) {
+    if (codes.has(c.code)) throw invalid(`Mã tiêu chí trùng: ${c.code}`);
+    codes.add(c.code);
+    checkCriterionParams(c);
+  }
+  return prisma.$transaction(async (tx) => {
+    let versionId = input.versionId;
+    if (versionId) {
+      const v = await tx.criteriaVersion.findUnique({ where: { id: versionId } });
+      if (!v) throw notFound();
+      if (v.status !== VersionStatus.DRAFT) throw invalid("Phiên bản đã ban hành/khóa, hãy tạo phiên bản mới");
+      await tx.criterion.deleteMany({ where: { versionId } });
+      await tx.criteriaVersion.update({ where: { id: versionId }, data: { appliesTo: input.appliesTo, note: input.note } });
+    } else {
+      const last = await tx.criteriaVersion.findFirst({ where: { setId: input.setId }, orderBy: { version: "desc" } });
+      const v = await tx.criteriaVersion.create({ data: { setId: input.setId, version: (last?.version ?? 0) + 1, appliesTo: input.appliesTo, note: input.note } });
+      versionId = v.id;
+    }
+    await tx.criterion.createMany({
+      data: input.criteria.map((c, i) => ({ ...c, params: c.params as Prisma.InputJsonValue, versionId: versionId!, order: i + 1 })),
+    });
+    await audit({ actorId: admin.id, action: "criteria.saved", entityType: "CriteriaVersion", entityId: versionId, after: input }, tx);
+    return versionId!;
+  });
+}
+
+export async function publishCriteriaVersion(admin: Actor, versionId: string) {
+  assertAdmin(admin);
+  const n = await prisma.criterion.count({ where: { versionId } });
+  if (!n) throw invalid("Phiên bản chưa có tiêu chí nào");
+  const r = await prisma.criteriaVersion.updateMany({ where: { id: versionId, status: VersionStatus.DRAFT }, data: { status: VersionStatus.PUBLISHED } });
+  if (!r.count) throw invalid("Chỉ ban hành được phiên bản nháp");
+  await audit({ actorId: admin.id, action: "criteria.published", entityType: "CriteriaVersion", entityId: versionId });
+}

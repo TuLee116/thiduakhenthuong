@@ -1,0 +1,46 @@
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { env } from "@/lib/env";
+import { PERIOD_STATUS, fmtDate } from "@/lib/labels";
+
+export default async function Page() {
+  const now = new Date();
+  const [total, notIssued, tempValid, tempExpired, changed, inactive, periods] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({ where: { passwordHash: null } }),
+    prisma.user.count({ where: { passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { gte: now } } }),
+    prisma.user.count({ where: { passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { lt: now } } }),
+    prisma.user.count({ where: { isTempPassword: false } }),
+    prisma.user.count({ where: { active: false } }),
+    prisma.period.findMany({ orderBy: { startDate: "desc" }, take: 5 }),
+  ]);
+  const stat = (n: number, l: string, href: string) => (
+    <Link href={href} className="card no-underline hover:border-brand-600"><div className="text-2xl font-semibold">{n}</div><div className="text-xs text-slate-500">{l}</div></Link>
+  );
+  return (
+    <>
+      <h1>Quản trị hệ thống</h1>
+      {!env.adminMfaRequired && <div className="warn">MFA cho quản trị đang TẮT (staging). Bật ADMIN_MFA_REQUIRED=true khi vận hành thật. <Link href="/xac-thuc-mfa">Thiết lập MFA</Link></div>}
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {stat(total, "Tổng tài khoản", "/quan-tri/tai-khoan")}
+        {stat(changed, "Đã đổi mật khẩu", "/quan-tri/tai-khoan?status=CHANGED")}
+        {stat(tempValid, "Mã tạm còn hạn", "/quan-tri/tai-khoan?status=TEMP_VALID")}
+        {stat(tempExpired, "Mã tạm hết hạn", "/quan-tri/tai-khoan?status=TEMP_EXPIRED")}
+        {stat(notIssued, "Chưa cấp", "/quan-tri/tai-khoan?status=NOT_ISSUED")}
+        {stat(inactive, "Đang khóa", "/quan-tri/tai-khoan?active=0")}
+      </div>
+      <section className="card space-y-2">
+        <h2>Đợt xét gần đây</h2>
+        <ul className="space-y-1 text-sm">
+          {periods.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-2">
+              <span className={`badge ${PERIOD_STATUS[p.status].cls}`}>{PERIOD_STATUS[p.status].label}</span>
+              <Link href={`/quan-tri/dot-xet/${p.id}`}>{p.name}</Link>
+              <span className="text-xs text-slate-500">{fmtDate(p.startDate)} – {fmtDate(p.endDate)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,73 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { api, ErrorBox } from "@/components/client";
+
+type Item = { id: string; code: string; name: string; active: boolean; parentId?: string; parent?: string; extra?: string; locationType?: string; level?: number };
+type Kind = "block" | "department" | "location" | "site" | "position" | "grade";
+const TITLE: Record<Kind, string> = { block: "Khối", department: "Phòng ban", location: "Văn phòng / Cụm công trình", site: "Công trình", position: "Chức danh", grade: "Cấp bậc" };
+const PARENT: Partial<Record<Kind, Kind>> = { department: "block", site: "location" };
+
+export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
+  const router = useRouter();
+  const [kind, setKind] = useState<Kind>("department");
+  const [form, setForm] = useState<Partial<Item>>({});
+  const [err, setErr] = useState<Error | null>(null);
+  const parentKind = PARENT[kind];
+  const parents = parentKind ? data[parentKind].filter((p) => kind !== "site" || p.locationType === "CLUSTER") : [];
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    try {
+      await api("/api/admin/org", { body: { type: kind, id: form.id, code: form.code, name: form.name, parentId: form.parentId, locationType: form.locationType, level: form.level ? Number(form.level) : undefined, active: form.active ?? true } });
+      setForm({});
+      router.refresh();
+    } catch (e) { setErr(e as Error); }
+  }
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-1">
+        {(Object.keys(TITLE) as Kind[]).map((k) => (
+          <button key={k} className={`btn btn-sm ${k === kind ? "btn-primary" : ""}`} onClick={() => { setKind(k); setForm({}); }}>{TITLE[k]} ({data[k].length})</button>
+        ))}
+      </div>
+      <form onSubmit={save} className="card grid gap-2 sm:grid-cols-6">
+        <div><label className="label">Mã</label><input className="input uppercase" value={form.code ?? ""} onChange={(e) => setForm({ ...form, code: e.target.value })} required /></div>
+        <div className="sm:col-span-2"><label className="label">Tên {TITLE[kind].toLowerCase()}</label><input className="input" value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
+        {parentKind && (
+          <div className="sm:col-span-2"><label className="label">Thuộc {TITLE[parentKind]}</label>
+            <select className="input" value={form.parentId ?? ""} onChange={(e) => setForm({ ...form, parentId: e.target.value })} required>
+              <option value="">— Chọn —</option>{parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>
+        )}
+        {kind === "location" && (
+          <div className="sm:col-span-2"><label className="label">Loại</label>
+            <select className="input" value={form.locationType ?? "CLUSTER"} onChange={(e) => setForm({ ...form, locationType: e.target.value })}><option value="OFFICE">Văn phòng</option><option value="CLUSTER">Cụm công trình</option></select>
+          </div>
+        )}
+        {kind === "grade" && <div><label className="label">Thứ bậc</label><input className="input" type="number" value={form.level ?? 0} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} /></div>}
+        <label className="flex items-end gap-1 pb-2 text-sm"><input type="checkbox" checked={form.active ?? true} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Đang dùng</label>
+        <div className="flex items-end gap-2 sm:col-span-6">
+          <button className="btn btn-primary">{form.id ? "Cập nhật" : "Thêm mới"}</button>
+          {form.id && <button type="button" className="btn" onClick={() => setForm({})}>Hủy sửa</button>}
+        </div>
+        <div className="sm:col-span-6"><ErrorBox error={err} /></div>
+      </form>
+      <div className="tbl-wrap">
+        <table className="tbl">
+          <thead><tr><th>Mã</th><th>Tên</th>{parentKind && <th>Thuộc</th>}<th>Ghi chú</th><th>Trạng thái</th><th></th></tr></thead>
+          <tbody>
+            {data[kind].map((x) => (
+              <tr key={x.id} className={x.active ? "" : "opacity-50"}>
+                <td className="font-mono text-xs">{x.code}</td><td>{x.name}</td>{parentKind && <td>{x.parent}</td>}<td className="text-xs">{x.extra ?? (x.level !== undefined ? `Thứ bậc ${x.level}` : "")}</td>
+                <td>{x.active ? "Đang dùng" : "Ngừng dùng"}</td>
+                <td><button className="btn btn-sm" onClick={() => setForm(x)}>Sửa</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

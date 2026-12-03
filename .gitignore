@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+coverage
+.env
+.env.local
+.env.*.local
+!.env.example
+.storage
+*.log
+/tmp
+next-env.d.ts
+*.tsbuildinfo
+/backups
+.storage-test

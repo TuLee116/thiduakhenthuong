@@ -1,0 +1,52 @@
+{
+  "name": "thi-dua-khen-thuong",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hệ thống thi đua, khen thưởng nội bộ",
+  "engines": { "node": ">=20.18" },
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start -p ${PORT:-3000}",
+    "start:railway": "prisma migrate deploy && next start -p ${PORT:-3000}",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts",
+    "template:excel": "tsx scripts/make-template.ts",
+    "admin:bootstrap": "tsx scripts/bootstrap-admin.ts",
+    "loadtest": "node scripts/loadtest.mjs",
+    "postinstall": "prisma generate"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1184.0",
+    "@aws-sdk/s3-request-presigner": "3.1184.0",
+    "@node-rs/argon2": "2.2.2",
+    "@prisma/client": "6.19.3",
+    "decimal.js": "10.6.0",
+    "exceljs": "4.4.0",
+    "next": "15.5.29",
+    "otplib": "12.0.1",
+    "qrcode": "1.5.4",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3.3.1",
+    "@tailwindcss/postcss": "4.1.13",
+    "@types/node": "^22.15.0",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19.1.10",
+    "@types/react-dom": "^19.1.7",
+    "eslint": "9.39.5",
+    "eslint-config-next": "15.5.29",
+    "prisma": "6.19.3",
+    "tailwindcss": "4.1.13",
+    "tsx": "4.20.5",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}
