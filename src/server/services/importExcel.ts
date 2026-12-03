@@ -66,7 +66,7 @@ export async function buildTemplate(): Promise<Buffer> {
     ["Họ và tên *", "Họ tên đầy đủ."],
     ["ID đăng nhập (email) *", `Email công ty chỉ cần phần trước @ (vd "test" → test@${env.companyDomain}). Email khác ghi đầy đủ. Không trùng.`],
     ["Chức vụ * / Phòng ban *", "Ghi TÊN hoặc MÃ đúng như danh mục (xem các trang Danh mục bên cạnh). Không phân biệt hoa/thường, có/không dấu."],
-    ["Cấp bậc", "Mã cấp (HDQT, 1, 2A, 2B, 2C, 2D, 3A, 3B, 4A, 5, 6). Bỏ trống = cấp mặc định của chức vụ (xem trang DM Chức vụ)."],
+    ["Cấp bậc", "Mã cấp (HDQT, 1A, 1B, 2A, 2B, 2C, 2D, 3A, 3B, 4A, 5). Bỏ trống = cấp mặc định của chức vụ (xem trang DM Chức vụ)."],
     ["Vai trò", "Bỏ trống = CBNV. Nhiều vai trò cách nhau dấu phẩy: CBQL/BCH, BĐH chức năng, Người chốt, Xem báo cáo. Quyền quản trị không cấp qua Excel."],
     ["Ghi chú", "Tự do, hiển thị trong danh sách tài khoản."],
     ["Nơi làm việc", "Bỏ trống = Văn phòng. CBNV công trình: ghi tên/mã Cụm công trình (hoặc Khu vực nếu chưa có cụm)."],
