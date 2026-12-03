@@ -60,7 +60,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         <div><label className="label">Phòng ban</label>{sel("departmentId", depts.map((d) => ({ v: d.id, l: d.name })), "Tất cả phòng ban")}</div>
         <div><label className="label">Văn phòng / Cụm</label>{sel("locationId", locs.map((l) => ({ v: l.id, l: l.name })), "Tất cả")}</div>
         <div><label className="label">Công trình</label>{sel("siteId", sites.map((s) => ({ v: s.id, l: s.name })), "Tất cả công trình")}</div>
-        <div className="sm:col-span-2"><label className="label">Tìm mã CBNV / họ tên</label><input name="q" defaultValue={sp.q ?? ""} className="input" /></div>
+        <div className="sm:col-span-2"><label className="label">Tìm họ tên</label><input name="q" defaultValue={sp.q ?? ""} className="input" /></div>
         <div className="flex items-end gap-2 sm:col-span-2"><button className="btn btn-primary">Lọc</button><Link href="/bao-cao" className="btn">Xóa lọc</Link></div>
       </form>
 
@@ -104,11 +104,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         {res.rows.length === 0 ? <Empty>Không có dữ liệu trong phạm vi của bạn.</Empty> : (
           <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>Mã</th><th>Họ tên / Phòng ban</th><th className="hidden md:table-cell">Phòng ban</th><th className="hidden lg:table-cell">Nơi làm</th><th>Trạng thái</th><th className="text-right">Tự chấm</th><th className="text-right">Điểm chốt</th><th className="text-right">%</th><th>Xếp loại</th><th className="hidden lg:table-cell">Đề xuất</th><th></th></tr></thead>
+              <thead><tr><th>Họ tên / Phòng ban</th><th className="hidden md:table-cell">Phòng ban</th><th className="hidden lg:table-cell">Nơi làm</th><th>Trạng thái</th><th className="text-right">Tự chấm</th><th className="text-right">Điểm chốt</th><th className="text-right">%</th><th>Xếp loại</th><th className="hidden lg:table-cell">Đề xuất</th><th></th></tr></thead>
               <tbody>
                 {res.rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="font-mono text-xs">{r.code}</td>
                     <td>{r.kind === "DEPARTMENT" && <span className="badge mr-1 bg-indigo-100 text-indigo-800">PB</span>}{r.fullName}</td>
                     <td className="hidden md:table-cell">{r.department}</td>
                     <td className="hidden lg:table-cell">{r.site ?? r.location ?? "—"}</td>

@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
           <option value="">Mọi thao tác</option>
           {["auth", "account", "import", "period", "criteria", "evaluation", "evidence", "report", "org"].map((x) => <option key={x} value={x}>{x}.*</option>)}
         </select>
-        <input name="actor" defaultValue={sp.actor ?? ""} placeholder="Mã người thao tác" className="input" />
+        <input name="actor" defaultValue={sp.actor ?? ""} placeholder="ID đăng nhập người thao tác" className="input" />
         <input name="entityId" defaultValue={sp.entityId ?? ""} placeholder="ID đối tượng (hồ sơ, đợt…)" className="input" />
         <div className="flex gap-2"><button className="btn btn-primary">Lọc</button><Link href="/quan-tri/nhat-ky" className="btn">Xóa lọc</Link></div>
       </form>

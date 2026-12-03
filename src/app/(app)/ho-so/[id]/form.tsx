@@ -128,7 +128,7 @@ export default function EvaluationForm({ view }: { view: View }) {
           {v.kind === "INDIVIDUAL" && <li className="rounded border border-slate-200 px-2 py-1">Người lập: {snap.code}</li>}
           {v.steps.map((s) => (
             <li key={s.level} className={`rounded border px-2 py-1 ${s.status === "PENDING" ? "border-brand-600 bg-brand-50" : s.status === "RETURNED" ? "border-amber-300 bg-amber-50" : s.status === "APPROVED" ? "border-emerald-300 bg-emerald-50" : "border-slate-200"}`}>
-              <b>{s.level === 0 ? "BĐH chấm" : s.isFinal ? "Chốt" : `Cấp ${s.level}`}</b>: {s.approver.fullName} ({s.approver.code}) · {STEP_STATUS[s.status]}
+              <b>{s.level === 0 ? "BĐH chấm" : s.isFinal ? "Chốt" : `Cấp ${s.level}`}</b>: {s.approver.fullName} · {STEP_STATUS[s.status]}
               {s.score !== null && <> · {fmtNum(s.score)} đ</>}
               {s.actedAt && <span className="text-slate-500"> · {fmtDateTime(s.actedAt)}</span>}
               {s.comment && <div className="italic text-slate-600">“{s.comment}”</div>}

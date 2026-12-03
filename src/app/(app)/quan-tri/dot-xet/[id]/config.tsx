@@ -261,7 +261,7 @@ function Reassign({ periodId }: { periodId: string }) {
       <h2>5. Chuyển người duyệt giữa đợt</h2>
       <p className="muted">Chỉ chuyển được bước chưa thực hiện. Lịch sử và lý do được ghi nhật ký.</p>
       <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); setErr(null); setOk(null); try { setEv(await api(`/api/admin/periods/${periodId}/evaluation?code=${encodeURIComponent(code)}`)); setLevel(null); } catch (e) { setErr(e as Error); setEv(null); } }}>
-        <input className="input max-w-60" placeholder="Mã CBNV / mã phòng ban" value={code} onChange={(e) => setCode(e.target.value)} />
+        <input className="input max-w-60" placeholder="ID đăng nhập hoặc mã phòng ban" value={code} onChange={(e) => setCode(e.target.value)} />
         <button className="btn">Tra cứu</button>
       </form>
       <ErrorBox error={err} />

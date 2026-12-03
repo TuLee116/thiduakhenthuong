@@ -28,13 +28,12 @@ export function QueueTable({ rows, empty }: { rows: QueueRow[]; empty: string })
       <table className="tbl">
         <thead>
           <tr>
-            <th>Mã</th><th>Họ tên / Phòng ban</th><th className="hidden md:table-cell">Đơn vị</th><th className="hidden md:table-cell">Nơi làm</th><th>Trạng thái</th><th className="text-right">Tự chấm</th><th className="hidden md:table-cell">Gửi lúc</th><th></th>
+            <th>Họ tên / Phòng ban</th><th className="hidden md:table-cell">Đơn vị</th><th className="hidden md:table-cell">Nơi làm</th><th>Trạng thái</th><th className="text-right">Tự chấm</th><th className="hidden md:table-cell">Gửi lúc</th><th></th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.evaluationId}>
-              <td className="font-mono text-xs">{r.snapshot.code}</td>
               <td>{r.snapshot.fullName}<div className="text-xs text-slate-500 md:hidden">{r.snapshot.department}</div></td>
               <td className="hidden md:table-cell">{r.snapshot.department}</td>
               <td className="hidden md:table-cell">{r.snapshot.site ?? r.snapshot.location ?? "—"}</td>

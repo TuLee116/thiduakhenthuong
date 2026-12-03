@@ -138,7 +138,6 @@ export async function exportResults(actor: Actor, f: ReportFilter) {
   const ws = wb.addWorksheet("Kết quả");
   ws.columns = [
     { header: "Loại", key: "kind", width: 12 },
-    { header: "Mã", key: "code", width: 12 },
     { header: "Họ tên / Phòng ban", key: "fullName", width: 28 },
     { header: "Khối", key: "block", width: 18 },
     { header: "Phòng ban", key: "department", width: 22 },
@@ -169,7 +168,6 @@ export async function exportResults(actor: Actor, f: ReportFilter) {
   ws2.columns = [
     { header: "Danh hiệu", key: "award", width: 30 },
     { header: "Loại", key: "kind", width: 12 },
-    { header: "Mã", key: "code", width: 12 },
     { header: "Họ tên / Phòng ban", key: "fullName", width: 28 },
     { header: "Phòng ban", key: "department", width: 22 },
     { header: "% thang điểm", key: "finalPercent", width: 12 },
@@ -178,12 +176,12 @@ export async function exportResults(actor: Actor, f: ReportFilter) {
   head(ws2);
   for (const r of rows)
     for (const a of r.awards)
-      ws2.addRow({ award: a, kind: r.kind === "INDIVIDUAL" ? "Cá nhân" : "Phòng ban", code: r.code, fullName: r.fullName, department: r.department, finalPercent: r.finalPercent ? Number(r.finalPercent) : null, classification: r.classification });
+      ws2.addRow({ award: a, kind: r.kind === "INDIVIDUAL" ? "Cá nhân" : "Phòng ban", fullName: r.fullName, department: r.department, finalPercent: r.finalPercent ? Number(r.finalPercent) : null, classification: r.classification });
   const info = wb.addWorksheet("Thông tin");
   info.addRows([
     ["Đợt xét", period.name],
     ["Xuất lúc", new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })],
-    ["Người xuất", `${actor.code} – ${actor.fullName}`],
+    ["Người xuất", actor.fullName],
     ["Số dòng", rows.length],
     ["Ghi chú", period.isDemo ? "DỮ LIỆU MINH HỌA – không dùng cho quyết định khen thưởng" : "Dữ liệu theo phạm vi truy cập của người xuất"],
   ]);

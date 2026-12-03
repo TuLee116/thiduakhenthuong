@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { EvalKind, PeriodStatus, StepStatus, VersionStatus, type Prisma, type RouteRule } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { loginId } from "@/lib/email";
 import { audit } from "@/lib/audit";
 import { conflict, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
@@ -194,7 +195,7 @@ export async function validatePeriod(periodId: string) {
   };
 
   for (const e of emps) {
-    const ref = `${e.code} – ${e.fullName}`;
+    const ref = e.email ? `${e.fullName} (${loginId(e.email)})` : e.fullName;
     const matched = versions.filter((v) => versionMatches(v.appliesTo as AppliesTo, e));
     if (matched.length === 0) issues.push({ severity: "error", message: "Không có bộ tiêu chí áp dụng cho chức danh/cấp bậc", ref });
     if (matched.length > 1) issues.push({ severity: "error", message: "Khớp nhiều bộ tiêu chí — cần thu hẹp đối tượng áp dụng", ref });
