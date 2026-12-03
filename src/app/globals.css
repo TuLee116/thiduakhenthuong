@@ -84,10 +84,8 @@
   display: flex; flex-direction: column;
   min-block-size: 100vh;
   color: var(--welcome-ink);
-  background:
-    radial-gradient(ellipse at 10% 16%, #e5f2ff, transparent 56%),
-    radial-gradient(ellipse at 90% 32%, #ede7ff, transparent 59%),
-    #f8faff;
+  /* Ảnh nền nhận diện (public/theme/nen.webp: giảm 10% sắc xanh, tăng 30% trắng) */
+  background: url("/theme/nen.webp") center bottom / cover no-repeat, #eef6fd;
 }
 .tmn-welcome__header {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
@@ -102,7 +100,14 @@
 .tmn-welcome__greet { color: #495675; font-size: .9rem; }
 .tmn-welcome__main {
   box-sizing: border-box; inline-size: 100%; max-inline-size: 65rem; margin-inline: auto;
-  padding: clamp(3rem, 10vw, 8rem) clamp(1rem, 4vw, 2rem) 4rem; text-align: center; overflow-wrap: anywhere; flex: 1;
+  padding: clamp(2rem, 7vw, 6rem) clamp(1rem, 4vw, 2rem) 4rem; text-align: center; overflow-wrap: anywhere; flex: 1;
+}
+/* Tấm kính mờ: tách tiêu đề khỏi chữ có sẵn trong ảnh nền */
+.tmn-welcome__panel {
+  padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem);
+  border-radius: 1.5rem; border: 1px solid rgba(255, 255, 255, .7);
+  background: rgba(255, 255, 255, .72); backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 30px 60px -30px rgb(32 40 91 / 25%);
 }
 .tmn-welcome__main h1 { margin: 0; font-size: clamp(2rem, 5vw, 4rem); line-height: 1.12; font-weight: 800; color: var(--welcome-ink); text-transform: uppercase; letter-spacing: -.01em; }
 .tmn-welcome__main p { margin: .875rem auto 0; max-inline-size: 48ch; color: #495675; line-height: 1.6; }
@@ -126,21 +131,16 @@
 .tmn-welcome__choice:hover, .tmn-welcome__login:hover, .tmn-welcome .btn:hover { border-color: var(--welcome-accent); }
 .tmn-welcome__choice:focus-visible, .tmn-welcome__login:focus-visible, .tmn-welcome .btn:focus-visible { outline: 3px solid var(--welcome-accent); outline-offset: 3px; }
 .tmn-welcome__choice:disabled, .tmn-welcome__login:disabled, .tmn-welcome .btn:disabled { opacity: .65; cursor: default; }
-.tmn-welcome__footer { padding: 1.5rem clamp(1rem, 5vw, 4rem); text-align: center; font-size: .78rem; color: #56607e; border-block-start: 1px solid var(--welcome-line); }
+.tmn-welcome__footer { padding: 1.25rem clamp(1rem, 5vw, 4rem); text-align: center; font-size: .78rem; color: #3f4a68; background: rgba(255, 255, 255, .8); border-block-start: 1px solid var(--welcome-line); }
 @media (max-width: 40rem) { .tmn-welcome__choices { grid-template-columns: minmax(0, 1fr); } }
 
 /* ───── Khung trang xác thực (đăng nhập, đổi mật khẩu, khởi tạo, MFA) — theo mẫu hệ thống BKS ───── */
 .auth-bg {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem;
   min-height: 100vh; padding: 2rem 1rem;
-  background-color: #1c3366;
-  background-image:
-    radial-gradient(ellipse at 12% 18%, rgba(46, 125, 140, .55), transparent 45%),
-    radial-gradient(ellipse at 88% 85%, rgba(56, 182, 196, .6), transparent 50%),
-    radial-gradient(ellipse at 70% 10%, rgba(29, 120, 160, .45), transparent 45%),
-    linear-gradient(135deg, #1b2f63 0%, #1f3f7a 45%, #2479a3 80%, #2fa3b8 100%);
+  background: url("/theme/nen.webp") center bottom / cover no-repeat, #eef6fd;
 }
-.auth-card { width: 100%; max-width: 26rem; border-radius: 1.25rem; background: #fff; padding: 2rem 2rem 1.75rem; box-shadow: 0 30px 70px -20px rgba(6, 20, 50, .55); }
+.auth-card { width: 100%; max-width: 26rem; border-radius: 1.25rem; background: #fff; padding: 2rem 2rem 1.75rem; border: 1px solid rgba(28, 51, 102, .08); box-shadow: 0 30px 70px -24px rgba(20, 60, 120, .35); }
 .auth-card h1 { margin-top: .5rem; text-align: center; font-size: 1.35rem; font-weight: 800; text-transform: uppercase; letter-spacing: .01em; color: #1c2f66; }
 .auth-sub { margin-top: .25rem; text-align: center; font-size: .9rem; line-height: 1.4; color: #6b7593; }
 .auth-card .label { color: #42506f; font-size: .78rem; }
@@ -149,4 +149,4 @@
 .auth-card .btn-primary { height: 2.9rem; border-radius: .6rem; font-size: 1rem; font-weight: 700;
   background-image: linear-gradient(90deg, #1c3366 0%, #1f5a86 50%, #14a8a0 100%); box-shadow: 0 12px 24px -10px rgba(20, 168, 160, .55); }
 .auth-help { margin-top: 1.5rem; text-align: center; font-size: .78rem; color: #6b7593; }
-.auth-credit { max-width: 26rem; text-align: center; font-size: .8rem; font-weight: 600; color: rgba(255, 255, 255, .85); }
+.auth-credit { max-width: 26rem; text-align: center; font-size: .8rem; font-weight: 600; color: #34456b; }

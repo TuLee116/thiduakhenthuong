@@ -47,6 +47,7 @@ export default async function Welcome() {
       </header>
 
       <main className="tmn-welcome__main">
+        <div className="tmn-welcome__panel">
         <h1>{copy.heading}</h1>
         <p>{copy.intro}</p>
         <div className="tmn-welcome__choices">
@@ -59,6 +60,7 @@ export default async function Welcome() {
               <span className="tmn-welcome__choice-arrow" aria-hidden="true">→</span>
             </Link>
           ))}
+        </div>
         </div>
       </main>
 
