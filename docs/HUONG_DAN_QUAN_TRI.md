@@ -4,7 +4,13 @@ Dành cho **chủ quản trị**. Chức năng quản trị (tài khoản, tổ 
 
 ## 1. Khởi tạo production
 
-1. Tạo chủ quản trị đầu tiên (một lần): `railway run --environment production -- env BOOTSTRAP_CODE=QT0001 BOOTSTRAP_NAME="Họ tên" npm run admin:bootstrap`. Mật khẩu tạm in ra màn hình một lần, hạn 24 giờ.
+1. Tạo chủ quản trị đầu tiên (một lần) — **qua web, không cần dòng lệnh**:
+   1. Railway → Service → **Variables** → thêm `SETUP_TOKEN` = chuỗi bí mật ngẫu nhiên ≥ 24 ký tự (chỉ người khởi tạo biết). Railway tự deploy lại.
+   2. Mở `https://<tên-miền>/khoi-tao` → nhập mã khởi tạo, mã CBNV (vd `QT0001`), họ tên, **tự đặt mật khẩu** → *Khởi tạo và đăng nhập*.
+   3. Trang tự khóa vĩnh viễn khi đã có chủ quản trị. **Xóa biến `SETUP_TOKEN`** sau khi xong.
+   - Sai mã khởi tạo 5 lần → khóa 15 phút theo IP; mọi lần thử đều ghi nhật ký.
+   - Nếu mã CBNV đã có (nhập Excel trước) → tài khoản đó được gán quyền chủ quản trị, giữ nguyên thông tin tổ chức.
+   - Cách dòng lệnh (dự phòng): `railway run --environment production -- env BOOTSTRAP_CODE=QT0001 BOOTSTRAP_NAME="Họ tên" npm run admin:bootstrap` — mật khẩu tạm in ra màn hình một lần, hạn 24 giờ.
 2. Đăng nhập → đổi mật khẩu → **thiết lập MFA** (Quản trị → Tổng quan → Thiết lập MFA). Production đặt `ADMIN_MFA_REQUIRED=true`.
 3. **Quản trị → Tổ chức**: tạo Khối, Phòng ban, Văn phòng/Cụm công trình, Công trình, Chức danh, Cấp bậc. Không xóa danh mục đã dùng — chuyển “Ngừng dùng”.
 

@@ -24,7 +24,7 @@ src/lib/                    Lõi: phiên, phân quyền, tính điểm, lưu tr�
 src/server/services/        Nghiệp vụ: accounts, importExcel, periods, evaluations, evidence, reports
 src/app/api/                API — MỌI API kiểm tra quyền tại máy chủ
 src/app/(app)/              Giao diện theo vai trò
-tests/                      Kiểm thử nghiệm thu (48 ca)
+tests/                      Kiểm thử nghiệm thu (51 ca)
 scripts/                    loadtest.mjs, backup.sh, restore.sh, make-template.ts
 docs/                       Hướng dẫn quản trị, bằng chứng kiểm thử, file mẫu Excel
 ```
@@ -110,7 +110,7 @@ Tạo **2 môi trường tách biệt** trong cùng project Railway: `staging` v
 
 Mở rộng tải: phiên lưu trong CSDL nên có thể tăng số bản chạy (Replicas) mà không cần sticky session. Kết quả đo: 3 bản chạy đạt p95 < 2 giây với 150 phiên đồng thời nhịp dày (xem docs/KIEM_THU.md).
 
-Khởi tạo production lần đầu (không seed demo): tạo danh mục tổ chức trong **Quản trị → Tổ chức**, nhập CBNV bằng Excel, sau khi tạo chủ quản trị đầu tiên bằng:
+Khởi tạo production lần đầu (không seed demo): tạo chủ quản trị đầu tiên **qua web** — đặt biến `SETUP_TOKEN` (≥ 24 ký tự) trên Railway rồi mở `/khoi-tao` (tự khóa khi đã có quản trị; xem docs/HUONG_DAN_QUAN_TRI.md mục 1). Sau đó tạo danh mục trong **Quản trị → Tổ chức** và nhập CBNV bằng Excel. Cách dòng lệnh dự phòng:
 
 ```bash
 railway run --environment production -- env BOOTSTRAP_CODE=QT0001 BOOTSTRAP_NAME="Họ tên" npm run admin:bootstrap
