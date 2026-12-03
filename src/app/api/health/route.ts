@@ -8,9 +8,18 @@ export async function GET() {
   const t = Date.now();
   try {
     await prisma.$queryRaw`SELECT 1`;
+    // CSDL phải đã áp dụng migration: có bảng lịch sử, không có migration lỗi/dở dang
+    const [m] = await prisma.$queryRaw<{ ok: number; bad: number }[]>`
+      SELECT count(*) FILTER (WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL)::int AS ok,
+             count(*) FILTER (WHERE finished_at IS NULL AND rolled_back_at IS NULL)::int AS bad
+      FROM "_prisma_migrations"`;
+    if (!m || m.ok === 0 || m.bad > 0)
+      return NextResponse.json({ status: "error", db: "ok", schema: "not_migrated" }, { status: 503 });
     const storage = await storageHealthy();
     return NextResponse.json({ status: "ok", db: "ok", storage: storage ? "configured" : "missing", ms: Date.now() - t });
-  } catch {
-    return NextResponse.json({ status: "error", db: "down" }, { status: 503 });
+  } catch (e) {
+    // Bảng _prisma_migrations chưa có = CSDL trắng chưa tạo bảng
+    const missing = e instanceof Error && /_prisma_migrations|does not exist/.test(e.message);
+    return NextResponse.json({ status: "error", db: missing ? "ok" : "down", ...(missing ? { schema: "not_migrated" } : {}) }, { status: 503 });
   }
 }
