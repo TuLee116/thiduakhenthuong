@@ -56,7 +56,7 @@
 }
 
 /* Màn hình chờ: hiện dần */
-@keyframes splash-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes splash-in { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
 .splash-in { animation: splash-in .6s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .splash-in { animation: none; } }
 
@@ -83,3 +83,48 @@
 .font-brand { font-family: var(--font-display); font-weight: 400; }
 /* Số liệu lớn (KPI) */
 .text-3xl.font-semibold, .text-2xl.font-semibold { font-weight: 800; }
+
+/* ───── Màn hình chờ: 3D + thị sai theo chuột ───── */
+[data-splash] { --mx: 0; --my: 0; }
+.fx3d { perspective: 900px; }
+/* Mặt lưới phối cảnh */
+.fx-floor-wrap { position: absolute; left: -50%; right: -50%; bottom: -10%; height: 70%; perspective: 500px;
+  transform: translate3d(calc(var(--mx) * -30px), calc(var(--my) * -12px), 0); }
+.fx-floor { position: absolute; inset: 0; transform: rotateX(68deg); transform-origin: 50% 100%;
+  background-image: linear-gradient(rgba(92,200,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(92,200,255,.35) 1px, transparent 1px);
+  background-size: 60px 60px; animation: fx-floor 6s linear infinite;
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 85%); mask-image: linear-gradient(to top, #000 10%, transparent 85%); }
+@keyframes fx-floor { to { background-position: 0 60px; } }
+/* Vòng quỹ đạo */
+.fx-orbit-wrap { position: absolute; left: 50%; top: 52%; width: min(120vw, 1300px); aspect-ratio: 1; translate: -50% -50%;
+  transform: perspective(1000px) rotateX(calc(72deg + var(--my) * 6deg)) rotateZ(calc(var(--mx) * 8deg)); }
+.fx-orbit { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgba(92,200,255,.28);
+  box-shadow: 0 0 40px rgba(92,200,255,.15) inset; animation: fx-spin 40s linear infinite; }
+.fx-orbit span { position: absolute; width: 12px; height: 12px; border-radius: 50%; top: -6px; left: calc(50% - 6px);
+  background: var(--color-sky-light); box-shadow: 0 0 18px 4px var(--color-sky-light); }
+.fx-orbit span:nth-child(2) { top: auto; bottom: -6px; background: var(--color-tmn-red); box-shadow: 0 0 18px 4px var(--color-tmn-red); }
+.fx-orbit span:nth-child(3) { top: calc(50% - 6px); left: -6px; background: var(--color-teal-brand); box-shadow: 0 0 18px 4px var(--color-teal-brand); }
+@keyframes fx-spin { to { transform: rotate(360deg); } }
+/* Khối kim cương 3D, lớp gần dịch theo chuột nhiều hơn */
+.fx-layer { position: absolute; transform-style: preserve-3d;
+  transform: translate3d(calc(var(--mx) * var(--d) * 40px), calc(var(--my) * var(--d) * 40px), calc(var(--d) * 60px)); }
+.fx-diamond { border: 2px solid; opacity: .55; transform-style: preserve-3d; animation: fx-tumble linear infinite; }
+@keyframes fx-tumble {
+  0% { transform: rotateX(0) rotateY(0) rotateZ(45deg); }
+  50% { transform: rotateX(180deg) rotateY(90deg) rotateZ(45deg) translateY(-14px); }
+  100% { transform: rotateX(360deg) rotateY(180deg) rotateZ(45deg); }
+}
+/* Nội dung chính nghiêng nhẹ theo chuột */
+.splash-stage { transform: perspective(1400px) rotateX(calc(var(--my) * -3deg)) rotateY(calc(var(--mx) * 4deg)); }
+/* Ô chọn nghiêng 3D + vệt sáng */
+.tilt-card { --rx: 0deg; --ry: 0deg; --gx: 50%; --gy: 50%; transform-style: preserve-3d;
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .25s ease-out, box-shadow .3s; will-change: transform; }
+.tilt-card:hover { transition: transform .08s linear, box-shadow .3s; }
+.tilt-card > *:not(.tilt-glare) { transform: translateZ(30px); }
+.tilt-glare { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(circle at var(--gx) var(--gy), rgba(255,255,255,.35), transparent 45%); }
+.tilt-card:hover .tilt-glare { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .fx-floor, .fx-orbit, .fx-diamond { animation: none; }
+  .splash-stage, .tilt-card, .fx-layer, .fx-floor-wrap { transform: none !important; }
+}
