@@ -9,7 +9,7 @@ import { fmtDate, fmtDateTime, fmtNum } from "@/lib/labels";
 const TITLE: Record<Place, { h1: string; desc: string; base: string }> = {
   CLUSTER: {
     h1: "Đánh giá BCH – ngoài công trình",
-    desc: "Hồ sơ của CBNV bố trí tại Cụm công trình / Công trình: tự đánh giá, Ban chỉ huy duyệt, người có thẩm quyền chốt.",
+    desc: "Hồ sơ của CBNV làm việc tại các Khu vực / Cụm công trình: tự đánh giá, Ban chỉ huy duyệt, người có thẩm quyền chốt.",
     base: "/danhgia/bch",
   },
   OFFICE: {
@@ -78,7 +78,7 @@ export default async function PlaceView({ actor, place, all }: { actor: Actor; p
       <section className="space-y-2">
         <h2>Hồ sơ tự đánh giá của tôi</h2>
         {mine.length === 0 ? (
-          <Empty>Bạn không có hồ sơ {place === "CLUSTER" ? "bố trí tại công trình" : "tại văn phòng"} trong đợt xét nào.</Empty>
+          <Empty>Bạn không có hồ sơ {place === "CLUSTER" ? "tại khu vực công trình" : "tại văn phòng"} trong đợt xét nào.</Empty>
         ) : (
           <div className="tbl-wrap">
             <table className="tbl">

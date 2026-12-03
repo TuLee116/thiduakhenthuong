@@ -38,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
             positions={positions.map((x) => ({ id: x.id, label: x.name }))}
             grades={grades.map((x) => ({ id: x.id, label: x.code === x.name ? x.code : `${x.code} – ${x.name}` }))}
             depts={depts.map((x) => ({ id: x.id, label: x.name, group: x.block.name }))}
-            locs={locs.map((x) => ({ id: x.id, label: x.name, group: x.type === "OFFICE" ? "Văn phòng" : "Cụm công trình" }))}
+            locs={locs.map((x) => ({ id: x.id, label: x.name, group: x.type === "OFFICE" ? "Văn phòng" : "Khu vực công trình" }))}
             sites={sites.map((x) => ({ id: x.id, label: x.name, parent: x.locationId }))}
           />
           <Link href="/quan-tri/nhap-excel" className="btn">Nhập từ Excel</Link>

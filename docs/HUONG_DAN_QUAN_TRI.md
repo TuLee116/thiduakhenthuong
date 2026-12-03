@@ -12,7 +12,10 @@ Dành cho **chủ quản trị**. Chức năng quản trị (tài khoản, tổ 
    - Đăng nhập bằng **email**. Nếu email đã có (nhập Excel trước) → tài khoản đó được gán quyền chủ quản trị, giữ nguyên thông tin tổ chức.
    - Cách dòng lệnh (dự phòng): `railway run --environment production -- env BOOTSTRAP_EMAIL=ten@congty.vn BOOTSTRAP_NAME="Họ tên" npm run admin:bootstrap` — mật khẩu tạm in ra màn hình một lần, hạn 24 giờ.
 2. Đăng nhập → đổi mật khẩu → **thiết lập MFA** (Quản trị → Tổng quan → Thiết lập MFA). Production đặt `ADMIN_MFA_REQUIRED=true`.
-3. **Quản trị → Tổ chức**: tạo Khối, Phòng ban, Văn phòng/Cụm công trình, Công trình, Chức danh, Cấp bậc. Không xóa danh mục đã dùng — chuyển “Ngừng dùng”.
+3. **Quản trị → Tổ chức**: cơ cấu chuẩn được tạo sẵn khi deploy —
+   - **Văn phòng**: Ban Kiểm soát, Khối Kinh tế - Kế hoạch, Khối Tài chính - Kế toán, Khối Hành chính Nhân sự - Tổng hợp, Khối Công nghệ và Chuyển đổi số, Khối Kỹ thuật, Khối Hoàn thiện Nội thất (mỗi khối có sẵn 1 phòng ban cùng tên; thêm phòng ban con khi cần).
+   - **Công trình**: Khu vực 1 (Đà Nẵng), Khu vực 2 (Sài Gòn - Vũng Tàu), Khu vực 3 (Còn lại), Khu vực 4 (Phú Quốc), Khu vực 5 (Nhà tư) → thêm **Cụm công trình** cho từng khu vực.
+   - Bổ sung **Chức danh**, **Cấp bậc** (1A…). Không xóa danh mục đã dùng — chuyển “Ngừng dùng”.
 
 ## 2. Cấp tài khoản (Excel hoặc thủ công)
 

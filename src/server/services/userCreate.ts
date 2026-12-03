@@ -127,9 +127,9 @@ export async function createAccount(admin: Actor, input: z.infer<typeof manualAc
     prisma.location.findMany({ where: { active: true } }),
   ]);
   if (!pos || !grade || !dept) throw invalid("Chức vụ, cấp bậc hoặc phòng ban không hợp lệ");
-  if (input.siteId && !site) throw invalid("Công trình không hợp lệ");
+  if (input.siteId && !site) throw invalid("Cụm công trình không hợp lệ");
   let locationId = site?.locationId ?? input.locationId ?? null;
-  if (input.locationId && site && site.locationId !== input.locationId) throw invalid("Công trình không thuộc nơi làm việc đã chọn");
+  if (input.locationId && site && site.locationId !== input.locationId) throw invalid("Cụm công trình không thuộc khu vực đã chọn");
   if (locationId && !locs.some((l) => l.id === locationId)) throw invalid("Nơi làm việc không hợp lệ");
   if (!locationId) {
     const office = locs.filter((l) => l.type === "OFFICE").sort((a, b) => a.name.localeCompare(b.name, "vi"));

@@ -35,7 +35,7 @@ export const POST = route(async (req) => {
       r = b.id ? await prisma.location.update({ where: { id: b.id }, data: { ...base, type: b.locationType ?? "CLUSTER" } }) : await prisma.location.create({ data: { ...base, type: b.locationType ?? "CLUSTER" } });
       break;
     case "site":
-      if (!b.parentId) throw invalid("Cần chọn Cụm công trình");
+      if (!b.parentId) throw invalid("Cần chọn Khu vực công trình");
       r = b.id ? await prisma.site.update({ where: { id: b.id }, data: { ...base, locationId: b.parentId } }) : await prisma.site.create({ data: { ...base, locationId: b.parentId } });
       break;
     case "position":

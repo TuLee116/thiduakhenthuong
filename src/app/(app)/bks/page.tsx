@@ -114,7 +114,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           </div>
 
           <section className="grid gap-3 md:grid-cols-2">
-            {([["Văn phòng (VP)", d.office, "/danhgia/vp"], ["Ngoài công trình (BCH)", d.cluster, "/danhgia/bch"]] as const).map(([l, c, href]) => (
+            {([["Văn phòng (VP)", d.office, "/danhgia/vp"], ["Công trình – Khu vực (BCH)", d.cluster, "/danhgia/bch"]] as const).map(([l, c, href]) => (
               <div key={l} className="card space-y-2">
                 <div className="flex items-baseline justify-between"><h2>{l}</h2><Link href={href} className="text-xs">Mở màn hình đánh giá →</Link></div>
                 <div className="text-sm text-slate-600">{c.total} hồ sơ cá nhân · đã chốt {fmtNum(c.donePct)}%</div>
@@ -142,10 +142,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           </section>
 
           <section className="space-y-2">
-            <h2>Tiến độ theo nơi bố trí</h2>
+            <h2>Tiến độ theo Văn phòng / Khu vực</h2>
             <div className="tbl-wrap">
               <table className="tbl">
-                <thead><tr><th>Nơi bố trí</th><th>Cấp</th><StatusHead /><th className="w-40">Tiến độ</th></tr></thead>
+                <thead><tr><th>Văn phòng / Khu vực</th><th>Cấp</th><StatusHead /><th className="w-40">Tiến độ</th></tr></thead>
                 <tbody>
                   {d.locations.map((l) => (
                     <tr key={l.id}><td>{l.name}</td><td className="text-xs">{l.type === "CLUSTER" ? "BCH" : "VP"}</td><StatusCells c={l.counts} /><td className="align-middle"><Bar c={l.counts} /></td></tr>

@@ -70,7 +70,7 @@ export default function NewAccount(props: { domain: string; positions: Opt[]; gr
             <label className="block"><span className="label">Phòng ban *</span><Select value={f.departmentId} onChange={(v) => set({ departmentId: v })} opts={props.depts} placeholder="— Chọn —" /></label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block"><span className="label">Nơi làm việc</span><Select value={f.locationId} onChange={(v) => set({ locationId: v, siteId: "" })} opts={props.locs} placeholder="Văn phòng (mặc định)" /></label>
-              <label className="block"><span className="label">Công trình</span>
+              <label className="block"><span className="label">Cụm công trình</span>
                 <select className="input" value={f.siteId} disabled={!sites.length} onChange={(e) => set({ siteId: e.target.value })}>
                   <option value="">{sites.length ? "— Không —" : "—"}</option>
                   {sites.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}

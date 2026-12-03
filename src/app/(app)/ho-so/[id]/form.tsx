@@ -115,7 +115,7 @@ export default function EvaluationForm({ view }: { view: View }) {
             <h1>{snap.fullName} <span className="font-mono text-sm text-slate-500">{snap.code}</span></h1>
             <div className="text-sm text-slate-600">
               {snap.block} → {snap.department}
-              {v.kind === "INDIVIDUAL" && <> · {snap.position} · Nơi bố trí: {snap.location}{snap.site ? ` → ${snap.site}` : ""}</>}
+              {v.kind === "INDIVIDUAL" && <> · {snap.position} · Nơi làm việc: {snap.location}{snap.site ? ` → ${snap.site}` : ""}</>}
             </div>
           </div>
           <div className="sm:text-right">

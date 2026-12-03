@@ -114,7 +114,7 @@ export default function PeriodConfig(props: { period: Period; labels: Record<str
         <h3>Đối tượng</h3>
         <div className="grid gap-3 md:grid-cols-3">
           {multi("Phòng ban", props.depts, aud.departmentIds, (v) => setAud({ ...aud, departmentIds: v }))}
-          {multi("Nơi bố trí", props.locs, aud.locationIds, (v) => setAud({ ...aud, locationIds: v }))}
+          {multi("Văn phòng / Khu vực", props.locs, aud.locationIds, (v) => setAud({ ...aud, locationIds: v }))}
           {multi("Chức danh", props.positions, aud.positionIds, (v) => setAud({ ...aud, positionIds: v }))}
         </div>
         <h3>Bộ tiêu chí (khóa khi mở đợt)</h3>
@@ -170,8 +170,8 @@ export default function PeriodConfig(props: { period: Period; labels: Record<str
                 <div><label className="label">Ưu tiên</label><input className="input" type="number" disabled={!draft} value={r.priority} onChange={(e) => updRule(i, { priority: Number(e.target.value) })} /></div>
                 <div className="sm:col-span-2"><label className="label">CBNV cụ thể (đầu mối)</label>{draft ? <UserPicker value={r.employeeId} label={lab(r.employeeId)} onChange={(id, l) => { remember(id, l); updRule(i, { employeeId: id }); }} /> : <div className="text-sm">{lab(r.employeeId) ?? "—"}</div>}</div>
                 <div className="sm:col-span-2"><label className="label">Phòng ban</label>{sel(r.departmentId, props.depts, (v) => updRule(i, { departmentId: v }))}</div>
-                <div className="sm:col-span-2"><label className="label">Nơi bố trí</label>{sel(r.locationId, props.locs, (v) => updRule(i, { locationId: v }))}</div>
-                <div className="sm:col-span-2"><label className="label">Công trình</label>{sel(r.siteId, props.sites, (v) => updRule(i, { siteId: v }))}</div>
+                <div className="sm:col-span-2"><label className="label">Văn phòng / Khu vực</label>{sel(r.locationId, props.locs, (v) => updRule(i, { locationId: v }))}</div>
+                <div className="sm:col-span-2"><label className="label">Cụm công trình</label>{sel(r.siteId, props.sites, (v) => updRule(i, { siteId: v }))}</div>
                 <div className="sm:col-span-2"><label className="label">Chức danh</label>{sel(r.positionId, props.positions, (v) => updRule(i, { positionId: v }))}</div>
                 <div className="space-y-1 sm:col-span-4">
                   <label className="label">Các cấp duyệt (theo thứ tự)</label>

@@ -40,7 +40,7 @@ export default function ImportPage() {
     <div className="space-y-4">
       <h1>Nhập CBNV từ Excel</h1>
       <div className="card space-y-2 text-sm">
-        <p>1. Tải <a href="/api/admin/import/template">file mẫu (.xlsx)</a>. Mỗi dòng một người: <b>STT · Họ và tên · ID đăng nhập · Chức vụ · Cấp bậc · Phòng ban · Vai trò · Ghi chú</b>, thêm cột <b>Nơi làm việc</b> (bỏ trống = Văn phòng; người ngoài công trình ghi tên công trình).</p>
+        <p>1. Tải <a href="/api/admin/import/template">file mẫu (.xlsx)</a>. Mỗi dòng một người: <b>STT · Họ và tên · ID đăng nhập · Chức vụ · Cấp bậc · Phòng ban · Vai trò · Ghi chú</b>, thêm cột <b>Nơi làm việc</b> (bỏ trống = Văn phòng; người ở công trình ghi tên Cụm hoặc Khu vực).</p>
         <p className="text-slate-600">ID đăng nhập: email công ty chỉ cần phần trước @. Chức vụ, cấp bậc, phòng ban, nơi làm việc ghi <b>tên</b> (hoặc mã) đúng như danh mục — file mẫu kèm sẵn các trang danh mục để tra.</p>
         <p>2. Tải file lên để <b>xem trước</b>: hệ thống kiểm tra từng dòng (email trùng, không có trong danh mục…) và <b>chưa ghi gì</b>.</p>
         <p>3. Khi không còn lỗi, bấm <b>Ghi dữ liệu</b>: tài khoản được tạo kèm mật khẩu tạm ngẫu nhiên, hiển thị <b>một lần</b>.</p>

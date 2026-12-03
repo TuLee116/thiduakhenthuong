@@ -62,9 +62,15 @@ export async function ensureAdminUser(
   const existed = !!user;
   if (user) user = await tx.user.update({ where: { id: user.id }, data });
   else {
-    const block = await tx.block.upsert({ where: { code: "QTHT" }, update: {}, create: { code: "QTHT", name: "Khối Quản trị hệ thống" } });
-    const dept = await tx.department.upsert({ where: { code: "QTHT" }, update: {}, create: { code: "QTHT", name: "Phòng Quản trị hệ thống", blockId: block.id } });
-    const loc = await tx.location.upsert({ where: { code: "VP" }, update: {}, create: { code: "VP", name: "Văn phòng công ty", type: "OFFICE" } });
+    // Ưu tiên Ban Kiểm soát (cơ cấu chuẩn); không có thì tạo danh mục tạm "Quản trị hệ thống"
+    const dept =
+      (await tx.department.findFirst({ where: { code: "BKS", active: true } })) ??
+      (await tx.department.upsert({
+        where: { code: "QTHT" },
+        update: {},
+        create: { code: "QTHT", name: "Phòng Quản trị hệ thống", block: { connectOrCreate: { where: { code: "QTHT" }, create: { code: "QTHT", name: "Khối Quản trị hệ thống" } } } },
+      }));
+    const loc = await tx.location.upsert({ where: { code: "VP" }, update: {}, create: { code: "VP", name: "Văn phòng", type: "OFFICE" } });
     const pos = await tx.position.upsert({ where: { code: "QTHT" }, update: {}, create: { code: "QTHT", name: "Quản trị hệ thống" } });
     const grade = await tx.grade.upsert({ where: { code: "QT" }, update: {}, create: { code: "QT", name: "Quản trị" } });
     user = await tx.user.create({ data: { code, fullName, email, positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId: loc.id, ...data } });

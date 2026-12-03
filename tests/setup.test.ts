@@ -35,6 +35,16 @@ describe("Khởi tạo chủ quản trị qua web (/khoi-tao)", () => {
     expect(JSON.stringify(log.after)).not.toContain("MatKhau");
   });
 
+  it("Có cơ cấu chuẩn (Ban Kiểm soát, Văn phòng) → quản trị vào Ban Kiểm soát", async () => {
+    const b = await prisma.block.create({ data: { code: "BKS", name: "Ban Kiểm soát" } });
+    const d = await prisma.department.create({ data: { code: "BKS", name: "Ban Kiểm soát", blockId: b.id } });
+    const vp = await prisma.location.create({ data: { code: "VP", name: "Văn phòng", type: "OFFICE" } });
+    const r = await bootstrapAdminWeb(input({ email: "bankiemsoat" }), "6.6.6.7");
+    const u = await prisma.user.findUniqueOrThrow({ where: { id: r.userId } });
+    expect(u).toMatchObject({ departmentId: d.id, locationId: vp.id, email: "bankiemsoat@tanminhnhan.com.vn" });
+    expect(await prisma.department.count({ where: { code: "QTHT" } })).toBe(0);
+  });
+
   it("Chỉ nhập ID → email công ty mặc định", async () => {
     const r = await bootstrapAdminWeb(input({ email: "QuanTri" }), "6.6.6.6");
     expect((await prisma.user.findUniqueOrThrow({ where: { id: r.userId } })).email).toBe("quantri@tanminhnhan.com.vn");

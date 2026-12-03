@@ -5,7 +5,7 @@ import { api, ErrorBox } from "@/components/client";
 
 type Item = { id: string; code: string; name: string; active: boolean; parentId?: string; parent?: string; extra?: string; locationType?: string; level?: number };
 type Kind = "block" | "department" | "location" | "site" | "position" | "grade";
-const TITLE: Record<Kind, string> = { block: "Khối", department: "Phòng ban", location: "Văn phòng / Cụm công trình", site: "Công trình", position: "Chức danh", grade: "Cấp bậc" };
+const TITLE: Record<Kind, string> = { block: "Khối / Ban", department: "Phòng ban", location: "Văn phòng / Khu vực", site: "Cụm công trình", position: "Chức danh", grade: "Cấp bậc" };
 const PARENT: Partial<Record<Kind, Kind>> = { department: "block", site: "location" };
 
 export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
@@ -43,7 +43,7 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
         )}
         {kind === "location" && (
           <div className="sm:col-span-2"><label className="label">Loại</label>
-            <select className="input" value={form.locationType ?? "CLUSTER"} onChange={(e) => setForm({ ...form, locationType: e.target.value })}><option value="OFFICE">Văn phòng</option><option value="CLUSTER">Cụm công trình</option></select>
+            <select className="input" value={form.locationType ?? "CLUSTER"} onChange={(e) => setForm({ ...form, locationType: e.target.value })}><option value="OFFICE">Văn phòng</option><option value="CLUSTER">Khu vực công trình</option></select>
           </div>
         )}
         {kind === "grade" && <div><label className="label">Thứ bậc</label><input className="input" type="number" value={form.level ?? 0} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} /></div>}

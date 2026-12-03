@@ -21,7 +21,7 @@ export const IMPORT_COLUMNS = [
   { key: "note", header: "Ghi chú", required: false, width: 30, aliases: [] },
   { key: "place", header: "Nơi làm việc (bỏ trống = Văn phòng)", required: false, width: 26, aliases: ["Nơi làm việc", "Mã nơi bố trí", "Nơi bố trí"] },
   // Chỉ để đọc file mẫu cũ — không có trong file mẫu mới
-  { key: "site", header: "Mã công trình", required: false, width: 0, aliases: ["Công trình"], legacy: true },
+  { key: "site", header: "Mã công trình", required: false, width: 0, aliases: ["Công trình", "Cụm công trình"], legacy: true },
   { key: "code", header: "Mã CBNV", required: false, width: 0, aliases: [], legacy: true },
 ] as const;
 
@@ -67,7 +67,7 @@ export async function buildTemplate(): Promise<Buffer> {
     ["Chức vụ * / Cấp bậc * / Phòng ban *", "Ghi TÊN hoặc MÃ đúng như danh mục (xem các trang Danh mục bên cạnh). Không phân biệt hoa/thường, có/không dấu."],
     ["Vai trò", "Bỏ trống = CBNV. Nhiều vai trò cách nhau dấu phẩy: CBQL/BCH, BĐH chức năng, Người chốt, Xem báo cáo. Quyền quản trị không cấp qua Excel."],
     ["Ghi chú", "Tự do, hiển thị trong danh sách tài khoản."],
-    ["Nơi làm việc", "Bỏ trống = Văn phòng. CBNV ngoài công trình: ghi tên/mã Công trình (hoặc Cụm công trình)."],
+    ["Nơi làm việc", "Bỏ trống = Văn phòng. CBNV công trình: ghi tên/mã Cụm công trình (hoặc Khu vực nếu chưa có cụm)."],
   ].forEach((r) => help.addRow(r));
   help.getRow(1).font = { bold: true };
   const list = (name: string, head: string[], rows: string[][]) => {
@@ -80,8 +80,8 @@ export async function buildTemplate(): Promise<Buffer> {
   list("DM Cấp bậc", ["Mã", "Tên"], grades.map((x) => [x.code, x.name]));
   list("DM Phòng ban", ["Tên", "Mã", "Khối"], depts.map((x) => [x.name, x.code, x.block.name]));
   list("DM Nơi làm việc", ["Tên", "Mã", "Loại"], [
-    ...locs.map((x) => [x.name, x.code, x.type === "OFFICE" ? "Văn phòng" : "Cụm công trình"]),
-    ...sites.map((x) => [x.name, x.code, "Công trình"]),
+    ...locs.map((x) => [x.name, x.code, x.type === "OFFICE" ? "Văn phòng" : "Khu vực công trình"]),
+    ...sites.map((x) => [x.name, x.code, "Cụm công trình"]),
   ]);
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
@@ -149,7 +149,7 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     prisma.user.findMany({ select: { code: true, email: true } }),
   ]);
   const P = resolver(positions, "Chức vụ"), G = resolver(grades, "Cấp bậc"), Dp = resolver(depts, "Phòng ban");
-  const L = resolver(locs, "Nơi làm việc"), S = resolver(sites, "Công trình");
+  const L = resolver(locs, "Nơi làm việc"), S = resolver(sites, "Cụm công trình");
   const office = defaultOffice(locs);
   const exists = new Set(existing.map((u) => u.code));
   const emails = new Set(existing.map((u) => u.email).filter(Boolean));
@@ -189,7 +189,7 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
       else {
         const lc = pick(data.place, L);
         if (lc) {
-          if (siteId && locationId !== lc.id) errors.push(`Công trình "${data.site}" không thuộc "${data.place}"`);
+          if (siteId && locationId !== lc.id) errors.push(`Cụm "${data.site}" không thuộc "${data.place}"`);
           locationId = lc.id;
         }
       }
