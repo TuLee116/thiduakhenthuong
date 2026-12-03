@@ -34,8 +34,8 @@ export default async function Splash() {
           ) : (
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-2xl sm:mb-4 sm:h-16 sm:w-16 sm:text-3xl ring-1 ring-white/20">🏆</div>
           )}
-          <p className="text-xs font-medium uppercase tracking-[0.15em] text-white/70 sm:text-sm sm:tracking-[0.2em]">Công ty CP Xây dựng Kiến trúc Tân Minh Nhân</p>
-          <h1 className="mt-2 text-3xl text-white sm:text-5xl">Hệ thống Thi đua – <span className="text-brand-gradient">Khen thưởng</span></h1>
+          <p className="font-brand text-xs uppercase tracking-[0.15em] text-white/80 sm:text-sm sm:tracking-[0.2em]">Công ty CP Xây dựng Kiến trúc Tân Minh Nhân</p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-5xl">Hệ thống Thi đua – <span className="text-brand-gradient">Khen thưởng</span></h1>
           <div className="tmn-rule mx-auto mt-4 w-40 rounded-full" />
           <p className="mt-3 text-white/70">Chọn khối làm việc để bắt đầu đánh giá</p>
         </header>
@@ -49,9 +49,9 @@ export default async function Splash() {
               style={{ animationDelay: `${150 + i * 120}ms`, ...(c.img ? { backgroundImage: `linear-gradient(to top, rgba(15,23,42,.85), rgba(15,23,42,.15)), url(${c.img})`, backgroundSize: "cover", backgroundPosition: "center" } : {}) }}
             >
               <span className="absolute right-5 top-5 text-4xl opacity-90 transition group-hover:scale-110 sm:text-6xl" aria-hidden>{c.icon}</span>
-              <span className="text-2xl sm:text-4xl" style={{ fontFamily: "var(--font-display)" }}>{c.title}</span>
-              <span className="mt-1 text-white/80">{c.sub}</span>
-              <span className="mt-3 inline-flex w-fit sm:mt-4 items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-sm font-medium ring-1 ring-white/25 group-hover:bg-white/25">Vào đánh giá →</span>
+              <span className="text-2xl font-extrabold tracking-tight sm:text-4xl">{c.title}</span>
+              <span className="mt-1 font-medium text-white/85">{c.sub}</span>
+              <span className="mt-3 inline-flex w-fit sm:mt-4 items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-sm font-semibold ring-1 ring-white/25 group-hover:bg-white/25">Vào đánh giá →</span>
             </Link>
           ))}
         </div>

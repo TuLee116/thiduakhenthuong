@@ -14,7 +14,7 @@ export function NavLinks({ items }: { items: { href: string; label: string }[] }
             key={n.href}
             href={n.href}
             aria-current={on ? "page" : undefined}
-            className={`relative whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm no-underline transition ${on ? "bg-white/15 font-semibold text-white" : "text-white/80 hover:bg-white/10 hover:text-white"}`}
+            className={`relative whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm no-underline transition ${on ? "bg-white/15 font-bold text-white" : "font-medium text-white/80 hover:bg-white/10 hover:text-white"}`}
           >
             {n.label}
             {on && <span className="absolute inset-x-2 -bottom-0.5 h-0.5 rounded-full bg-tmn-red" />}
