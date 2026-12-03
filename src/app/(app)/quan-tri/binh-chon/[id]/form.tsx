@@ -1,0 +1,139 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { api, ApiError, ErrorBox } from "@/components/client";
+import { fmtDateTime } from "@/lib/labels";
+import { CheckList } from "../../bks/form";
+
+type Opt = { id: string; label: string; n: number };
+type Campaign = {
+  id: string; name: string; status: "DRAFT" | "OPEN" | "CLOSED"; version: number; period: { name: string };
+  rules: string | null; scoreMin: string; scoreMax: string; decimals: number; targetTypes: ("DEPARTMENT" | "BLOCK")[];
+  departmentIds: string[]; blockIds: string[]; requireAll: boolean; minTargets: number; excludeOwnUnit: boolean;
+  voterGradeIds: string[]; voterPositionIds: string[]; openedAt: string | null; closedAt: string | null;
+};
+type Part = { eligible: number; voted: number; extraVoters: number; rows: { id: string; code: string; fullName: string; department: string; grade: string; position: string; submittedAt: string | null }[] };
+
+const STATUS = { DRAFT: "Đang cấu hình", OPEN: "Đang bình chọn", CLOSED: "Đã đóng" };
+
+export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]; blocks: Opt[]; grades: Opt[]; positions: Opt[]; participation: Part; targetCount: number }) {
+  const router = useRouter();
+  const c = props.campaign;
+  const draft = c.status === "DRAFT";
+  const [f, setF] = useState({
+    name: c.name, rules: c.rules ?? "", scoreMin: c.scoreMin, scoreMax: c.scoreMax, decimals: c.decimals,
+    targetTypes: c.targetTypes, departmentIds: c.departmentIds, blockIds: c.blockIds,
+    requireAll: c.requireAll, minTargets: c.minTargets, excludeOwnUnit: c.excludeOwnUnit,
+    voterGradeIds: c.voterGradeIds, voterPositionIds: c.voterPositionIds,
+  });
+  const set = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
+  const [err, setErr] = useState<ApiError | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [showVoters, setShowVoters] = useState<"all" | "pending">("pending");
+
+  async function run(fn: () => Promise<unknown>, ok: string) {
+    setBusy(true); setErr(null); setMsg(null);
+    try { await fn(); setMsg(ok); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  }
+  const save = () => run(() => api(`/api/admin/votes/${c.id}`, {
+    method: "PUT",
+    body: { version: c.version, data: { ...f, rules: f.rules || null, scoreMin: Number(f.scoreMin), scoreMax: Number(f.scoreMax), decimals: Number(f.decimals), minTargets: Number(f.minTargets) } },
+  }), "Đã lưu cấu hình");
+  const act = (action: string, q: string, askReason = false) => {
+    let reason: string | undefined;
+    if (askReason) { const r = window.prompt(q); if (!r?.trim()) return; reason = r; }
+    else if (!window.confirm(q)) return;
+    return run(() => api(`/api/admin/votes/${c.id}/action`, { body: { action, reason } }), "Đã thực hiện");
+  };
+  const toggleType = (t: "DEPARTMENT" | "BLOCK", on: boolean) => set({ targetTypes: on ? [...new Set([...f.targetTypes, t])] : f.targetTypes.filter((x) => x !== t) });
+  const p = props.participation;
+  const voters = showVoters === "pending" ? p.rows.filter((r) => !r.submittedAt) : p.rows;
+
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1>{c.name}</h1>
+          <p className="muted">{c.period.name} · <b>{STATUS[c.status]}</b>{c.openedAt && ` · mở ${fmtDateTime(c.openedAt)}`}{c.closedAt && ` · đóng ${fmtDateTime(c.closedAt)}`}</p>
+        </div>
+        <Link href="/quan-tri/binh-chon" className="btn btn-sm">← Danh sách</Link>
+      </div>
+
+      <section className="card flex flex-wrap items-center gap-2">
+        {c.status === "DRAFT" && <button className="btn btn-primary" disabled={busy} onClick={() => act("open", "Mở bình chọn? Sau khi mở, cấu hình bị khóa.")}>Mở bình chọn</button>}
+        {c.status === "OPEN" && <button className="btn btn-primary" disabled={busy} onClick={() => act("close", "Đóng bình chọn? Kết quả xếp hạng sẽ công bố trên màn hình tổng /bks.")}>Đóng bình chọn</button>}
+        {c.status === "OPEN" && p.voted === 0 && <button className="btn" disabled={busy} onClick={() => act("draft", "Quay về cấu hình (chưa có phiếu nào)?")}>Quay về cấu hình</button>}
+        {c.status === "CLOSED" && <button className="btn" disabled={busy} onClick={() => act("reopen", "Lý do mở lại bình chọn:", true)}>Mở lại</button>}
+        <span className="text-sm text-slate-600">Đã nhận <b>{p.voted}</b>/{p.eligible} phiếu{p.extraVoters > 0 && ` (gồm ${p.extraVoters} người nay không còn trong đối tượng)`} · {props.targetCount} đơn vị được bình chọn</span>
+        {msg && <span className="text-sm text-emerald-700">{msg}</span>}
+        <div className="w-full"><ErrorBox error={err} /></div>
+      </section>
+
+      <section className="card space-y-3">
+        <h2>Cấu hình {!draft && <span className="text-sm font-normal text-slate-500">(đã khóa khi mở bình chọn)</span>}</h2>
+        <fieldset disabled={!draft} className="space-y-3">
+          <label className="block"><span className="label">Tên cuộc bình chọn</span><input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
+          <label className="block"><span className="label">Thể lệ (hiển thị cho người bình chọn)</span><textarea className="input min-h-28" value={f.rules} onChange={(e) => set({ rules: e.target.value })} placeholder="Tiêu chí chấm, ý nghĩa thang điểm, thời hạn…" /></label>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label><span className="label">Điểm tối thiểu</span><input className="input" type="number" value={f.scoreMin} onChange={(e) => set({ scoreMin: e.target.value })} /></label>
+            <label><span className="label">Điểm tối đa</span><input className="input" type="number" value={f.scoreMax} onChange={(e) => set({ scoreMax: e.target.value })} /></label>
+            <label><span className="label">Số chữ số thập phân</span>
+              <select className="input" value={f.decimals} onChange={(e) => set({ decimals: Number(e.target.value) })}><option value={0}>0 (số nguyên)</option><option value={1}>1</option><option value={2}>2</option></select>
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-4 text-sm">
+            <span className="label w-full">Đơn vị được bình chọn</span>
+            <label className="flex items-center gap-1"><input type="checkbox" checked={f.targetTypes.includes("BLOCK")} onChange={(e) => toggleType("BLOCK", e.target.checked)} />Khối</label>
+            <label className="flex items-center gap-1"><input type="checkbox" checked={f.targetTypes.includes("DEPARTMENT")} onChange={(e) => toggleType("DEPARTMENT", e.target.checked)} />Phòng/ban</label>
+            <label className="flex items-center gap-1"><input type="checkbox" checked={f.excludeOwnUnit} onChange={(e) => set({ excludeOwnUnit: e.target.checked })} />Không chấm đơn vị của chính mình</label>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {f.targetTypes.includes("BLOCK") && <CheckList title="Giới hạn khối (bỏ trống = tất cả)" opts={props.blocks} value={f.blockIds} onChange={(v) => set({ blockIds: v })} disabled={!draft} />}
+            {f.targetTypes.includes("DEPARTMENT") && <CheckList title="Giới hạn phòng/ban (bỏ trống = tất cả)" opts={props.depts} value={f.departmentIds} onChange={(v) => set({ departmentIds: v })} disabled={!draft} />}
+          </div>
+          <div className="flex flex-wrap items-end gap-4 text-sm">
+            <label className="flex items-center gap-1"><input type="radio" checked={f.requireAll} onChange={() => set({ requireAll: true })} />Bắt buộc chấm đủ mọi đơn vị</label>
+            <label className="flex items-center gap-1"><input type="radio" checked={!f.requireAll} onChange={() => set({ requireAll: false })} />Chấm tối thiểu</label>
+            {!f.requireAll && <input className="input w-24" type="number" min={1} value={f.minTargets} onChange={(e) => set({ minTargets: Number(e.target.value) })} />}
+            {!f.requireAll && <span>đơn vị</span>}
+          </div>
+          <div>
+            <div className="label">Đối tượng bình chọn (cấp BĐH – BTGĐ): người có cấp bậc <b>hoặc</b> chức vụ được chọn</div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <CheckList title="Cấp bậc" opts={props.grades} value={f.voterGradeIds} onChange={(v) => set({ voterGradeIds: v })} disabled={!draft} />
+              <CheckList title="Chức vụ" opts={props.positions} value={f.voterPositionIds} onChange={(v) => set({ voterPositionIds: v })} disabled={!draft} />
+            </div>
+          </div>
+          {draft && <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Đang lưu…" : "Lưu cấu hình"}</button>}
+        </fieldset>
+      </section>
+
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2>Tiến độ tham gia ({p.voted}/{p.eligible})</h2>
+          <div className="flex gap-1">
+            <button className={`btn btn-sm ${showVoters === "pending" ? "btn-primary" : ""}`} onClick={() => setShowVoters("pending")}>Chưa bình chọn</button>
+            <button className={`btn btn-sm ${showVoters === "all" ? "btn-primary" : ""}`} onClick={() => setShowVoters("all")}>Tất cả</button>
+          </div>
+        </div>
+        <p className="muted">Danh sách theo cấu hình đã lưu. Không hiển thị điểm từng phiếu.</p>
+        <div className="tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>Mã</th><th>Họ tên</th><th className="hidden md:table-cell">Phòng ban</th><th>Bậc</th><th className="hidden md:table-cell">Chức vụ</th><th>Đã gửi</th></tr></thead>
+            <tbody>
+              {voters.map((r) => (
+                <tr key={r.id}>
+                  <td className="font-mono text-xs">{r.code}</td><td>{r.fullName}</td><td className="hidden md:table-cell">{r.department}</td><td>{r.grade}</td><td className="hidden md:table-cell">{r.position}</td>
+                  <td className="text-xs">{r.submittedAt ? fmtDateTime(r.submittedAt) : <span className="text-amber-700">Chưa</span>}</td>
+                </tr>
+              ))}
+              {!voters.length && <tr><td colSpan={6} className="text-center text-slate-500">{p.eligible ? "Mọi người đã bình chọn." : "Chưa chọn đối tượng bình chọn."}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,68 @@
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { forbidden, invalid } from "@/lib/errors";
+import { assertAdmin, type Actor } from "@/lib/auth";
+
+/** Các màn hình mở theo cấp bậc / chức vụ */
+export const POLICY_KEYS = { BKS: "BKS" } as const;
+export type PolicyKey = (typeof POLICY_KEYS)[keyof typeof POLICY_KEYS];
+
+export const policyInputSchema = z.object({
+  gradeIds: z.array(z.string()).max(500).default([]),
+  positionIds: z.array(z.string()).max(500).default([]),
+  reason: z.string().trim().max(500).optional(),
+});
+
+export async function getPolicy(key: PolicyKey) {
+  const p = await prisma.accessPolicy.findUnique({ where: { key } });
+  return { gradeIds: p?.gradeIds ?? [], positionIds: p?.positionIds ?? [], updatedAt: p?.updatedAt ?? null };
+}
+
+/** Khớp nếu cấp bậc HOẶC chức vụ của người dùng nằm trong danh sách. Danh sách rỗng = không ai. */
+export function matchesGradePosition(
+  rule: { gradeIds: string[]; positionIds: string[] },
+  u: { gradeId: string; positionId: string },
+) {
+  return rule.gradeIds.includes(u.gradeId) || rule.positionIds.includes(u.positionId);
+}
+
+/** Người dùng có được mở màn hình theo chính sách không (đọc cấp bậc/chức vụ hiện hành từ CSDL) */
+export async function canOpen(actor: Pick<Actor, "id">, key: PolicyKey) {
+  const [p, u] = await Promise.all([
+    prisma.accessPolicy.findUnique({ where: { key } }),
+    prisma.user.findUnique({ where: { id: actor.id }, select: { gradeId: true, positionId: true, active: true } }),
+  ]);
+  if (!p || !u || !u.active) return false;
+  return matchesGradePosition(p, u);
+}
+
+export async function assertCanOpen(actor: Pick<Actor, "id">, key: PolicyKey) {
+  if (!(await canOpen(actor, key))) throw forbidden("Màn hình chỉ mở cho cấp bậc / chức vụ được phân quyền");
+}
+
+export async function savePolicy(admin: Actor, key: PolicyKey, input: z.infer<typeof policyInputSchema>) {
+  assertAdmin(admin);
+  const [grades, positions] = await Promise.all([
+    prisma.grade.count({ where: { id: { in: input.gradeIds } } }),
+    prisma.position.count({ where: { id: { in: input.positionIds } } }),
+  ]);
+  const gradeIds = [...new Set(input.gradeIds)];
+  const positionIds = [...new Set(input.positionIds)];
+  if (grades !== gradeIds.length || positions !== positionIds.length) throw invalid("Cấp bậc hoặc chức vụ không tồn tại");
+  const before = await prisma.accessPolicy.findUnique({ where: { key } });
+  await prisma.accessPolicy.upsert({
+    where: { key },
+    create: { key, gradeIds, positionIds, updatedById: admin.id },
+    update: { gradeIds, positionIds, updatedById: admin.id },
+  });
+  await audit({
+    actorId: admin.id,
+    action: "access_policy.saved",
+    entityType: "AccessPolicy",
+    entityId: key,
+    before: before ? { gradeIds: before.gradeIds, positionIds: before.positionIds } : null,
+    after: { gradeIds, positionIds },
+    reason: input.reason ?? null,
+  });
+}

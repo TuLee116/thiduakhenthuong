@@ -125,6 +125,7 @@ model User {
   sessions            Session[]
   evaluations         Evaluation[] @relation("EvaluationSubject")
   steps               EvaluationStep[]
+  voteBallots         VoteBallot[]
 
   @@index([departmentId])
   @@index([locationId])
@@ -289,6 +290,7 @@ model Period {
   routeRules            RouteRule[]
   deptAssignments       DeptAssignment[]
   evaluations           Evaluation[]
+  voteCampaign          VoteCampaign?
 }
 
 /// Tuyến duyệt hồ sơ cá nhân. Quy tắc cụ thể nhất (điểm khớp cao nhất, rồi priority) được áp dụng.
@@ -473,4 +475,89 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([at])
   @@index([actorId])
+}
+
+// ───────────────────────── Quyền mở màn hình theo cấp bậc / chức vụ ─────────────────────────
+
+/// key = "BKS" (màn hình tổng /bks). Người dùng được mở nếu cấp bậc HOẶC chức vụ thuộc danh sách.
+/// Danh sách rỗng = không ai mở được.
+model AccessPolicy {
+  key         String   @id
+  gradeIds    String[]
+  positionIds String[]
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}
+
+// ───────────────────────── Bình chọn phòng/ban/khối (cấp BĐH – BTGĐ) ─────────────────────────
+
+enum VoteStatus {
+  DRAFT  // Đang cấu hình
+  OPEN   // Đang bình chọn
+  CLOSED // Đã đóng — công bố xếp hạng trên /bks
+}
+
+enum VoteTargetType {
+  DEPARTMENT // Phòng/ban
+  BLOCK      // Khối
+}
+
+/// Mỗi đợt xét có tối đa 1 cuộc bình chọn. Thang điểm, thể lệ, đối tượng bầu cấu hình được.
+model VoteCampaign {
+  id               String           @id @default(cuid())
+  periodId         String           @unique
+  period           Period           @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  name             String
+  status           VoteStatus       @default(DRAFT)
+  /// Thể lệ (văn bản hiển thị cho người bình chọn)
+  rules            String?
+  scoreMin         Decimal          @default(0) @db.Decimal(8, 2)
+  scoreMax         Decimal          @default(100) @db.Decimal(8, 2)
+  /// Số chữ số thập phân được nhập
+  decimals         Int              @default(0)
+  targetTypes      VoteTargetType[]
+  /// Giới hạn đơn vị được bình chọn (rỗng = tất cả đơn vị đang hoạt động)
+  departmentIds    String[]
+  blockIds         String[]
+  /// true = phải chấm đủ mọi đơn vị; false = chấm tối thiểu minTargets đơn vị
+  requireAll       Boolean          @default(true)
+  minTargets       Int              @default(1)
+  /// Không cho chấm phòng/khối của chính mình
+  excludeOwnUnit   Boolean          @default(false)
+  /// Đối tượng bình chọn: cấp bậc HOẶC chức vụ thuộc danh sách (rỗng cả hai = chưa ai được bầu)
+  voterGradeIds    String[]
+  voterPositionIds String[]
+  openedAt         DateTime?
+  closedAt         DateTime?
+  version          Int              @default(1)
+  createdAt        DateTime         @default(now())
+  ballots          VoteBallot[]
+}
+
+/// Phiếu bầu — mỗi người 1 phiếu / cuộc bình chọn, gửi một lần, không sửa.
+model VoteBallot {
+  id          String       @id @default(cuid())
+  campaignId  String
+  campaign    VoteCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  voterId     String
+  voter       User         @relation(fields: [voterId], references: [id])
+  /// Ảnh chụp người bầu lúc gửi: mã, tên, cấp bậc, chức vụ, phòng ban
+  snapshot    Json         @default("{}")
+  submittedAt DateTime     @default(now())
+  entries     VoteEntry[]
+
+  @@unique([campaignId, voterId])
+}
+
+model VoteEntry {
+  id         String         @id @default(cuid())
+  ballotId   String
+  ballot     VoteBallot     @relation(fields: [ballotId], references: [id], onDelete: Cascade)
+  targetType VoteTargetType
+  targetId   String
+  score      Decimal        @db.Decimal(8, 2)
+  comment    String?
+
+  @@unique([ballotId, targetType, targetId])
+  @@index([targetType, targetId])
 }

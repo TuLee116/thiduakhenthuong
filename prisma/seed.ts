@@ -32,7 +32,7 @@ const TEN = ["An", "Bình", "Cường", "Dũng", "Hà", "Hải", "Hạnh", "Hi�
 const fullName = () => `${pick(HO)} ${pick(DEM)} ${pick(TEN)}`;
 
 async function reset() {
-  const tables = ["AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "Session", "UserScope", "UserRole", "User", "Site", "Location", "Position", "Grade", "Department", "Block"];
+  const tables = ["VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "Session", "UserScope", "UserRole", "User", "Site", "Location", "Position", "Grade", "Department", "Block"];
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t}"`).join(",")} CASCADE`);
 }
 

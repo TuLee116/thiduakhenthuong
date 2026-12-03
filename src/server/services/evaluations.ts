@@ -1,4 +1,4 @@
-import { EvalKind, EvalStatus, PeriodStatus, Role, StepStatus, type Prisma } from "@prisma/client";
+import { EvalKind, EvalStatus, LocationType, PeriodStatus, Role, StepStatus, type Prisma } from "@prisma/client";
 import Decimal from "decimal.js";
 import { prisma, type Tx } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -433,16 +433,30 @@ export type EvaluationView = Awaited<ReturnType<typeof getEvaluationView>>;
 
 // ───────── Danh sách công việc ─────────
 
-export async function myEvaluations(actor: Actor) {
+export type Place = "OFFICE" | "CLUSTER";
+
+/**
+ * Điều kiện lọc hồ sơ theo nơi làm việc (ảnh chụp lúc mở đợt):
+ *  - CLUSTER (BCH — ngoài công trình): hồ sơ cá nhân bố trí tại Cụm công trình.
+ *  - OFFICE (VP — văn phòng): hồ sơ cá nhân tại Văn phòng + mọi phiếu phòng ban.
+ */
+export async function placeWhere(place: Place): Promise<Prisma.EvaluationWhereInput> {
+  const locs = await prisma.location.findMany({ where: { type: place === "CLUSTER" ? LocationType.CLUSTER : LocationType.OFFICE }, select: { id: true } });
+  const ids = locs.map((l) => l.id);
+  if (place === "CLUSTER") return { kind: EvalKind.INDIVIDUAL, snapLocationId: { in: ids } };
+  return { OR: [{ kind: EvalKind.DEPARTMENT }, { kind: EvalKind.INDIVIDUAL, snapLocationId: { in: ids } }] };
+}
+
+export async function myEvaluations(actor: Actor, place?: Place) {
   return prisma.evaluation.findMany({
-    where: { subjectUserId: actor.id, kind: EvalKind.INDIVIDUAL },
+    where: { subjectUserId: actor.id, kind: EvalKind.INDIVIDUAL, ...(place ? { AND: [await placeWhere(place)] } : {}) },
     include: { period: true },
     orderBy: { createdAt: "desc" },
   });
 }
 
 /** Hàng chờ theo bước: reviewer (cấp 1..n), final (chốt), dept (BĐH chấm phiếu phòng ban) */
-export async function queue(actor: Actor, kind: "review" | "final" | "dept", opts: { all?: boolean; periodId?: string } = {}) {
+export async function queue(actor: Actor, kind: "review" | "final" | "dept", opts: { all?: boolean; periodId?: string; place?: Place } = {}) {
   const stepWhere: Prisma.EvaluationStepWhereInput = { approverId: actor.id };
   if (kind === "review") Object.assign(stepWhere, { isFinal: false, level: { gte: 1 } });
   if (kind === "final") Object.assign(stepWhere, { isFinal: true });
@@ -458,6 +472,7 @@ export async function queue(actor: Actor, kind: "review" | "final" | "dept", opt
         period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED, PeriodStatus.PUBLISHED] } },
         // Trạng thái hồ sơ phải khớp bước đang chờ
         ...(!opts.all && kind !== "dept" ? { status: { in: [EvalStatus.IN_REVIEW, EvalStatus.PENDING_FINAL] } } : {}),
+        ...(opts.place ? { AND: [await placeWhere(opts.place)] } : {}),
       },
     },
     include: { evaluation: { include: { period: true } } },

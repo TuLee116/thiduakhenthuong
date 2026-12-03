@@ -3,28 +3,31 @@ import { Role } from "@prisma/client";
 import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { myEvaluations, queue } from "@/server/services/evaluations";
+import { myVotes } from "@/server/services/votes";
 import { StatusBadge } from "@/components/ui";
 import { fmtDate, fmtNum } from "@/lib/labels";
 
 export default async function Home() {
   const a = await guard(requireActor());
-  const [mine, rev, fin, dept] = await Promise.all([
+  const [mine, rev, fin, dept, votes] = await Promise.all([
     myEvaluations(a),
     a.roles.has(Role.MANAGER) ? queue(a, "review") : Promise.resolve([]),
     a.roles.has(Role.FINALIZER) ? queue(a, "final") : Promise.resolve([]),
     a.roles.has(Role.FUNCTIONAL_BOARD) ? queue(a, "dept") : Promise.resolve([]),
+    myVotes(a),
   ]);
   const deptOpen = dept.filter((d) => d.status === "DRAFT" || d.status === "RETURNED");
   const cards = [
     a.roles.has(Role.MANAGER) && { href: "/danh-gia-nhan-su", label: "Hồ sơ chờ bạn duyệt", n: rev.length },
     a.roles.has(Role.FINALIZER) && { href: "/cho-chot", label: "Hồ sơ chờ bạn chốt", n: fin.length },
     a.roles.has(Role.FUNCTIONAL_BOARD) && { href: "/danh-gia-phong-ban", label: "Phiếu phòng ban cần chấm", n: deptOpen.length },
+    votes.length > 0 && { href: "/danhgia/vp#binh-chon", label: "Bình chọn phòng/ban/khối chưa gửi", n: votes.filter((v) => !v.submittedAt).length },
   ].filter(Boolean) as { href: string; label: string; n: number }[];
   return (
     <>
       <h1>Xin chào, {a.fullName}</h1>
       {cards.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {cards.map((c) => (
             <Link key={c.href} href={c.href} className="card no-underline hover:border-brand-600">
               <div className="text-3xl font-semibold text-brand-800">{c.n}</div>

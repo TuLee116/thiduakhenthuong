@@ -69,6 +69,35 @@ Không áp dụng — “loại khỏi mẫu, quy đổi”: tổng = Σ điểm
 
 Hệ thống giữ điểm tự chấm, điểm từng cấp, điểm chốt, trạng thái công bố. Mọi sửa điểm, chuyển tuyến, trả bổ sung, chốt, mở lại đều ghi nhật ký (người, thời gian, trước/sau, lý do). Khi gửi lại sau trả bổ sung, điểm các cấp cũ được lưu vào nhật ký rồi các cấp chấm lại từ đầu.
 
+### Màn hình theo nơi làm việc
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `/danhgia/bch` | Cấp đánh giá **ngoài công trình**: hồ sơ của CBNV bố trí tại Cụm công trình / Công trình — tự đánh giá, BCH duyệt, chốt |
+| `/danhgia/vp` | Cấp đánh giá **trong văn phòng**: hồ sơ CBNV tại Văn phòng, phiếu phòng ban, **bình chọn phòng/ban/khối** |
+| `/bks` | **Màn hình tổng hệ thống** (chỉ xem, toàn công ty) — chỉ mở theo cấp bậc/chức vụ được phân quyền |
+
+Menu tự hiện theo người dùng: CBNV thường chỉ thấy màn hình đúng nơi làm việc; người duyệt/chốt/BĐH thấy cả hai.
+
+## 6a. Bình chọn phòng/ban/khối (cấp BĐH – BTGĐ)
+
+**Quản trị → Bình chọn** → *Tạo bình chọn* cho đợt xét (mỗi đợt tối đa 1 cuộc) → *Cấu hình*:
+
+- **Thể lệ** (văn bản hiện cho người bầu), **thang điểm** (tối thiểu, tối đa, số chữ số thập phân).
+- **Đơn vị được bình chọn**: Khối và/hoặc Phòng/ban, có thể giới hạn danh sách; tùy chọn *không chấm đơn vị của chính mình*.
+- **Số lượng**: bắt buộc chấm đủ mọi đơn vị, hoặc chấm tối thiểu N đơn vị.
+- **Đối tượng bình chọn**: người có **cấp bậc HOẶC chức vụ** được chọn (vd các bậc 2C → 1A). Không chọn = chưa ai được bầu.
+
+*Mở bình chọn* → cấu hình bị khóa. Mỗi người gửi **một phiếu duy nhất**, không sửa. Quản trị chỉ thấy ai đã/chưa bầu, **không thấy điểm**.
+*Đóng bình chọn* → xếp hạng (điểm trung bình giảm dần, bằng điểm thì đồng hạng 1, 2, 2, 4) công bố trên `/bks`. Khi đang mở, `/bks` chỉ hiện số phiếu để không ảnh hưởng người chưa bầu.
+*Mở lại* (bắt buộc lý do) / *Quay về cấu hình* (chỉ khi chưa có phiếu). Mọi thao tác ghi nhật ký.
+
+Kết quả bình chọn hiện **chỉ để xếp hạng, chưa cộng vào điểm tập thể** — cách tính sẽ bổ sung khi có quy định.
+
+## 6b. Quyền Màn hình tổng (/bks)
+
+**Quản trị → Quyền màn hình tổng**: tick cấp bậc và/hoặc chức vụ được mở `/bks` (khớp một trong hai là mở). Người khác — kể cả chủ quản trị — nhận thông báo *Không có quyền truy cập*. Thay đổi bắt buộc nhập lý do và ghi nhật ký.
+
 ## 7. Báo cáo
 
 **Báo cáo**: tiến độ theo trạng thái, theo phòng ban; lọc đợt, loại, trạng thái, khối, phòng ban, văn phòng/cụm, công trình, mã/tên. **Xuất Excel** gồm sheet Kết quả, Đề xuất khen thưởng, Thông tin — chỉ dữ liệu trong phạm vi của người xuất:

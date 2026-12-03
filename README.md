@@ -24,10 +24,20 @@ src/lib/                    Lõi: phiên, phân quyền, tính điểm, lưu tr�
 src/server/services/        Nghiệp vụ: accounts, importExcel, periods, evaluations, evidence, reports
 src/app/api/                API — MỌI API kiểm tra quyền tại máy chủ
 src/app/(app)/              Giao diện theo vai trò
-tests/                      Kiểm thử nghiệm thu (41 ca)
+tests/                      Kiểm thử nghiệm thu (48 ca)
 scripts/                    loadtest.mjs, backup.sh, restore.sh, make-template.ts
 docs/                       Hướng dẫn quản trị, bằng chứng kiểm thử, file mẫu Excel
 ```
+
+## Màn hình chính
+
+| Đường dẫn | Dành cho |
+|---|---|
+| `/bks` | Màn hình tổng hệ thống — chỉ cấp bậc/chức vụ được phân quyền (Quản trị → Quyền màn hình tổng) |
+| `/danhgia/bch` | Cấp đánh giá ngoài công trình (Cụm công trình / Công trình) |
+| `/danhgia/vp` | Cấp đánh giá trong văn phòng + bình chọn phòng/ban/khối cho cấp BĐH – BTGĐ |
+
+Chi tiết cấu hình bình chọn: [docs/HUONG_DAN_QUAN_TRI.md](docs/HUONG_DAN_QUAN_TRI.md) mục 6a, 6b.
 
 ## Chạy trên máy (phát triển)
 

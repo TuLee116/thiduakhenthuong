@@ -11,6 +11,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     ["/quan-tri/to-chuc", "Tổ chức"],
     ["/quan-tri/tieu-chi", "Hệ quy chiếu"],
     ["/quan-tri/dot-xet", "Đợt xét"],
+    ["/quan-tri/binh-chon", "Bình chọn"],
+    ["/quan-tri/bks", "Quyền màn hình tổng"],
     ["/quan-tri/nhat-ky", "Nhật ký"],
   ];
   return (
