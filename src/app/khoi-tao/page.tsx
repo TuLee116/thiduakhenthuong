@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import Link from "next/link";
 import { MIN_TOKEN, setupStatus } from "@/server/services/setup";
 import SetupForm from "./form";
@@ -7,8 +8,8 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const s = await setupStatus();
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="card w-full max-w-md space-y-4">
+    <main className="auth-bg">
+      <div className="auth-card space-y-4">
         <div>
           <h1>Khởi tạo chủ quản trị</h1>
           <p className="muted">Thiết lập tài khoản quản trị đầu tiên của hệ thống Thi đua – Khen thưởng.</p>
@@ -27,6 +28,7 @@ export default async function Page() {
           <SetupForm domain={s.domain} />
         )}
       </div>
+      <p className="auth-credit">{BRAND.credit}</p>
     </main>
   );
 }

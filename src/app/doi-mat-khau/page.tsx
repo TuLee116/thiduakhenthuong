@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import { safeNext } from "@/lib/next-path";
 import { loginId } from "@/lib/email";
 import { redirect } from "next/navigation";
@@ -11,13 +12,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   const nextUrl = safeNext((await searchParams).next);
   if (!a) redirect("/dang-nhap");
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="card w-full max-w-sm space-y-3">
+    <main className="auth-bg">
+      <div className="auth-card space-y-3">
         <h1>Đổi mật khẩu</h1>
         {a.mustChangePassword && <div className="warn">Bạn đang dùng mật khẩu tạm. Vui lòng đổi mật khẩu trước khi sử dụng hệ thống.</div>}
         <p className="muted">{a.fullName} ({a.email ? loginId(a.email) : a.code})</p>
         <ChangePasswordForm forced={a.mustChangePassword} nextUrl={nextUrl} />
       </div>
+      <p className="auth-credit">{BRAND.credit}</p>
     </main>
   );
 }

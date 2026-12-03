@@ -30,7 +30,7 @@ export async function login(code: string, password: string, ip: string | null): 
   const user =
     (await prisma.user.findUnique({ where: { email: normCode }, include: { roles: true } })) ??
     (code.includes("@") ? null : await prisma.user.findUnique({ where: { code: code.trim().toUpperCase() }, include: { roles: true } }));
-  const fail = async (msg = "Email hoặc mật khẩu không đúng") => {
+  const fail = async (msg = "ID đăng nhập hoặc mật khẩu không đúng") => {
     await hitThrottle(accKey, WINDOW_MIN);
     await hitThrottle(ipKey, WINDOW_MIN);
     await audit({ actorId: user?.id ?? null, action: "auth.login_failed", entityType: "User", entityId: user?.id, after: { code: normCode }, ip });

@@ -17,7 +17,10 @@ export async function api<T = unknown>(url: string, opts: { method?: string; bod
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401) window.location.href = "/dang-nhap";
+    // Hết phiên → về trang đăng nhập (trừ chính các yêu cầu đăng nhập/xác thực: để hiện thông báo lỗi)
+    if (res.status === 401 && !url.startsWith("/api/auth/")) {
+      window.location.href = `/dang-nhap?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    }
     throw new ApiError(data.error ?? `Lỗi ${res.status}`, data.code, data.details);
   }
   return data as T;

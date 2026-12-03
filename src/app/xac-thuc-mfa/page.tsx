@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import { redirect } from "next/navigation";
 import { Role } from "@prisma/client";
 import { getActor } from "@/lib/auth";
@@ -11,12 +12,13 @@ export default async function Page() {
   if (a.mustChangePassword) redirect("/doi-mat-khau");
   if (!a.roles.has(Role.ADMIN)) redirect("/tong-quan");
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="card w-full max-w-md space-y-3">
+    <main className="auth-bg">
+      <div className="auth-card space-y-3">
         <h1>Xác thực hai lớp (MFA)</h1>
         <p className="muted">Chức năng quản trị yêu cầu mã từ ứng dụng xác thực (Google Authenticator, Microsoft Authenticator…).</p>
         <MfaForm enabled={a.mfaEnabled} verified={a.mfaVerified} />
       </div>
+      <p className="auth-credit">{BRAND.credit}</p>
     </main>
   );
 }

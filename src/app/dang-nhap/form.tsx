@@ -20,24 +20,22 @@ export default function LoginForm({ domain, next, logo }: { domain: string; next
     }
   }
   return (
-    <main className="relative flex min-h-screen items-center justify-center p-4 pb-16">
-      <form onSubmit={submit} className="card w-full max-w-sm space-y-4 overflow-hidden pt-0">
-        <div className="tmn-rule -mx-4" />
-        <div className="text-center">
+    <main className="auth-bg">
+      <form onSubmit={submit} className="auth-card space-y-4">
+        <div>
           {logo && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logo} alt="Tân Minh Nhân" className="mx-auto mb-2 h-16 w-auto" />
+            <img src={logo} alt="Tân Minh Nhân" className="mx-auto h-24 w-auto" />
           )}
-          <p className="font-brand text-[11px] uppercase tracking-wider text-slate-500">Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân</p>
           <h1>Thi đua – Khen thưởng</h1>
-          <p className="muted">Đăng nhập bằng ID email công ty</p>
+          <p className="auth-sub">Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân</p>
         </div>
         <ErrorBox error={err} />
         <div>
-          <label className="label" htmlFor="code">ID đăng nhập (email)</label>
+          <label className="label" htmlFor="code">ID đăng nhập</label>
           <div className="flex items-stretch">
-            <input id="code" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} className="input rounded-r-none" placeholder="vd: test" autoComplete="username" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
-            {!code.includes("@") && <span className="flex items-center whitespace-nowrap rounded-r-md border border-l-0 border-slate-300 bg-slate-50 px-2 text-sm text-slate-500">@{domain}</span>}
+            <input id="code" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} className={`input ${code.includes("@") ? "" : "rounded-r-none"}`} placeholder="vd: nguyenvana" autoComplete="username" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
+            {!code.includes("@") && <span className="flex items-center whitespace-nowrap rounded-r-[.6rem] border border-l-0 border-[#e3e8f1] bg-[#eef2f8] px-2.5 text-sm text-slate-500">@{domain}</span>}
           </div>
         </div>
         <div>
@@ -45,9 +43,9 @@ export default function LoginForm({ domain, next, logo }: { domain: string; next
           <input id="pw" type="password" className="input" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
-        <p className="text-xs text-slate-500">Quên mật khẩu? Liên hệ chủ quản trị để được cấp lại mã tạm.</p>
+        <p className="auth-help">Quên mật khẩu? Liên hệ quản trị viên để được cấp lại.</p>
       </form>
-      <p className="absolute inset-x-0 bottom-4 px-4 text-center text-xs text-slate-400">Hệ thống xây dựng bởi Ban Kiểm soát – Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân</p>
+      <p className="auth-credit">Hệ thống xây dựng bởi Ban Kiểm soát – Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân</p>
     </main>
   );
 }
