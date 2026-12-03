@@ -9,3 +9,8 @@ export function fold(s: string | null | undefined) {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+/** Sắp xếp chức vụ theo cấp mặc định (cao → thấp), chưa gắn cấp xếp cuối; cùng cấp theo tên */
+export function sortByGrade<T extends { name: string; defaultGrade: { level: number } | null }>(xs: T[]) {
+  return [...xs].sort((a, b) => (b.defaultGrade?.level ?? -1e9) - (a.defaultGrade?.level ?? -1e9) || a.name.localeCompare(b.name, "vi"));
+}

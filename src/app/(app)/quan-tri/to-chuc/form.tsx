@@ -3,9 +3,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox } from "@/components/client";
 
-type Item = { id: string; code: string; name: string; active: boolean; parentId?: string; parent?: string; extra?: string; locationType?: string; level?: number };
+type Item = { id: string; code: string; name: string; active: boolean; parentId?: string; parent?: string; extra?: string; locationType?: string; level?: number; defaultGradeId?: string };
 type Kind = "block" | "department" | "location" | "site" | "position" | "grade";
-const TITLE: Record<Kind, string> = { block: "Khối / Ban", department: "Phòng ban", location: "Văn phòng / Khu vực", site: "Cụm công trình", position: "Chức danh", grade: "Cấp bậc" };
+const TITLE: Record<Kind, string> = { block: "Khối / Ban", department: "Phòng ban", location: "Văn phòng / Khu vực", site: "Cụm công trình", position: "Chức vụ", grade: "Cấp bậc" };
 const PARENT: Partial<Record<Kind, Kind>> = { department: "block", site: "location" };
 
 export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
@@ -19,7 +19,7 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
     e.preventDefault();
     setErr(null);
     try {
-      await api("/api/admin/org", { body: { type: kind, id: form.id, code: form.code, name: form.name, parentId: form.parentId, locationType: form.locationType, level: form.level ? Number(form.level) : undefined, active: form.active ?? true } });
+      await api("/api/admin/org", { body: { type: kind, id: form.id, code: form.code, name: form.name, parentId: form.parentId, locationType: form.locationType, level: form.level ? Number(form.level) : undefined, defaultGradeId: kind === "position" ? form.defaultGradeId || null : undefined, active: form.active ?? true } });
       setForm({});
       router.refresh();
     } catch (e) { setErr(e as Error); }
@@ -46,7 +46,14 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
             <select className="input" value={form.locationType ?? "CLUSTER"} onChange={(e) => setForm({ ...form, locationType: e.target.value })}><option value="OFFICE">Văn phòng</option><option value="CLUSTER">Khu vực công trình</option></select>
           </div>
         )}
-        {kind === "grade" && <div><label className="label">Thứ bậc</label><input className="input" type="number" value={form.level ?? 0} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} /></div>}
+        {kind === "position" && (
+          <div className="sm:col-span-2"><label className="label">Cấp bậc mặc định</label>
+            <select className="input" value={form.defaultGradeId ?? ""} onChange={(e) => setForm({ ...form, defaultGradeId: e.target.value })}>
+              <option value="">— Không —</option>{data.grade.filter((g) => g.active).map((g) => <option key={g.id} value={g.id}>{g.code} – {g.name}</option>)}
+            </select>
+          </div>
+        )}
+        {kind === "grade" && <div><label className="label">Thứ bậc (lớn = cao)</label><input className="input" type="number" value={form.level ?? 0} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} /></div>}
         <label className="flex items-end gap-1 pb-2 text-sm"><input type="checkbox" checked={form.active ?? true} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Đang dùng</label>
         <div className="flex items-end gap-2 sm:col-span-6">
           <button className="btn btn-primary">{form.id ? "Cập nhật" : "Thêm mới"}</button>

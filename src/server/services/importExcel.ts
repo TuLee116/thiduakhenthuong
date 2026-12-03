@@ -15,7 +15,7 @@ export const IMPORT_COLUMNS = [
   { key: "fullName", header: "Họ và tên", required: true, width: 28, aliases: ["Họ tên"] },
   { key: "email", header: "ID đăng nhập (email)", required: true, width: 28, aliases: ["Email", "ID đăng nhập", "Email đăng nhập"] },
   { key: "position", header: "Chức vụ", required: true, width: 22, aliases: ["Mã chức danh", "Chức danh", "Mã chức vụ"] },
-  { key: "grade", header: "Cấp bậc", required: true, width: 10, aliases: ["Mã cấp bậc"] },
+  { key: "grade", header: "Cấp bậc", required: false, width: 10, aliases: ["Mã cấp bậc"] },
   { key: "department", header: "Phòng ban", required: true, width: 26, aliases: ["Mã phòng ban"] },
   { key: "roles", header: "Vai trò", required: false, width: 26, aliases: ["Vai trò bổ sung"] },
   { key: "note", header: "Ghi chú", required: false, width: 30, aliases: [] },
@@ -53,9 +53,10 @@ export async function buildTemplate(): Promise<Buffer> {
   ws.getRow(1).font = { bold: true };
   ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCE8F7" } };
   ws.views = [{ state: "frozen", ySplit: 1 }];
-  const pos = positions[0]?.name ?? "Kỹ sư", gr = grades[0]?.code ?? "1A", dp = depts[0]?.name ?? "Phòng Kỹ thuật";
-  ws.addRow({ stt: 1, fullName: "Nguyễn Văn A", email: "nguyenvana", position: pos, grade: gr, department: dp, roles: "", note: "", place: "" });
-  ws.addRow({ stt: 2, fullName: "Trần Thị B", email: "tranthib", position: pos, grade: gr, department: dp, roles: "CBQL/BCH", note: "Kiêm nhiệm", place: sites[0]?.name ?? "" });
+  const posName = (code: string, alt: string) => positions.find((x) => x.code === code)?.name ?? alt;
+  const dp = depts[0]?.name ?? "Khối Kỹ thuật";
+  ws.addRow({ stt: 1, fullName: "Nguyễn Văn A", email: "nguyenvana", position: posName("CV", "Chuyên viên"), grade: "", department: dp, roles: "", note: "Cấp bậc bỏ trống = theo chức vụ", place: "" });
+  ws.addRow({ stt: 2, fullName: "Trần Thị B", email: "tranthib", position: posName("CHT", "Chỉ huy trưởng"), grade: "", department: dp, roles: "CBQL/BCH", note: "", place: sites[0]?.name ?? locs.find((l) => l.type === "CLUSTER")?.name ?? "" });
 
   const help = wb.addWorksheet("Hướng dẫn");
   help.columns = [{ width: 34 }, { width: 90 }];
@@ -64,7 +65,8 @@ export async function buildTemplate(): Promise<Buffer> {
     ["STT", "Số thứ tự — không bắt buộc, chỉ để dễ đối chiếu."],
     ["Họ và tên *", "Họ tên đầy đủ."],
     ["ID đăng nhập (email) *", `Email công ty chỉ cần phần trước @ (vd "test" → test@${env.companyDomain}). Email khác ghi đầy đủ. Không trùng.`],
-    ["Chức vụ * / Cấp bậc * / Phòng ban *", "Ghi TÊN hoặc MÃ đúng như danh mục (xem các trang Danh mục bên cạnh). Không phân biệt hoa/thường, có/không dấu."],
+    ["Chức vụ * / Phòng ban *", "Ghi TÊN hoặc MÃ đúng như danh mục (xem các trang Danh mục bên cạnh). Không phân biệt hoa/thường, có/không dấu."],
+    ["Cấp bậc", "Mã cấp (HDQT, 1, 2A, 2B, 2C, 2D, 3A, 3B, 4A, 5, 6). Bỏ trống = cấp mặc định của chức vụ (xem trang DM Chức vụ)."],
     ["Vai trò", "Bỏ trống = CBNV. Nhiều vai trò cách nhau dấu phẩy: CBQL/BCH, BĐH chức năng, Người chốt, Xem báo cáo. Quyền quản trị không cấp qua Excel."],
     ["Ghi chú", "Tự do, hiển thị trong danh sách tài khoản."],
     ["Nơi làm việc", "Bỏ trống = Văn phòng. CBNV công trình: ghi tên/mã Cụm công trình (hoặc Khu vực nếu chưa có cụm)."],
@@ -76,7 +78,7 @@ export async function buildTemplate(): Promise<Buffer> {
     w.getRow(1).font = { bold: true };
     rows.forEach((r) => w.addRow(r));
   };
-  list("DM Chức vụ", ["Tên", "Mã"], positions.map((x) => [x.name, x.code]));
+  list("DM Chức vụ", ["Tên", "Mã", "Cấp mặc định"], positions.map((x) => [x.name, x.code, grades.find((g) => g.id === x.defaultGradeId)?.code ?? ""]));
   list("DM Cấp bậc", ["Mã", "Tên"], grades.map((x) => [x.code, x.name]));
   list("DM Phòng ban", ["Tên", "Mã", "Khối"], depts.map((x) => [x.name, x.code, x.block.name]));
   list("DM Nơi làm việc", ["Tên", "Mã", "Loại"], [
@@ -174,7 +176,14 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     if (data.email && emails.has(data.email)) errors.push("Email đã tồn tại trong hệ thống");
 
     const pick = <T,>(v: string, f: (v: string) => { item?: T; error?: string }) => { if (!v) return undefined; const x = f(v); if (x.error) errors.push(x.error); return x.item; };
-    const pos = pick(data.position, P), grade = pick(data.grade, G), dept = pick(data.department, Dp);
+    const pos = pick(data.position, P), dept = pick(data.department, Dp);
+    // Bỏ trống Cấp bậc → lấy cấp mặc định của chức vụ
+    let grade = pick(data.grade, G);
+    if (!data.grade && pos) {
+      grade = grades.find((g) => g.id === pos.defaultGradeId);
+      if (grade) data.grade = grade.code;
+      else errors.push(`Thiếu "Cấp bậc" (chức vụ "${pos.name}" chưa gắn cấp mặc định)`);
+    }
 
     // Nơi làm việc: Công trình (→ Cụm của nó) hoặc Văn phòng/Cụm; bỏ trống = Văn phòng mặc định
     let locationId: string | undefined;

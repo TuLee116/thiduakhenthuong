@@ -15,7 +15,9 @@ Dành cho **chủ quản trị**. Chức năng quản trị (tài khoản, tổ 
 3. **Quản trị → Tổ chức**: cơ cấu chuẩn được tạo sẵn khi deploy —
    - **Văn phòng**: Ban Kiểm soát, Khối Kinh tế - Kế hoạch, Khối Tài chính - Kế toán, Khối Hành chính Nhân sự - Tổng hợp, Khối Công nghệ và Chuyển đổi số, Khối Kỹ thuật, Khối Hoàn thiện Nội thất (mỗi khối có sẵn 1 phòng ban cùng tên; thêm phòng ban con khi cần).
    - **Công trình**: Khu vực 1 (Đà Nẵng), Khu vực 2 (Sài Gòn - Vũng Tàu), Khu vực 3 (Còn lại), Khu vực 4 (Phú Quốc), Khu vực 5 (Nhà tư) → thêm **Cụm công trình** cho từng khu vực.
-   - Bổ sung **Chức danh**, **Cấp bậc** (1A…). Không xóa danh mục đã dùng — chuyển “Ngừng dùng”.
+   - **Cấp bậc** theo sơ đồ (cao → thấp): HĐQT · 1 Ban TGĐ · 2A Ban Trợ lý, Ban GĐ Điều hành · 2B/2C/2D Ban Điều hành · 3A/3B Ban Chức năng · 4A Cán bộ Quản lý · 5 Cán bộ Nhân viên · 6 Bảo vệ, Tạp vụ, Lái xe, Tổ trưởng tay nghề cao.
+   - **Chức vụ** có sẵn theo sơ đồ, mỗi chức vụ gắn **cấp mặc định** (vd Trưởng phòng → 2C, Chỉ huy phó → 3A). Chọn chức vụ khi thêm tài khoản → tự điền cấp; Excel bỏ trống Cấp bậc → lấy cấp mặc định. Sửa cấp mặc định ở tab Chức vụ.
+   - Không xóa danh mục đã dùng — chuyển “Ngừng dùng”.
 
 ## 2. Cấp tài khoản (Excel hoặc thủ công)
 

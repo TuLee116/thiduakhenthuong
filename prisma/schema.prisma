@@ -61,11 +61,14 @@ model Site {
 }
 
 model Position {
-  id     String  @id @default(cuid())
-  code   String  @unique
-  name   String
-  active Boolean @default(true)
-  users  User[]
+  id             String  @id @default(cuid())
+  code           String  @unique
+  name           String
+  active         Boolean @default(true)
+  /// Cấp bậc mặc định của chức vụ (tự điền khi tạo tài khoản / nhập Excel)
+  defaultGradeId String?
+  defaultGrade   Grade?  @relation("PositionDefaultGrade", fields: [defaultGradeId], references: [id])
+  users          User[]
 }
 
 model Grade {
@@ -75,6 +78,7 @@ model Grade {
   level  Int     @default(0)
   active Boolean @default(true)
   users  User[]
+  defaultForPositions Position[] @relation("PositionDefaultGrade")
 }
 
 // ───────────────────────── Tài khoản & phân quyền ─────────────────────────

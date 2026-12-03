@@ -1,3 +1,4 @@
+import { sortByGrade } from "@/lib/text";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
@@ -22,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const [data, depts, positions, grades, locs, sites] = await Promise.all([
     listAccounts(a, { search: sp.q, departmentId: sp.departmentId, status: sp.status as AccountStatus, active: sp.active, page }),
     prisma.department.findMany({ where: { active: true }, orderBy: { name: "asc" }, include: { block: true } }),
-    prisma.position.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    prisma.position.findMany({ where: { active: true }, include: { defaultGrade: true }, orderBy: { name: "asc" } }).then(sortByGrade),
     prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }] }),
     prisma.location.findMany({ where: { active: true }, orderBy: [{ type: "desc" }, { name: "asc" }] }),
     prisma.site.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
@@ -35,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         <div className="flex gap-2">
           <NewAccount
             domain={env.companyDomain}
-            positions={positions.map((x) => ({ id: x.id, label: x.name }))}
+            positions={positions.map((x) => ({ id: x.id, label: x.name, group: x.defaultGrade ? `Cấp ${x.defaultGrade.code}` : "Khác", parent: x.defaultGradeId ?? undefined }))}
             grades={grades.map((x) => ({ id: x.id, label: x.code === x.name ? x.code : `${x.code} – ${x.name}` }))}
             depts={depts.map((x) => ({ id: x.id, label: x.name, group: x.block.name }))}
             locs={locs.map((x) => ({ id: x.id, label: x.name, group: x.type === "OFFICE" ? "Văn phòng" : "Khu vực công trình" }))}

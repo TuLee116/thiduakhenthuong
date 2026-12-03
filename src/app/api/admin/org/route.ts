@@ -14,6 +14,7 @@ const schema = z.object({
   parentId: z.string().optional(),
   locationType: z.enum(["OFFICE", "CLUSTER"]).optional(),
   level: z.number().int().optional(),
+  defaultGradeId: z.string().nullable().optional(),
   active: z.boolean().default(true),
 });
 
@@ -39,7 +40,10 @@ export const POST = route(async (req) => {
       r = b.id ? await prisma.site.update({ where: { id: b.id }, data: { ...base, locationId: b.parentId } }) : await prisma.site.create({ data: { ...base, locationId: b.parentId } });
       break;
     case "position":
-      r = b.id ? await prisma.position.update({ where: { id: b.id }, data: base }) : await prisma.position.create({ data: base });
+      {
+        const data = { ...base, defaultGradeId: b.defaultGradeId || null };
+        r = b.id ? await prisma.position.update({ where: { id: b.id }, data }) : await prisma.position.create({ data });
+      }
       break;
     case "grade":
       r = b.id ? await prisma.grade.update({ where: { id: b.id }, data: { ...base, level: b.level ?? 0 } }) : await prisma.grade.create({ data: { ...base, level: b.level ?? 0 } });

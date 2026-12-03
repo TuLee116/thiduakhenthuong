@@ -34,7 +34,7 @@ describe("Nhập Excel – mẫu mới (7 trường + Ghi chú)", () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await buildTemplate()) as unknown as ArrayBuffer);
     const head = (wb.worksheets[0].getRow(1).values as string[]).slice(1);
-    expect(head).toEqual(["STT", "Họ và tên *", "ID đăng nhập (email) *", "Chức vụ *", "Cấp bậc *", "Phòng ban *", "Vai trò", "Ghi chú", "Nơi làm việc (bỏ trống = Văn phòng)"]);
+    expect(head).toEqual(["STT", "Họ và tên *", "ID đăng nhập (email) *", "Chức vụ *", "Cấp bậc", "Phòng ban *", "Vai trò", "Ghi chú", "Nơi làm việc (bỏ trống = Văn phòng)"]);
     expect(wb.worksheets.map((w) => w.name)).toEqual(["Tài khoản", "Hướng dẫn", "DM Chức vụ", "DM Cấp bậc", "DM Phòng ban", "DM Nơi làm việc"]);
   });
 
@@ -82,6 +82,22 @@ describe("Nhập Excel – mẫu mới (7 trường + Ghi chú)", () => {
     expect(e[4]).toMatch(/Vai trò "Quản trị" không hợp lệ/); // không cấp quyền quản trị qua Excel
     await expectCode(commitImport(f.adminA, r.batchId), "VALIDATION");
     expect(await prisma.user.count({ where: { fullName: "Trùng 1" } })).toBe(0);
+  });
+
+  it("Bỏ trống Cấp bậc → lấy cấp mặc định của chức vụ; chức vụ chưa gắn cấp → báo lỗi", async () => {
+    const g2c = await prisma.grade.create({ data: { code: "2C", name: "Ban Điều hành", level: 60 } });
+    const tp = await prisma.position.create({ data: { code: "TP", name: "Trưởng phòng", defaultGradeId: g2c.id } });
+    const r = await previewImport(f.adminA, "cap.xlsx", await xlsx([
+      [1, "Trưởng A", "truonga", "Trưởng phòng", "", "KT", "", "", ""],
+      [2, "Kỹ sư B", "kysub", "Kỹ sư", "", "KT", "", "", ""],
+    ]));
+    expect(r.rows[0].errors).toEqual([]);
+    expect(r.rows[0].data.grade).toBe("2C");
+    expect(r.rows[1].errors.join()).toMatch(/chưa gắn cấp mặc định/);
+    const ok = await previewImport(f.adminA, "cap2.xlsx", await xlsx([[1, "Trưởng A", "truonga", "Trưởng phòng", "", "KT", "", "", ""]]));
+    await commitImport(f.adminA, ok.batchId);
+    expect((await prisma.user.findUniqueOrThrow({ where: { email: "truonga@tanminhnhan.com.vn" } })).gradeId).toBe(g2c.id);
+    expect(tp.defaultGradeId).toBe(g2c.id);
   });
 
   it("Đọc được file mẫu CŨ (cột mã)", async () => {
