@@ -94,6 +94,8 @@ model User {
   fullName            String
   /// Email đăng nhập — lưu chữ thường, không trùng
   email               String?    @unique
+  /// Ghi chú của quản trị về tài khoản
+  note                String?
   positionId          String
   position            Position   @relation(fields: [positionId], references: [id])
   gradeId             String

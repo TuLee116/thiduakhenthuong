@@ -2,6 +2,7 @@ import Decimal from "decimal.js";
 import { VoteStatus, VoteTargetType, type Prisma, type VoteCampaign } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { loginId } from "@/lib/email";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
@@ -169,7 +170,7 @@ export async function participation(campaignId: string) {
   const [eligible, ballots] = await Promise.all([
     prisma.user.findMany({
       where: voterWhere(c),
-      select: { id: true, code: true, fullName: true, department: { select: { name: true } }, grade: { select: { code: true } }, position: { select: { name: true } } },
+      select: { id: true, code: true, email: true, fullName: true, department: { select: { name: true } }, grade: { select: { code: true } }, position: { select: { name: true } } },
       orderBy: { code: "asc" },
       take: 2000,
     }),
@@ -177,7 +178,7 @@ export async function participation(campaignId: string) {
   ]);
   const voted = new Map(ballots.map((b) => [b.voterId, b.submittedAt]));
   const rows = eligible.map((u) => ({
-    id: u.id, code: u.code, fullName: u.fullName, department: u.department.name, grade: u.grade.code, position: u.position.name,
+    id: u.id, code: u.email ? loginId(u.email) : u.code, fullName: u.fullName, department: u.department.name, grade: u.grade.code, position: u.position.name,
     submittedAt: voted.get(u.id) ?? null,
   }));
   // Người đã bầu nhưng nay không còn đủ điều kiện (đổi cấp bậc...) vẫn được tính phiếu

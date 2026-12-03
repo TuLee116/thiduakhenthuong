@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
 import { buildTemplate, commitImport, previewImport, IMPORT_COLUMNS } from "@/server/services/importExcel";
-import { login } from "@/server/services/accounts";
+import { createAccount, loginHistory } from "@/server/services/userCreate";
+import { listAccounts, login } from "@/server/services/accounts";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
 let f: Awaited<ReturnType<typeof buildFixture>>;
@@ -11,111 +12,108 @@ beforeAll(async () => {
   await prisma.location.create({ data: { code: "MB", name: "Cụm miền Bắc", type: "CLUSTER" } });
 });
 
-async function xlsx(rows: (string | null)[][]) {
+/** File theo MẪU MỚI: STT | Họ và tên | ID đăng nhập | Chức vụ | Cấp bậc | Phòng ban | Vai trò | Ghi chú | Nơi làm việc */
+async function xlsx(rows: (string | number | null)[][]) {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Tài khoản");
+  ws.addRow(IMPORT_COLUMNS.filter((c) => !("legacy" in c)).map((c) => c.header + (c.required ? " *" : "")));
+  rows.forEach((r) => ws.addRow(r));
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+/** File theo MẪU CŨ: Mã CBNV | Họ và tên | Email | Mã chức danh | Mã cấp bậc | Mã phòng ban | Mã nơi bố trí | Mã công trình | Vai trò bổ sung */
+async function legacy(rows: (string | null)[][]) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("CBNV");
-  // Thứ tự cột theo file mẫu cũ (Mã CBNV, Họ tên, Email…) — kiểm tra luôn khả năng đọc file cũ
   ws.addRow(["Mã CBNV *", "Họ và tên *", "Email", "Mã chức danh *", "Mã cấp bậc *", "Mã phòng ban *", "Mã nơi bố trí (VP/Cụm) *", "Mã công trình", "Vai trò bổ sung (QL, BDH, CHOT, XEMBC)"]);
   rows.forEach((r) => ws.addRow(r));
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 
-describe("Nhập Excel", () => {
-  it("File mẫu đọc lại được và có đủ cột", async () => {
-    const buf = await buildTemplate();
+describe("Nhập Excel – mẫu mới (7 trường + Ghi chú)", () => {
+  it("File mẫu: đúng thứ tự cột, kèm hướng dẫn và các trang danh mục", async () => {
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(buf as unknown as ArrayBuffer);
-    expect(wb.worksheets[0].getRow(1).cellCount).toBe(IMPORT_COLUMNS.length);
+    await wb.xlsx.load((await buildTemplate()) as unknown as ArrayBuffer);
+    const head = (wb.worksheets[0].getRow(1).values as string[]).slice(1);
+    expect(head).toEqual(["STT", "Họ và tên *", "ID đăng nhập (email) *", "Chức vụ *", "Cấp bậc *", "Phòng ban *", "Vai trò", "Ghi chú", "Nơi làm việc (bỏ trống = Văn phòng)"]);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(["Tài khoản", "Hướng dẫn", "DM Chức vụ", "DM Cấp bậc", "DM Phòng ban", "DM Nơi làm việc"]);
   });
 
-  it("Báo lỗi từng dòng: mã trùng trong file, mã đã tồn tại, sai đơn vị, công trình không thuộc cụm", async () => {
-    const buf = await xlsx([
-      ["NEW1", "Người mới 1", "a@x.vn", "KS", "B1", "KT", "MT", "CT-A", "QL"],
-      ["NEW1", "Trùng mã", "", "KS", "B1", "KT", "VP", "", ""],
-      ["EMP", "Mã đã có", "", "KS", "B1", "KT", "VP", "", ""],
-      ["NEW2", "Sai phòng", "", "KS", "B1", "SAI", "VP", "", ""],
-      ["NEW3", "Sai công trình", "", "KS", "B1", "KT", "MB", "CT-A", ""],
-      ["NEW4", "", "email sai", "KS", "B1", "KT", "VP", "", "ADMIN"],
-    ]);
-    const r = await previewImport(f.adminA, "test.xlsx", buf);
-    expect(r.total).toBe(6);
-    expect(r.errorCount).toBe(5);
-    const err = (i: number) => r.rows[i].errors.join(" | ");
-    expect(r.rows[0].errors).toEqual([]);
-    expect(err(1)).toMatch(/trùng với dòng 2/);
-    expect(err(2)).toMatch(/đã tồn tại/);
-    expect(err(3)).toMatch(/phòng ban "SAI"/);
-    expect(err(4)).toMatch(/không thuộc/);
-    expect(err(5)).toMatch(/Họ và tên/);
-    expect(err(5)).toMatch(/Email/);
-    expect(err(5)).toMatch(/Vai trò "ADMIN"/); // không cấp quyền quản trị qua Excel
-    await expectCode(commitImport(f.adminA, r.batchId), "VALIDATION");
-    expect(await prisma.user.count({ where: { code: "NEW1" } })).toBe(0);
-  });
-
-  it("Ghi khi hợp lệ: tạo tài khoản, mã tạm hiển thị 1 lần, đăng nhập phải đổi mật khẩu", async () => {
-    const buf = await xlsx([
-      ["new10", "Người mới 10", "New10@CongTy.vn", "KS", "B1", "KT", "MT", "CT-A", "QL, CHOT"],
-      ["NEW11", "Người mới 11", "new11@congty.vn", "KS", "B1", "QL", "VP", "", ""],
-    ]);
-    const r = await previewImport(f.adminA, "ok.xlsx", buf);
-    expect(r.errorCount).toBe(0);
-    await expectCode(commitImport(await actorOf(f.tpA), r.batchId), "FORBIDDEN");
+  it("Ghi theo TÊN danh mục (không dấu/hoa thường đều được), vai trò tiếng Việt, ghi chú, nơi làm việc mặc định", async () => {
+    const r = await previewImport(f.adminA, "moi.xlsx", await xlsx([
+      [1, "Lê Văn Một", "levanmot", "kỹ sư", "B1", "phong ky thuat", "CBQL/BCH, Người chốt", "Kiêm nhiệm", ""],
+      [2, "Lê Văn Hai", "levanhai@tanminhnhan.com.vn", "KS", "b1", "QL", "", "", "Công trình A"],
+    ]));
+    expect(r.rows.map((x) => x.errors)).toEqual([[], []]);
     const c = await commitImport(f.adminA, r.batchId);
-    expect(c.created).toBe(2);
-    expect(c.credentials[0].code).toBe("NEW10");
-    const u = await prisma.user.findUniqueOrThrow({ where: { code: "NEW10" }, include: { roles: true } });
-    expect(u.roles.map((x) => x.role).sort()).toEqual(["FINALIZER", "MANAGER"]);
-    expect(u.passwordHash).toMatch(/^\$argon2id\$/);
-    expect(c.credentials[0].email).toBe("new10@congty.vn");
-    const l = await login("new10@congty.vn", c.credentials[0].tempPassword, "9.9.9.9");
-    expect(l.mustChangePassword).toBe(true);
-    await expectCode(commitImport(f.adminA, r.batchId), "VALIDATION"); // không ghi lại lần 2
-    // Lô nhập không lưu mật khẩu
+    expect(c.credentials.map((x) => x.loginId)).toEqual(["levanmot", "levanhai"]);
+    const u1 = await prisma.user.findUniqueOrThrow({ where: { email: "levanmot@tanminhnhan.com.vn" }, include: { roles: true } });
+    expect(u1.roles.map((x) => x.role).sort()).toEqual(["FINALIZER", "MANAGER"]);
+    expect(u1).toMatchObject({ note: "Kiêm nhiệm", departmentId: f.dA.id, locationId: f.vp.id, siteId: null });
+    expect(u1.code).toMatch(/^NV\d{5}$/); // mã nội bộ tự sinh
+    const u2 = await prisma.user.findUniqueOrThrow({ where: { email: "levanhai@tanminhnhan.com.vn" } });
+    expect(u2).toMatchObject({ departmentId: f.dB.id, locationId: f.mt.id, siteId: f.site.id }); // công trình → cụm của nó
+    expect((await login("levanmot", c.credentials[0].tempPassword, "9.9.9.9")).mustChangePassword).toBe(true);
+    // Lô nhập không lưu mật khẩu; không ghi lại lần 2; chỉ quản trị
     const batch = await prisma.importBatch.findUniqueOrThrow({ where: { id: r.batchId } });
     expect(JSON.stringify(batch.rows)).not.toContain(c.credentials[0].tempPassword);
+    await expectCode(commitImport(f.adminA, r.batchId), "VALIDATION");
+    const r2 = await previewImport(f.adminA, "x.xlsx", await xlsx([[1, "Ba", "ba", "KS", "B1", "KT", "", "", ""]]));
+    await expectCode(commitImport(await actorOf(f.tpA), r2.batchId), "FORBIDDEN");
   });
 
-  it("Đăng nhập bằng email: email bắt buộc, không trùng; không có Mã CBNV → tự sinh mã", async () => {
-    await prisma.user.update({ where: { id: f.empVP.id }, data: { email: "da.co@congty.vn" } });
-    const bad = await previewImport(f.adminA, "e.xlsx", await xlsx([
-      ["", "Không email", "", "KS", "B1", "KT", "VP", "", ""],
-      ["", "Trùng 1", "trung@congty.vn", "KS", "B1", "KT", "VP", "", ""],
-      ["", "Trùng 2", "TRUNG@congty.vn", "KS", "B1", "KT", "VP", "", ""],
-      ["", "Đã có", "Da.Co@congty.vn", "KS", "B1", "KT", "VP", "", ""],
+  it("Báo lỗi từng dòng: thiếu trường, email trùng/đã có, không có trong danh mục, vai trò sai", async () => {
+    await prisma.user.update({ where: { id: f.empVP.id }, data: { email: "da.co@tanminhnhan.com.vn" } });
+    const r = await previewImport(f.adminA, "loi.xlsx", await xlsx([
+      [1, "", "", "KS", "B1", "KT", "", "", ""],
+      [2, "Trùng 1", "trung", "KS", "B1", "KT", "", "", ""],
+      [3, "Trùng 2", "TRUNG@tanminhnhan.com.vn", "KS", "B1", "KT", "", "", ""],
+      [4, "Đã có", "da.co", "KS", "B1", "KT", "", "", ""],
+      [5, "Sai DM", "saidm", "Giám đốc vũ trụ", "Z9", "Phòng Không Tồn Tại", "Quản trị", "", "Công trình Z"],
     ]));
-    expect(bad.rows.map((x) => x.errors.join(" | "))).toEqual([
-      expect.stringMatching(/Thiếu "Email/),
-      "",
-      expect.stringMatching(/Email trùng với dòng 3/),
-      expect.stringMatching(/Email đã tồn tại/),
-    ]);
-
-    const ok = await previewImport(f.adminA, "ok.xlsx", await xlsx([
-      ["", "Không mã 1", "a1@congty.vn", "KS", "B1", "KT", "VP", "", ""],
-      ["", "Không mã 2", "a2@congty.vn", "KS", "B1", "KT", "VP", "", ""],
-    ]));
-    expect(ok.errorCount).toBe(0);
-    const c = await commitImport(f.adminA, ok.batchId);
-    expect(c.credentials.map((x) => [x.email, x.code])).toEqual([["a1@congty.vn", "NV00001"], ["a2@congty.vn", "NV00002"]]);
-    expect((await login("A1@CongTy.vn ", c.credentials[0].tempPassword, "8.8.8.8")).mustChangePassword).toBe(true);
-    await expectCode(login("a2@congty.vn", "sai-mat-khau", "8.8.8.8"), "UNAUTHENTICATED");
+    const e = r.rows.map((x) => x.errors.join(" | "));
+    expect(e[0]).toMatch(/Thiếu "Họ và tên".*Thiếu "ID đăng nhập/);
+    expect(e[1]).toBe("");
+    expect(e[2]).toMatch(/Email trùng với dòng 3/);
+    expect(e[3]).toMatch(/Email đã tồn tại/);
+    expect(e[4]).toMatch(/Chức vụ "Giám đốc vũ trụ" không có trong danh mục/);
+    expect(e[4]).toMatch(/Cấp bậc "Z9"/);
+    expect(e[4]).toMatch(/Phòng ban "Phòng Không Tồn Tại"/);
+    expect(e[4]).toMatch(/Nơi làm việc "Công trình Z"/);
+    expect(e[4]).toMatch(/Vai trò "Quản trị" không hợp lệ/); // không cấp quyền quản trị qua Excel
+    await expectCode(commitImport(f.adminA, r.batchId), "VALIDATION");
+    expect(await prisma.user.count({ where: { fullName: "Trùng 1" } })).toBe(0);
   });
 
-  it("Đuôi email công ty mặc định: nhập tiền tố → tự thêm @tanminhnhan.com.vn; đăng nhập bằng ID", async () => {
-    const r = await previewImport(f.adminA, "id.xlsx", await xlsx([
-      ["", "Người A", " Test ", "KS", "B1", "KT", "VP", "", ""],
-      ["", "Người B", "ngoai@gmail.com", "KS", "B1", "KT", "VP", "", ""],
-      ["", "Trùng A", "test@TanMinhNhan.com.vn", "KS", "B1", "KT", "VP", "", ""],
+  it("Đọc được file mẫu CŨ (cột mã)", async () => {
+    const r = await previewImport(f.adminA, "cu.xlsx", await legacy([
+      ["cu01", "Người cũ", "nguoicu", "KS", "B1", "KT", "MT", "CT-A", "QL, CHOT"],
+      ["CU02", "Sai cụm", "saicum", "KS", "B1", "KT", "MB", "CT-A", ""],
     ]));
-    expect(r.rows.map((x) => x.data.email)).toEqual(["test@tanminhnhan.com.vn", "ngoai@gmail.com", "test@tanminhnhan.com.vn"]);
-    expect(r.rows[2].errors.join()).toMatch(/Email trùng với dòng 2/);
+    expect(r.rows[0].errors).toEqual([]);
+    expect(r.rows[1].errors.join()).toMatch(/không thuộc/);
+  });
+});
 
-    const ok = await previewImport(f.adminA, "id2.xlsx", await xlsx([["", "Người A", "test", "KS", "B1", "KT", "VP", "", ""]]));
-    const c = await commitImport(f.adminA, ok.batchId);
-    expect(c.credentials[0]).toMatchObject({ email: "test@tanminhnhan.com.vn", loginId: "test" });
-    const pw = c.credentials[0].tempPassword;
-    for (const id of ["test", " TEST ", "test@tanminhnhan.com.vn"]) expect((await login(id, pw, "7.7.7.7")).mustChangePassword).toBe(true);
-    await expectCode(login("test@khac.vn", pw, "7.7.7.8"), "UNAUTHENTICATED");
+describe("Thêm tài khoản thủ công & danh sách", () => {
+  it("Tạo thủ công: ID → email công ty, mặc định Văn phòng, mật khẩu tạm 1 lần; chặn trùng", async () => {
+    const c = await createAccount(f.adminA, { fullName: "Thủ Công", email: "thucong", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, roles: ["MANAGER"], note: "Mới vào" });
+    expect(c.loginId).toBe("thucong");
+    const u = await prisma.user.findUniqueOrThrow({ where: { email: "thucong@tanminhnhan.com.vn" }, include: { roles: true } });
+    expect(u).toMatchObject({ locationId: f.vp.id, note: "Mới vào", isTempPassword: true });
+    expect(u.roles.map((x) => x.role)).toEqual(["MANAGER"]);
+    await expectCode(createAccount(f.adminA, { fullName: "Trùng", email: "THUCONG", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, roles: [] }), "VALIDATION");
+    await expectCode(createAccount(await actorOf(f.tpA), { fullName: "X", email: "x", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, roles: [] }), "FORBIDDEN");
+    // Công trình phải thuộc nơi làm việc đã chọn
+    await expectCode(createAccount(f.adminA, { fullName: "Y", email: "y", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, locationId: f.vp.id, siteId: f.site.id, roles: [] }), "VALIDATION");
+
+    await login("thucong", c.tempPassword, "4.3.2.1");
+    await expectCode(login("thucong", "sai", "4.3.2.1"), "UNAUTHENTICATED");
+    const h = await loginHistory(f.adminA, u.id);
+    expect(h.map((x) => [x.label, x.ok])).toEqual([["Đăng nhập sai", false], ["Đăng nhập", true]]);
+    expect(h[0].ip).toBe("4.3.2.1");
+    await expectCode(loginHistory(await actorOf(f.tpA), u.id), "FORBIDDEN");
+
+    const list = await listAccounts(f.adminA, { search: "thucong" });
+    expect(list.rows.map((x) => [x.fullName, x.loginId, x.position, x.grade, x.note])).toEqual([["Thủ Công", "thucong", "Kỹ sư", "B1", "Mới vào"]]);
   });
 });

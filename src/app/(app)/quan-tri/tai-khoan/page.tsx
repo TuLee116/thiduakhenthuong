@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { env } from "@/lib/env";
 import { listAccounts, ACCOUNT_STATUS_LABEL, type AccountStatus } from "@/server/services/accounts";
 import { ROLE_LABEL, fmtDateTime } from "@/lib/labels";
 import AccountActions from "./actions";
+import NewAccount from "./new-account";
 
 type SP = Record<string, string | undefined>;
 const statusCls: Record<AccountStatus, string> = {
@@ -17,20 +19,34 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const a = await requireAdmin();
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
-  const [data, depts] = await Promise.all([
+  const [data, depts, positions, grades, locs, sites] = await Promise.all([
     listAccounts(a, { search: sp.q, departmentId: sp.departmentId, status: sp.status as AccountStatus, active: sp.active, page }),
-    prisma.department.findMany({ orderBy: { name: "asc" } }),
+    prisma.department.findMany({ where: { active: true }, orderBy: { name: "asc" }, include: { block: true } }),
+    prisma.position.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }] }),
+    prisma.location.findMany({ where: { active: true }, orderBy: [{ type: "desc" }, { name: "asc" }] }),
+    prisma.site.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
   ]);
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1>Tài khoản ({data.total})</h1>
-        <Link href="/quan-tri/nhap-excel" className="btn btn-primary">Nhập từ Excel</Link>
+        <div className="flex gap-2">
+          <NewAccount
+            domain={env.companyDomain}
+            positions={positions.map((x) => ({ id: x.id, label: x.name }))}
+            grades={grades.map((x) => ({ id: x.id, label: x.code === x.name ? x.code : `${x.code} – ${x.name}` }))}
+            depts={depts.map((x) => ({ id: x.id, label: x.name, group: x.block.name }))}
+            locs={locs.map((x) => ({ id: x.id, label: x.name, group: x.type === "OFFICE" ? "Văn phòng" : "Cụm công trình" }))}
+            sites={sites.map((x) => ({ id: x.id, label: x.name, parent: x.locationId }))}
+          />
+          <Link href="/quan-tri/nhap-excel" className="btn">Nhập từ Excel</Link>
+        </div>
       </div>
       <p className="muted">Mật khẩu chỉ lưu dạng băm Argon2id — không ai (kể cả quản trị) xem hoặc xuất được. Khi CBNV quên mật khẩu: “Cấp lại mã tạm” (mọi phiên của người đó bị thu hồi).</p>
       <form className="card grid gap-2 sm:grid-cols-5" method="get">
-        <input name="q" defaultValue={sp.q ?? ""} placeholder="Mã / họ tên" className="input sm:col-span-2" />
+        <input name="q" defaultValue={sp.q ?? ""} placeholder="Họ tên / ID đăng nhập" className="input sm:col-span-2" />
         <select name="departmentId" defaultValue={sp.departmentId ?? ""} className="input"><option value="">Tất cả phòng ban</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         <select name="status" defaultValue={sp.status ?? ""} className="input"><option value="">Mọi trạng thái mật khẩu</option>{Object.entries(ACCOUNT_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="active" defaultValue={sp.active ?? ""} className="input"><option value="">Hoạt động + khóa</option><option value="1">Đang hoạt động</option><option value="0">Đang khóa</option></select>
@@ -38,19 +54,30 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       </form>
       <div className="tbl-wrap">
         <table className="tbl">
-          <thead><tr><th>Mã</th><th>Họ tên</th><th className="hidden md:table-cell">Phòng ban / Nơi làm</th><th>Vai trò</th><th>Mật khẩu</th><th className="hidden lg:table-cell">Đăng nhập gần nhất</th><th>Thao tác</th></tr></thead>
+          <thead>
+            <tr>
+              <th className="w-10 text-right">STT</th><th>Họ tên</th><th>Chức vụ</th><th>Cấp bậc</th><th>Phòng ban</th><th>Vai trò</th><th>Mật khẩu</th><th>Lịch sử đăng nhập</th><th>Thao tác</th>
+            </tr>
+          </thead>
           <tbody>
-            {data.rows.map((u) => (
+            {data.rows.map((u, i) => (
               <tr key={u.id} className={u.active ? "" : "opacity-60"}>
-                <td className="font-mono text-xs">{u.code}</td>
-                <td>{u.fullName}{!u.active && <span className="badge ml-1 bg-red-100 text-red-700">Khóa</span>}<div className="text-xs text-slate-500">{u.position}</div></td>
-                <td className="hidden text-xs md:table-cell">{u.department}<div className="text-slate-500">{u.location}</div></td>
+                <td className="text-right tabular-nums text-slate-500">{data.offset + i + 1}</td>
+                <td>
+                  <div className="font-medium">{u.fullName}{!u.active && <span className="badge ml-1 bg-red-100 text-red-700">Khóa</span>}</div>
+                  <div className="text-xs text-slate-500">ID: {u.loginId}</div>
+                  {u.note && <div className="mt-0.5 max-w-56 text-xs italic text-slate-500">{u.note}</div>}
+                </td>
+                <td className="text-sm">{u.position}</td>
+                <td className="text-sm">{u.grade}</td>
+                <td className="text-sm">{u.department}<div className="text-xs text-slate-500">{u.location}</div></td>
                 <td className="text-xs">{u.roles.map((r) => ROLE_LABEL[r]).join(", ") || "CBNV"}</td>
                 <td><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span>{u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
-                <td className="hidden text-xs lg:table-cell">{fmtDateTime(u.lastLoginAt)}</td>
+                <td className="text-xs">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : <span className="text-slate-400">Chưa đăng nhập</span>}</td>
                 <td><AccountActions user={JSON.parse(JSON.stringify(u))} depts={depts.map((d) => ({ id: d.id, name: d.name }))} /></td>
               </tr>
             ))}
+            {!data.rows.length && <tr><td colSpan={9} className="text-center text-slate-500">Không có tài khoản phù hợp.</td></tr>}
           </tbody>
         </table>
       </div>

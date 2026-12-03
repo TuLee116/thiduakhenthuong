@@ -4,7 +4,7 @@ import { api, ApiError, ErrorBox } from "@/components/client";
 
 type Row = { row: number; data: Record<string, string>; errors: string[] };
 type Preview = { batchId: string; total: number; errorCount: number; rows: Row[] };
-type Done = { created: number; expires: string; credentials: { email: string; loginId: string; code: string; fullName: string; tempPassword: string }[] };
+type Done = { created: number; expires: string; credentials: { id: string; email: string; loginId: string; fullName: string; tempPassword: string }[] };
 
 export default function ImportPage() {
   const [p, setP] = useState<Preview | null>(null);
@@ -40,8 +40,9 @@ export default function ImportPage() {
     <div className="space-y-4">
       <h1>Nhập CBNV từ Excel</h1>
       <div className="card space-y-2 text-sm">
-        <p>1. Tải <a href="/api/admin/import/template">file mẫu (.xlsx)</a> , mỗi dòng một CBNV — <b>Email</b> dùng để đăng nhập (bắt buộc, không trùng; email công ty chỉ cần nhập phần trước @); Mã CBNV không bắt buộc. Mã chức danh/cấp bậc/phòng ban/nơi bố trí/công trình lấy ở mục <a href="/quan-tri/to-chuc">Tổ chức</a>.</p>
-        <p>2. Tải file lên để <b>xem trước</b>: hệ thống kiểm tra từng dòng (mã trùng, mã đã tồn tại, sai mã đơn vị/công trình…) và <b>chưa ghi gì</b>.</p>
+        <p>1. Tải <a href="/api/admin/import/template">file mẫu (.xlsx)</a>. Mỗi dòng một người: <b>STT · Họ và tên · ID đăng nhập · Chức vụ · Cấp bậc · Phòng ban · Vai trò · Ghi chú</b>, thêm cột <b>Nơi làm việc</b> (bỏ trống = Văn phòng; người ngoài công trình ghi tên công trình).</p>
+        <p className="text-slate-600">ID đăng nhập: email công ty chỉ cần phần trước @. Chức vụ, cấp bậc, phòng ban, nơi làm việc ghi <b>tên</b> (hoặc mã) đúng như danh mục — file mẫu kèm sẵn các trang danh mục để tra.</p>
+        <p>2. Tải file lên để <b>xem trước</b>: hệ thống kiểm tra từng dòng (email trùng, không có trong danh mục…) và <b>chưa ghi gì</b>.</p>
         <p>3. Khi không còn lỗi, bấm <b>Ghi dữ liệu</b>: tài khoản được tạo kèm mật khẩu tạm ngẫu nhiên, hiển thị <b>một lần</b>.</p>
         <input type="file" accept=".xlsx" disabled={busy} onChange={(e) => e.target.files?.[0] && preview(e.target.files[0])} />
         {busy && <p className="muted">Đang xử lý…</p>}
@@ -58,11 +59,11 @@ export default function ImportPage() {
           </div>
           <div className="tbl-wrap max-h-[60vh] overflow-auto">
             <table className="tbl">
-              <thead><tr><th>Dòng</th><th>Email</th><th>Họ tên</th><th>Chức danh</th><th>Cấp bậc</th><th>Phòng ban</th><th>Nơi bố trí</th><th>Công trình</th><th>Vai trò</th><th>Lỗi</th></tr></thead>
+              <thead><tr><th>Dòng</th><th>STT</th><th>Họ tên</th><th>ID đăng nhập</th><th>Chức vụ</th><th>Cấp bậc</th><th>Phòng ban</th><th>Vai trò</th><th>Ghi chú</th><th>Nơi làm việc</th><th>Lỗi</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.row} className={r.errors.length ? "bg-red-50" : ""}>
-                    <td>{r.row}</td><td className="text-xs">{r.data.email}</td><td>{r.data.fullName}</td><td>{r.data.positionCode}</td><td>{r.data.gradeCode}</td><td>{r.data.departmentCode}</td><td>{r.data.locationCode}</td><td>{r.data.siteCode}</td><td>{r.data.roles}</td>
+                    <td>{r.row}</td><td>{r.data.stt}</td><td>{r.data.fullName}</td><td className="text-xs">{r.data.email}</td><td>{r.data.position}</td><td>{r.data.grade}</td><td>{r.data.department}</td><td className="text-xs">{r.data.roles || "CBNV"}</td><td className="text-xs">{r.data.note}</td><td className="text-xs">{[r.data.place, r.data.site].filter(Boolean).join(" → ") || "Văn phòng"}</td>
                     <td className="text-xs text-red-700">{r.errors.join("; ")}</td>
                   </tr>
                 ))}
@@ -78,7 +79,7 @@ export default function ImportPage() {
           <button className="btn btn-primary" onClick={downloadCsv}>⬇ Tải danh sách (CSV)</button>
           <div className="tbl-wrap max-h-[50vh] overflow-auto">
             <table className="tbl"><thead><tr><th>ID đăng nhập</th><th>Họ tên</th><th>Mật khẩu tạm</th></tr></thead>
-              <tbody>{done.credentials.map((c) => <tr key={c.code}><td className="font-mono">{c.loginId}</td><td>{c.fullName}</td><td className="font-mono">{c.tempPassword}</td></tr>)}</tbody>
+              <tbody>{done.credentials.map((c) => <tr key={c.id}><td className="font-mono">{c.loginId}</td><td>{c.fullName}</td><td className="font-mono">{c.tempPassword}</td></tr>)}</tbody>
             </table>
           </div>
         </div>

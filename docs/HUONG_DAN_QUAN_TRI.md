@@ -14,22 +14,29 @@ Dành cho **chủ quản trị**. Chức năng quản trị (tài khoản, tổ 
 2. Đăng nhập → đổi mật khẩu → **thiết lập MFA** (Quản trị → Tổng quan → Thiết lập MFA). Production đặt `ADMIN_MFA_REQUIRED=true`.
 3. **Quản trị → Tổ chức**: tạo Khối, Phòng ban, Văn phòng/Cụm công trình, Công trình, Chức danh, Cấp bậc. Không xóa danh mục đã dùng — chuyển “Ngừng dùng”.
 
-## 2. Cấp tài khoản lần đầu (Excel)
+## 2. Cấp tài khoản (Excel hoặc thủ công)
 
-**ID đăng nhập** = phần trước `@` của email công ty (đuôi mặc định `@tanminhnhan.com.vn`, đổi được bằng biến `COMPANY_EMAIL_DOMAIN`). Vd `test@tanminhnhan.com.vn` → đăng nhập bằng `test`. Email ngoài công ty nhập đầy đủ.
+**ID đăng nhập** = phần trước `@` của email công ty (đuôi mặc định `@tanminhnhan.com.vn`, đổi bằng biến `COMPANY_EMAIL_DOMAIN`). Vd `test@tanminhnhan.com.vn` → đăng nhập bằng `test`. Email ngoài công ty nhập đầy đủ. Không dùng mã CBNV — hệ thống tự sinh mã nội bộ, người dùng không cần biết.
 
-**Mọi người đăng nhập bằng email.** Cột *Email* bắt buộc, không trùng (không phân biệt hoa/thường). Cột *Mã CBNV* không bắt buộc — bỏ trống thì hệ thống tự sinh mã nội bộ (NV00001…). File mẫu cũ (cột Mã CBNV đứng đầu) vẫn đọc được.
+**Nhập Excel** (Quản trị → Nhập Excel):
 
-1. **Quản trị → Nhập Excel** → tải file mẫu (`docs/mau-nhap-cbnv.xlsx` cũng có sẵn).
-2. Điền theo **mã CBNV** (duy nhất). Cột vai trò bổ sung: `QL` (CBQL/BCH), `BDH` (BĐH chức năng), `CHOT` (người chốt), `XEMBC` (xem báo cáo). Quyền quản trị không cấp qua Excel.
-3. Tải lên → **xem trước**: hệ thống báo lỗi từng dòng (mã trùng trong file, mã đã tồn tại, sai mã phòng ban/chức danh/cấp bậc/nơi bố trí, công trình không thuộc cụm, email sai…). Chưa ghi gì vào CSDL.
-4. Hết lỗi → **Ghi dữ liệu**. Danh sách mật khẩu tạm (ngẫu nhiên 12 ký tự, hạn `TEMP_PASSWORD_HOURS`, mặc định 72 giờ) **hiển thị đúng một lần** → tải CSV, giao an toàn cho từng người, rồi xóa file.
-5. CBNV đăng nhập bằng mã tạm → **bắt buộc đổi mật khẩu** trước khi dùng bất kỳ chức năng nào.
+1. Tải **file mẫu**. Cột: `STT · Họ và tên* · ID đăng nhập (email)* · Chức vụ* · Cấp bậc* · Phòng ban* · Vai trò · Ghi chú · Nơi làm việc`.
+   - Chức vụ / Cấp bậc / Phòng ban / Nơi làm việc: ghi **tên** (hoặc mã) như danh mục; không phân biệt hoa/thường, có/không dấu. File mẫu kèm sẵn các trang **DM …** để tra.
+   - Vai trò: bỏ trống = CBNV; nhiều vai trò cách nhau dấu phẩy: `CBQL/BCH`, `BĐH chức năng`, `Người chốt`, `Xem báo cáo`. Quyền quản trị không cấp qua Excel.
+   - Nơi làm việc: bỏ trống = Văn phòng; CBNV ngoài công trình ghi **tên công trình** (để vào màn hình Đánh giá BCH).
+2. Tải lên → **xem trước**: báo lỗi từng dòng (thiếu trường, email trùng/đã có, không có trong danh mục, vai trò sai…). Chưa ghi gì.
+3. Hết lỗi → **Ghi dữ liệu**. Danh sách *ID đăng nhập + mật khẩu tạm* (hạn `TEMP_PASSWORD_HOURS`, mặc định 72 giờ) **hiển thị đúng một lần** → tải CSV, giao an toàn, rồi xóa file.
+4. Người dùng đăng nhập bằng mật khẩu tạm → **bắt buộc đổi mật khẩu** (tối thiểu 6 ký tự, đủ chữ thường, chữ hoa, số, ký tự đặc biệt).
+
+File mẫu cũ (cột Mã CBNV, Mã chức danh…) vẫn đọc được.
+
+**Thêm thủ công** (Quản trị → Tài khoản → *+ Thêm tài khoản*): nhập họ tên, ID đăng nhập, chọn chức vụ, cấp bậc, phòng ban, nơi làm việc/công trình, vai trò, ghi chú → mật khẩu tạm hiện một lần.
 
 ## 3. Quản lý tài khoản
 
-**Quản trị → Tài khoản**: lọc theo phòng ban, trạng thái mật khẩu (Chưa cấp / Mã tạm còn hạn / Mã tạm hết hạn / Đã đổi mật khẩu), hoạt động/khóa.
+**Quản trị → Tài khoản**: bảng `STT · Họ tên (ID, ghi chú) · Chức vụ · Cấp bậc · Phòng ban · Vai trò · Mật khẩu · Lịch sử đăng nhập · Thao tác`. Lọc theo họ tên/ID, phòng ban, trạng thái mật khẩu, hoạt động/khóa.
 
+- **Lịch sử**: 30 sự kiện gần nhất — đăng nhập, đăng nhập sai, đổi mật khẩu, được cấp mã tạm — kèm thời gian và IP.
 - **Cấp lại mã tạm** (quên mật khẩu): sinh mã mới, thu hồi mọi phiên đăng nhập của người đó. Mật khẩu đã đổi không ai xem được.
 - **Khóa/Mở khóa**: cần lý do; khóa sẽ đăng xuất người dùng ngay.
 - **Vai trò**: CBQL/BCH, BĐH chức năng (kèm phạm vi phòng ban hoặc toàn công ty), Người chốt, Xem báo cáo (kèm phạm vi), Chủ quản trị. Một tài khoản giữ được nhiều vai trò. Đổi vai trò → người dùng phải đăng nhập lại.

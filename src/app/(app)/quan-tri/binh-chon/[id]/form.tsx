@@ -121,7 +121,7 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
         <p className="muted">Danh sách theo cấu hình đã lưu. Không hiển thị điểm từng phiếu.</p>
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>Mã</th><th>Họ tên</th><th className="hidden md:table-cell">Phòng ban</th><th>Bậc</th><th className="hidden md:table-cell">Chức vụ</th><th>Đã gửi</th></tr></thead>
+            <thead><tr><th>ID</th><th>Họ tên</th><th className="hidden md:table-cell">Phòng ban</th><th>Bậc</th><th className="hidden md:table-cell">Chức vụ</th><th>Đã gửi</th></tr></thead>
             <tbody>
               {voters.map((r) => (
                 <tr key={r.id}>

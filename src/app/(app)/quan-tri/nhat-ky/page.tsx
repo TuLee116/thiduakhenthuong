@@ -1,3 +1,4 @@
+import { loginId, normalizeEmail } from "@/lib/email";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -13,13 +14,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     ...(sp.entityId ? { entityId: sp.entityId } : {}),
   };
   if (sp.actor) {
-    const u = await prisma.user.findUnique({ where: { code: sp.actor.toUpperCase() } });
+    const u = (await prisma.user.findUnique({ where: { email: normalizeEmail(sp.actor) } })) ?? (await prisma.user.findUnique({ where: { code: sp.actor.trim().toUpperCase() } }));
     where.actorId = u?.id ?? "__none__";
   }
   const take = 100;
   const [rows, total] = await Promise.all([prisma.auditLog.findMany({ where, orderBy: { at: "desc" }, skip: (page - 1) * take, take }), prisma.auditLog.count({ where })]);
-  const actors = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.actorId).filter(Boolean) as string[])] } }, select: { id: true, code: true, fullName: true } });
-  const am = new Map(actors.map((a) => [a.id, `${a.code} – ${a.fullName}`]));
+  const actors = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.actorId).filter(Boolean) as string[])] } }, select: { id: true, code: true, email: true, fullName: true } });
+  const am = new Map(actors.map((a) => [a.id, `${a.fullName} (${a.email ? loginId(a.email) : a.code})`]));
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
   return (
     <>

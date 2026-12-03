@@ -1,0 +1,100 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { api, ApiError, ErrorBox } from "@/components/client";
+import { CredentialModal, type Cred } from "./credential";
+
+type Opt = { id: string; label: string; group?: string; parent?: string };
+const ROLES = [
+  ["MANAGER", "CBQL/BCH"],
+  ["FUNCTIONAL_BOARD", "BĐH chức năng"],
+  ["FINALIZER", "Người chốt"],
+  ["REPORT_VIEWER", "Xem báo cáo"],
+] as const;
+
+const empty = { fullName: "", email: "", positionId: "", gradeId: "", departmentId: "", locationId: "", siteId: "", roles: [] as string[], note: "" };
+
+function Select({ value, onChange, opts, placeholder }: { value: string; onChange: (v: string) => void; opts: Opt[]; placeholder: string }) {
+  const groups = [...new Set(opts.map((o) => o.group ?? ""))];
+  return (
+    <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{placeholder}</option>
+      {groups.map((g) => g
+        ? <optgroup key={g} label={g}>{opts.filter((o) => o.group === g).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}</optgroup>
+        : opts.filter((o) => !o.group).map((o) => <option key={o.id} value={o.id}>{o.label}</option>))}
+    </select>
+  );
+}
+
+export default function NewAccount(props: { domain: string; positions: Opt[]; grades: Opt[]; depts: Opt[]; locs: Opt[]; sites: Opt[] }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState(empty);
+  const [err, setErr] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [cred, setCred] = useState<Cred | null>(null);
+  const set = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
+  const sites = props.sites.filter((s) => s.parent === f.locationId);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true); setErr(null);
+    try {
+      const r = await api<Cred>("/api/admin/accounts", {
+        body: { ...f, locationId: f.locationId || null, siteId: f.siteId || null, note: f.note || null },
+      });
+      setOpen(false); setF(empty); setCred(r); router.refresh();
+    } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  }
+
+  return (
+    <>
+      <button className="btn btn-primary" onClick={() => setOpen(true)}>+ Thêm tài khoản</button>
+      {cred && <CredentialModal cred={cred} onClose={() => setCred(null)} />}
+      {open && (
+        <div className="fixed inset-0 z-30 flex items-start justify-center overflow-auto bg-black/40 p-4">
+          <form onSubmit={save} className="card my-8 w-full max-w-lg space-y-3">
+            <h2>Thêm tài khoản</h2>
+            <ErrorBox error={err} />
+            <label className="block"><span className="label">Họ và tên *</span><input className="input" value={f.fullName} onChange={(e) => set({ fullName: e.target.value })} required /></label>
+            <label className="block"><span className="label">ID đăng nhập (email) *</span>
+              <span className="flex items-stretch">
+                <input className="input rounded-r-none" inputMode="email" autoCapitalize="none" placeholder="vd: nguyenvana" value={f.email} onChange={(e) => set({ email: e.target.value })} required />
+                {!f.email.includes("@") && <span className="flex items-center whitespace-nowrap rounded-r-md border border-l-0 border-slate-300 bg-slate-50 px-2 text-sm text-slate-500">@{props.domain}</span>}
+              </span>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block"><span className="label">Chức vụ *</span><Select value={f.positionId} onChange={(v) => set({ positionId: v })} opts={props.positions} placeholder="— Chọn —" /></label>
+              <label className="block"><span className="label">Cấp bậc *</span><Select value={f.gradeId} onChange={(v) => set({ gradeId: v })} opts={props.grades} placeholder="— Chọn —" /></label>
+            </div>
+            <label className="block"><span className="label">Phòng ban *</span><Select value={f.departmentId} onChange={(v) => set({ departmentId: v })} opts={props.depts} placeholder="— Chọn —" /></label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block"><span className="label">Nơi làm việc</span><Select value={f.locationId} onChange={(v) => set({ locationId: v, siteId: "" })} opts={props.locs} placeholder="Văn phòng (mặc định)" /></label>
+              <label className="block"><span className="label">Công trình</span>
+                <select className="input" value={f.siteId} disabled={!sites.length} onChange={(e) => set({ siteId: e.target.value })}>
+                  <option value="">{sites.length ? "— Không —" : "—"}</option>
+                  {sites.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </select>
+              </label>
+            </div>
+            <div>
+              <span className="label">Vai trò (bỏ trống = CBNV)</span>
+              <div className="flex flex-wrap gap-3 text-sm">
+                {ROLES.map(([k, l]) => (
+                  <label key={k} className="flex items-center gap-1">
+                    <input type="checkbox" checked={f.roles.includes(k)} onChange={(e) => set({ roles: e.target.checked ? [...f.roles, k] : f.roles.filter((x) => x !== k) })} />{l}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <label className="block"><span className="label">Ghi chú</span><textarea className="input min-h-16" maxLength={1000} value={f.note} onChange={(e) => set({ note: e.target.value })} /></label>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn" onClick={() => { setOpen(false); setErr(null); }}>Hủy</button>
+              <button className="btn btn-primary" disabled={busy || !f.positionId || !f.gradeId || !f.departmentId}>{busy ? "Đang tạo…" : "Tạo và cấp mật khẩu tạm"}</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}

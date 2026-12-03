@@ -1,3 +1,4 @@
+import { loginId } from "@/lib/email";
 import { route } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -8,10 +9,10 @@ export const GET = route(async (req) => {
   const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
   if (q.length < 2) return [];
   const rows = await prisma.user.findMany({
-    where: { active: true, OR: [{ code: { contains: q, mode: "insensitive" } }, { fullName: { contains: q, mode: "insensitive" } }] },
-    select: { id: true, code: true, fullName: true, department: { select: { name: true } }, position: { select: { name: true } } },
+    where: { active: true, OR: [{ email: { contains: q, mode: "insensitive" } }, { fullName: { contains: q, mode: "insensitive" } }, { code: { equals: q, mode: "insensitive" } }] },
+    select: { id: true, code: true, email: true, fullName: true, department: { select: { name: true } }, position: { select: { name: true } } },
     take: 20,
-    orderBy: { code: "asc" },
+    orderBy: { fullName: "asc" },
   });
-  return rows.map((u) => ({ id: u.id, label: `${u.code} – ${u.fullName} (${u.position.name}, ${u.department.name})` }));
+  return rows.map((u) => ({ id: u.id, label: `${u.fullName} (${u.email ? loginId(u.email) : u.code}) – ${u.position.name}, ${u.department.name}` }));
 });

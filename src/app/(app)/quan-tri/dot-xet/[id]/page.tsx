@@ -1,3 +1,4 @@
+import { loginId } from "@/lib/email";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import PeriodConfig from "./config";
@@ -18,8 +19,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   p.routeRules.forEach((r) => { r.reviewerIds.forEach((x) => userIds.add(x)); userIds.add(r.finalizerId); if (r.employeeId) userIds.add(r.employeeId); });
   p.deptAssignments.forEach((a) => { userIds.add(a.evaluatorId); userIds.add(a.finalizerId); });
   if (p.deptFinalizerId) userIds.add(p.deptFinalizerId);
-  const users = await prisma.user.findMany({ where: { id: { in: [...userIds] } }, select: { id: true, code: true, fullName: true } });
-  const labels = Object.fromEntries(users.map((u) => [u.id, `${u.code} – ${u.fullName}`]));
+  const users = await prisma.user.findMany({ where: { id: { in: [...userIds] } }, select: { id: true, code: true, email: true, fullName: true } });
+  const labels = Object.fromEntries(users.map((u) => [u.id, `${u.fullName} (${u.email ? loginId(u.email) : u.code})`]));
   return (
     <PeriodConfig
       period={JSON.parse(JSON.stringify(p))}

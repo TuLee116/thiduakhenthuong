@@ -122,7 +122,7 @@ export function UserPicker({ value, label, onChange, placeholder }: { value: str
     );
   return (
     <div className="relative">
-      <input className="input" value={q} placeholder={placeholder ?? "Gõ mã hoặc tên (≥2 ký tự)"} onChange={(e) => search(e.target.value)} onFocus={() => setOpen(true)} />
+      <input className="input" value={q} placeholder={placeholder ?? "Gõ họ tên hoặc ID (≥2 ký tự)"} onChange={(e) => search(e.target.value)} onFocus={() => setOpen(true)} />
       {open && opts.length > 0 && (
         <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-md border border-slate-200 bg-white text-sm shadow">
           {opts.map((o) => (

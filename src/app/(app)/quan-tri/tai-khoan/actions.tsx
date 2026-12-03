@@ -3,15 +3,17 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox } from "@/components/client";
 import { ROLE_LABEL, fmtDateTime } from "@/lib/labels";
+import { CredentialModal, type Cred } from "./credential";
 
 type Role = keyof typeof ROLE_LABEL;
-type U = { id: string; code: string; fullName: string; active: boolean; roles: Role[]; scopes: { role: Role; allDepartments: boolean; departmentId: string | null }[]; status: string };
+type U = { id: string; loginId: string; fullName: string; active: boolean; roles: Role[]; scopes: { role: Role; allDepartments: boolean; departmentId: string | null }[]; status: string };
 const EDITABLE: Role[] = ["MANAGER", "FUNCTIONAL_BOARD", "FINALIZER", "REPORT_VIEWER", "ADMIN"];
 const SCOPED: Role[] = ["FUNCTIONAL_BOARD", "REPORT_VIEWER"];
 
 export default function AccountActions({ user, depts }: { user: U; depts: { id: string; name: string }[] }) {
   const router = useRouter();
-  const [cred, setCred] = useState<{ email: string | null; loginId: string; code: string; fullName: string; tempPassword: string; expires: string } | null>(null);
+  const [cred, setCred] = useState<Cred | null>(null);
+  const [hist, setHist] = useState<{ at: string; label: string; ok: boolean; ip: string | null }[] | null>(null);
   const [err, setErr] = useState<Error | null>(null);
   const [edit, setEdit] = useState(false);
   const [roles, setRoles] = useState<Role[]>(user.roles);
@@ -31,6 +33,9 @@ export default function AccountActions({ user, depts }: { user: U; depts: { id: 
       setCred(await api(`/api/admin/accounts/${user.id}/temp`, { body: { reason } }));
       router.refresh();
     } catch (e) { setErr(e as Error); }
+  }
+  async function history() {
+    try { setHist(await api(`/api/admin/accounts/${user.id}/logins`)); } catch (e) { setErr(e as Error); }
   }
   async function toggle() {
     const reason = window.prompt(user.active ? "Lý do khóa tài khoản:" : "Lý do mở khóa:");
@@ -52,27 +57,34 @@ export default function AccountActions({ user, depts }: { user: U; depts: { id: 
   return (
     <div className="flex flex-wrap gap-1">
       <button className="btn btn-sm" onClick={issue}>{user.status === "NOT_ISSUED" ? "Cấp mã tạm" : "Cấp lại mã tạm"}</button>
+      <button className="btn btn-sm" onClick={history}>Lịch sử</button>
       <button className="btn btn-sm" onClick={toggle}>{user.active ? "Khóa" : "Mở khóa"}</button>
       <button className="btn btn-sm" onClick={() => setEdit(true)}>Vai trò</button>
       {err && <div className="w-full"><ErrorBox error={err} /></div>}
-      {cred && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4">
-          <div className="card w-full max-w-sm space-y-2">
-            <h3>Thông tin đăng nhập tạm</h3>
-            <div className="warn text-xs">Chỉ hiển thị MỘT LẦN. Hãy giao trực tiếp/qua kênh an toàn cho CBNV. Hệ thống không lưu bản rõ.</div>
-            {cred.email
-              ? <div className="text-sm">ID đăng nhập: <b className="select-all">{cred.loginId}</b> ({cred.fullName})<div className="text-xs text-slate-500">{cred.email}</div></div>
-              : <div className="text-sm">Tài khoản chưa có email — đăng nhập bằng mã <b className="font-mono">{cred.code}</b> ({cred.fullName})</div>}
-            <div className="text-sm">Mật khẩu tạm: <b className="select-all font-mono text-lg">{cred.tempPassword}</b></div>
-            <div className="text-xs text-slate-500">Hết hạn: {fmtDateTime(cred.expires)} · Bắt buộc đổi khi đăng nhập lần đầu</div>
-            <button className="btn btn-primary w-full" onClick={() => setCred(null)}>Đã giao, đóng</button>
+      {cred && <CredentialModal cred={cred} onClose={() => setCred(null)} />}
+      {hist && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4" onClick={() => setHist(null)}>
+          <div className="card w-full max-w-md space-y-2" onClick={(e) => e.stopPropagation()}>
+            <h3>Lịch sử đăng nhập – {user.fullName}</h3>
+            <div className="text-xs text-slate-500">ID: {user.loginId} · 30 sự kiện gần nhất</div>
+            {hist.length === 0 ? <p className="muted">Chưa có lịch sử.</p> : (
+              <div className="max-h-80 overflow-auto">
+                <table className="tbl">
+                  <thead><tr><th>Thời gian</th><th>Sự kiện</th><th>IP</th></tr></thead>
+                  <tbody>{hist.map((h, k) => (
+                    <tr key={k}><td className="whitespace-nowrap text-xs">{fmtDateTime(h.at)}</td><td className={`text-xs ${h.ok ? "" : "text-red-700"}`}>{h.label}</td><td className="font-mono text-xs">{h.ip ?? "—"}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+            <button className="btn w-full" onClick={() => setHist(null)}>Đóng</button>
           </div>
         </div>
       )}
       {edit && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4">
           <div className="card max-h-[90vh] w-full max-w-lg space-y-3 overflow-auto">
-            <h3>Vai trò của {user.code} – {user.fullName}</h3>
+            <h3>Vai trò của {user.fullName} ({user.loginId})</h3>
             <div className="grid grid-cols-2 gap-1 text-sm">
               {EDITABLE.map((r) => (
                 <label key={r} className="flex items-center gap-1">

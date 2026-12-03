@@ -170,7 +170,11 @@ export async function listAccounts(
 ) {
   assertAdmin(admin);
   const where: Prisma.UserWhereInput = {};
-  if (q.search) where.OR = [{ code: { contains: q.search, mode: "insensitive" } }, { fullName: { contains: q.search, mode: "insensitive" } }];
+  if (q.search) where.OR = [
+    { fullName: { contains: q.search.trim(), mode: "insensitive" } },
+    { email: { contains: q.search.trim(), mode: "insensitive" } },
+    { code: { equals: q.search.trim(), mode: "insensitive" } },
+  ];
   if (q.departmentId) where.departmentId = q.departmentId;
   if (q.active === "1") where.active = true;
   if (q.active === "0") where.active = false;
@@ -185,22 +189,27 @@ export async function listAccounts(
     prisma.user.count({ where }),
     prisma.user.findMany({
       where,
-      orderBy: { code: "asc" },
+      orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }, { id: "asc" }],
       skip: (page - 1) * take,
       take,
-      include: { department: true, position: true, location: true, site: true, roles: true, scopes: true },
+      include: { department: true, position: true, grade: true, location: true, site: true, roles: true, scopes: true },
     }),
   ]);
   return {
     total,
     page,
     pages: Math.max(1, Math.ceil(total / take)),
+    offset: (page - 1) * take,
     rows: rows.map((u) => ({
       id: u.id,
       code: u.code,
       fullName: u.fullName,
+      email: u.email,
+      loginId: u.email ? loginId(u.email) : u.code,
+      note: u.note,
       department: u.department.name,
       position: u.position.name,
+      grade: u.grade.code,
       location: u.site ? `${u.location.name} → ${u.site.name}` : u.location.name,
       active: u.active,
       roles: u.roles.map((r) => r.role),
