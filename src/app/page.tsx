@@ -1,24 +1,16 @@
-import fs from "fs";
-import path from "path";
 import Link from "next/link";
 import { getActor } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { LogoutButton } from "@/components/client";
+import { themeImage } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
-
-/** Ảnh thay sau: đặt file vào public/theme/ (không có file → dùng nền màu) */
-function themeImage(name: string) {
-  for (const ext of ["jpg", "jpeg", "png", "webp"]) {
-    if (fs.existsSync(path.join(process.cwd(), "public", "theme", `${name}.${ext}`))) return `/theme/${name}.${ext}`;
-  }
-  return null;
-}
 
 /** Màn hình chờ: chọn Văn phòng hoặc Công trình (không có thanh tab) */
 export default async function Splash() {
   const a = await getActor();
   const bg = themeImage("nen");
+  const logo = themeImage("logo");
   const choices = [
     { href: "/danhgia/vp", title: "Văn phòng", sub: "Ban Kiểm soát và các Khối văn phòng", icon: "🏢", img: themeImage("van-phong"), tone: "from-navy-700 via-brand-700 to-brand-600" },
     { href: "/danhgia/ct", title: "Công trình", sub: "Các Khu vực và Cụm công trình", icon: "🏗️", img: themeImage("cong-trinh"), tone: "from-teal-700 via-teal-600 to-sky-500" },
@@ -36,15 +28,16 @@ export default async function Splash() {
       )}
       <div className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-6 px-4 py-8 sm:gap-8 sm:py-10">
         <header className="splash-in text-center">
-          {themeImage("logo") ? (
+          {logo ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={themeImage("logo")!} alt="Tân Minh Nhân" className="mx-auto mb-4 h-16 w-auto" />
+            <img src={logo} alt="Tân Minh Nhân" className="mx-auto mb-4 h-20 w-auto rounded-xl bg-white/95 p-2 shadow-lg sm:h-24" />
           ) : (
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-2xl sm:mb-4 sm:h-16 sm:w-16 sm:text-3xl ring-1 ring-white/20">🏆</div>
           )}
           <p className="text-xs font-medium uppercase tracking-[0.15em] text-white/70 sm:text-sm sm:tracking-[0.2em]">Công ty CP Xây dựng Kiến trúc Tân Minh Nhân</p>
           <h1 className="mt-2 text-3xl text-white sm:text-5xl">Hệ thống Thi đua – <span className="text-brand-gradient">Khen thưởng</span></h1>
-          <p className="mt-2 text-white/70">Chọn khối làm việc để bắt đầu đánh giá</p>
+          <div className="tmn-rule mx-auto mt-4 w-40 rounded-full" />
+          <p className="mt-3 text-white/70">Chọn khối làm việc để bắt đầu đánh giá</p>
         </header>
 
         <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">

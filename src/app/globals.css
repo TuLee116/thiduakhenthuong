@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Bộ nhận diện: Navy (chủ đạo) · Blue light (nhấn) · Teal (phụ) · Gradient Navy → Blue → Teal
+/* Bộ nhận diện: Navy logo (chủ đạo) · Đỏ logo (điểm nhấn) · Blue light · Teal · Gradient Navy → Blue → Teal
    Phông: Alata (tiêu đề) · Montserrat (nội dung). Phong cách: Digital · Dynamic */
 @theme {
   --color-brand-50: #eef6ff;
@@ -10,9 +10,10 @@
   --color-brand-800: #0f2f5f;
   --color-navy-900: #071a36;
   --color-navy-800: #0b2447;
-  --color-navy-700: #12356b;
+  --color-navy-700: #2a4177; /* navy logo TMN */
   --color-sky-light: #5cc8ff;
   --color-teal-brand: #14b8a6;
+  --color-tmn-red: #e8343a; /* đỏ logo TMN — điểm nhấn */
   --font-sans: "Montserrat Variable", "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-display: "Alata", "Montserrat Variable", system-ui, sans-serif;
 }
@@ -72,3 +73,6 @@
 
 /* Nút trên nền tối (thanh tiêu đề, màn hình chờ) */
 .on-dark .btn { @apply border-white/30 bg-white/10 text-white hover:bg-white/20; }
+
+/* Vạch đỏ nhận diện (như đường kẻ đỏ trong logo) */
+.tmn-rule { height: 3px; background: linear-gradient(90deg, var(--color-tmn-red) 0 30%, var(--color-sky-light) 30% 65%, var(--color-teal-brand) 65% 100%); }

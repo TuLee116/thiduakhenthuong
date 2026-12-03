@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api, ErrorBox } from "@/components/client";
 
-export default function LoginForm({ domain, next }: { domain: string; next: string }) {
+export default function LoginForm({ domain, next, logo }: { domain: string; next: string; logo?: string | null }) {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState<Error | null>(null);
@@ -21,8 +21,13 @@ export default function LoginForm({ domain, next }: { domain: string; next: stri
   }
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="card w-full max-w-sm space-y-4">
-        <div>
+      <form onSubmit={submit} className="card w-full max-w-sm space-y-4 overflow-hidden pt-0">
+        <div className="tmn-rule -mx-4" />
+        <div className="text-center">
+          {logo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logo} alt="Tân Minh Nhân" className="mx-auto mb-2 h-16 w-auto" />
+          )}
           <h1>Thi đua – Khen thưởng</h1>
           <p className="muted">Đăng nhập bằng ID email công ty</p>
         </div>

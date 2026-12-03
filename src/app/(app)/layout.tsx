@@ -9,6 +9,7 @@ import { loginId } from "@/lib/email";
 import { ROLE_LABEL } from "@/lib/labels";
 import { LogoutButton } from "@/components/client";
 import { NavLinks } from "@/components/nav";
+import { themeImage } from "@/lib/theme";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!a) redirect("/dang-nhap");
   if (a.mustChangePassword) redirect("/doi-mat-khau");
   const has = (r: Role) => a.roles.has(r);
+  const logo = themeImage("logo-trang") ?? themeImage("logo");
   const [bks, me] = await Promise.all([
     canOpen(a, POLICY_KEYS.BKS),
     prisma.user.findUnique({ where: { id: a.id }, select: { location: { select: { type: true } } } }),
@@ -48,7 +50,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="digital-grid">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
           <Link href="/" className="flex items-center gap-2 text-white no-underline" style={{ fontFamily: "var(--font-display)" }}>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 ring-1 ring-white/25">🏆</span>
+            {logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={logo} alt="Tân Minh Nhân" className="h-9 w-auto rounded-md bg-white p-0.5" />
+            ) : (
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/15 ring-1 ring-white/25">🏆</span>
+            )}
             <span className="text-base">Thi đua – <span className="text-brand-gradient">Khen thưởng</span></span>
           </Link>
           <nav className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto pb-1 md:order-none md:w-auto md:pb-0">
@@ -64,6 +71,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
         </div>
+        <div className="tmn-rule" />
       </header>
       <main className="mx-auto max-w-7xl space-y-4 p-3 md:p-5">{children}</main>
     </div>
