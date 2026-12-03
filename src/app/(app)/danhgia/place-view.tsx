@@ -8,12 +8,12 @@ import { fmtDate, fmtDateTime, fmtNum } from "@/lib/labels";
 
 const TITLE: Record<Place, { h1: string; desc: string; base: string }> = {
   CLUSTER: {
-    h1: "Đánh giá BCH – ngoài công trình",
+    h1: "Đánh giá Công trình",
     desc: "Hồ sơ của CBNV làm việc tại các Khu vực / Cụm công trình: tự đánh giá, Ban chỉ huy duyệt, người có thẩm quyền chốt.",
-    base: "/danhgia/bch",
+    base: "/danhgia/ct",
   },
   OFFICE: {
-    h1: "Đánh giá VP – trong văn phòng",
+    h1: "Đánh giá Văn phòng",
     desc: "Hồ sơ của CBNV làm việc tại Văn phòng, phiếu đánh giá phòng ban và bình chọn phòng/ban/khối của cấp BĐH – BTGĐ.",
     base: "/danhgia/vp",
   },

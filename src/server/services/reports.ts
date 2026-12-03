@@ -125,7 +125,7 @@ export async function results(actor: Actor, f: ReportFilter, pageNo = 1) {
 
 /** Xuất Excel theo phạm vi truy cập. Quản trị thuần (không có vai trò chấm/xem) không xuất được điểm. */
 export async function exportResults(actor: Actor, f: ReportFilter) {
-  const onlyAdmin = ![Role.MANAGER, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER].some((r) => actor.roles.has(r));
+  const onlyAdmin = ![Role.BOARD, Role.MANAGER, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER].some((r) => actor.roles.has(r));
   if (onlyAdmin && actor.roles.has(Role.ADMIN)) throw forbidden("Chủ quản trị chỉ xem tiến độ, không xuất kết quả chấm");
   const period = await prisma.period.findUniqueOrThrow({ where: { id: f.periodId } });
   const rows = (await queryRows(actor, f)).map((r) => rowView(actor, r));

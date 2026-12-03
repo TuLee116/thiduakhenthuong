@@ -236,3 +236,30 @@ describe("Xếp hạng", () => {
     ]);
   });
 });
+
+describe("Vai trò HĐQT (cao nhất)", () => {
+  it("Xem toàn công ty: hồ sơ mọi phòng ban, báo cáo có điểm, /bks không cần cấu hình cấp bậc", async () => {
+    const { Role } = await import("@prisma/client");
+    const { deptScope } = await import("@/lib/auth");
+    const { reportScope } = await import("@/server/services/reports");
+    const { getEvaluationView } = await import("@/server/services/evaluations");
+    await prisma.userRole.create({ data: { userId: f.empB.id, role: Role.BOARD } });
+    const board = await actorOf(f.empB);
+    expect(deptScope(board, Role.FUNCTIONAL_BOARD, Role.REPORT_VIEWER)).toBe("ALL");
+    expect(reportScope(board).where).toEqual({});
+    expect(await canOpen(board, "BKS")).toBe(true); // chưa cấu hình quyền /bks
+    const ev = await f.evalOf(f.emp); // hồ sơ phòng KT — không thuộc tuyến của HĐQT
+    expect((await getEvaluationView(board, ev.id)).access.canView).toBe(true);
+    expect((await getEvaluationView(board, ev.id)).access.editStage).toBeNull(); // chỉ xem, không chấm
+    expect(await canOpen(await actorOf(f.emp), "BKS")).toBe(false);
+  });
+});
+
+describe("Chuyển trang sau đăng nhập", () => {
+  it("Chỉ nhận đường dẫn nội bộ", async () => {
+    const { safeNext } = await import("@/lib/next-path");
+    expect(safeNext("/danhgia/ct?tat_ca=1")).toBe("/danhgia/ct?tat_ca=1");
+    for (const bad of ["https://evil.com", "//evil.com", "/\\evil.com", "/dang-nhap", "", undefined]) expect(safeNext(bad)).toBe("/");
+  });
+});
+

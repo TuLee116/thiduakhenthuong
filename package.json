@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "description": "Hệ thống thi đua, khen thưởng nội bộ",
-  "engines": { "node": ">=20.18" },
+  "engines": {
+    "node": ">=20.18"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
@@ -23,6 +25,8 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1184.0",
     "@aws-sdk/s3-request-presigner": "3.1184.0",
+    "@fontsource-variable/montserrat": "^5.3.0",
+    "@fontsource/alata": "^5.3.0",
     "@node-rs/argon2": "2.2.2",
     "@prisma/client": "6.19.3",
     "decimal.js": "10.6.0",

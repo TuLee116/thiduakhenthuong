@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api, ErrorBox } from "@/components/client";
 
-export default function LoginForm({ domain }: { domain: string }) {
+export default function LoginForm({ domain, next }: { domain: string; next: string }) {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState<Error | null>(null);
@@ -13,7 +13,7 @@ export default function LoginForm({ domain }: { domain: string }) {
     setErr(null);
     try {
       const r = await api<{ mustChangePassword: boolean; needMfa: boolean }>("/api/auth/login", { body: { code, password } });
-      window.location.href = r.mustChangePassword ? "/doi-mat-khau" : "/";
+      window.location.href = r.mustChangePassword ? `/doi-mat-khau?next=${encodeURIComponent(next)}` : next;
     } catch (e) {
       setErr(e as Error);
       setBusy(false);

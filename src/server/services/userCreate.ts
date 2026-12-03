@@ -10,10 +10,11 @@ import { fold } from "@/lib/text";
 import { generateTempPassword, hashPassword } from "@/lib/password";
 
 /** Vai trò được cấp khi tạo tài khoản (quyền quản trị chỉ cấp qua “Vai trò”, có lý do) */
-export const CREATABLE_ROLES = [Role.MANAGER, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER] as const;
+export const CREATABLE_ROLES = [Role.BOARD, Role.MANAGER, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER] as const;
 
 /** Nhận diện vai trò từ mã ngắn hoặc tên tiếng Việt (có/không dấu) */
 const ROLE_ALIASES: Record<string, Role | null> = {
+  hdqt: Role.BOARD, "hoi dong quan tri": Role.BOARD,
   ql: Role.MANAGER, cbql: Role.MANAGER, bch: Role.MANAGER, "cbql/bch": Role.MANAGER, "quan ly": Role.MANAGER,
   bdh: Role.FUNCTIONAL_BOARD, "bdh chuc nang": Role.FUNCTIONAL_BOARD,
   chot: Role.FINALIZER, "nguoi chot": Role.FINALIZER,
@@ -27,7 +28,7 @@ export function parseRoles(text: string | null | undefined): { roles: Role[]; er
   for (const raw of (text ?? "").split(/[,;\n]/)) {
     const k = fold(raw);
     if (!k) continue;
-    if (!(k in ROLE_ALIASES)) errors.push(`Vai trò "${raw.trim()}" không hợp lệ (dùng: CBQL/BCH, BĐH chức năng, Người chốt, Xem báo cáo)`);
+    if (!(k in ROLE_ALIASES)) errors.push(`Vai trò "${raw.trim()}" không hợp lệ (dùng: HĐQT, CBQL/BCH, BĐH chức năng, Người chốt, Xem báo cáo)`);
     else if (ROLE_ALIASES[k]) roles.add(ROLE_ALIASES[k]!);
   }
   return { roles: [...roles], errors };

@@ -91,6 +91,7 @@ export async function requireAdmin() {
 
 /** Phạm vi phòng ban hợp nhất cho các vai trò chỉ định */
 export function deptScope(a: Actor, ...rs: Role[]): "ALL" | Set<string> {
+  if (a.roles.has(Role.BOARD)) return "ALL"; // HĐQT xem toàn công ty
   const out = new Set<string>();
   for (const r of rs) {
     if (!a.roles.has(r)) continue;

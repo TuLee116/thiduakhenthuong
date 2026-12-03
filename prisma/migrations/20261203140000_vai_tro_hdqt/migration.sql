@@ -1,0 +1,2 @@
+-- Vai trò HĐQT (cao nhất)
+ALTER TYPE "Role" ADD VALUE IF NOT EXISTS 'BOARD' BEFORE 'EMPLOYEE';

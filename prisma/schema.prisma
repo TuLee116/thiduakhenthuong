@@ -84,6 +84,7 @@ model Grade {
 // ───────────────────────── Tài khoản & phân quyền ─────────────────────────
 
 enum Role {
+  BOARD            // HĐQT — cao nhất: xem toàn bộ hồ sơ, điểm, báo cáo, màn hình tổng
   EMPLOYEE         // CBNV
   MANAGER          // CBQL / BCH
   FUNCTIONAL_BOARD // BĐH chức năng

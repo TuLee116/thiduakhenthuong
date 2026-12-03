@@ -1,3 +1,4 @@
+import { Role } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -31,9 +32,11 @@ export function matchesGradePosition(
 export async function canOpen(actor: Pick<Actor, "id">, key: PolicyKey) {
   const [p, u] = await Promise.all([
     prisma.accessPolicy.findUnique({ where: { key } }),
-    prisma.user.findUnique({ where: { id: actor.id }, select: { gradeId: true, positionId: true, active: true } }),
+    prisma.user.findUnique({ where: { id: actor.id }, select: { gradeId: true, positionId: true, active: true, roles: { select: { role: true } } } }),
   ]);
-  if (!p || !u || !u.active) return false;
+  if (!u || !u.active) return false;
+  if (u.roles.some((r) => r.role === Role.BOARD)) return true; // HĐQT luôn mở được
+  if (!p) return false;
   return matchesGradePosition(p, u);
 }
 

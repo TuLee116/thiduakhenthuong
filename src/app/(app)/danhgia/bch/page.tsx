@@ -1,8 +1,7 @@
-import { requireActor } from "@/lib/auth";
-import { guard } from "@/lib/page";
-import PlaceView from "../place-view";
+import { redirect } from "next/navigation";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ tat_ca?: string }> }) {
-  const a = await guard(requireActor());
-  return <PlaceView actor={a} place="CLUSTER" all={(await searchParams).tat_ca === "1"} />;
+/** Đường dẫn cũ → Đánh giá Công trình */
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const q = new URLSearchParams(await searchParams).toString();
+  redirect(`/danhgia/ct${q ? `?${q}` : ""}`);
 }

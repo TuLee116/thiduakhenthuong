@@ -9,7 +9,7 @@ export default async function Page() {
   const a = await getActor();
   if (!a) redirect("/dang-nhap");
   if (a.mustChangePassword) redirect("/doi-mat-khau");
-  if (!a.roles.has(Role.ADMIN)) redirect("/");
+  if (!a.roles.has(Role.ADMIN)) redirect("/tong-quan");
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <div className="card w-full max-w-md space-y-3">

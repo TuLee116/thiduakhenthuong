@@ -1,0 +1,80 @@
+import fs from "fs";
+import path from "path";
+import Link from "next/link";
+import { getActor } from "@/lib/auth";
+import { env } from "@/lib/env";
+import { LogoutButton } from "@/components/client";
+
+export const dynamic = "force-dynamic";
+
+/** Ảnh thay sau: đặt file vào public/theme/ (không có file → dùng nền màu) */
+function themeImage(name: string) {
+  for (const ext of ["jpg", "jpeg", "png", "webp"]) {
+    if (fs.existsSync(path.join(process.cwd(), "public", "theme", `${name}.${ext}`))) return `/theme/${name}.${ext}`;
+  }
+  return null;
+}
+
+/** Màn hình chờ: chọn Văn phòng hoặc Công trình (không có thanh tab) */
+export default async function Splash() {
+  const a = await getActor();
+  const bg = themeImage("nen");
+  const choices = [
+    { href: "/danhgia/vp", title: "Văn phòng", sub: "Ban Kiểm soát và các Khối văn phòng", icon: "🏢", img: themeImage("van-phong"), tone: "from-navy-700 via-brand-700 to-brand-600" },
+    { href: "/danhgia/ct", title: "Công trình", sub: "Các Khu vực và Cụm công trình", icon: "🏗️", img: themeImage("cong-trinh"), tone: "from-teal-700 via-teal-600 to-sky-500" },
+  ];
+  return (
+    <main
+      className={`on-dark relative flex min-h-screen flex-col bg-cover bg-center text-white ${bg ? "" : "bg-brand-gradient animate-brand"}`}
+      style={bg ? { backgroundImage: `linear-gradient(120deg, rgba(7,26,54,.88), rgba(18,53,107,.7) 55%, rgba(20,184,166,.55)), url(${bg})` } : undefined}
+    >
+      <div className="digital-grid pointer-events-none absolute inset-0" aria-hidden />
+      <div className="pointer-events-none absolute -left-24 top-10 h-72 w-72 rounded-full bg-sky-light/25 blur-3xl" aria-hidden />
+      <div className="pointer-events-none absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-teal-brand/30 blur-3xl" aria-hidden />
+      {env.appEnv !== "production" && (
+        <div className="bg-amber-400 px-3 py-1 text-center text-xs font-semibold text-amber-950">MÔI TRƯỜNG {env.appEnv.toUpperCase()} – DỮ LIỆU MINH HỌA</div>
+      )}
+      <div className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-6 px-4 py-8 sm:gap-8 sm:py-10">
+        <header className="splash-in text-center">
+          {themeImage("logo") ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={themeImage("logo")!} alt="Tân Minh Nhân" className="mx-auto mb-4 h-16 w-auto" />
+          ) : (
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-2xl sm:mb-4 sm:h-16 sm:w-16 sm:text-3xl ring-1 ring-white/20">🏆</div>
+          )}
+          <p className="text-xs font-medium uppercase tracking-[0.15em] text-white/70 sm:text-sm sm:tracking-[0.2em]">Công ty CP Xây dựng Kiến trúc Tân Minh Nhân</p>
+          <h1 className="mt-2 text-3xl text-white sm:text-5xl">Hệ thống Thi đua – <span className="text-brand-gradient">Khen thưởng</span></h1>
+          <p className="mt-2 text-white/70">Chọn khối làm việc để bắt đầu đánh giá</p>
+        </header>
+
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-6">
+          {choices.map((c, i) => (
+            <Link
+              key={c.href}
+              href={c.href}
+              className={`splash-in group relative flex min-h-36 flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-br ${c.tone} p-5 sm:p-6 text-white no-underline shadow-xl ring-1 ring-white/20 transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_20px_50px_-12px_rgba(92,200,255,.55)] hover:ring-sky-light/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/60 sm:min-h-72`}
+              style={{ animationDelay: `${150 + i * 120}ms`, ...(c.img ? { backgroundImage: `linear-gradient(to top, rgba(15,23,42,.85), rgba(15,23,42,.15)), url(${c.img})`, backgroundSize: "cover", backgroundPosition: "center" } : {}) }}
+            >
+              <span className="absolute right-5 top-5 text-4xl opacity-90 transition group-hover:scale-110 sm:text-6xl" aria-hidden>{c.icon}</span>
+              <span className="text-2xl sm:text-4xl" style={{ fontFamily: "var(--font-display)" }}>{c.title}</span>
+              <span className="mt-1 text-white/80">{c.sub}</span>
+              <span className="mt-3 inline-flex w-fit sm:mt-4 items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-sm font-medium ring-1 ring-white/25 group-hover:bg-white/25">Vào đánh giá →</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <footer className="relative flex flex-wrap items-center justify-center gap-3 px-4 pb-6 text-sm text-white/70">
+        {a ? (
+          <>
+            <span>Xin chào, <b className="text-white">{a.fullName}</b></span>
+            <Link href="/tong-quan" className="text-white/80 underline-offset-4 hover:underline">Tổng quan</Link>
+            <LogoutButton />
+          </>
+        ) : (
+          <Link href="/dang-nhap" className="text-white/80 underline-offset-4 hover:underline">Đăng nhập</Link>
+        )}
+      </footer>
+    </main>
+  );
+}

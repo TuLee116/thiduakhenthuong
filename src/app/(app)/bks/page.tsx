@@ -67,7 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
       <div className="card space-y-2">
         <h1>Không có quyền truy cập</h1>
         <p className="muted">Màn hình tổng hệ thống chỉ mở cho cấp bậc / chức vụ được phân quyền. Liên hệ quản trị nếu bạn cần truy cập.</p>
-        <Link href="/" className="btn btn-sm">Về trang chủ</Link>
+        <Link href="/tong-quan" className="btn btn-sm">Về trang tổng quan</Link>
       </div>
     );
   const d = await bksOverview(a, (await searchParams).dot);
@@ -114,7 +114,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           </div>
 
           <section className="grid gap-3 md:grid-cols-2">
-            {([["Văn phòng (VP)", d.office, "/danhgia/vp"], ["Công trình – Khu vực (BCH)", d.cluster, "/danhgia/bch"]] as const).map(([l, c, href]) => (
+            {([["Văn phòng (VP)", d.office, "/danhgia/vp"], ["Công trình (CT)", d.cluster, "/danhgia/ct"]] as const).map(([l, c, href]) => (
               <div key={l} className="card space-y-2">
                 <div className="flex items-baseline justify-between"><h2>{l}</h2><Link href={href} className="text-xs">Mở màn hình đánh giá →</Link></div>
                 <div className="text-sm text-slate-600">{c.total} hồ sơ cá nhân · đã chốt {fmtNum(c.donePct)}%</div>
@@ -148,7 +148,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
                 <thead><tr><th>Văn phòng / Khu vực</th><th>Cấp</th><StatusHead /><th className="w-40">Tiến độ</th></tr></thead>
                 <tbody>
                   {d.locations.map((l) => (
-                    <tr key={l.id}><td>{l.name}</td><td className="text-xs">{l.type === "CLUSTER" ? "BCH" : "VP"}</td><StatusCells c={l.counts} /><td className="align-middle"><Bar c={l.counts} /></td></tr>
+                    <tr key={l.id}><td>{l.name}</td><td className="text-xs">{l.type === "CLUSTER" ? "CT" : "VP"}</td><StatusCells c={l.counts} /><td className="align-middle"><Bar c={l.counts} /></td></tr>
                   ))}
                 </tbody>
               </table>

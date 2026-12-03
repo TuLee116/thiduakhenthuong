@@ -28,7 +28,7 @@ Dành cho **chủ quản trị**. Chức năng quản trị (tài khoản, tổ 
 1. Tải **file mẫu**. Cột: `STT · Họ và tên* · ID đăng nhập (email)* · Chức vụ* · Cấp bậc* · Phòng ban* · Vai trò · Ghi chú · Nơi làm việc`.
    - Chức vụ / Cấp bậc / Phòng ban / Nơi làm việc: ghi **tên** (hoặc mã) như danh mục; không phân biệt hoa/thường, có/không dấu. File mẫu kèm sẵn các trang **DM …** để tra.
    - Vai trò: bỏ trống = CBNV; nhiều vai trò cách nhau dấu phẩy: `CBQL/BCH`, `BĐH chức năng`, `Người chốt`, `Xem báo cáo`. Quyền quản trị không cấp qua Excel.
-   - Nơi làm việc: bỏ trống = Văn phòng; CBNV ngoài công trình ghi **tên công trình** (để vào màn hình Đánh giá BCH).
+   - Nơi làm việc: bỏ trống = Văn phòng; CBNV ngoài công trình ghi **tên Cụm công trình** (để vào màn hình Đánh giá Công trình).
 2. Tải lên → **xem trước**: báo lỗi từng dòng (thiếu trường, email trùng/đã có, không có trong danh mục, vai trò sai…). Chưa ghi gì.
 3. Hết lỗi → **Ghi dữ liệu**. Danh sách *ID đăng nhập + mật khẩu tạm* (hạn `TEMP_PASSWORD_HOURS`, mặc định 72 giờ) **hiển thị đúng một lần** → tải CSV, giao an toàn, rồi xóa file.
 4. Người dùng đăng nhập bằng mật khẩu tạm → **bắt buộc đổi mật khẩu** (tối thiểu 6 ký tự, đủ chữ thường, chữ hoa, số, ký tự đặc biệt).
@@ -44,7 +44,7 @@ File mẫu cũ (cột Mã CBNV, Mã chức danh…) vẫn đọc được.
 - **Lịch sử**: 30 sự kiện gần nhất — đăng nhập, đăng nhập sai, đổi mật khẩu, được cấp mã tạm — kèm thời gian và IP.
 - **Cấp lại mã tạm** (quên mật khẩu): sinh mã mới, thu hồi mọi phiên đăng nhập của người đó. Mật khẩu đã đổi không ai xem được.
 - **Khóa/Mở khóa**: cần lý do; khóa sẽ đăng xuất người dùng ngay.
-- **Vai trò**: CBQL/BCH, BĐH chức năng (kèm phạm vi phòng ban hoặc toàn công ty), Người chốt, Xem báo cáo (kèm phạm vi), Chủ quản trị. Một tài khoản giữ được nhiều vai trò. Đổi vai trò → người dùng phải đăng nhập lại.
+- **Vai trò**: **HĐQT** (cao nhất — xem toàn bộ hồ sơ, điểm, báo cáo, màn hình tổng, kết quả bình chọn của toàn công ty; chỉ xem, không chấm/chốt), CBQL/BCH, BĐH chức năng (kèm phạm vi phòng ban hoặc toàn công ty), Người chốt, Xem báo cáo (kèm phạm vi), Chủ quản trị. Một tài khoản giữ được nhiều vai trò. Đổi vai trò → người dùng phải đăng nhập lại.
 
 ## 4. Hệ quy chiếu (bộ tiêu chí)
 
@@ -91,11 +91,15 @@ Không áp dụng — “loại khỏi mẫu, quy đổi”: tổng = Σ điểm
 
 Hệ thống giữ điểm tự chấm, điểm từng cấp, điểm chốt, trạng thái công bố. Mọi sửa điểm, chuyển tuyến, trả bổ sung, chốt, mở lại đều ghi nhật ký (người, thời gian, trước/sau, lý do). Khi gửi lại sau trả bổ sung, điểm các cấp cũ được lưu vào nhật ký rồi các cấp chấm lại từ đầu.
 
+### Trang chủ (màn hình chờ)
+
+Vào `https://<tên-miền>/` → màn hình chờ chọn **Văn phòng** (`/danhgia/vp`) hoặc **Công trình** (`/danhgia/ct`). Chưa đăng nhập → đăng nhập xong tự về đúng màn hình đã chọn. Ảnh nền / logo: đặt file vào `public/theme/` (xem `public/theme/README.md`).
+
 ### Màn hình theo nơi làm việc
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `/danhgia/bch` | Cấp đánh giá **ngoài công trình**: hồ sơ của CBNV bố trí tại Cụm công trình / Công trình — tự đánh giá, BCH duyệt, chốt |
+| `/danhgia/ct` | Cấp đánh giá **Công trình**: hồ sơ của CBNV tại các Khu vực / Cụm công trình — tự đánh giá, BCH duyệt, chốt (đường dẫn cũ `/danhgia/bch` tự chuyển) |
 | `/danhgia/vp` | Cấp đánh giá **trong văn phòng**: hồ sơ CBNV tại Văn phòng, phiếu phòng ban, **bình chọn phòng/ban/khối** |
 | `/bks` | **Màn hình tổng hệ thống** (chỉ xem, toàn công ty) — chỉ mở theo cấp bậc/chức vụ được phân quyền |
 

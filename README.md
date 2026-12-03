@@ -34,7 +34,7 @@ docs/                       Hướng dẫn quản trị, bằng chứng kiểm t
 | Đường dẫn | Dành cho |
 |---|---|
 | `/bks` | Màn hình tổng hệ thống — chỉ cấp bậc/chức vụ được phân quyền (Quản trị → Quyền màn hình tổng) |
-| `/danhgia/bch` | Cấp đánh giá ngoài công trình (Cụm công trình / Công trình) |
+| `/danhgia/ct` | Cấp đánh giá Công trình (Khu vực / Cụm công trình) |
 | `/danhgia/vp` | Cấp đánh giá trong văn phòng + bình chọn phòng/ban/khối cho cấp BĐH – BTGĐ |
 
 Chi tiết cấu hình bình chọn: [docs/HUONG_DAN_QUAN_TRI.md](docs/HUONG_DAN_QUAN_TRI.md) mục 6a, 6b.

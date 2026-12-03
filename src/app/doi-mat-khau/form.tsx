@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { api, ErrorBox } from "@/components/client";
 
-export default function ChangePasswordForm({ forced }: { forced: boolean }) {
+export default function ChangePasswordForm({ forced, nextUrl = "/" }: { forced: boolean; nextUrl?: string }) {
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -16,7 +16,7 @@ export default function ChangePasswordForm({ forced }: { forced: boolean }) {
     setErr(null);
     try {
       await api("/api/auth/change-password", { body: { current: cur, next } });
-      window.location.href = "/";
+      window.location.href = nextUrl;
     } catch (e) {
       setErr(e as Error);
       setBusy(false);
@@ -31,14 +31,14 @@ export default function ChangePasswordForm({ forced }: { forced: boolean }) {
       </div>
       <div>
         <label className="label">Mật khẩu mới (tối thiểu 6 ký tự, gồm chữ thường, chữ hoa, số, ký tự đặc biệt)</label>
-        <input type="password" className="input" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={10} />
+        <input type="password" className="input" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={6} />
       </div>
       <div>
         <label className="label">Nhập lại mật khẩu mới</label>
         <input type="password" className="input" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required />
       </div>
       <button className="btn btn-primary w-full" disabled={busy}>Lưu mật khẩu</button>
-      {!forced && <Link href="/" className="block text-center text-sm">Quay lại</Link>}
+      {!forced && <Link href={nextUrl} className="block text-center text-sm">Quay lại</Link>}
     </form>
   );
 }

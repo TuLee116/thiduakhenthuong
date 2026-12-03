@@ -1,32 +1,49 @@
 @import "tailwindcss";
 
+/* Bộ nhận diện: Navy (chủ đạo) · Blue light (nhấn) · Teal (phụ) · Gradient Navy → Blue → Teal
+   Phông: Alata (tiêu đề) · Montserrat (nội dung). Phong cách: Digital · Dynamic */
 @theme {
   --color-brand-50: #eef6ff;
-  --color-brand-100: #d9eaff;
-  --color-brand-600: #1d5fbf;
-  --color-brand-700: #184e9c;
-  --color-brand-800: #153f7c;
+  --color-brand-100: #d6e9ff;
+  --color-brand-600: #1f6fd1;
+  --color-brand-700: #17509e;
+  --color-brand-800: #0f2f5f;
+  --color-navy-900: #071a36;
+  --color-navy-800: #0b2447;
+  --color-navy-700: #12356b;
+  --color-sky-light: #5cc8ff;
+  --color-teal-brand: #14b8a6;
+  --font-sans: "Montserrat Variable", "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Alata", "Montserrat Variable", system-ui, sans-serif;
 }
 
 @layer base {
-  body { @apply bg-slate-50 text-slate-800 antialiased; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-  h1 { @apply text-xl font-semibold text-slate-900; }
-  h2 { @apply text-lg font-semibold text-slate-900; }
-  h3 { @apply font-semibold text-slate-900; }
+  body {
+    @apply bg-slate-50 font-sans text-slate-800 antialiased;
+    /* Digital: lưới điểm rất mờ */
+    background-image: radial-gradient(rgba(18, 53, 107, 0.07) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: 0.005em; }
+  h1 { @apply text-xl text-navy-800; }
+  h2 { @apply text-lg text-navy-800; }
+  h3 { @apply text-navy-800; }
   a { @apply text-brand-700; }
 }
 
 @layer components {
-  .card { @apply rounded-lg border border-slate-200 bg-white p-4 shadow-sm; }
+  .card { @apply rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-shadow; }
+  a.card:hover { @apply shadow-md; box-shadow: 0 0 0 1px rgba(92, 200, 255, .5), 0 8px 24px -8px rgba(20, 184, 166, .35); }
   .btn { @apply inline-flex items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 no-underline; }
-  .btn-primary { @apply border-brand-700 bg-brand-700 text-white hover:bg-brand-800; }
+  .btn-primary { @apply border-transparent text-white shadow-sm hover:brightness-110; background-image: linear-gradient(110deg, var(--color-navy-700), var(--color-brand-600) 55%, var(--color-teal-brand)); }
   .btn-danger { @apply border-red-600 bg-red-600 text-white hover:bg-red-700; }
   .btn-sm { @apply px-2 py-1 text-xs; }
   .input { @apply w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-100; }
   .label { @apply mb-1 block text-xs font-medium text-slate-600; }
   .badge { @apply inline-block rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap; }
   .tbl { @apply w-full text-sm; }
-  .tbl th { @apply border-b border-slate-200 bg-slate-50 px-2 py-2 text-left text-xs font-semibold text-slate-600 whitespace-nowrap; }
+  .tbl th { @apply border-b border-slate-200 bg-slate-50 px-2 py-2 text-left text-xs font-semibold uppercase tracking-wide text-navy-700 whitespace-nowrap; }
+  .tbl tbody tr { @apply transition-colors hover:bg-sky-50/60; }
   .tbl td { @apply border-b border-slate-100 px-2 py-1.5 align-top; }
   .tbl-wrap { @apply overflow-x-auto rounded-lg border border-slate-200 bg-white; }
   .muted { @apply text-sm text-slate-500; }
@@ -34,3 +51,24 @@
   .ok { @apply rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800; }
   .warn { @apply rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800; }
 }
+
+/* Màn hình chờ: hiện dần */
+@keyframes splash-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.splash-in { animation: splash-in .6s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .splash-in { animation: none; } }
+
+/* Dải chuyển màu thương hiệu */
+.bg-brand-gradient { background-image: linear-gradient(110deg, var(--color-navy-900) 0%, var(--color-navy-700) 40%, var(--color-brand-600) 72%, var(--color-teal-brand) 100%); }
+.text-brand-gradient { background-image: linear-gradient(90deg, var(--color-sky-light), var(--color-teal-brand)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Digital: lưới kỹ thuật số trên nền tối */
+.digital-grid {
+  background-image: linear-gradient(rgba(92, 200, 255, .08) 1px, transparent 1px), linear-gradient(90deg, rgba(92, 200, 255, .08) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+/* Dynamic: dải sáng chạy chậm */
+@keyframes brand-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.animate-brand { background-size: 200% 200%; animation: brand-shift 14s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .animate-brand { animation: none; } }
+
+/* Nút trên nền tối (thanh tiêu đề, màn hình chờ) */
+.on-dark .btn { @apply border-white/30 bg-white/10 text-white hover:bg-white/20; }

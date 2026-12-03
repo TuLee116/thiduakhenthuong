@@ -1,6 +1,7 @@
 import type { EvalStatus, PeriodStatus, Role, StepStatus } from "@prisma/client";
 
 export const ROLE_LABEL: Record<Role, string> = {
+  BOARD: "HĐQT",
   EMPLOYEE: "CBNV",
   MANAGER: "CBQL/BCH",
   FUNCTIONAL_BOARD: "BĐH chức năng",

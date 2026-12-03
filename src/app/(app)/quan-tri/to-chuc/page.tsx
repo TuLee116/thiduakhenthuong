@@ -24,7 +24,7 @@ export default async function Page() {
   return (
     <>
       <h1>Cơ cấu tổ chức</h1>
-      <p className="muted">Mỗi CBNV có hai thông tin độc lập: <b>Đơn vị</b> (Khối / Ban → Phòng ban) và <b>Nơi làm việc</b> (Văn phòng, hoặc Khu vực công trình → Cụm công trình). Người ở <b>Văn phòng</b> vào màn hình Đánh giá VP; người ở <b>Khu vực / Cụm</b> vào Đánh giá BCH. Không xóa danh mục đã dùng — chuyển sang “ngừng dùng” để giữ lịch sử.</p>
+      <p className="muted">Mỗi CBNV có hai thông tin độc lập: <b>Đơn vị</b> (Khối / Ban → Phòng ban) và <b>Nơi làm việc</b> (Văn phòng, hoặc Khu vực công trình → Cụm công trình). Người ở <b>Văn phòng</b> vào màn hình Đánh giá Văn phòng; người ở <b>Khu vực / Cụm</b> vào Đánh giá Công trình. Không xóa danh mục đã dùng — chuyển sang “ngừng dùng” để giữ lịch sử.</p>
       <OrgForm data={data} />
     </>
   );
