@@ -9,6 +9,7 @@ import { SESSION_COOKIE, readSession } from "./session";
 export type Actor = {
   id: string;
   code: string;
+  email: string | null;
   fullName: string;
   roles: Set<Role>;
   /** Phạm vi phòng ban theo vai trò: "ALL" hoặc tập id phòng ban */
@@ -39,6 +40,7 @@ export async function loadActor(userId: string, session: { id: string; mfaVerifi
   return {
     id: u.id,
     code: u.code,
+    email: u.email,
     fullName: u.fullName,
     roles,
     scopes,

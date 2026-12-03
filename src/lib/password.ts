@@ -36,5 +36,5 @@ export function validateNewPassword(pw: string, code: string) {
   if (pw.length < 10) throw invalid("Mật khẩu tối thiểu 10 ký tự");
   if (pw.length > 128) throw invalid("Mật khẩu tối đa 128 ký tự");
   if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) throw invalid("Mật khẩu phải có cả chữ và số");
-  if (pw.toLowerCase().includes(code.toLowerCase())) throw invalid("Mật khẩu không được chứa mã CBNV");
+  if (code.length >= 3 && pw.toLowerCase().includes(code.toLowerCase())) throw invalid("Mật khẩu không được chứa tên đăng nhập / email");
 }

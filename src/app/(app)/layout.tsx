@@ -5,6 +5,7 @@ import { getActor } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { canOpen, POLICY_KEYS } from "@/server/services/access";
 import { env } from "@/lib/env";
+import { loginId } from "@/lib/email";
 import { ROLE_LABEL } from "@/lib/labels";
 import { LogoutButton } from "@/components/client";
 
@@ -55,7 +56,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="ml-auto flex items-center gap-2 text-sm">
             <span className="hidden text-right leading-tight sm:block">
               <span className="block font-medium">{a.fullName}</span>
-              <span className="block text-xs text-slate-500">{a.code}{roles.length ? ` · ${roles.join(", ")}` : ""}</span>
+              <span className="block text-xs text-slate-500">{a.email ? loginId(a.email) : a.code}{roles.length ? ` · ${roles.join(", ")}` : ""}</span>
             </span>
             <Link href="/doi-mat-khau" className="btn btn-sm">Mật khẩu</Link>
             <LogoutButton />

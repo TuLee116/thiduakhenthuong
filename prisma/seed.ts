@@ -90,6 +90,7 @@ async function main() {
     const u = await prisma.user.create({
       data: {
         code,
+        email: `${code.toLowerCase()}@demo.vn`,
         fullName: data.name ?? fullName(),
         positionId: P[data.pos],
         gradeId: G[data.grade],
@@ -136,6 +137,7 @@ async function main() {
     const pw = allSame || DEMO_CODES.has(code);
     batch.push({
       code,
+      email: `${code.toLowerCase()}@demo.vn`,
       fullName: fullName(),
       positionId: P[pos],
       gradeId: G[pick(["B1", "B2", "B2", "C1", "C1"])],
@@ -157,7 +159,7 @@ async function main() {
   console.log(`✓ Danh mục + ${all.length} tài khoản (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 
   // ── Bộ tiêu chí [MINH HỌA] ──
-  const adminActor: Actor = { id: admin.id, code: admin.code, fullName: admin.fullName, roles: new Set([Role.EMPLOYEE, Role.ADMIN]), scopes: new Map(), sessionId: "seed", mustChangePassword: false, mfaVerified: true, mfaEnabled: false };
+  const adminActor: Actor = { id: admin.id, code: admin.code, email: admin.email, fullName: admin.fullName, roles: new Set([Role.EMPLOYEE, Role.ADMIN]), scopes: new Map(), sessionId: "seed", mustChangePassword: false, mfaVerified: true, mfaEnabled: false };
   const setA = await prisma.criteriaSet.create({ data: { code: "CN-CT", name: "[MINH HỌA] Tiêu chí CBNV công trường", kind: "INDIVIDUAL", isDemo: true } });
   const setB = await prisma.criteriaSet.create({ data: { code: "CN-VP", name: "[MINH HỌA] Tiêu chí CBNV văn phòng", kind: "INDIVIDUAL", isDemo: true } });
   const setD = await prisma.criteriaSet.create({ data: { code: "TT-PB", name: "[MINH HỌA] Tiêu chí tập thể phòng ban", kind: "DEPARTMENT", isDemo: true } });
@@ -264,7 +266,7 @@ async function main() {
   // ── Mô phỏng tiến độ ──
   const actorOf = async (u: User): Promise<Actor> => {
     const roles = await prisma.userRole.findMany({ where: { userId: u.id } });
-    return { id: u.id, code: u.code, fullName: u.fullName, roles: new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]), scopes: new Map(), sessionId: "seed", mustChangePassword: false, mfaVerified: true, mfaEnabled: false };
+    return { id: u.id, code: u.code, email: u.email, fullName: u.fullName, roles: new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]), scopes: new Map(), sessionId: "seed", mustChangePassword: false, mfaVerified: true, mfaEnabled: false };
   };
   const evals = await prisma.evaluation.findMany({ where: { periodId: period.id, kind: "INDIVIDUAL" }, include: { items: { include: { criterion: true } } } });
   const userById = new Map(all.map((u) => [u.id, u]));
@@ -339,7 +341,7 @@ async function main() {
 
 function done(t0: number) {
   console.log(`✓ Hoàn tất sau ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-  console.log("Tài khoản demo (mật khẩu = SEED_DEMO_PASSWORD):");
+  console.log("Tài khoản demo — đăng nhập bằng email <mã chữ thường>@demo.vn, vd qt0001@demo.vn (mật khẩu = SEED_DEMO_PASSWORD):");
   console.log("  QT0001 Chủ quản trị | GD0001 Giám đốc – chốt phiếu tập thể, xem báo cáo toàn công ty");
   console.log("  BDH01 BĐH Khối Thi công – chấm phòng ban, chốt cá nhân | TP01 Trưởng phòng Kỹ thuật | TP08 TP Nhân sự (xem báo cáo)");
   console.log("  CHT05 BCH Công trình A | NV0001 Kỹ sư Công trình A | NV0002 Chuyên viên VP | NV0003 Kỹ sư kiêm nhiệm");

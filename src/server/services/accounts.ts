@@ -1,6 +1,7 @@
 import { Role, type Prisma } from "@prisma/client";
 import { authenticator } from "otplib";
 import { prisma } from "@/lib/db";
+import { loginId, normalizeEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { AppError, forbidden, invalid, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
@@ -15,16 +16,21 @@ const WINDOW_MIN = 15;
 
 export type LoginResult = { userId: string; mustChangePassword: boolean; needMfa: boolean };
 
-/** Đăng nhập bằng mã CBNV. Thông báo lỗi chung để không lộ tài khoản tồn tại hay không. */
+/**
+ * Đăng nhập bằng email hoặc ID (tiền tố trước "@", tự thêm đuôi công ty mặc định).
+ * Không tìm thấy email → thử mã nội bộ (tài khoản cũ chưa có email). Thông báo lỗi chung.
+ */
 export async function login(code: string, password: string, ip: string | null): Promise<LoginResult> {
-  const normCode = code.trim().toUpperCase();
+  const normCode = normalizeEmail(code);
   const accKey = `acc:${normCode}`;
   const ipKey = `ip:${ip ?? "unknown"}`;
   await checkThrottle(accKey, ACCOUNT_LIMIT);
   await checkThrottle(ipKey, IP_LIMIT);
 
-  const user = await prisma.user.findUnique({ where: { code: normCode }, include: { roles: true } });
-  const fail = async (msg = "Mã CBNV hoặc mật khẩu không đúng") => {
+  const user =
+    (await prisma.user.findUnique({ where: { email: normCode }, include: { roles: true } })) ??
+    (code.includes("@") ? null : await prisma.user.findUnique({ where: { code: code.trim().toUpperCase() }, include: { roles: true } }));
+  const fail = async (msg = "Email hoặc mật khẩu không đúng") => {
     await hitThrottle(accKey, WINDOW_MIN);
     await hitThrottle(ipKey, WINDOW_MIN);
     await audit({ actorId: user?.id ?? null, action: "auth.login_failed", entityType: "User", entityId: user?.id, after: { code: normCode }, ip });
@@ -42,6 +48,8 @@ export async function login(code: string, password: string, ip: string | null): 
     return fail("Mật khẩu tạm đã hết hạn. Liên hệ quản trị để cấp lại.");
 
   await clearThrottle(accKey);
+  await clearThrottle(`acc:${user.code}`);
+  if (user.email) await clearThrottle(`acc:${user.email}`);
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), failedLogins: 0 } });
   await audit({ actorId: user.id, action: "auth.login", entityType: "User", entityId: user.id, ip });
   const isAdmin = user.roles.some((r) => r.role === Role.ADMIN);
@@ -86,6 +94,7 @@ export async function issueTempCredential(admin: Actor, userId: string, reason?:
   });
   await revokeUserSessions(userId);
   await clearThrottle(`acc:${user.code}`);
+  if (user.email) await clearThrottle(`acc:${user.email}`);
   await audit({
     actorId: admin.id,
     action: user.passwordHash ? "account.temp_reissued" : "account.temp_issued",
@@ -94,7 +103,7 @@ export async function issueTempCredential(admin: Actor, userId: string, reason?:
     after: { expires },
     reason: reason ?? null,
   });
-  return { code: user.code, fullName: user.fullName, tempPassword: temp, expires };
+  return { email: user.email, loginId: loginId(user.email), code: user.code, fullName: user.fullName, tempPassword: temp, expires };
 }
 
 export async function setActive(admin: Actor, userId: string, active: boolean, reason: string) {

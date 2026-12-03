@@ -11,7 +11,7 @@ const SCOPED: Role[] = ["FUNCTIONAL_BOARD", "REPORT_VIEWER"];
 
 export default function AccountActions({ user, depts }: { user: U; depts: { id: string; name: string }[] }) {
   const router = useRouter();
-  const [cred, setCred] = useState<{ code: string; fullName: string; tempPassword: string; expires: string } | null>(null);
+  const [cred, setCred] = useState<{ email: string | null; loginId: string; code: string; fullName: string; tempPassword: string; expires: string } | null>(null);
   const [err, setErr] = useState<Error | null>(null);
   const [edit, setEdit] = useState(false);
   const [roles, setRoles] = useState<Role[]>(user.roles);
@@ -60,7 +60,9 @@ export default function AccountActions({ user, depts }: { user: U; depts: { id: 
           <div className="card w-full max-w-sm space-y-2">
             <h3>Thông tin đăng nhập tạm</h3>
             <div className="warn text-xs">Chỉ hiển thị MỘT LẦN. Hãy giao trực tiếp/qua kênh an toàn cho CBNV. Hệ thống không lưu bản rõ.</div>
-            <div className="text-sm">Mã CBNV: <b className="font-mono">{cred.code}</b> ({cred.fullName})</div>
+            {cred.email
+              ? <div className="text-sm">ID đăng nhập: <b className="select-all">{cred.loginId}</b> ({cred.fullName})<div className="text-xs text-slate-500">{cred.email}</div></div>
+              : <div className="text-sm">Tài khoản chưa có email — đăng nhập bằng mã <b className="font-mono">{cred.code}</b> ({cred.fullName})</div>}
             <div className="text-sm">Mật khẩu tạm: <b className="select-all font-mono text-lg">{cred.tempPassword}</b></div>
             <div className="text-xs text-slate-500">Hết hạn: {fmtDateTime(cred.expires)} · Bắt buộc đổi khi đăng nhập lần đầu</div>
             <button className="btn btn-primary w-full" onClick={() => setCred(null)}>Đã giao, đóng</button>

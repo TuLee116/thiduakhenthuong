@@ -4,7 +4,7 @@ import { api, ApiError, ErrorBox } from "@/components/client";
 
 type Row = { row: number; data: Record<string, string>; errors: string[] };
 type Preview = { batchId: string; total: number; errorCount: number; rows: Row[] };
-type Done = { created: number; expires: string; credentials: { code: string; fullName: string; tempPassword: string }[] };
+type Done = { created: number; expires: string; credentials: { email: string; loginId: string; code: string; fullName: string; tempPassword: string }[] };
 
 export default function ImportPage() {
   const [p, setP] = useState<Preview | null>(null);
@@ -26,7 +26,7 @@ export default function ImportPage() {
   }
   function downloadCsv() {
     if (!done) return;
-    const lines = ["Mã CBNV,Họ và tên,Mật khẩu tạm,Hết hạn", ...done.credentials.map((c) => `${c.code},"${c.fullName.replace(/"/g, '""')}",${c.tempPassword},${new Date(done.expires).toLocaleString("vi-VN")}`)];
+    const lines = ["ID đăng nhập,Email,Họ và tên,Mật khẩu tạm,Hết hạn", ...done.credentials.map((c) => `${c.loginId},${c.email},"${c.fullName.replace(/"/g, '""')}",${c.tempPassword},${new Date(done.expires).toLocaleString("vi-VN")}`)];
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -40,7 +40,7 @@ export default function ImportPage() {
     <div className="space-y-4">
       <h1>Nhập CBNV từ Excel</h1>
       <div className="card space-y-2 text-sm">
-        <p>1. Tải <a href="/api/admin/import/template">file mẫu (.xlsx)</a> và điền theo mã CBNV. Mã chức danh/cấp bậc/phòng ban/nơi bố trí/công trình lấy ở mục <a href="/quan-tri/to-chuc">Tổ chức</a>.</p>
+        <p>1. Tải <a href="/api/admin/import/template">file mẫu (.xlsx)</a> , mỗi dòng một CBNV — <b>Email</b> dùng để đăng nhập (bắt buộc, không trùng; email công ty chỉ cần nhập phần trước @); Mã CBNV không bắt buộc. Mã chức danh/cấp bậc/phòng ban/nơi bố trí/công trình lấy ở mục <a href="/quan-tri/to-chuc">Tổ chức</a>.</p>
         <p>2. Tải file lên để <b>xem trước</b>: hệ thống kiểm tra từng dòng (mã trùng, mã đã tồn tại, sai mã đơn vị/công trình…) và <b>chưa ghi gì</b>.</p>
         <p>3. Khi không còn lỗi, bấm <b>Ghi dữ liệu</b>: tài khoản được tạo kèm mật khẩu tạm ngẫu nhiên, hiển thị <b>một lần</b>.</p>
         <input type="file" accept=".xlsx" disabled={busy} onChange={(e) => e.target.files?.[0] && preview(e.target.files[0])} />
@@ -58,11 +58,11 @@ export default function ImportPage() {
           </div>
           <div className="tbl-wrap max-h-[60vh] overflow-auto">
             <table className="tbl">
-              <thead><tr><th>Dòng</th><th>Mã</th><th>Họ tên</th><th>Chức danh</th><th>Cấp bậc</th><th>Phòng ban</th><th>Nơi bố trí</th><th>Công trình</th><th>Vai trò</th><th>Lỗi</th></tr></thead>
+              <thead><tr><th>Dòng</th><th>Email</th><th>Họ tên</th><th>Chức danh</th><th>Cấp bậc</th><th>Phòng ban</th><th>Nơi bố trí</th><th>Công trình</th><th>Vai trò</th><th>Lỗi</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.row} className={r.errors.length ? "bg-red-50" : ""}>
-                    <td>{r.row}</td><td className="font-mono text-xs">{r.data.code}</td><td>{r.data.fullName}</td><td>{r.data.positionCode}</td><td>{r.data.gradeCode}</td><td>{r.data.departmentCode}</td><td>{r.data.locationCode}</td><td>{r.data.siteCode}</td><td>{r.data.roles}</td>
+                    <td>{r.row}</td><td className="text-xs">{r.data.email}</td><td>{r.data.fullName}</td><td>{r.data.positionCode}</td><td>{r.data.gradeCode}</td><td>{r.data.departmentCode}</td><td>{r.data.locationCode}</td><td>{r.data.siteCode}</td><td>{r.data.roles}</td>
                     <td className="text-xs text-red-700">{r.errors.join("; ")}</td>
                   </tr>
                 ))}
@@ -77,8 +77,8 @@ export default function ImportPage() {
           <div className="warn">Danh sách mật khẩu tạm CHỈ HIỂN THỊ LẦN NÀY. Tải về và giao an toàn cho từng CBNV, sau đó xóa file. Nếu mất, dùng “Cấp lại mã tạm”.</div>
           <button className="btn btn-primary" onClick={downloadCsv}>⬇ Tải danh sách (CSV)</button>
           <div className="tbl-wrap max-h-[50vh] overflow-auto">
-            <table className="tbl"><thead><tr><th>Mã</th><th>Họ tên</th><th>Mật khẩu tạm</th></tr></thead>
-              <tbody>{done.credentials.map((c) => <tr key={c.code}><td className="font-mono">{c.code}</td><td>{c.fullName}</td><td className="font-mono">{c.tempPassword}</td></tr>)}</tbody>
+            <table className="tbl"><thead><tr><th>ID đăng nhập</th><th>Họ tên</th><th>Mật khẩu tạm</th></tr></thead>
+              <tbody>{done.credentials.map((c) => <tr key={c.code}><td className="font-mono">{c.loginId}</td><td>{c.fullName}</td><td className="font-mono">{c.tempPassword}</td></tr>)}</tbody>
             </table>
           </div>
         </div>

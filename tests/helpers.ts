@@ -20,7 +20,7 @@ export async function actorOf(u: User, sessionId = "test"): Promise<Actor> {
       m.set(s.role, set);
     }
   }
-  return { id: u.id, code: u.code, fullName: u.fullName, roles: new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]), scopes: m, sessionId, mustChangePassword: u.isTempPassword, mfaVerified: true, mfaEnabled: false };
+  return { id: u.id, code: u.code, email: u.email, fullName: u.fullName, roles: new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]), scopes: m, sessionId, mustChangePassword: u.isTempPassword, mfaVerified: true, mfaEnabled: false };
 }
 
 /**

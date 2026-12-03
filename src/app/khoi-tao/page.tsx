@@ -24,7 +24,7 @@ export default async function Page() {
             <p>Sau khi khởi tạo xong, nên xóa biến <code>SETUP_TOKEN</code>.</p>
           </div>
         ) : (
-          <SetupForm />
+          <SetupForm domain={s.domain} />
         )}
       </div>
     </main>

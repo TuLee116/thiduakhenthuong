@@ -24,7 +24,7 @@ src/lib/                    Lõi: phiên, phân quyền, tính điểm, lưu tr�
 src/server/services/        Nghiệp vụ: accounts, importExcel, periods, evaluations, evidence, reports
 src/app/api/                API — MỌI API kiểm tra quyền tại máy chủ
 src/app/(app)/              Giao diện theo vai trò
-tests/                      Kiểm thử nghiệm thu (51 ca)
+tests/                      Kiểm thử nghiệm thu (52 ca)
 scripts/                    loadtest.mjs, backup.sh, restore.sh, make-template.ts
 docs/                       Hướng dẫn quản trị, bằng chứng kiểm thử, file mẫu Excel
 ```
@@ -51,7 +51,7 @@ npm run db:seed          # dữ liệu mô phỏng 1.000 CBNV (~45 giây)
 npm run dev              # http://localhost:3000
 ```
 
-Tài khoản demo sau khi seed (mật khẩu = `SEED_DEMO_PASSWORD`):
+Tài khoản demo sau khi seed — đăng nhập bằng email `<mã chữ thường>@demo.vn`, vd `qt0001@demo.vn` (mật khẩu = `SEED_DEMO_PASSWORD`):
 
 | Mã | Vai trò demo |
 |---|---|
@@ -113,7 +113,7 @@ Mở rộng tải: phiên lưu trong CSDL nên có thể tăng số bản chạy
 Khởi tạo production lần đầu (không seed demo): tạo chủ quản trị đầu tiên **qua web** — đặt biến `SETUP_TOKEN` (≥ 24 ký tự) trên Railway rồi mở `/khoi-tao` (tự khóa khi đã có quản trị; xem docs/HUONG_DAN_QUAN_TRI.md mục 1). Sau đó tạo danh mục trong **Quản trị → Tổ chức** và nhập CBNV bằng Excel. Cách dòng lệnh dự phòng:
 
 ```bash
-railway run --environment production -- env BOOTSTRAP_CODE=QT0001 BOOTSTRAP_NAME="Họ tên" npm run admin:bootstrap
+railway run --environment production -- env BOOTSTRAP_EMAIL=ten@congty.vn BOOTSTRAP_NAME="Họ tên" npm run admin:bootstrap
 ```
 
 Script từ chối chạy nếu đã có chủ quản trị; mật khẩu tạm in ra màn hình người chạy đúng một lần. Chi tiết: [docs/HUONG_DAN_QUAN_TRI.md](docs/HUONG_DAN_QUAN_TRI.md).

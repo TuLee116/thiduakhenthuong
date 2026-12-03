@@ -8,4 +8,6 @@ export const env = {
   evidenceMaxMb: Number(process.env.EVIDENCE_MAX_MB ?? 10),
   evidenceUrlTtl: Number(process.env.EVIDENCE_URL_TTL_SECONDS ?? 60),
   isProd: process.env.NODE_ENV === "production",
+  /** Đuôi email công ty mặc định: nhập "test" → test@<đuôi> */
+  companyDomain: (process.env.COMPANY_EMAIL_DOMAIN?.trim().replace(/^@/, "") || "tanminhnhan.com.vn").toLowerCase(),
 };

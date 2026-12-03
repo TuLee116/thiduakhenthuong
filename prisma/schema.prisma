@@ -90,9 +90,10 @@ enum Role {
 
 model User {
   id                  String     @id @default(cuid())
-  code                String     @unique // Mã CBNV
+  code                String     @unique // Mã nội bộ (tự sinh nếu không có mã CBNV)
   fullName            String
-  email               String?
+  /// Email đăng nhập — lưu chữ thường, không trùng
+  email               String?    @unique
   positionId          String
   position            Position   @relation(fields: [positionId], references: [id])
   gradeId             String
