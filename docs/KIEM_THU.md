@@ -117,3 +117,35 @@ Nhận xét: 0% lỗi ở mọi mức; tại 200 phiên nhịp dày máy thử b
 Trong lúc thử đã phát hiện và sửa lỗi của chính script: tệp SHA256SUMS tự liệt kê nó nên luôn báo sai, và script vẫn khôi phục tiếp dù kiểm tra hỏng. Bản hiện tại đã sửa và kiểm lại như bảng trên.
 
 **Chưa thực hiện trên Railway** (PostgreSQL + Bucket thật) — bắt buộc làm trước đợt thật.
+
+## Kiểm thử trên staging Railway (03/12/2026)
+
+**Môi trường:** Railway, vùng Singapore (asia-southeast1). Dịch vụ web 1 bản chạy (Railpack, Node 22, Next.js 15), PostgreSQL 18 (template Railway), Bucket Railway (S3-compatible, riêng tư). Dữ liệu: seed mô phỏng 1.000 CBNV, 1.007 hồ sơ/phiếu.
+**Máy phát tải:** container đám mây đặt ngoài Railway, đi qua proxy HTTPS (độ trễ mạng nền ~280 ms mỗi yêu cầu đã nằm trong số đo).
+
+### Tải: 150 phiên đồng thời, 60 giây, nghỉ ~3 giây giữa lượt
+
+| Thao tác | Số lượt | p50 (ms) | p95 (ms) | p99 (ms) | Lỗi |
+|---|---:|---:|---:|---:|---:|
+| Đăng nhập (Argon2id) — 150 người cùng một giây | 150 | 1515 | 3575 | 4006 | 0% |
+| Trang Tự đánh giá (lượt đầu, ngay sau đợt đăng nhập dồn) | 150 | 678 | 2772 | 3208 | 0% |
+| Trang Tổng quan | 2098 | 311 | 614 | 2376 | 0% |
+| API chi tiết hồ sơ | 2098 | 307 | 476 | 904 | 0% |
+| Trang hồ sơ (SSR) | 2098 | 320 | 511 | 719 | 0% |
+| Lưu nháp điểm | 480 | 344 | 698 | 1014 | 0% |
+| Trang Báo cáo | 201 | 327 | 594 | 718 | 0% |
+
+Tổng 7.275 yêu cầu trong 65 giây (111,9 req/s), tỷ lệ lỗi 0%.
+
+**Đánh giá:** các thao tác nghiệp vụ chính đạt p95 < 2 giây. Riêng kịch bản 150 người bấm đăng nhập trong cùng một giây vượt 2 giây do băm Argon2id chiếm CPU của 1 bản chạy. Khi vận hành thật nên đặt 2–3 bản chạy (Replicas) cho production; phiên lưu trong CSDL nên không cần sticky session.
+
+### Minh chứng trên Bucket thật
+
+- Tải lên PDF: thành công (lưu vào bucket riêng tư).
+- Cấp liên kết tải sau kiểm tra quyền (`/api/evidence/:id` → 302 tới URL ký 60 giây): 0,39–0,49 giây (5 lần đo).
+- CBNV khác (NV0002) xin tải minh chứng của NV0001: **404** (bị chặn).
+- Tải tệp trực tiếp từ bucket: **chưa đo được** — máy phát tải không được phép truy cập host bucket. Cần đo lại từ mạng công ty.
+
+### Chưa thực hiện trên Railway
+- Sao lưu/khôi phục thử (đã làm trên môi trường phát triển; cần chạy `scripts/backup.sh`/`restore.sh` với CSDL + bucket staging).
+- 1.000 phiên đồng thời (chờ công ty xác nhận yêu cầu).
