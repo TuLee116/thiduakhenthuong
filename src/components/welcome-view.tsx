@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { UiSettings } from "@/server/services/ui-settings";
 import { welcomeCopy, welcomeTargets } from "@/config/welcome";
 import { ThemeSwitch } from "@/components/theme-switch";
+import { WelcomeFx } from "@/components/welcome-fx";
 
 export type WelcomeLogo = { key: "primary" | "secondary"; src: string; width: number; height: number; alt: string };
 
@@ -63,6 +64,7 @@ export function WelcomeView({
   return (
     <div className={cls}>
       {!preview && <a className="tw-skip" href="#tw-main">{welcomeCopy.skip}</a>}
+      {!preview && <WelcomeFx />}
       <div className="tw-shell">
         <header className="tw-header">
           <Link href="/" className="tw-brand" aria-label={w.brand} tabIndex={tab}>
