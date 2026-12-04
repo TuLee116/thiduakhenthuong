@@ -16,6 +16,7 @@
   --color-teal-brand: #14b8a6;
   --color-tmn-red: #e8343a; /* đỏ logo TMN — điểm nhấn */
   --font-sans: "Montserrat Variable", "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-body: "Be Vietnam Pro", "Montserrat Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-display: "Alata", "Montserrat Variable", system-ui, sans-serif;
 }
 
@@ -353,3 +354,10 @@
 :root[data-theme="dark"] .app-shell .btn-primary { background: #3b82f6; color: #fff; }
 :root[data-theme="dark"] .app-shell .btn-primary:hover:not(:disabled) { background: #2563eb; }
 :root[data-theme="dark"] .app-shell .shell-brandbar img { background: #fff; border-radius: 8px; padding: 2px 4px; }
+
+/* ===== Phông chữ: Be Vietnam Pro cho chữ thường (dấu tiếng Việt gọn, dễ đọc cỡ nhỏ) · Montserrat cho tiêu đề, số liệu, thương hiệu ===== */
+.app-shell { font-family: var(--font-body); }
+.app-shell h1, .app-shell h2, .app-shell h3, .app-shell .shell-brand, .app-shell .shell-title, .app-shell .dash-hero-title,
+.app-shell .dash-eyebrow, .app-shell .dash-action-title, .app-shell .dash-kpi .text-2xl, .app-shell .text-2xl, .app-shell .dash-rk,
+.app-shell .shell-brand-sub, .app-shell .shell-group { font-family: var(--font-sans); }
+.app-shell .btn { font-weight: 600; }
