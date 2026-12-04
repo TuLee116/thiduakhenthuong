@@ -492,3 +492,14 @@
 .theme-picker { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border: 1px solid var(--c-line); border-radius: 11px; background: var(--c-surface); color: var(--c-accent-text); }
 .theme-picker:hover { background: var(--c-hover); }
 @media (min-width: 1024px) { .shell-icon-btn.lg\:hidden { display: none; } }
+
+/* Welcome: nền ảnh công trình TMN phủ lớp Navy→Teal (thay nền gradient trơn) */
+.tw { background: linear-gradient(135deg, rgb(19 38 74 / 86%) 0%, rgb(31 58 110 / 78%) 48%, rgb(15 163 163 / 62%) 100%), url("/theme/nen.webp") center bottom / cover no-repeat, #13264a; background-attachment: fixed; }
+:root[data-theme="dark"] .tw { background: linear-gradient(160deg, rgb(7 13 26 / 93%) 0%, rgb(10 21 38 / 90%) 50%, rgb(13 16 36 / 94%) 100%), url("/theme/nen.webp") center bottom / cover no-repeat, #0a1526; }
+/* Lời chào trên nền tối: chữ trắng, rõ */
+.tw .tw-greet { color: rgb(255 255 255 / 82%); }
+.tw .tw-greet b { color: #fff; }
+/* Chân trang: 2 dòng căn giữa, cân đối */
+.tw .tw-footer { flex-direction: column; justify-content: center; align-items: center; gap: 4px; text-align: center; }
+@media (max-width: 760px) { .tw .tw-footer { align-items: center; } }
+:root[data-theme="dark"] .tw h1 span { background: linear-gradient(120deg, #93bbff 0%, #2cc4bd 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
