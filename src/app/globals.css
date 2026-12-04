@@ -361,3 +361,6 @@
 .app-shell .dash-eyebrow, .app-shell .dash-action-title, .app-shell .dash-kpi .text-2xl, .app-shell .text-2xl, .app-shell .dash-rk,
 .app-shell .shell-brand-sub, .app-shell .shell-group { font-family: var(--font-sans); }
 .app-shell .btn { font-weight: 600; }
+
+/* Thu gọn menu trái trên máy tính (bấm ☰) — trạng thái lưu ở trình duyệt */
+@media (min-width: 1024px) { :root[data-side="hidden"] #app-sidebar { display: none; } }

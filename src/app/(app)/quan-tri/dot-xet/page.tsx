@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { PERIOD_STATUS, fmtDate } from "@/lib/labels";
 import NewPeriod from "./new-period";
+import DeletePeriod from "./delete-period";
 
 export default async function Page() {
   const periods = await prisma.period.findMany({ orderBy: { startDate: "desc" }, include: { _count: { select: { evaluations: true } } } });
@@ -21,7 +22,13 @@ export default async function Page() {
                 <td className="text-xs">{fmtDate(p.submitDeadline)}</td>
                 <td><span className={`badge ${PERIOD_STATUS[p.status].cls}`}>{PERIOD_STATUS[p.status].label}</span></td>
                 <td className="text-right">{p._count.evaluations}</td>
-                <td><Link className="btn btn-sm" href={`/quan-tri/dot-xet/${p.id}`}>Cấu hình</Link></td>
+                <td>
+                  <div className="flex justify-end gap-2">
+                    <Link className="btn btn-sm" href={`/quan-tri/dot-xet/${p.id}`}>Cấu hình</Link>
+                    <DeletePeriod id={p.id} name={p.name} allowed={p.status === "DRAFT" && p._count.evaluations === 0}
+                      reason={p.status !== "DRAFT" ? "Chỉ xoá được đợt đang cấu hình (chưa mở)" : "Đợt đã có hồ sơ, không thể xoá"} />
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>

@@ -75,6 +75,8 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
   const path = usePathname();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
+  const [sideHidden, setSideHidden] = useState(false);
+  useEffect(() => { setSideHidden(document.documentElement.dataset.side === "hidden"); }, []);
   const [bell, setBell] = useState(false);
   const [acct, setAcct] = useState(false);
   const [q, setQ] = useState("");
@@ -158,7 +160,15 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
       {sidebar}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="shell-top sticky top-0 z-20 flex h-16 items-center gap-3 px-3 md:px-6 lg:px-8">
-          <button type="button" className="shell-icon-btn lg:hidden" aria-label="Mở menu" aria-expanded={menu} aria-controls="app-sidebar" onClick={() => setMenu(true)}><Icon name="menu" /></button>
+          <button type="button" className="shell-icon-btn" aria-label={sideHidden ? "Hiện menu" : "Ẩn/hiện menu"} title="Ẩn / hiện menu" aria-controls="app-sidebar"
+            onClick={() => {
+              // Máy tính: thu gọn/hiện menu (nhớ lựa chọn) · Điện thoại/tablet: mở menu trượt
+              if (!window.matchMedia("(min-width: 1024px)").matches) return setMenu(true);
+              const hide = document.documentElement.dataset.side !== "hidden";
+              if (hide) document.documentElement.dataset.side = "hidden"; else delete document.documentElement.dataset.side;
+              try { localStorage.setItem("tdkt-side", hide ? "hidden" : "shown"); } catch {}
+              setSideHidden(hide);
+            }}><Icon name="menu" /></button>
           <div className="shell-title min-w-0 truncate text-[17px] font-bold tracking-[-0.01em] md:text-lg">{title}</div>
           <div className="ml-auto flex items-center gap-1.5 md:gap-2">
             <div ref={qRef} className="relative hidden md:block">

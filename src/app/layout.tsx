@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="vi" suppressHydrationWarning>
       <head>
         {/* Áp chế độ sáng/tối đã chọn trước khi vẽ trang (tránh nháy màu) */}
-        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('tdkt-theme');if(t==='dark')document.documentElement.dataset.theme='dark'}catch(e){}" }} />
+        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('tdkt-theme');if(t==='dark')document.documentElement.dataset.theme='dark';if(localStorage.getItem('tdkt-side')==='hidden')document.documentElement.dataset.side='hidden'}catch(e){}" }} />
       </head>
       <body>{children}</body>
     </html>

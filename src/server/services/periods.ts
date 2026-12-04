@@ -80,6 +80,22 @@ export async function updatePeriod(admin: Actor, id: string, version: number, in
   await audit({ actorId: admin.id, action: "period.updated", entityType: "Period", entityId: id, before: p, after: data, reason });
 }
 
+/** Xoá đợt — chỉ khi đợt còn "Đang cấu hình", chưa sinh hồ sơ và chưa có phiếu bình chọn. Đợt đã mở giữ lại để bảo toàn lịch sử. */
+export async function deletePeriod(admin: Actor, id: string) {
+  assertAdmin(admin);
+  const p = await prisma.period.findUnique({
+    where: { id },
+    include: { _count: { select: { evaluations: true, routeRules: true, deptAssignments: true } }, voteCampaign: { select: { id: true, _count: { select: { ballots: true } } } } },
+  });
+  if (!p) throw notFound();
+  if (p.status !== PeriodStatus.DRAFT) throw invalid("Chỉ xoá được đợt đang cấu hình (chưa mở). Đợt đã mở/đã đóng/đã công bố được giữ lại để bảo toàn lịch sử.");
+  if (p._count.evaluations > 0) throw invalid(`Đợt đã có ${p._count.evaluations} hồ sơ, không thể xoá.`);
+  if (p.voteCampaign && p.voteCampaign._count.ballots > 0) throw invalid("Đợt đã có phiếu bình chọn, không thể xoá.");
+  // Quy tắc tuyến duyệt, phân công phòng ban, đợt bình chọn (chưa có phiếu) tự xoá theo (cascade)
+  await prisma.period.delete({ where: { id } });
+  await audit({ actorId: admin.id, action: "period.deleted", entityType: "Period", entityId: id, before: p });
+}
+
 export const routeRuleSchema = z.object({
   name: z.string().trim().min(1),
   priority: z.number().int().default(0),
