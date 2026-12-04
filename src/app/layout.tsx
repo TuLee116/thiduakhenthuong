@@ -8,7 +8,11 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="vi">
+    <html lang="vi" suppressHydrationWarning>
+      <head>
+        {/* Áp chế độ sáng/tối đã chọn trước khi vẽ trang (tránh nháy màu) */}
+        <script dangerouslySetInnerHTML={{ __html: "try{var t=localStorage.getItem('tdkt-theme');if(t==='dark')document.documentElement.dataset.theme='dark'}catch(e){}" }} />
+      </head>
       <body>{children}</body>
     </html>
   );

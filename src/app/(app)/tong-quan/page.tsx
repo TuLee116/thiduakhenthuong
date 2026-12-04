@@ -1,60 +1,187 @@
 import Link from "next/link";
-import { Role } from "@prisma/client";
+import type { EvalStatus } from "@prisma/client";
 import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
-import { myEvaluations, queue } from "@/server/services/evaluations";
-import { myVotes } from "@/server/services/votes";
-import { StatusBadge } from "@/components/ui";
-import { fmtDate, fmtNum } from "@/lib/labels";
+import { dashboard, type Counts } from "@/server/services/dashboard";
+import { EVAL_STATUS, PERIOD_STATUS, fmtDate, fmtDateTime } from "@/lib/labels";
+import { Icon } from "@/components/app-shell";
+
+export const dynamic = "force-dynamic";
+
+// Thứ tự trạng thái trên biểu đồ (màu đã kiểm tra mù màu — xem globals.css --st-*)
+const ORDER: EvalStatus[] = ["FINALIZED", "PENDING_FINAL", "IN_REVIEW", "RETURNED", "DRAFT"];
+const pct = (n: number, t: number) => (t ? Math.round((n / t) * 100) : 0);
+
+function Kpi({ icon, tone, label, value, sub, pill }: { icon: Parameters<typeof Icon>[0]["name"]; tone: string; label: string; value: string; sub: string; pill?: string }) {
+  return (
+    <div className="card dash-kpi">
+      <div className="flex items-start justify-between gap-2">
+        <span className={`dash-kpi-icon dash-tone-${tone}`}><Icon name={icon} size={20} /></span>
+        {pill && <span className="dash-pill">{pill}</span>}
+      </div>
+      <div className="mt-3 text-[13px] font-medium text-slate-500">{label}</div>
+      <div className="text-2xl font-bold tabular-nums text-slate-900">{value}</div>
+      <div className="mt-0.5 text-xs text-slate-500">{sub}</div>
+    </div>
+  );
+}
+
+function Bar({ c }: { c: Counts }) {
+  return (
+    <div className="dash-bar" role="img" aria-label={ORDER.map((s) => `${EVAL_STATUS[s].label} ${c[s]}`).join(", ")}>
+      {ORDER.filter((s) => c[s] > 0).map((s) => (
+        <span key={s} className="dash-seg" style={{ flexGrow: c[s], background: `var(--st-${s})` }}
+          data-tip={`${EVAL_STATUS[s].label}: ${c[s]} (${pct(c[s], c.total)}%)`} />
+      ))}
+    </div>
+  );
+}
 
 export default async function Home() {
   const a = await guard(requireActor());
-  const [mine, rev, fin, dept, votes] = await Promise.all([
-    myEvaluations(a),
-    a.roles.has(Role.MANAGER) ? queue(a, "review") : Promise.resolve([]),
-    a.roles.has(Role.FINALIZER) ? queue(a, "final") : Promise.resolve([]),
-    a.roles.has(Role.FUNCTIONAL_BOARD) ? queue(a, "dept") : Promise.resolve([]),
-    myVotes(a),
-  ]);
-  const deptOpen = dept.filter((d) => d.status === "DRAFT" || d.status === "RETURNED");
-  const cards = [
-    a.roles.has(Role.MANAGER) && { href: "/danh-gia-nhan-su", label: "Hồ sơ chờ bạn duyệt", n: rev.length },
-    a.roles.has(Role.FINALIZER) && { href: "/cho-chot", label: "Hồ sơ chờ bạn chốt", n: fin.length },
-    a.roles.has(Role.FUNCTIONAL_BOARD) && { href: "/danh-gia-phong-ban", label: "Phiếu phòng ban cần chấm", n: deptOpen.length },
-    votes.length > 0 && { href: "/danhgia/vp#binh-chon", label: "Bình chọn phòng/ban/khối chưa gửi", n: votes.filter((v) => !v.submittedAt).length },
-  ].filter(Boolean) as { href: string; label: string; n: number }[];
-  return (
-    <>
-      <h1>Xin chào, {a.fullName}</h1>
-      {cards.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {cards.map((c) => (
-            <Link key={c.href} href={c.href} className="card no-underline hover:border-brand-600">
-              <div className="text-3xl font-semibold text-brand-800">{c.n}</div>
-              <div className="text-sm text-slate-600">{c.label}</div>
-            </Link>
+  const d = await dashboard(a);
+  const tasks = d.tasks.items;
+  const hello = (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 className="!mb-0">Xin chào, {a.fullName}</h1>
+        <p className="muted text-sm">{d.period ? <>Đợt xét: <b className="text-slate-700">{d.period.name}</b> · {d.scopeLabel}</> : "Chưa có đợt xét nào được mở."}</p>
+      </div>
+      {d.period && <span className={`badge ${PERIOD_STATUS[d.period.status].cls}`}>{PERIOD_STATUS[d.period.status].label}</span>}
+    </div>
+  );
+
+  const taskCard = (
+    <section className="card">
+      <div className="dash-head"><h2>Việc của tôi</h2>{tasks.length > 0 && <span className="dash-count">{tasks.length}</span>}</div>
+      {tasks.length === 0 ? <p className="muted text-sm">Bạn không có việc nào đang chờ. </p> : (
+        <ul className="dash-list">
+          {tasks.map((t) => (
+            <li key={t.key}><Link href={t.href} className="dash-item">
+              <span className={`dash-dot dash-tone-${t.tone === "warn" ? "warn" : "info"}`} />
+              <span className="min-w-0"><span className="block truncate font-medium text-slate-800">{t.title}</span><span className="block truncate text-xs text-slate-500">{t.sub}</span></span>
+            </Link></li>
           ))}
-        </div>
+        </ul>
       )}
-      <section className="space-y-2">
-        <h2>Hồ sơ tự đánh giá của bạn</h2>
-        {mine.length === 0 ? (
-          <p className="muted">Bạn chưa thuộc đối tượng của đợt xét nào.</p>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {mine.map((e) => (
-              <Link key={e.id} href={`/ho-so/${e.id}`} className="card block no-underline hover:border-brand-600">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="font-medium text-slate-900">{e.period.name}</div>
-                  <StatusBadge s={e.status} />
-                </div>
-                <div className="mt-1 text-sm text-slate-600">Hạn nộp: {fmtDate(e.period.submitDeadline)} · Điểm tự chấm: {fmtNum(e.selfScore?.toString())}</div>
-                {e.status === "RETURNED" && <div className="mt-2 text-sm text-amber-700">Trả bổ sung: {e.returnReason}</div>}
-              </Link>
-            ))}
+    </section>
+  );
+
+  if (!d.period) return <div className="space-y-5">{hello}<div className="grid gap-5 xl:grid-cols-[1fr_360px]"><div /> {taskCard}</div></div>;
+
+  const { ind, dep, byBlock, ranking, period } = d;
+  const processing = ind.IN_REVIEW + ind.PENDING_FINAL;
+  const done = pct(ind.FINALIZED, ind.total);
+  const deadline = period.status !== "OPEN" ? "Đã đóng nộp" : period.daysLeft < 0 ? "Đã quá hạn nộp" : period.daysLeft === 0 ? "Hạn nộp hôm nay" : `Còn ${period.daysLeft} ngày`;
+
+  return (
+    <div className="space-y-5">
+      {hello}
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0 space-y-5">
+          {/* 1. Thông số chung */}
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 2xl:grid-cols-4">
+            <Kpi icon="report" tone="blue" label="Hồ sơ cá nhân" value={String(ind.total)} sub={`${dep.total} phiếu phòng ban`} />
+            <Kpi icon="people" tone="orange" label="Đang xử lý" value={String(processing)} sub={`${ind.IN_REVIEW} đang duyệt · ${ind.PENDING_FINAL} chờ chốt`} pill={`${pct(processing, ind.total)}%`} />
+            <Kpi icon="check" tone="green" label="Đã chốt" value={String(ind.FINALIZED)} sub={`${ind.RETURNED} trả bổ sung · ${ind.DRAFT} nháp`} pill={`${done}%`} />
+            {ranking
+              ? <Kpi icon="chart" tone="violet" label="Điểm TB đã chốt" value={ranking.avgPercent ? `${ranking.avgPercent}%` : "—"} sub={`${ranking.departments.length} phòng ban có kết quả`} />
+              : <Kpi icon="bell" tone="violet" label="Việc chờ bạn" value={String(tasks.length)} sub="Xem mục Việc của tôi" />}
           </div>
-        )}
-      </section>
-    </>
+
+          {/* 2. Overview tiến độ theo khối */}
+          <section className="card">
+            <div className="dash-head">
+              <div><h2>Tiến độ đánh giá theo khối</h2><p className="muted text-xs">Hồ sơ cá nhân · {d.scopeLabel}</p></div>
+              <div className="text-right"><div className="text-2xl font-bold tabular-nums text-slate-900">{done}%</div><div className="text-xs text-slate-500">đã chốt</div></div>
+            </div>
+            <div className="dash-legend">
+              {ORDER.map((s) => <span key={s}><i style={{ background: `var(--st-${s})` }} />{EVAL_STATUS[s].label}</span>)}
+            </div>
+            {byBlock.length === 0 ? <p className="muted text-sm">Chưa có hồ sơ trong phạm vi của bạn.</p> : (
+              <div className="space-y-3">
+                <div className="dash-row font-semibold"><span className="truncate text-sm text-slate-800">Tổng</span><Bar c={ind} /><span className="dash-num">{ind.total}</span></div>
+                {byBlock.map((b) => (
+                  <div key={b.name} className="dash-row"><span className="truncate text-sm text-slate-600" title={b.name}>{b.name}</span><Bar c={b} /><span className="dash-num">{b.total}</span></div>
+                ))}
+              </div>
+            )}
+            <details className="mt-4 text-sm">
+              <summary className="cursor-pointer text-brand-700">Xem dạng bảng</summary>
+              <div className="mt-2 overflow-x-auto">
+                <table className="tbl">
+                  <thead><tr><th>Khối</th>{ORDER.map((s) => <th key={s} className="text-right">{EVAL_STATUS[s].label}</th>)}<th className="text-right">Tổng</th></tr></thead>
+                  <tbody>
+                    {[...byBlock, { ...ind, name: "Tổng" }].map((b) => (
+                      <tr key={b.name}><td>{b.name}</td>{ORDER.map((s) => <td key={s} className="text-right tabular-nums">{b[s]}</td>)}<td className="text-right font-semibold tabular-nums">{b.total}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+
+          {/* 3. Xếp hạng chi tiết */}
+          {ranking ? (
+            <div className="grid gap-5 2xl:grid-cols-2">
+              <section className="card">
+                <div className="dash-head"><h2>Xếp hạng phòng ban</h2><span className="muted text-xs">Điểm TB hồ sơ đã chốt</span></div>
+                {ranking.departments.length === 0 ? <p className="muted text-sm">Chưa có hồ sơ được chốt.</p> : (
+                  <table className="tbl dash-rank">
+                    <thead><tr><th className="w-12">Hạng</th><th>Phòng ban</th><th className="text-right">Số HS</th><th className="text-right">Điểm TB</th></tr></thead>
+                    <tbody>{ranking.departments.map((r) => (
+                      <tr key={r.name}><td><span className={`dash-rk dash-rk-${Math.min(r.rank, 4)}`}>{r.rank}</span></td>
+                        <td><div className="font-medium text-slate-800">{r.name}</div><div className="text-xs text-slate-500">{r.block}</div></td>
+                        <td className="text-right tabular-nums">{r.n}</td><td className="text-right font-semibold tabular-nums">{r.avg}%</td></tr>
+                    ))}</tbody>
+                  </table>
+                )}
+              </section>
+              <section className="card">
+                <div className="dash-head"><h2>Top 10 cá nhân</h2><span className="muted text-xs">Theo % điểm chốt</span></div>
+                {ranking.people.length === 0 ? <p className="muted text-sm">Chưa có hồ sơ được chốt.</p> : (
+                  <table className="tbl dash-rank">
+                    <thead><tr><th className="w-12">Hạng</th><th>Họ tên</th><th>Xếp loại</th><th className="text-right">Điểm</th></tr></thead>
+                    <tbody>{ranking.people.map((r, i) => (
+                      <tr key={i}><td><span className={`dash-rk dash-rk-${Math.min(r.rank, 4)}`}>{r.rank}</span></td>
+                        <td><div className="font-medium text-slate-800">{r.name}</div><div className="text-xs text-slate-500">{r.department}</div></td>
+                        <td>{r.classification ?? "—"}</td><td className="text-right font-semibold tabular-nums">{r.percent}%</td></tr>
+                    ))}</tbody>
+                  </table>
+                )}
+              </section>
+            </div>
+          ) : (
+            <section className="card text-sm text-slate-600">Bảng xếp hạng điểm chỉ hiển thị cho Ban điều hành, người được cấp quyền xem báo cáo và HĐQT.</section>
+          )}
+        </div>
+
+        {/* Cột phải */}
+        <aside className="space-y-5">
+          <section className="card dash-period">
+            <div className="text-xs font-semibold uppercase tracking-wide opacity-80">Hạn nộp hồ sơ</div>
+            <div className="mt-1 text-2xl font-bold">{deadline}</div>
+            <div className="text-sm opacity-90">{fmtDate(period.submitDeadline)}</div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white" style={{ width: `${done}%` }} /></div>
+            <div className="mt-1 text-xs opacity-90">{done}% hồ sơ đã chốt</div>
+          </section>
+          {taskCard}
+          <section className="card">
+            <div className="dash-head"><h2>Hoạt động gần đây</h2></div>
+            {d.activity.length === 0 ? <p className="muted text-sm">Chưa có hoạt động.</p> : (
+              <ul className="dash-list">
+                {d.activity.map((x, i) => (
+                  <li key={i}><Link href={x.href} className="dash-item">
+                    <span className={`dash-dot dash-tone-${x.tone}`} />
+                    <span className="min-w-0"><span className="block text-slate-700"><b className="text-slate-800">{x.who}</b> {x.what} hồ sơ <b className="text-slate-800">{x.target}</b></span>
+                      <span className="block text-xs text-slate-500">{fmtDateTime(x.at)}</span></span>
+                  </Link></li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
+      </div>
+    </div>
   );
 }
