@@ -3,8 +3,8 @@ import { useEffect } from "react";
 
 /**
  * Hiệu ứng Welcome khi rê chuột:
- *  - Chế độ tối: mặt nền gợn như mặt nước tại vị trí con trỏ ("lướt nước": méo sóng nhẹ, mạnh khi lướt nhanh, lặng dần khi dừng)
- *    + quầng sáng teal mờ; thẻ giữa nghiêng 3D nhẹ theo con trỏ
+ *  - Chế độ tối: nền gợn như mặt nước tại vị trí con trỏ ("lướt nước": méo sóng, mạnh khi lướt nhanh, lặng dần khi dừng);
+ *    thẻ giữa nghiêng 3D nhẹ theo con trỏ
  *  - Hover (cả sáng/tối): lựa chọn khối và nút được "đổ đầy" màu loang từ đúng điểm con trỏ đi vào
  * Chỉ bật với chuột (pointer: fine), tắt khi người dùng chọn giảm chuyển động. Không ảnh hưởng thao tác/bàn phím.
  */
@@ -37,7 +37,6 @@ export function WelcomeFx() {
       t += 0.016;
       root.style.setProperty("--mx", `${x}px`);
       root.style.setProperty("--my", `${y}px`);
-      water.style.transform = `translate(${x}px, ${y}px)`;
       // Gợn theo tốc độ lướt, lặng dần khi dừng
       energy *= 0.94;
       disp.setAttribute("scale", (6 + energy * 42).toFixed(1));

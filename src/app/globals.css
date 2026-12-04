@@ -493,7 +493,7 @@
 
 /* Welcome: nền ảnh công trình TMN phủ lớp Navy→Teal (thay nền gradient trơn) */
 .tw { background: linear-gradient(135deg, rgb(19 38 74 / 86%) 0%, rgb(31 58 110 / 78%) 48%, rgb(15 163 163 / 62%) 100%), url("/theme/nen.webp") center bottom / cover no-repeat, #13264a; background-attachment: fixed; }
-:root[data-theme="dark"] .tw { background: linear-gradient(160deg, rgb(7 13 26 / 93%) 0%, rgb(10 21 38 / 90%) 50%, rgb(13 16 36 / 94%) 100%), url("/theme/nen.webp") center bottom / cover no-repeat, #0a1526; }
+:root[data-theme="dark"] .tw { background: linear-gradient(160deg, rgb(7 13 26 / 93%) 0%, rgb(10 21 38 / 90%) 50%, rgb(13 16 36 / 94%) 100%), url("/theme/nen.webp") center bottom / cover no-repeat, #0a1526; background-attachment: fixed; }
 /* Lời chào trên nền tối: chữ trắng, rõ */
 .tw .tw-greet { color: rgb(255 255 255 / 82%); }
 .tw .tw-greet b { color: #fff; }
@@ -506,18 +506,14 @@
 .tw { position: relative; isolation: isolate; }
 .tw-fx { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .tw-shell { position: relative; z-index: 1; }
-:root[data-theme="dark"] .tw--fx-on .tw-fx::before {
-  content: ""; position: absolute; inset: 0;
-  background: radial-gradient(420px circle at var(--mx) var(--my), rgb(44 196 189 / 14%), rgb(99 102 241 / 6%) 45%, transparent 72%);
-  transition: opacity .3s;
-}
-/* Mặt nước: ô tròn mềm (không viền) chứa bản sao nền đứng yên (background-attachment: fixed) được làm méo bằng bộ lọc SVG */
+
+/* Lướt nước: lớp nền trùng khít nền thật (toàn màn hình, không dịch chuyển), chỉ làm méo sóng quanh con trỏ — không nhân bản ảnh, không phát sáng */
 .tw-water {
-  position: absolute; left: 0; top: 0; width: 520px; height: 520px; margin: -260px 0 0 -260px; opacity: 0; transition: opacity .35s;
-  background: linear-gradient(160deg, rgb(7 13 26 / 80%) 0%, rgb(10 21 38 / 74%) 50%, rgb(13 16 36 / 82%) 100%), url("/theme/nen.webp") center bottom / cover no-repeat fixed;
-  filter: url(#tw-water) brightness(1.18) saturate(1.15);
-  -webkit-mask-image: radial-gradient(circle, #000 0%, rgb(0 0 0 / 70%) 38%, transparent 70%); mask-image: radial-gradient(circle, #000 0%, rgb(0 0 0 / 70%) 38%, transparent 70%);
-  will-change: transform;
+  position: absolute; inset: 0; opacity: 0; transition: opacity .35s;
+  background: linear-gradient(160deg, rgb(7 13 26 / 93%) 0%, rgb(10 21 38 / 90%) 50%, rgb(13 16 36 / 94%) 100%), url("/theme/nen.webp") center bottom / cover no-repeat, #0a1526;
+  filter: url(#tw-water);
+  -webkit-mask-image: radial-gradient(240px circle at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 65%) 45%, transparent 100%);
+  mask-image: radial-gradient(240px circle at var(--mx) var(--my), #000 0%, rgb(0 0 0 / 65%) 45%, transparent 100%);
 }
 :root[data-theme="dark"] .tw--fx-on .tw-water { opacity: 1; }
 :root[data-theme="dark"] .tw .tw-hero { perspective: 1200px; }
