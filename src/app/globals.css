@@ -364,3 +364,9 @@
 
 /* Thu gọn menu trái trên máy tính (bấm ☰) — trạng thái lưu ở trình duyệt */
 @media (min-width: 1024px) { :root[data-side="hidden"] #app-sidebar { display: none; } }
+
+/* Khung chung: thanh trên · nội dung · dòng ghi nhận dùng cùng bề rộng và lề → luôn thẳng hàng ở mọi màn hình, kể cả khi ẩn menu */
+.shell-frame { width: 100%; max-width: 1680px; margin-inline: auto; padding-inline: .75rem; }
+@media (min-width: 768px) { .shell-frame { padding-inline: 1.5rem; } }
+@media (min-width: 1024px) { .shell-frame { padding-inline: 2rem; } }
+.shell-actionbar { border: 1px solid var(--shell-line); border-radius: 14px; padding: .6rem .75rem; background: color-mix(in srgb, var(--shell-panel) 94%, transparent); backdrop-filter: blur(8px); box-shadow: 0 10px 30px -12px rgba(15,23,42,.3); }

@@ -91,7 +91,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
 
   const on = (href: string, exact = false) => path === href || (!exact && path.startsWith(href + "/"));
   const flat = useMemo(() => groups.flatMap((g) => g.items.flatMap((i) => [{ href: i.href, label: i.label, exact: !!i.children }, ...(i.children ?? []).map((c) => ({ href: c.href, label: c.label, exact: c.href === i.href }))])), [groups]);
-  const title = [...flat].sort((a, b) => b.href.length - a.href.length).find((x) => on(x.href, x.exact))?.label ?? "Thi đua – Khen thưởng";
+  const title = [...flat].sort((a, b) => b.href.length - a.href.length).find((x) => on(x.href, x.exact))?.label ?? (path.startsWith("/ho-so/") ? "Hồ sơ đánh giá" : path.startsWith("/doi-mat-khau") ? "Đổi mật khẩu" : "Thi đua – Khen thưởng");
   const results = q.trim() ? flat.filter((x) => x.label.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
 
   const sidebar = (
@@ -159,7 +159,9 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
       {menu && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setMenu(false)} aria-hidden />}
       {sidebar}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="shell-top sticky top-0 z-20 flex h-16 items-center gap-3 px-3 md:px-6 lg:px-8">
+        <header className="shell-top sticky top-0 z-20 h-16">
+          {/* Cùng khung với nội dung (tối đa 1680px, căn giữa) để tiêu đề, nội dung và dòng ghi nhận luôn thẳng hàng */}
+          <div className="shell-frame flex h-full items-center gap-3">
           <button type="button" className="shell-icon-btn" aria-label={sideHidden ? "Hiện menu" : "Ẩn/hiện menu"} title="Ẩn / hiện menu" aria-controls="app-sidebar"
             onClick={() => {
               // Máy tính: thu gọn/hiện menu (nhớ lựa chọn) · Điện thoại/tablet: mở menu trượt
@@ -231,9 +233,10 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
               )}
             </div>
           </div>
+          </div>
         </header>
-        <main className="w-full max-w-[1680px] flex-1 space-y-5 px-3 py-4 md:px-6 lg:px-8 lg:py-6">{children}</main>
-        <footer className="shell-credit w-full max-w-[1680px] px-3 pb-5 pt-3 text-center text-xs md:px-6 lg:px-8">{credit}</footer>
+        <main className="shell-frame flex-1 space-y-5 py-4 lg:py-6">{children}</main>
+        <footer className="shell-credit shell-frame pb-5 pt-3 text-center text-xs">{credit}</footer>
       </div>
     </div>
   );

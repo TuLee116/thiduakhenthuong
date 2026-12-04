@@ -107,7 +107,7 @@ export default function EvaluationForm({ view }: { view: View }) {
   const st = EVAL_STATUS[v.status];
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="space-y-4">
       <div className="card space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -272,8 +272,9 @@ export default function EvaluationForm({ view }: { view: View }) {
       </section>
 
       {(editing || acc.canReopen) && (
-        <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-slate-200 bg-white/95 py-2 shadow-[0_-6px_16px_-10px_rgba(15,23,42,.25)] backdrop-blur lg:left-64">
-          <div className="flex max-w-[1680px] flex-wrap justify-end gap-2 px-3 md:px-6 lg:px-8">
+        // Thanh nút dính đáy màn hình nhưng nằm trong khung nội dung → luôn thẳng lề dù menu trái ẩn/hiện
+        <div className="shell-actionbar sticky bottom-3 z-20">
+          <div className="flex flex-wrap justify-end gap-2">
             {editing && <button className="btn" disabled={!!busy || !dirty} onClick={() => run("save", save, "Đã lưu nháp")}>{busy === "save" ? "Đang lưu…" : "Lưu nháp"}</button>}
             {acc.canSubmit && <button className="btn btn-primary" disabled={!!busy} onClick={() => window.confirm("Gửi hồ sơ? Sau khi gửi bạn không sửa được trừ khi bị trả bổ sung.") && act("submit")}>Gửi duyệt</button>}
             {acc.canReturn && <button className="btn" disabled={!!busy} onClick={() => { const r = ask("Lý do trả bổ sung:"); if (r) act("return", r); }}>Trả bổ sung</button>}
