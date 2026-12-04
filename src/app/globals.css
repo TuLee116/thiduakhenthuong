@@ -166,3 +166,12 @@
 /* Khung xem trước trong Quản trị → Giao diện: thu nhỏ như màn hình 1280px */
 .ui-preview { zoom: .62; }
 @media (max-width: 1279px) { .ui-preview { zoom: .5; } }
+
+/* Menu dọc */
+.side-link { display: flex; align-items: center; gap: .65rem; border-radius: .55rem; padding: .55rem .7rem; font-size: .9rem; font-weight: 500; color: rgba(255,255,255,.78); text-decoration: none; position: relative; transition: background-color .15s, color .15s; }
+.side-link:hover { background: rgba(255,255,255,.07); color: #fff; }
+.side-link--on { background: rgba(255,255,255,.12); color: #fff; font-weight: 700; }
+.side-link--on::before { content: ""; position: absolute; left: -.75rem; top: .4rem; bottom: .4rem; width: 3px; border-radius: 3px; background: var(--color-tmn-red); }
+.side-sub { display: block; border-radius: .45rem; padding: .35rem .6rem; font-size: .84rem; color: rgba(255,255,255,.65); text-decoration: none; }
+.side-sub:hover { background: rgba(255,255,255,.06); color: #fff; }
+.side-sub--on { color: #fff; font-weight: 700; background: rgba(92,200,255,.14); }
