@@ -557,3 +557,4 @@
 /* Trang xác thực: "Trang chủ" ở góc trên trái, nút Sáng/Tối ở góc trên phải màn hình */
 .auth-topbar { position: absolute; top: clamp(12px, 2vw, 24px); left: clamp(12px, 2.5vw, 32px); right: clamp(12px, 2.5vw, 32px); max-width: none; width: auto; z-index: 2; }
 .auth-bg { padding-top: 5rem; }
+.app-shell .theme-picker { width: 36px; height: 36px; border-radius: 10px; }

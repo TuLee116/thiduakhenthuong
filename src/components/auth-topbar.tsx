@@ -11,7 +11,7 @@ export function AuthTopbar({ homeHref = "/", homeLabel = "Trang chủ" }: { home
         </svg>
         <span>{homeLabel}</span>
       </Link>
-      <ThemeSwitch size="sm" />
+      <ThemeSwitch compact />
     </div>
   );
 }

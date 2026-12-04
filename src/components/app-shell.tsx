@@ -220,7 +220,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
                 )}
               </div>
               <div className="hidden sm:block">
-                <ThemeSwitch size="sm" />
+                <ThemeSwitch compact />
               </div>
               <div ref={acctRef} className="relative ml-0.5 border-l border-[var(--shell-line)] pl-2.5 sm:ml-1 sm:pl-3">
                 <button type="button" className="flex items-center gap-2.5 rounded-lg py-0.5 text-left" aria-expanded={acct} onClick={() => setAcct((v) => !v)}>
@@ -240,7 +240,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
                     </div>
                     <div className="flex items-center justify-between border-b border-[var(--shell-line)] px-4 py-2.5 sm:hidden">
                       <span className="text-xs font-medium opacity-75">Giao diện</span>
-                      <ThemeSwitch size="sm" />
+                      <ThemeSwitch compact />
                     </div>
                     <Link href="/doi-mat-khau" className="shell-pop-item flex items-center gap-2"><Icon name="key" size={16} />Đổi mật khẩu</Link>
                     <div className="border-t border-[var(--shell-line)] p-2"><LogoutButton /></div>
