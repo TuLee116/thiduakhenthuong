@@ -10,7 +10,7 @@ import { ROLE_LABEL } from "@/lib/labels";
 import { LogoutButton } from "@/components/client";
 import { NavLinks } from "@/components/nav";
 import { themeImage } from "@/lib/theme";
-import { BRAND } from "@/lib/brand";
+import { Credit } from "@/components/credit";
 
 export const dynamic = "force-dynamic";
 
@@ -75,7 +75,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="tmn-rule" />
       </header>
       <main className="mx-auto max-w-7xl space-y-4 p-3 md:p-5">{children}</main>
-      <footer className="mx-auto max-w-7xl px-3 pb-6 pt-2 text-center text-xs text-slate-400 md:px-5">{BRAND.credit}</footer>
+      <footer className="mx-auto max-w-7xl px-3 pb-6 pt-2 text-center text-xs text-slate-400 md:px-5"><Credit /></footer>
     </div>
   );
 }

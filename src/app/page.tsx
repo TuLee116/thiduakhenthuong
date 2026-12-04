@@ -64,7 +64,7 @@ export default async function Welcome() {
         </div>
       </main>
 
-      <footer className="tmn-welcome__footer">{copy.credit}</footer>
+      <footer className="tmn-welcome__footer">{copy.creditLines.map((l) => <span key={l} className="block">{l}</span>)}</footer>
     </div>
   );
 }

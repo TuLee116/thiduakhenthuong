@@ -45,7 +45,7 @@ export default function LoginForm({ domain, next, logo }: { domain: string; next
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
         <p className="auth-help">Quên mật khẩu? Liên hệ quản trị viên để được cấp lại.</p>
       </form>
-      <p className="auth-credit">Hệ thống xây dựng bởi Ban Kiểm soát – Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân</p>
+      <p className="auth-credit"><span className="block">Hệ thống xây dựng bởi Ban Kiểm soát</span><span className="block">Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân</span></p>
     </main>
   );
 }

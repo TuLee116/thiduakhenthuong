@@ -1,4 +1,4 @@
-import { BRAND } from "@/lib/brand";
+import { Credit } from "@/components/credit";
 import { redirect } from "next/navigation";
 import { Role } from "@prisma/client";
 import { getActor } from "@/lib/auth";
@@ -18,7 +18,7 @@ export default async function Page() {
         <p className="muted">Chức năng quản trị yêu cầu mã từ ứng dụng xác thực (Google Authenticator, Microsoft Authenticator…).</p>
         <MfaForm enabled={a.mfaEnabled} verified={a.mfaVerified} />
       </div>
-      <p className="auth-credit">{BRAND.credit}</p>
+      <p className="auth-credit"><Credit /></p>
     </main>
   );
 }

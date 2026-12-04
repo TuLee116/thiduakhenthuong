@@ -16,7 +16,7 @@ export const welcomeCopy = {
   officeDesc: "Ban Kiểm soát và các Khối chức năng",
   site: "Công trình",
   siteDesc: "Các Khu vực và Cụm công trình",
-  credit: BRAND.credit,
+  creditLines: BRAND.creditLines,
   // Tên thương hiệu liền kề đã truyền tải nội dung → logo TMN để alt rỗng; logo 15 năm mang thông tin riêng
   logoAlt: { primary: "", secondary: "Kỷ niệm 15 năm Tân Minh Nhân (2011–2026)" },
 } as const;

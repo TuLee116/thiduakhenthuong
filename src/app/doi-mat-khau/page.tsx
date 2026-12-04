@@ -1,4 +1,4 @@
-import { BRAND } from "@/lib/brand";
+import { Credit } from "@/components/credit";
 import { safeNext } from "@/lib/next-path";
 import { loginId } from "@/lib/email";
 import { redirect } from "next/navigation";
@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
         <p className="muted">{a.fullName} ({a.email ? loginId(a.email) : a.code})</p>
         <ChangePasswordForm forced={a.mustChangePassword} nextUrl={nextUrl} />
       </div>
-      <p className="auth-credit">{BRAND.credit}</p>
+      <p className="auth-credit"><Credit /></p>
     </main>
   );
 }

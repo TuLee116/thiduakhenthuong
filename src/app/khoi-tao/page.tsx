@@ -1,4 +1,4 @@
-import { BRAND } from "@/lib/brand";
+import { Credit } from "@/components/credit";
 import Link from "next/link";
 import { MIN_TOKEN, setupStatus } from "@/server/services/setup";
 import SetupForm from "./form";
@@ -28,7 +28,7 @@ export default async function Page() {
           <SetupForm domain={s.domain} />
         )}
       </div>
-      <p className="auth-credit">{BRAND.credit}</p>
+      <p className="auth-credit"><Credit /></p>
     </main>
   );
 }
