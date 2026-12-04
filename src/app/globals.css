@@ -508,15 +508,18 @@
 .tw-shell { position: relative; z-index: 1; }
 :root[data-theme="dark"] .tw--fx-on .tw-fx::before {
   content: ""; position: absolute; inset: 0;
-  background: radial-gradient(480px circle at var(--mx) var(--my), rgb(44 196 189 / 26%), rgb(99 102 241 / 12%) 42%, transparent 72%);
+  background: radial-gradient(420px circle at var(--mx) var(--my), rgb(44 196 189 / 14%), rgb(99 102 241 / 6%) 45%, transparent 72%);
   transition: opacity .3s;
 }
-.tw-ripple {
-  position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
-  border: 2px solid rgb(94 234 212 / 70%); box-shadow: 0 0 22px rgb(44 196 189 / 45%), inset 0 0 12px rgb(44 196 189 / 30%);
-  animation: tw-ripple 1.4s cubic-bezier(.16,1,.3,1) forwards;
+/* Mặt nước: ô tròn mềm (không viền) chứa bản sao nền đứng yên (background-attachment: fixed) được làm méo bằng bộ lọc SVG */
+.tw-water {
+  position: absolute; left: 0; top: 0; width: 520px; height: 520px; margin: -260px 0 0 -260px; opacity: 0; transition: opacity .35s;
+  background: linear-gradient(160deg, rgb(7 13 26 / 80%) 0%, rgb(10 21 38 / 74%) 50%, rgb(13 16 36 / 82%) 100%), url("/theme/nen.webp") center bottom / cover no-repeat fixed;
+  filter: url(#tw-water) brightness(1.18) saturate(1.15);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgb(0 0 0 / 70%) 38%, transparent 70%); mask-image: radial-gradient(circle, #000 0%, rgb(0 0 0 / 70%) 38%, transparent 70%);
+  will-change: transform;
 }
-@keyframes tw-ripple { from { transform: scale(.4); opacity: .9; } to { transform: scale(9); opacity: 0; } }
+:root[data-theme="dark"] .tw--fx-on .tw-water { opacity: 1; }
 :root[data-theme="dark"] .tw .tw-hero { perspective: 1200px; }
 :root[data-theme="dark"] .tw .tw-copy {
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transform-style: preserve-3d;
@@ -529,7 +532,7 @@
 }
 :root[data-theme="dark"] .tw--fx-on .tw-copy::after { opacity: 1; }
 .tw .tw-copy { position: relative; }
-@media (prefers-reduced-motion: reduce) { .tw-ripple { display: none; } :root[data-theme="dark"] .tw .tw-copy { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tw-water { display: none; } :root[data-theme="dark"] .tw .tw-copy { transform: none; } }
 
 /* ===== Welcome — hover "lướt nước": màu loang từ điểm con trỏ đi vào, nâng nhẹ 3D (cả sáng/tối) ===== */
 .tw-choice, .tw-login, .tw .theme-picker, .tw-session .btn { position: relative; overflow: hidden; isolation: isolate; }
