@@ -6,6 +6,7 @@ import { useEffect } from "react";
  *  - Quầng sáng teal đi theo con trỏ trên nền (fill như mặt nước được chiếu sáng)
  *  - Gợn sóng lan toả tại vị trí con trỏ (lướt nước)
  *  - Thẻ giữa nghiêng 3D nhẹ theo con trỏ
+ *  - Hover (cả sáng/tối): lựa chọn khối và nút được "đổ đầy" màu loang từ đúng điểm con trỏ đi vào
  * Chỉ bật với chuột (pointer: fine), tắt khi người dùng chọn giảm chuyển động. Không ảnh hưởng thao tác/bàn phím.
  */
 export function WelcomeFx() {
@@ -34,7 +35,17 @@ export function WelcomeFx() {
       card.style.setProperty("--gx", `${((x - r.left) / r.width) * 100}%`);
       card.style.setProperty("--gy", `${((y - r.top) / r.height) * 100}%`);
     };
+    // Vị trí con trỏ trong phần tử đang hover → tâm vệt loang (--hx, --hy)
+    const HOVER = ".tw-choice, .tw-login, .theme-picker, .tw-session .btn";
+    const onOver = (e: PointerEvent) => {
+      const el = (e.target as Element).closest<HTMLElement>(HOVER);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--hx", `${e.clientX - r.left}px`);
+      el.style.setProperty("--hy", `${e.clientY - r.top}px`);
+    };
     const onMove = (e: PointerEvent) => {
+      onOver(e);
       if (!dark()) return;
       x = e.clientX; y = e.clientY;
       root.classList.add("tw--fx-on");
