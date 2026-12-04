@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { api, ErrorBox } from "@/components/client";
+import { PasswordInput } from "@/components/password-input";
 
 export default function ChangePasswordForm({ forced, nextUrl = "/" }: { forced: boolean; nextUrl?: string }) {
   const [cur, setCur] = useState("");
@@ -23,22 +24,22 @@ export default function ChangePasswordForm({ forced, nextUrl = "/" }: { forced: 
     }
   }
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-3.5">
       <ErrorBox error={err} />
       <div>
         <label className="label">{forced ? "Mật khẩu tạm" : "Mật khẩu hiện tại"}</label>
-        <input type="password" className="input" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required />
+        <PasswordInput autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required />
       </div>
       <div>
         <label className="label">Mật khẩu mới (tối thiểu 6 ký tự, gồm chữ thường, chữ hoa, số, ký tự đặc biệt)</label>
-        <input type="password" className="input" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={6} />
+        <PasswordInput autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={6} />
       </div>
       <div>
         <label className="label">Nhập lại mật khẩu mới</label>
-        <input type="password" className="input" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required />
+        <PasswordInput autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required />
       </div>
-      <button className="btn btn-primary w-full" disabled={busy}>Lưu mật khẩu</button>
-      {!forced && <Link href={nextUrl} className="block text-center text-sm">Quay lại</Link>}
+      <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Đang lưu…" : "Lưu mật khẩu"}</button>
+      {!forced && <Link href={nextUrl} className="block text-center text-sm font-medium">Quay lại</Link>}
     </form>
   );
 }

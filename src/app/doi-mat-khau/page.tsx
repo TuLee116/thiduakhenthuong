@@ -1,4 +1,5 @@
 import { Credit } from "@/components/credit";
+import { AuthTopbar } from "@/components/auth-topbar";
 import { safeNext } from "@/lib/next-path";
 import { loginId } from "@/lib/email";
 import { redirect } from "next/navigation";
@@ -13,10 +14,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
   if (!a) redirect("/dang-nhap");
   return (
     <main className="auth-bg">
-      <div className="auth-card space-y-3">
-        <h1>Đổi mật khẩu</h1>
+      <AuthTopbar homeHref={a.mustChangePassword ? "/" : nextUrl} homeLabel={a.mustChangePassword ? "Trang chủ" : "Quay lại"} />
+      <div className="auth-card space-y-4">
+        <div className="space-y-1">
+          <h1>Đổi mật khẩu</h1>
+          <p className="auth-sub">{a.fullName} ({a.email ? loginId(a.email) : a.code})</p>
+        </div>
         {a.mustChangePassword && <div className="warn">Bạn đang dùng mật khẩu tạm. Vui lòng đổi mật khẩu trước khi sử dụng hệ thống.</div>}
-        <p className="muted">{a.fullName} ({a.email ? loginId(a.email) : a.code})</p>
         <ChangePasswordForm forced={a.mustChangePassword} nextUrl={nextUrl} />
       </div>
       <p className="auth-credit"><Credit /></p>

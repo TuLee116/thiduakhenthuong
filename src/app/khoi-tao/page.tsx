@@ -1,4 +1,5 @@
 import { Credit } from "@/components/credit";
+import { AuthTopbar } from "@/components/auth-topbar";
 import Link from "next/link";
 import { MIN_TOKEN, setupStatus } from "@/server/services/setup";
 import SetupForm from "./form";
@@ -9,10 +10,11 @@ export default async function Page() {
   const s = await setupStatus();
   return (
     <main className="auth-bg">
+      <AuthTopbar />
       <div className="auth-card space-y-4">
-        <div>
+        <div className="space-y-1">
           <h1>Khởi tạo chủ quản trị</h1>
-          <p className="muted">Thiết lập tài khoản quản trị đầu tiên của hệ thống Thi đua – Khen thưởng.</p>
+          <p className="auth-sub">Thiết lập tài khoản quản trị đầu tiên của hệ thống Thi đua – Khen thưởng.</p>
         </div>
         {!s.needed ? (
           <>
@@ -21,8 +23,8 @@ export default async function Page() {
           </>
         ) : !s.tokenConfigured ? (
           <div className="warn space-y-2">
-            <p><b>Chưa bật khởi tạo.</b> Trên Railway: Service → <b>Variables</b> → thêm biến <code>SETUP_TOKEN</code> là một chuỗi bí mật ngẫu nhiên tối thiểu {MIN_TOKEN} ký tự, rồi chờ deploy lại và mở lại trang này.</p>
-            <p>Sau khi khởi tạo xong, nên xóa biến <code>SETUP_TOKEN</code>.</p>
+            <p><b>Chưa bật khởi tạo.</b> Trên Railway: Service → <b>Variables</b> → thêm biến <code className="rounded bg-black/10 px-1 py-0.5 font-mono text-xs">SETUP_TOKEN</code> là một chuỗi bí mật ngẫu nhiên tối thiểu {MIN_TOKEN} ký tự, rồi chờ deploy lại và mở lại trang này.</p>
+            <p>Sau khi khởi tạo xong, nên xóa biến <code className="rounded bg-black/10 px-1 py-0.5 font-mono text-xs">SETUP_TOKEN</code>.</p>
           </div>
         ) : (
           <SetupForm domain={s.domain} />

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, ErrorBox } from "@/components/client";
+import { PasswordInput } from "@/components/password-input";
 
 export default function SetupForm({ domain }: { domain: string }) {
   const [f, setF] = useState({ token: "", email: "bankiemsoat", fullName: "", password: "", confirm: "" });
@@ -21,23 +22,23 @@ export default function SetupForm({ domain }: { domain: string }) {
     }
   }
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-3.5">
       <ErrorBox error={err} />
       <label className="block"><span className="label">Mã khởi tạo (giá trị biến SETUP_TOKEN)</span>
-        <input className="input" type="password" autoComplete="off" value={f.token} onChange={set("token")} required /></label>
+        <PasswordInput autoComplete="off" value={f.token} onChange={set("token")} required /></label>
       <label className="block"><span className="label">ID đăng nhập (email)</span>
         <span className="flex items-stretch">
-          <input className="input rounded-r-none" type="text" inputMode="email" autoCapitalize="none" autoComplete="username" placeholder="vd: bankiemsoat" value={f.email} onChange={set("email")} required />
-          {!f.email.includes("@") && <span className="flex items-center whitespace-nowrap rounded-r-md border border-l-0 border-slate-300 bg-slate-50 px-2 text-sm text-slate-500">@{domain}</span>}
+          <input className={`input ${f.email.includes("@") ? "" : "rounded-r-none"}`} type="text" inputMode="email" autoCapitalize="none" autoComplete="username" placeholder="vd: bankiemsoat" value={f.email} onChange={set("email")} required />
+          {!f.email.includes("@") && <span className="auth-suffix">@{domain}</span>}
         </span></label>
       <label className="block"><span className="label">Họ và tên</span>
         <input className="input" value={f.fullName} onChange={set("fullName")} required /></label>
       <label className="block"><span className="label">Mật khẩu (tối thiểu 6 ký tự, gồm chữ thường, chữ hoa, số, ký tự đặc biệt; không chứa ID đăng nhập)</span>
-        <input className="input" type="password" autoComplete="new-password" value={f.password} onChange={set("password")} required /></label>
+        <PasswordInput autoComplete="new-password" value={f.password} onChange={set("password")} required /></label>
       <label className="block"><span className="label">Nhập lại mật khẩu</span>
-        <input className="input" type="password" autoComplete="new-password" value={f.confirm} onChange={set("confirm")} required /></label>
+        <PasswordInput autoComplete="new-password" value={f.confirm} onChange={set("confirm")} required /></label>
       <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Đang khởi tạo…" : "Khởi tạo và đăng nhập"}</button>
-      <p className="text-xs text-slate-500">Nếu email đã có trong hệ thống (đã nhập Excel), tài khoản đó được gán quyền chủ quản trị. Chỉ thực hiện được một lần.</p>
+      <p className="auth-help !mt-2">Nếu email đã có trong hệ thống (đã nhập Excel), tài khoản đó được gán quyền chủ quản trị. Chỉ thực hiện được một lần.</p>
     </form>
   );
 }

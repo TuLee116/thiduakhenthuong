@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { api, ErrorBox } from "@/components/client";
+import { AuthTopbar } from "@/components/auth-topbar";
+import { PasswordInput } from "@/components/password-input";
 
 type Texts = { heading: string; subtitle: string; idLabel: string; help: string };
 export default function LoginForm({ domain, next, logo, texts, credit }: { domain: string; next: string; logo?: string | null; texts: Texts; credit: { line1: string; line2: string } }) {
@@ -14,7 +16,7 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
     setErr(null);
     try {
       const r = await api<{ mustChangePassword: boolean; needMfa: boolean; home: string | null }>("/api/auth/login", { body: { code, password } });
-      const dest = r.home ?? next; // HĐQT: luôn vào Tổng quan
+      const dest = r.home ?? next;
       window.location.href = r.mustChangePassword ? `/doi-mat-khau?next=${encodeURIComponent(dest)}` : dest;
     } catch (e) {
       setErr(e as Error);
@@ -23,11 +25,12 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
   }
   return (
     <main className="auth-bg">
+      <AuthTopbar />
       <form onSubmit={submit} className="auth-card space-y-4">
-        <div>
+        <div className="space-y-1">
           {logo && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logo} alt="Tân Minh Nhân" className="mx-auto h-24 w-auto" />
+            <img src={logo} alt="Tân Minh Nhân" referrerPolicy="no-referrer" className="mx-auto mb-2 h-20 w-auto object-contain" />
           )}
           <h1>{texts.heading}</h1>
           {texts.subtitle && <p className="auth-sub">{texts.subtitle}</p>}
@@ -36,18 +39,36 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
         <div>
           <label className="label" htmlFor="code">{texts.idLabel}</label>
           <div className="flex items-stretch">
-            <input id="code" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} className={`input ${code.includes("@") ? "" : "rounded-r-none"}`} placeholder="vd: nguyenvana" autoComplete="username" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
-            {!code.includes("@") && <span className="flex items-center whitespace-nowrap rounded-r-[.6rem] border border-l-0 border-[#e3e8f1] bg-[#eef2f8] px-2.5 text-sm text-slate-500">@{domain}</span>}
+            <input
+              id="code"
+              type="text"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              className={`input ${code.includes("@") ? "" : "rounded-r-none"}`}
+              placeholder="vd: nguyenvana"
+              autoComplete="username"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              required
+              autoFocus
+            />
+            {!code.includes("@") && <span className="auth-suffix">@{domain}</span>}
           </div>
         </div>
         <div>
           <label className="label" htmlFor="pw">Mật khẩu</label>
-          <input id="pw" type="password" className="input" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput id="pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
         {texts.help && <p className="auth-help">{texts.help}</p>}
       </form>
-      <p className="auth-credit">{credit.line1 && <span className="block">{credit.line1}</span>}{credit.line2 && <span className="block">{credit.line2}</span>}</p>
+      {(credit.line1 || credit.line2) && (
+        <p className="auth-credit">
+          {credit.line1 && <span className="block">{credit.line1}</span>}
+          {credit.line2 && <span className="block">{credit.line2}</span>}
+        </p>
+      )}
     </main>
   );
 }

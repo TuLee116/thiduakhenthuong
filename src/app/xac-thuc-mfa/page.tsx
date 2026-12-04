@@ -1,4 +1,5 @@
 import { Credit } from "@/components/credit";
+import { AuthTopbar } from "@/components/auth-topbar";
 import { redirect } from "next/navigation";
 import { Role } from "@prisma/client";
 import { getActor } from "@/lib/auth";
@@ -13,9 +14,12 @@ export default async function Page() {
   if (!a.roles.has(Role.ADMIN)) redirect("/tong-quan");
   return (
     <main className="auth-bg">
-      <div className="auth-card space-y-3">
-        <h1>Xác thực hai lớp (MFA)</h1>
-        <p className="muted">Chức năng quản trị yêu cầu mã từ ứng dụng xác thực (Google Authenticator, Microsoft Authenticator…).</p>
+      <AuthTopbar homeHref="/tong-quan" homeLabel="Tổng quan" />
+      <div className="auth-card space-y-4">
+        <div className="space-y-1">
+          <h1>Xác thực hai lớp (MFA)</h1>
+          <p className="auth-sub">Chức năng quản trị yêu cầu mã từ ứng dụng xác thực (Google Authenticator, Microsoft Authenticator…).</p>
+        </div>
         <MfaForm enabled={a.mfaEnabled} verified={a.mfaVerified} />
       </div>
       <p className="auth-credit"><Credit /></p>

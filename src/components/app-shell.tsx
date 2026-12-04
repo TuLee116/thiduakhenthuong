@@ -23,6 +23,7 @@ const ICON = {
   sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41",
   moon: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z",
   menu: "M4 6h16M4 12h16M4 18h16",
+  close: "M18 6 6 18M6 6l12 12",
   key: "M2.59 18.41A2 2 0 0 0 2 19.83V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.17a2 2 0 0 0 1.42-.59l.81-.81a6.5 6.5 0 1 0-4.24-4.24zM16.5 8a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1z",
   arrow: "M5 12h14M12 5l7 7-7 7",
 } as const;
@@ -70,7 +71,6 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
   const [acct, setAcct] = useState(false);
   const [q, setQ] = useState("");
   const [qOpen, setQOpen] = useState(false);
-  // Menu con: mặc định mở khi đang ở trong nhóm; người dùng bấm để đóng/mở
   const [subOpen, setSubOpen] = useState<Record<string, boolean>>({});
   const bellRef = useOutside(bell, () => setBell(false));
   const acctRef = useOutside(acct, () => setAcct(false));
@@ -81,19 +81,44 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
   const flat = useMemo(() => groups.flatMap((g) => g.items.flatMap((i) => [{ href: i.href, label: i.label, exact: !!i.children }, ...(i.children ?? []).map((c) => ({ href: c.href, label: c.label, exact: c.href === i.href }))])), [groups]);
   const title = [...flat].sort((a, b) => b.href.length - a.href.length).find((x) => on(x.href, x.exact))?.label ?? (path.startsWith("/ho-so/") ? "Hồ sơ đánh giá" : path.startsWith("/doi-mat-khau") ? "Đổi mật khẩu" : "Thi đua – Khen thưởng");
   const results = q.trim() ? flat.filter((x) => x.label.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
+  const submitSearch = () => {
+    const trimmed = q.trim();
+    if (!trimmed) return;
+    router.push(results[0] && results[0].label.toLowerCase() === trimmed.toLowerCase() ? results[0].href : `/bao-cao?q=${encodeURIComponent(trimmed)}`);
+    setMenu(false);
+    setQOpen(false);
+  };
 
   const sidebar = (
-    <aside id="app-sidebar" className={`shell-side fixed inset-y-0 left-0 z-40 flex h-dvh w-[272px] flex-col transition-transform lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
-      <Link href="/" className="shell-brandbar flex h-16 shrink-0 items-center gap-2.5 px-4 no-underline">
-        {logo
-          // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={logo} alt="Tân Minh Nhân" className="h-8 w-auto" />
-          : <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-600 text-white">🏆</span>}
-        <span className="min-w-0 leading-tight">
-          <span className="shell-brand block whitespace-nowrap text-[13.5px] font-bold tracking-[-0.015em]">Thi đua – Khen thưởng</span>
-          <span className="shell-brand-sub block truncate text-[10.5px] font-semibold uppercase tracking-[0.12em]">Tân Minh Nhân</span>
-        </span>
-      </Link>
+    <aside id="app-sidebar" className={`shell-side fixed inset-y-0 left-0 z-40 flex h-dvh w-[272px] flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
+      <div className="shell-brandbar flex h-16 shrink-0 items-center justify-between gap-2 px-4">
+        <Link href="/" className="flex min-w-0 items-center gap-2.5 no-underline">
+          {logo
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={logo} alt="Tân Minh Nhân" referrerPolicy="no-referrer" className="h-8 w-auto shrink-0 object-contain" />
+            : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-xs font-bold text-white">TMN</span>}
+          <span className="min-w-0 leading-tight">
+            <span className="shell-brand block truncate text-[13.5px] font-bold tracking-[-0.015em]">Thi đua – Khen thưởng</span>
+            <span className="shell-brand-sub block truncate text-[10.5px] font-semibold uppercase tracking-[0.12em]">Tân Minh Nhân</span>
+          </span>
+        </Link>
+        <button type="button" className="shell-icon-btn lg:hidden" aria-label="Đóng menu" onClick={() => setMenu(false)}>
+          <Icon name="close" size={18} />
+        </button>
+      </div>
+      <div className="px-3 pt-3 md:hidden">
+        <label className="shell-search flex items-center gap-2 rounded-xl px-3 py-2">
+          <Icon name="search" size={16} />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") submitSearch(); }}
+            placeholder="Tìm chức năng, họ tên…"
+            aria-label="Tìm kiếm trên di động"
+            className="w-full bg-transparent text-sm outline-none"
+          />
+        </label>
+      </div>
       <nav className="flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Chức năng">
         {groups.map((g) => (
           <div key={g.title} className="mt-3 first:mt-1">
@@ -106,7 +131,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
                 <Link href={it.children ? it.children[0].href : it.href} aria-current={active && !it.children ? "page" : undefined} className={`shell-link ${active ? "shell-link--on" : ""} ${it.children ? "pr-10" : ""}`}
                   onClick={(e) => { if (!it.children) return; if (active) { e.preventDefault(); toggle(); } else setSubOpen((m) => ({ ...m, [it.href]: true })); }}>
                   <Icon name={it.icon} /><span className="truncate">{it.label}</span>
-                  {!!it.badge && <span className="shell-badge ml-auto" aria-label={`${it.badge} việc chờ`}>{it.badge}</span>}
+                  {!!it.badge && <span className="shell-badge ml-auto tabular-nums" aria-label={`${it.badge} việc chờ`}>{it.badge}</span>}
                 </Link>
               );
               return (
@@ -135,90 +160,94 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
           </div>
         ))}
       </nav>
-      <div className="mx-3 mb-4 rounded-xl p-3 shell-card-soft">
+      <div className="mx-3 mb-4 rounded-xl border border-[var(--shell-line)] p-3 shell-card-soft">
         <div className="text-xs font-semibold">Cần hỗ trợ?</div>
-        <div className="mt-0.5 text-xs opacity-70">Liên hệ Ban Kiểm soát để được cấp quyền hoặc cấp lại mật khẩu.</div>
+        <div className="mt-0.5 text-xs opacity-75">Liên hệ Ban Kiểm soát để được cấp quyền hoặc cấp lại mật khẩu.</div>
       </div>
     </aside>
   );
 
   return (
     <div className="app-shell min-h-screen lg:flex">
-      {menu && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setMenu(false)} aria-hidden />}
+      {menu && <div className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] lg:hidden" onClick={() => setMenu(false)} aria-hidden />}
       {sidebar}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="shell-top sticky top-0 z-20 h-16">
-          {/* Cùng khung với nội dung (tối đa 1680px, căn giữa) để tiêu đề, nội dung và dòng ghi nhận luôn thẳng hàng */}
-          <div className="shell-frame flex h-full items-center gap-3">
-          <button type="button" className="shell-icon-btn" aria-label={sideHidden ? "Hiện menu" : "Ẩn/hiện menu"} title="Ẩn / hiện menu" aria-controls="app-sidebar"
-            onClick={() => {
-              // Máy tính: thu gọn/hiện menu (nhớ lựa chọn) · Điện thoại/tablet: mở menu trượt
-              if (!window.matchMedia("(min-width: 1024px)").matches) return setMenu(true);
-              const hide = document.documentElement.dataset.side !== "hidden";
-              if (hide) document.documentElement.dataset.side = "hidden"; else delete document.documentElement.dataset.side;
-              try { localStorage.setItem("tdkt-side", hide ? "hidden" : "shown"); } catch {}
-              setSideHidden(hide);
-            }}><Icon name="menu" /></button>
-          <div className="shell-title min-w-0 truncate text-[17px] font-bold tracking-[-0.01em] md:text-lg">{title}</div>
-          <div className="ml-auto flex items-center gap-1.5 md:gap-2">
-            <div ref={qRef} className="relative hidden md:block">
-              <label className="shell-search flex items-center gap-2 rounded-xl px-3 py-2">
-                <Icon name="search" size={16} />
-                <input value={q} onChange={(e) => { setQ(e.target.value); setQOpen(true); }} onFocus={() => setQOpen(true)}
-                  onKeyDown={(e) => { if (e.key === "Enter" && q.trim()) { router.push(results[0] && results[0].label.toLowerCase() === q.trim().toLowerCase() ? results[0].href : `/bao-cao?q=${encodeURIComponent(q.trim())}`); } }}
-                  placeholder="Tìm chức năng, họ tên…" aria-label="Tìm kiếm" className="w-56 bg-transparent text-sm outline-none lg:w-72" />
-              </label>
-              {qOpen && q.trim() && (
-                <div className="shell-pop absolute right-0 mt-2 w-full overflow-hidden rounded-xl py-1">
-                  {results.map((r) => <Link key={r.href} href={r.href} className="shell-pop-item">Mở: {r.label}</Link>)}
-                  <Link href={`/bao-cao?q=${encodeURIComponent(q.trim())}`} className="shell-pop-item">Tìm hồ sơ “{q.trim()}” trong Báo cáo</Link>
-                </div>
-              )}
-            </div>
-            <div ref={bellRef} className="relative">
-              <button type="button" className="shell-icon-btn relative" aria-label={`Thông báo: ${tasks.length} việc chờ`} aria-expanded={bell} onClick={() => setBell((v) => !v)}>
-                <Icon name="bell" />
-                {tasks.length > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-tmn-red px-1 text-[10px] font-bold text-white">{tasks.length}</span>}
-              </button>
-              {bell && (
-                <div className="shell-pop absolute right-0 mt-2 w-80 overflow-hidden rounded-xl">
-                  <div className="border-b border-[var(--shell-line)] px-4 py-3 text-sm font-bold">Việc đang chờ bạn</div>
-                  {tasks.length === 0 ? <div className="px-4 py-6 text-center text-sm opacity-70">Không có việc nào đang chờ 🎉</div> : (
-                    <ul className="max-h-96 overflow-auto py-1">
-                      {tasks.map((t) => (
-                        <li key={t.key}><Link href={t.href} className="shell-pop-item flex gap-3">
-                          <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${t.tone === "warn" ? "bg-amber-500" : "bg-brand-600"}`} aria-hidden />
-                          <span><span className="block font-semibold">{t.title}</span><span className="block text-xs opacity-70">{t.sub}</span></span>
-                        </Link></li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </div>
-            <ThemeSwitch size="sm" />
-            <div ref={acctRef} className="relative ml-1 border-l border-[var(--shell-line)] pl-3">
-              <button type="button" className="flex items-center gap-2.5 text-left" aria-expanded={acct} onClick={() => setAcct((v) => !v)}>
-                <span className="hidden leading-tight sm:block">
-                  <span className="shell-title block max-w-44 truncate text-sm font-bold">{user.name}</span>
-                  <span className="block max-w-44 truncate text-xs opacity-60">{user.roles || "CBNV"}</span>
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-teal-brand text-[13px] font-bold tracking-tight text-white" aria-hidden>
-                  {initials(user.name)}
-                </span>
-              </button>
-              {acct && (
-                <div className="shell-pop absolute right-0 mt-2 w-64 overflow-hidden rounded-xl">
-                  <div className="border-b border-[var(--shell-line)] px-4 py-3">
-                    <div className="text-sm font-bold">{user.name}</div>
-                    <div className="text-xs opacity-60">ID: {user.id}</div>
+          <div className="shell-frame flex h-full items-center gap-2.5 sm:gap-3">
+            <button type="button" className="shell-icon-btn shrink-0" aria-label={sideHidden ? "Hiện menu" : "Ẩn/hiện menu"} title="Ẩn / hiện menu" aria-controls="app-sidebar"
+              onClick={() => {
+                if (!window.matchMedia("(min-width: 1024px)").matches) return setMenu(true);
+                const hide = document.documentElement.dataset.side !== "hidden";
+                if (hide) document.documentElement.dataset.side = "hidden"; else delete document.documentElement.dataset.side;
+                try { localStorage.setItem("tdkt-side", hide ? "hidden" : "shown"); } catch {}
+                setSideHidden(hide);
+              }}><Icon name="menu" /></button>
+            <div className="shell-title min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.01em] md:text-lg">{title}</div>
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2.5">
+              <div ref={qRef} className="relative hidden md:block">
+                <label className="shell-search flex items-center gap-2 rounded-xl px-3 py-2">
+                  <Icon name="search" size={16} />
+                  <input value={q} onChange={(e) => { setQ(e.target.value); setQOpen(true); }} onFocus={() => setQOpen(true)}
+                    onKeyDown={(e) => { if (e.key === "Enter") submitSearch(); }}
+                    placeholder="Tìm chức năng, họ tên…" aria-label="Tìm kiếm" className="w-48 bg-transparent text-sm outline-none lg:w-64 xl:w-72" />
+                </label>
+                {qOpen && q.trim() && (
+                  <div className="shell-pop absolute right-0 mt-2 w-full overflow-hidden rounded-xl py-1">
+                    {results.map((r) => <Link key={r.href} href={r.href} className="shell-pop-item">Mở: {r.label}</Link>)}
+                    <Link href={`/bao-cao?q=${encodeURIComponent(q.trim())}`} className="shell-pop-item">Tìm hồ sơ “{q.trim()}” trong Báo cáo</Link>
                   </div>
-                  <Link href="/doi-mat-khau" className="shell-pop-item flex items-center gap-2"><Icon name="key" size={16} />Đổi mật khẩu</Link>
-                  <div className="border-t border-[var(--shell-line)] p-2"><LogoutButton /></div>
-                </div>
-              )}
+                )}
+              </div>
+              <div ref={bellRef} className="relative">
+                <button type="button" className="shell-icon-btn relative" aria-label={`Thông báo: ${tasks.length} việc chờ`} aria-expanded={bell} onClick={() => setBell((v) => !v)}>
+                  <Icon name="bell" />
+                  {tasks.length > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-tmn-red px-1 text-[10px] font-bold tabular-nums text-white">{tasks.length}</span>}
+                </button>
+                {bell && (
+                  <div className="shell-pop absolute right-0 mt-2 w-80 overflow-hidden rounded-xl">
+                    <div className="border-b border-[var(--shell-line)] px-4 py-3 text-sm font-bold">Việc đang chờ bạn</div>
+                    {tasks.length === 0 ? <div className="px-4 py-6 text-center text-sm opacity-70">Không có việc nào đang chờ.</div> : (
+                      <ul className="max-h-96 overflow-auto py-1">
+                        {tasks.map((t) => (
+                          <li key={t.key}><Link href={t.href} className="shell-pop-item flex gap-3">
+                            <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${t.tone === "warn" ? "bg-amber-500" : "bg-brand-600"}`} aria-hidden />
+                            <span><span className="block font-semibold">{t.title}</span><span className="block text-xs opacity-70">{t.sub}</span></span>
+                          </Link></li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className="hidden sm:block">
+                <ThemeSwitch size="sm" />
+              </div>
+              <div ref={acctRef} className="relative ml-0.5 border-l border-[var(--shell-line)] pl-2.5 sm:ml-1 sm:pl-3">
+                <button type="button" className="flex items-center gap-2.5 rounded-lg py-0.5 text-left" aria-expanded={acct} onClick={() => setAcct((v) => !v)}>
+                  <span className="hidden leading-tight sm:block">
+                    <span className="shell-title block max-w-44 truncate text-sm font-bold">{user.name}</span>
+                    <span className="block max-w-44 truncate text-xs opacity-65">{user.roles || "CBNV"}</span>
+                  </span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-teal-brand text-[13px] font-bold tracking-tight text-white shadow-sm" aria-hidden>
+                    {initials(user.name)}
+                  </span>
+                </button>
+                {acct && (
+                  <div className="shell-pop absolute right-0 mt-2 w-64 overflow-hidden rounded-xl">
+                    <div className="border-b border-[var(--shell-line)] px-4 py-3">
+                      <div className="text-sm font-bold">{user.name}</div>
+                      <div className="text-xs opacity-65">ID: {user.id}</div>
+                    </div>
+                    <div className="flex items-center justify-between border-b border-[var(--shell-line)] px-4 py-2.5 sm:hidden">
+                      <span className="text-xs font-medium opacity-75">Giao diện</span>
+                      <ThemeSwitch size="sm" />
+                    </div>
+                    <Link href="/doi-mat-khau" className="shell-pop-item flex items-center gap-2"><Icon name="key" size={16} />Đổi mật khẩu</Link>
+                    <div className="border-t border-[var(--shell-line)] p-2"><LogoutButton /></div>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
           </div>
         </header>
         <main className="shell-frame flex-1 space-y-5 py-4 lg:py-6">{children}</main>

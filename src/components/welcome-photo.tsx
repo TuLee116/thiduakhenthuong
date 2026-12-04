@@ -16,5 +16,5 @@ export function WelcomePhoto({ light, dark, position }: { light: string | null; 
   const src = (isDark && dark) || light;
   if (!src || failed === src) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" aria-hidden="true" style={{ ["--photo-position" as string]: position }} onError={() => setFailed(src)} />;
+  return <img src={src} alt="" aria-hidden="true" referrerPolicy="no-referrer" style={{ ["--photo-position" as string]: position }} onError={() => setFailed(src)} />;
 }
