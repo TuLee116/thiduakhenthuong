@@ -323,3 +323,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .dash-action:hover { transform: none; } }
 :root[data-theme="dark"] .app-shell .dash-action--primary { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 60%, #4f46e5 120%); }
+
+.shell-caret { color: var(--shell-muted); background: transparent; }
+.shell-caret:hover { background: color-mix(in srgb, var(--shell-primary) 12%, transparent); color: var(--shell-ink); }
+.shell-link--on + .shell-caret { color: var(--shell-active-ink); }

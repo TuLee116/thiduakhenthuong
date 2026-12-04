@@ -73,11 +73,13 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
   const [acct, setAcct] = useState(false);
   const [q, setQ] = useState("");
   const [qOpen, setQOpen] = useState(false);
+  // Menu con: mặc định mở khi đang ở trong nhóm; người dùng bấm để đóng/mở
+  const [subOpen, setSubOpen] = useState<Record<string, boolean>>({});
   const { theme, toggle } = useTheme();
   const bellRef = useOutside(bell, () => setBell(false));
   const acctRef = useOutside(acct, () => setAcct(false));
   const qRef = useOutside(qOpen, () => setQOpen(false));
-  useEffect(() => { setMenu(false); setBell(false); setAcct(false); setQOpen(false); }, [path]);
+  useEffect(() => { setMenu(false); setBell(false); setAcct(false); setQOpen(false); setSubOpen({}); }, [path]);
 
   const on = (href: string, exact = false) => path === href || (!exact && path.startsWith(href + "/"));
   const flat = useMemo(() => groups.flatMap((g) => g.items.flatMap((i) => [{ href: i.href, label: i.label, exact: !!i.children }, ...(i.children ?? []).map((c) => ({ href: c.href, label: c.label, exact: c.href === i.href }))])), [groups]);
@@ -99,14 +101,28 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
             <div className="shell-group px-3 pb-1.5 pt-2 text-[11px] font-bold uppercase tracking-[0.12em]">{g.title}</div>
             {g.items.map((it) => {
               const active = on(it.href);
+              const open = !!it.children && (subOpen[it.href] ?? active);
+              const toggle = () => setSubOpen((m) => ({ ...m, [it.href]: !open }));
+              const link = (
+                <Link href={it.children ? it.children[0].href : it.href} aria-current={active && !it.children ? "page" : undefined} className={`shell-link ${active ? "shell-link--on" : ""} ${it.children ? "pr-10" : ""}`}
+                  onClick={(e) => { if (!it.children) return; if (active) { e.preventDefault(); toggle(); } else setSubOpen((m) => ({ ...m, [it.href]: true })); }}>
+                  <Icon name={it.icon} /><span className="truncate">{it.label}</span>
+                  {!!it.badge && <span className="shell-badge ml-auto" aria-label={`${it.badge} việc chờ`}>{it.badge}</span>}
+                </Link>
+              );
               return (
                 <div key={it.href}>
-                  <Link href={it.children ? it.children[0].href : it.href} aria-current={active && !it.children ? "page" : undefined} className={`shell-link ${active ? "shell-link--on" : ""}`}>
-                    <Icon name={it.icon} /><span className="truncate">{it.label}</span>
-                    {!!it.badge && <span className="shell-badge ml-auto" aria-label={`${it.badge} việc chờ`}>{it.badge}</span>}
-                    {it.children && <span className="ml-auto text-xs opacity-60" aria-hidden>{active ? "▾" : "▸"}</span>}
-                  </Link>
-                  {it.children && active && (
+                  {it.children ? (
+                    <div className="relative">
+                      {link}
+                      <button type="button" onClick={toggle} aria-expanded={open} aria-label={open ? `Thu gọn ${it.label}` : `Mở rộng ${it.label}`}
+                        className="shell-caret absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden
+                          className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}><path d="m6 9 6 6 6-6" /></svg>
+                      </button>
+                    </div>
+                  ) : link}
+                  {it.children && open && (
                     <div className="mb-1 ml-[1.35rem] mt-0.5 space-y-0.5 border-l border-[var(--shell-line)] pl-3">
                       {it.children.map((c) => {
                         const a = on(c.href, c.href === it.href);
