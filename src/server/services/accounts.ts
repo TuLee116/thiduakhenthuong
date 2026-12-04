@@ -122,8 +122,9 @@ export async function setRoles(admin: Actor, userId: string, input: RoleScopeInp
   assertAdmin(admin);
   const user = await prisma.user.findUnique({ where: { id: userId }, include: { roles: true, scopes: true } });
   if (!user) throw notFound();
-  if (userId === admin.id && !input.roles.includes(Role.ADMIN)) throw invalid("Không thể tự gỡ quyền quản trị của mình");
-  const roles: Role[] = [...new Set(input.roles.filter((r) => r !== Role.EMPLOYEE))];
+  // Quyền quản trị cấp tại "Phân quyền quản trị" (chủ hệ thống) — ở đây giữ nguyên trạng thái hiện có
+  const roles: Role[] = [...new Set(input.roles.filter((r) => r !== Role.EMPLOYEE && r !== Role.ADMIN))];
+  if (user.roles.some((r) => r.role === Role.ADMIN)) roles.push(Role.ADMIN);
   await prisma.$transaction(async (tx) => {
     await tx.userRole.deleteMany({ where: { userId } });
     await tx.userScope.deleteMany({ where: { userId } });

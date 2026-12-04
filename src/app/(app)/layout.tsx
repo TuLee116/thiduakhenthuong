@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { Role } from "@prisma/client";
-import { getActor } from "@/lib/auth";
+import { canAdmin, getActor } from "@/lib/auth";
 import { canOpen, POLICY_KEYS } from "@/server/services/access";
 import { placeAccess } from "@/server/services/evaluations";
 import { env } from "@/lib/env";
 import { loginId } from "@/lib/email";
 import { ROLE_LABEL } from "@/lib/labels";
 import { AppSidebar, type NavItem } from "@/components/sidebar";
-import { ADMIN_NAV } from "@/config/nav";
+import { ADMIN_MODULES, OWNER_ONLY } from "@/config/admin-modules";
 import { themeImage } from "@/lib/theme";
 import { Credit } from "@/components/credit";
 
@@ -21,6 +21,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const logo = themeImage("logo-trang") ?? themeImage("logo");
   // Menu chỉ hiện khối được phép vào (cùng quy tắc với màn hình khối)
   const [bks, vp, ct] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER")]);
+  // Mục Quản trị: chủ hệ thống thấy tất cả + Phân quyền; người khác chỉ mục được cấp
+  const adminNav = [
+    ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
+    ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }] : []),
+  ];
   const nav: NavItem[] = [
     { href: "/tong-quan", label: "Tổng quan", icon: "home" },
     ...(bks ? [{ href: "/bks", label: "Màn hình tổng", icon: "chart" as const }] : []),
@@ -31,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...(has(Role.FUNCTIONAL_BOARD) ? [{ href: "/danh-gia-phong-ban", label: "Đánh giá phòng ban", icon: "dept" as const }] : []),
     ...(has(Role.FINALIZER) ? [{ href: "/cho-chot", label: "Hồ sơ chờ chốt", icon: "check" as const }] : []),
     { href: "/bao-cao", label: "Báo cáo", icon: "report" },
-    ...(has(Role.ADMIN) ? [{ href: "/quan-tri", label: "Quản trị", icon: "admin" as const, children: ADMIN_NAV }] : []),
+    ...(adminNav.length ? [{ href: "/quan-tri", label: "Quản trị", icon: "admin" as const, children: adminNav }] : []),
   ];
   const roles = [...a.roles].filter((r) => r !== Role.EMPLOYEE).map((r) => ROLE_LABEL[r]);
   return (

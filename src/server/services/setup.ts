@@ -76,6 +76,8 @@ export async function ensureAdminUser(
     user = await tx.user.create({ data: { code, fullName, email, positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId: loc.id, ...data } });
   }
   await tx.userRole.upsert({ where: { userId_role: { userId: user.id, role: Role.ADMIN } }, create: { userId: user.id, role: Role.ADMIN }, update: {} });
+  // Chủ quản trị đầu tiên = chủ hệ thống (mở mọi mục, cấp quyền cho người khác)
+  if (!(await tx.user.count({ where: { isOwner: true } }))) user = await tx.user.update({ where: { id: user.id }, data: { isOwner: true } });
   return { user, existed };
 }
 

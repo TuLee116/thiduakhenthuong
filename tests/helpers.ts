@@ -5,7 +5,7 @@ import { hashPassword } from "@/lib/password";
 import { createPeriod, openPeriod, publishCriteriaVersion, saveCriteriaVersion, saveDeptAssignments, saveRouteRules } from "@/server/services/periods";
 
 export async function resetDb() {
-  const tables = ["SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "Session", "UserScope", "UserRole", "User", "Site", "Location", "Position", "Grade", "Department", "Block"];
+  const tables = ["AdminGrant", "SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "Session", "UserScope", "UserRole", "User", "Site", "Location", "Position", "Grade", "Department", "Block"];
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t}"`).join(",")} CASCADE`);
 }
 
@@ -20,7 +20,7 @@ export async function actorOf(u: User, sessionId = "test"): Promise<Actor> {
       m.set(s.role, set);
     }
   }
-  return { id: u.id, code: u.code, email: u.email, fullName: u.fullName, roles: new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]), scopes: m, sessionId, mustChangePassword: u.isTempPassword, mfaVerified: true, mfaEnabled: false };
+  return { id: u.id, code: u.code, email: u.email, fullName: u.fullName, roles: new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]), scopes: m, sessionId, mustChangePassword: u.isTempPassword, mfaVerified: true, mfaEnabled: false, isOwner: u.isOwner, adminModules: new Set((await prisma.adminGrant.findMany({ where: { userId: u.id } })).map((g) => g.module)) };
 }
 
 /**
@@ -47,6 +47,7 @@ export async function buildFixture(opts: { open?: boolean; reviewersForSite?: "s
       data: { code, fullName: code, positionId: pos.id, gradeId: grade.id, departmentId: dept, locationId: loc, siteId, passwordHash: pw, isTempPassword: false, roles: { createMany: { data: roles.map((role) => ({ role })) } } },
     });
   const admin = await mk("ADMIN", dA.id, vp.id, null, [Role.ADMIN]);
+  await prisma.user.update({ where: { id: admin.id }, data: { isOwner: true } });
   const emp = await mk("EMP", dA.id, mt.id, site.id);
   const empVP = await mk("EMPVP", dA.id, vp.id, null);
   const empB = await mk("EMPB", dB.id, vp.id, null);
@@ -61,7 +62,7 @@ export async function buildFixture(opts: { open?: boolean; reviewersForSite?: "s
   await prisma.userScope.create({ data: { userId: viewer.id, role: Role.REPORT_VIEWER, allDepartments: true } });
   const gd = await mk("GD", dB.id, vp.id, null, [Role.FINALIZER]);
 
-  const adminA = await actorOf(admin);
+  const adminA = await actorOf({ ...admin, isOwner: true });
   const setI = await prisma.criteriaSet.create({ data: { code: "CN", name: "Cá nhân", kind: "INDIVIDUAL" } });
   const setD = await prisma.criteriaSet.create({ data: { code: "TT", name: "Tập thể", kind: "DEPARTMENT" } });
   const vI = await saveCriteriaVersion(adminA, {

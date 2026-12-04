@@ -95,6 +95,17 @@ Hệ thống giữ điểm tự chấm, điểm từng cấp, điểm chốt, tr
 
 `https://<tên-miền>/` → chọn **Văn phòng** (`/danhgia/vp`) hoặc **Công trình** (`/danhgia/ct`); **Đăng nhập** ở góc phải. Chưa đăng nhập → đăng nhập xong tự về đúng nhánh đã chọn. Chữ trên trang sửa ở `src/config/welcome.ts`; logo thay file trong `public/theme/` (xem README trong thư mục).
 
+### Phân quyền quản trị (chỉ chủ hệ thống)
+
+- **Chủ hệ thống** = tài khoản `bankiemsoat` (chủ quản trị khởi tạo đầu tiên): mở mọi mục Quản trị, kể cả **Tổng quan**, và là người duy nhất mở được **Quản trị → Phân quyền quản trị**.
+- Tại trang này: thêm người → tick từng mục được mở (Tổng quan, Tài khoản, Nhập Excel, Tổ chức, Hệ quy chiếu, Đợt xét, Bình chọn, Quyền màn hình tổng, Giao diện, Nhật ký) → **Lưu** (nhập lý do). **Thu hồi** = bỏ hết quyền quản trị.
+- Người được cấp chỉ thấy và mở được đúng mục đã tick (cả trang lẫn thao tác); mục khác hiện "Chưa được cấp quyền". Thay đổi áp dụng ở lần đăng nhập sau; mọi thay đổi ghi nhật ký.
+- Quyền quản trị không cấp qua hộp **Vai trò** của tài khoản nữa.
+
+### Xoá danh mục tổ chức
+
+Quản trị → Tổ chức: nút **Xoá** chỉ hiện ở mục **Ngừng dùng**, và chỉ xoá được khi mục chưa từng gắn với tài khoản, hồ sơ, đợt xét, tuyến duyệt, bình chọn hay phân quyền nào (nếu có, hệ thống báo đang dùng ở đâu). Xoá không khôi phục được; có ghi nhật ký.
+
 ### Giao diện (Quản trị → Giao diện)
 
 Chỉnh không cần sửa code, xem trước trực tiếp, **Lưu** áp dụng ngay cho mọi người, **Khôi phục mặc định** khi cần. Mỗi lần lưu ghi nhật ký.

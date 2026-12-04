@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { invalid } from "@/lib/errors";
+import { deleteOrgItem } from "@/server/services/org";
 
 const schema = z.object({
   type: z.enum(["block", "department", "location", "site", "position", "grade"]),
@@ -51,4 +52,11 @@ export const POST = route(async (req) => {
   }
   await audit({ actorId: a.id, action: b.id ? "org.updated" : "org.created", entityType: b.type, entityId: r.id, after: b });
   return { id: r.id };
+});
+
+/** Xoá hẳn danh mục đang "Ngừng dùng" và chưa từng được dùng */
+export const DELETE = route(async (req) => {
+  const a = await requireAdmin();
+  const b = await jsonBody(req, z.object({ type: z.enum(["block", "department", "location", "site", "position", "grade"]), id: z.string().min(1) }));
+  await deleteOrgItem(a, b.type, b.id);
 });

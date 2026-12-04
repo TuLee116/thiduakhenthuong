@@ -32,7 +32,7 @@ const TEN = ["An", "Bình", "Cường", "Dũng", "Hà", "Hải", "Hạnh", "Hi�
 const fullName = () => `${pick(HO)} ${pick(DEM)} ${pick(TEN)}`;
 
 async function reset() {
-  const tables = ["SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "Session", "UserScope", "UserRole", "User", "Site", "Location", "Position", "Grade", "Department", "Block"];
+  const tables = ["AdminGrant", "SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "Session", "UserScope", "UserRole", "User", "Site", "Location", "Position", "Grade", "Department", "Block"];
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t}"`).join(",")} CASCADE`);
 }
 
@@ -109,6 +109,7 @@ async function main() {
   };
 
   const admin = await mk("QT0001", { name: "Chủ quản trị (demo)", pos: "CV", grade: "B1", dept: 9, loc: vp.id }, [Role.ADMIN]);
+  await prisma.user.update({ where: { id: admin.id }, data: { isOwner: true } });
   const gd = await mk("GD0001", { name: "Giám đốc (demo)", pos: "GD", grade: "A1", dept: 7, loc: vp.id }, [Role.FINALIZER, Role.REPORT_VIEWER]);
   await prisma.userScope.create({ data: { userId: gd.id, role: Role.REPORT_VIEWER, allDepartments: true } });
   const bdh: User[] = [];
@@ -159,7 +160,7 @@ async function main() {
   console.log(`✓ Danh mục + ${all.length} tài khoản (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
 
   // ── Bộ tiêu chí [MINH HỌA] ──
-  const adminActor: Actor = { id: admin.id, code: admin.code, email: admin.email, fullName: admin.fullName, roles: new Set([Role.EMPLOYEE, Role.ADMIN]), scopes: new Map(), sessionId: "seed", mustChangePassword: false, mfaVerified: true, mfaEnabled: false };
+  const adminActor: Actor = { id: admin.id, code: admin.code, email: admin.email, fullName: admin.fullName, roles: new Set([Role.EMPLOYEE, Role.ADMIN]), scopes: new Map(), sessionId: "seed", mustChangePassword: false, mfaVerified: true, mfaEnabled: false, isOwner: true, adminModules: new Set<string>() };
   const setA = await prisma.criteriaSet.create({ data: { code: "CN-CT", name: "[MINH HỌA] Tiêu chí CBNV công trường", kind: "INDIVIDUAL", isDemo: true } });
   const setB = await prisma.criteriaSet.create({ data: { code: "CN-VP", name: "[MINH HỌA] Tiêu chí CBNV văn phòng", kind: "INDIVIDUAL", isDemo: true } });
   const setD = await prisma.criteriaSet.create({ data: { code: "TT-PB", name: "[MINH HỌA] Tiêu chí tập thể phòng ban", kind: "DEPARTMENT", isDemo: true } });
@@ -266,7 +267,7 @@ async function main() {
   // ── Mô phỏng tiến độ ──
   const actorOf = async (u: User): Promise<Actor> => {
     const roles = await prisma.userRole.findMany({ where: { userId: u.id } });
-    return { id: u.id, code: u.code, email: u.email, fullName: u.fullName, roles: new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]), scopes: new Map(), sessionId: "seed", mustChangePassword: false, mfaVerified: true, mfaEnabled: false };
+    return { id: u.id, code: u.code, email: u.email, fullName: u.fullName, roles: new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]), scopes: new Map(), sessionId: "seed", mustChangePassword: false, mfaVerified: true, mfaEnabled: false, isOwner: false, adminModules: new Set<string>() };
   };
   const evals = await prisma.evaluation.findMany({ where: { periodId: period.id, kind: "INDIVIDUAL" }, include: { items: { include: { criterion: true } } } });
   const userById = new Map(all.map((u) => [u.id, u]));

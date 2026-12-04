@@ -7,7 +7,7 @@ import { CredentialModal, type Cred } from "./credential";
 
 type Role = keyof typeof ROLE_LABEL;
 type U = { id: string; loginId: string; fullName: string; active: boolean; roles: Role[]; scopes: { role: Role; allDepartments: boolean; departmentId: string | null }[]; status: string };
-const EDITABLE: Role[] = ["BOARD", "MANAGER", "FUNCTIONAL_BOARD", "FINALIZER", "REPORT_VIEWER", "ADMIN"];
+const EDITABLE: Role[] = ["BOARD", "MANAGER", "FUNCTIONAL_BOARD", "FINALIZER", "REPORT_VIEWER"]; // quyền quản trị: trang Phân quyền quản trị
 const SCOPED: Role[] = ["FUNCTIONAL_BOARD", "REPORT_VIEWER"];
 
 export default function AccountActions({ user, depts }: { user: U; depts: { id: string; name: string }[] }) {

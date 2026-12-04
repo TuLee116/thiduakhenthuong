@@ -1,5 +1,6 @@
 import { Role, type Prisma } from "@prisma/client";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { moduleForPath, type AdminModule } from "@/config/admin-modules";
 import { cache } from "react";
 import { prisma } from "./db";
 import { env } from "./env";
@@ -18,12 +19,16 @@ export type Actor = {
   mustChangePassword: boolean;
   mfaVerified: boolean;
   mfaEnabled: boolean;
+  /** Chủ hệ thống: mọi mục Quản trị */
+  isOwner: boolean;
+  /** Các mục Quản trị được cấp */
+  adminModules: Set<string>;
 };
 
-type UserWithAuth = Prisma.UserGetPayload<{ include: { roles: true; scopes: true } }>;
+type UserWithAuth = Prisma.UserGetPayload<{ include: { roles: true; scopes: true; adminGrants: true } }>;
 
 export async function loadActor(userId: string, session: { id: string; mfaVerified: boolean }, preloaded?: UserWithAuth): Promise<Actor | null> {
-  const u = preloaded ?? (await prisma.user.findUnique({ where: { id: userId }, include: { roles: true, scopes: true } }));
+  const u = preloaded ?? (await prisma.user.findUnique({ where: { id: userId }, include: { roles: true, scopes: true, adminGrants: true } }));
   if (!u || !u.active) return null;
   const roles = new Set<Role>(u.roles.map((r) => r.role));
   roles.add(Role.EMPLOYEE);
@@ -48,6 +53,8 @@ export async function loadActor(userId: string, session: { id: string; mfaVerifi
     mustChangePassword: u.isTempPassword,
     mfaVerified: session.mfaVerified,
     mfaEnabled: u.mfaEnabled,
+    isOwner: u.isOwner,
+    adminModules: new Set(u.adminGrants.map((g) => g.module)),
   };
 }
 
@@ -83,9 +90,22 @@ export function assertAdmin(a: Actor) {
     throw new AppError("MFA_REQUIRED", "Cần xác thực hai lớp (MFA) để dùng chức năng quản trị");
 }
 
-export async function requireAdmin() {
+/** Được mở mục Quản trị: chủ hệ thống, hoặc có vai trò quản trị + được cấp mục đó */
+export function canAdmin(a: Actor, need: AdminModule | "any" | "owner") {
+  if (a.isOwner) return true;
+  if (!a.roles.has(Role.ADMIN) || need === "owner") return false;
+  return need === "any" ? a.adminModules.size > 0 : a.adminModules.has(need);
+}
+
+/**
+ * Quyền quản trị theo trang/API đang gọi (đường dẫn do middleware gắn vào header x-tdkt-path).
+ * Truyền `need` để kiểm tra một mục cụ thể.
+ */
+export async function requireAdmin(need?: AdminModule | "any" | "owner") {
   const a = await requireActor();
   assertAdmin(a);
+  const req = need ?? moduleForPath((await headers()).get("x-tdkt-path"));
+  if (!canAdmin(a, req)) throw forbidden("Bạn chưa được cấp quyền mục quản trị này. Liên hệ chủ hệ thống.");
   return a;
 }
 

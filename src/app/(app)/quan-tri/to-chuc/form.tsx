@@ -24,6 +24,15 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
       router.refresh();
     } catch (e) { setErr(e as Error); }
   }
+  async function remove(x: Item) {
+    if (!window.confirm(`Xoá hẳn “${x.name}” (${x.code})? Không khôi phục được.`)) return;
+    setErr(null);
+    try {
+      await api("/api/admin/org", { method: "DELETE", body: { type: kind, id: x.id } });
+      if (form.id === x.id) setForm({});
+      router.refresh();
+    } catch (e) { setErr(e as Error); }
+  }
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-1">
@@ -69,7 +78,10 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
               <tr key={x.id} className={x.active ? "" : "opacity-50"}>
                 <td className="font-mono text-xs">{x.code}</td><td>{x.name}</td>{parentKind && <td>{x.parent}</td>}<td className="text-xs">{x.extra ?? (x.level !== undefined ? `Thứ bậc ${x.level}` : "")}</td>
                 <td>{x.active ? "Đang dùng" : "Ngừng dùng"}</td>
-                <td><button className="btn btn-sm" onClick={() => setForm(x)}>Sửa</button></td>
+                <td className="whitespace-nowrap">
+                  <button className="btn btn-sm" onClick={() => setForm(x)}>Sửa</button>
+                  {!x.active && <button className="btn btn-sm ml-1 border-red-200 text-red-700 hover:bg-red-50" onClick={() => remove(x)}>Xoá</button>}
+                </td>
               </tr>
             ))}
           </tbody>
