@@ -4,8 +4,6 @@ import { placeAccess, type Place } from "@/server/services/evaluations";
 import { getUiSettings } from "@/server/services/ui-settings";
 import PlaceView from "./place-view";
 
-const PATH: Record<Place, string> = { OFFICE: "/danhgia/vp", CLUSTER: "/danhgia/ct" };
-
 /** Vào đúng khối → màn hình đánh giá; sai khối → màn hình lưu ý, nút về Welcome */
 export default async function PlaceGuard({ actor, place, all }: { actor: Actor; place: Place; all: boolean }) {
   const [acc, ui] = await Promise.all([placeAccess(actor, place), getUiSettings()]);
@@ -24,7 +22,6 @@ export default async function PlaceGuard({ actor, place, all }: { actor: Actor; 
         <p className="text-sm text-slate-500">Nếu thông tin nơi làm việc chưa đúng, vui lòng liên hệ quản trị để cập nhật.</p>
         <div className="flex flex-wrap justify-center gap-2 pt-2">
           <Link href="/" className="btn btn-primary">← Về màn hình chính</Link>
-          {own && own !== place && <Link href={PATH[own]} className="btn">Vào khối {name(own)}</Link>}
         </div>
       </div>
     </div>
