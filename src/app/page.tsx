@@ -5,8 +5,6 @@ import { homeFor } from "@/lib/home";
 import { getActor } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { welcomeLogos } from "@/lib/welcome-logos";
-import { welcomePhoto } from "@/lib/welcome-photo";
-import { companySite } from "@/lib/company-site";
 import { LogoutButton } from "@/components/client";
 import { WelcomeView } from "@/components/welcome-view";
 import { getUiSettings } from "@/server/services/ui-settings";
@@ -20,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** Welcome public: nội dung + bố cục do quản trị chỉnh tại Quản trị → Giao diện */
 export default async function Welcome() {
-  const [a, ui, site] = await Promise.all([getActor(), getUiSettings(), companySite()]);
+  const [a, ui] = await Promise.all([getActor(), getUiSettings()]);
   // HĐQT đã đăng nhập: bỏ màn chọn khối, vào thẳng Tổng quan
   const home = a && !a.mustChangePassword ? homeFor(a.roles) : null;
   if (home) redirect(home);
@@ -33,12 +31,10 @@ export default async function Welcome() {
       <WelcomeView
         ui={ui}
         logos={logos}
-        photo={welcomePhoto()}
-        site={site}
         session={a ? (
-          <div className="tw-session">
-            <span className="tw-greet">{fixed.greeting}, <b>{a.fullName}</b></span>
-            <Link href={welcomeTargets.overview} className="tw-login">{fixed.overview}</Link>
+          <div className="tmn-welcome__session">
+            <span className="tmn-welcome__greet">{fixed.greeting}, <b>{a.fullName}</b></span>
+            <Link href={welcomeTargets.overview} className="tmn-welcome__login">{fixed.overview}</Link>
             <LogoutButton />
           </div>
         ) : undefined}

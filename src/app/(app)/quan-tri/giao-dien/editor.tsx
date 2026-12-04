@@ -41,7 +41,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-export default function UiEditor({ initial, defaults, logos, photo, loginLogo }: { initial: UiSettings; defaults: UiSettings; logos: WelcomeLogo[]; photo: { light: string | null; dark: string | null; position: string }; loginLogo: string | null }) {
+export default function UiEditor({ initial, defaults, logos, loginLogo }: { initial: UiSettings; defaults: UiSettings; logos: WelcomeLogo[]; loginLogo: string | null }) {
   const router = useRouter();
   const [ui, setUi] = useState<UiSettings>(initial);
   const [saved, setSaved] = useState<UiSettings>(initial);
@@ -71,11 +71,13 @@ export default function UiEditor({ initial, defaults, logos, photo, loginLogo }:
       <div className="space-y-4">
         <section className="card space-y-3">
           <h2>Bố cục trang Welcome</h2>
-          <Choice label="Hai lựa chọn" value={L.choices} options={[["column", "Xếp dọc (thiết kế chuẩn)"], ["row", "Nằm ngang"]]} onChange={(v) => set("layout", { choices: v })} />
+          <Choice label="Hai thẻ chọn" value={L.choices} options={[["row", "Nằm ngang"], ["column", "Xếp dọc"]]} onChange={(v) => set("layout", { choices: v })} />
           <Choice label="Thứ tự thẻ" value={L.order} options={[["office-first", "Văn phòng trước"], ["site-first", "Công trình trước"]]} onChange={(v) => set("layout", { order: v })} />
+          <Choice label="Căn lề nội dung" value={L.align} options={[["center", "Giữa"], ["left", "Trái"]]} onChange={(v) => set("layout", { align: v })} />
           <Choice label="Cỡ tiêu đề" value={L.headingSize} options={[["sm", "Nhỏ"], ["md", "Vừa"], ["lg", "Lớn"]]} onChange={(v) => set("layout", { headingSize: v })} />
           <div className="grid gap-2 sm:grid-cols-2">
             <Toggle label="Tiêu đề in hoa" checked={L.headingUppercase} onChange={(v) => set("layout", { headingUppercase: v })} />
+            <Toggle label="Tấm kính mờ sau nội dung" checked={L.glassPanel} onChange={(v) => set("layout", { glassPanel: v })} />
             <Toggle label="Hiện logo TMN" checked={L.showLogoTmn} onChange={(v) => set("layout", { showLogoTmn: v })} />
             <Toggle label="Hiện logo 15 năm" checked={L.showLogo15} onChange={(v) => set("layout", { showLogo15: v })} />
           </div>
@@ -84,8 +86,8 @@ export default function UiEditor({ initial, defaults, logos, photo, loginLogo }:
         <section className="card space-y-3">
           <h2>Nội dung trang Welcome</h2>
           <Field label="Tên công ty (đầu trang)" value={w.brand} max={150} onChange={(v) => set("welcome", { brand: v })} />
-          <Field label="Tiêu đề lớn" value={w.heading} max={120} onChange={(v) => set("welcome", { heading: v })} hint="Phần sau “&” hoặc “–” xuống dòng, tô màu nhấn" />
-          <Field label="Khẩu hiệu (dưới tiêu đề)" value={w.intro} max={300} area onChange={(v) => set("welcome", { intro: v })} hint="Để trống = ẩn" />
+          <Field label="Tiêu đề lớn" value={w.heading} max={120} onChange={(v) => set("welcome", { heading: v })} />
+          <Field label="Câu hướng dẫn" value={w.intro} max={300} area onChange={(v) => set("welcome", { intro: v })} hint="Để trống = ẩn" />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Nhãn thẻ Văn phòng" value={w.office} max={60} onChange={(v) => set("welcome", { office: v })} />
             <Field label="Mô tả thẻ Văn phòng" value={w.officeDesc} max={160} onChange={(v) => set("welcome", { officeDesc: v })} />
@@ -144,7 +146,7 @@ export default function UiEditor({ initial, defaults, logos, photo, loginLogo }:
         <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm" aria-label="Xem trước giao diện">
           <div className="ui-preview">
             {tab === "welcome" ? (
-              <WelcomeView ui={ui} logos={logos} photo={photo} preview />
+              <WelcomeView ui={ui} logos={logos} preview />
             ) : (
               <div className="auth-bg !min-h-[40rem]">
                 <div className="auth-card space-y-4">
