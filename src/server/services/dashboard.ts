@@ -76,6 +76,9 @@ export async function dashboard(actor: Actor) {
     avgPercent: string | null;
     departments: { name: string; block: string; avg: string; n: number; rank: number }[];
     people: { name: string; department: string; percent: string; classification: string | null; rank: number }[];
+    deptCount: number;
+    /** Số người cùng điểm với người thứ 10 nhưng không nằm trong top 10 (đồng hạng bị cắt) */
+    tiedBeyond: number;
   } = null;
   if (scoreWhere) {
     const fin = { AND: [scoreWhere, { kind: EvalKind.INDIVIDUAL, status: EvalStatus.FINALIZED, finalPercent: { not: null } }] };
@@ -94,10 +97,15 @@ export async function dashboard(actor: Actor) {
       .map((d) => ({ name: dn.get(d.snapDepartmentId)?.name ?? "—", block: dn.get(d.snapDepartmentId)?.block.name ?? "", avg: fmt(d._avg.finalPercent)!, n: d._count }))
       .sort((a, b) => Number(b.avg) - Number(a.avg) || b.n - a.n);
     const people = top.map((t) => { const s = t.snapshot as Record<string, string>; return { name: s.fullName, department: s.department, percent: fmt(t.finalPercent)!, classification: t.classification }; });
+    const last = top[top.length - 1];
+    const tiedTotal = last?.finalPercent != null && top.length === 10 ? await prisma.evaluation.count({ where: { AND: [fin, { finalPercent: last.finalPercent }] } }) : 0;
+    const tiedShown = last ? top.filter((t) => t.finalPercent?.equals(last.finalPercent!)).length : 0;
     ranking = {
       avgPercent: fmt(overall._avg.finalPercent),
       departments: rankOf(deptRows, (r) => r.avg).slice(0, 10),
       people: rankOf(people, (r) => r.percent),
+      deptCount: deptRows.length,
+      tiedBeyond: Math.max(0, tiedTotal - tiedShown),
     };
   }
 

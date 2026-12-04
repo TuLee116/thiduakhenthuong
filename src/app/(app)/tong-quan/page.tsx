@@ -115,6 +115,7 @@ export default async function Home() {
 
   const { ind, dep, byBlock, ranking, period } = d;
   const processing = ind.IN_REVIEW + ind.PENDING_FINAL;
+  const pending = d.tasks.review + d.tasks.final + d.tasks.dept + d.tasks.votes + d.tasks.self;
   const done = pct(ind.FINALIZED, ind.total);
   const deadline = period.status !== "OPEN" ? "Đã đóng nộp" : period.daysLeft < 0 ? "Đã quá hạn nộp" : period.daysLeft === 0 ? "Hạn nộp hôm nay" : `Còn ${period.daysLeft} ngày`;
 
@@ -129,8 +130,8 @@ export default async function Home() {
             <Kpi icon="people" tone="orange" label="Đang xử lý" value={String(processing)} sub={`${ind.IN_REVIEW} đang duyệt · ${ind.PENDING_FINAL} chờ chốt`} pill={`${pct(processing, ind.total)}%`} />
             <Kpi icon="check" tone="green" label="Đã chốt" value={String(ind.FINALIZED)} sub={`${ind.RETURNED} trả bổ sung · ${ind.DRAFT} nháp`} pill={`${done}%`} />
             {ranking
-              ? <Kpi icon="chart" tone="violet" label="Điểm TB đã chốt" value={ranking.avgPercent ? `${ranking.avgPercent}%` : "—"} sub={`${ranking.departments.length} phòng ban có kết quả`} />
-              : <Kpi icon="bell" tone="violet" label="Việc chờ bạn" value={String(tasks.length)} sub="Xem mục Việc của tôi" />}
+              ? <Kpi icon="chart" tone="violet" label="Điểm TB đã chốt" value={ranking.avgPercent ? `${ranking.avgPercent}%` : "—"} sub={`${ranking.deptCount} phòng ban có kết quả`} />
+              : <Kpi icon="bell" tone="violet" label="Việc chờ bạn" value={String(pending)} sub={pending ? "hồ sơ/phiếu cần bạn xử lý" : "Không có việc đang chờ"} />}
           </div>
 
           {/* 2. Overview tiến độ theo khối */}
@@ -192,6 +193,11 @@ export default async function Home() {
                         <td>{r.classification ?? "—"}</td><td className="text-right font-semibold tabular-nums">{r.percent}%</td></tr>
                     ))}</tbody>
                   </table>
+                )}
+                {ranking.tiedBeyond > 0 && ranking.people.length > 0 && (
+                  <p className="muted mt-3 text-xs">
+                    Còn <b>{ranking.tiedBeyond}</b> người cùng điểm {ranking.people[ranking.people.length - 1].percent}% (đồng hạng {ranking.people[ranking.people.length - 1].rank}) chưa hiện. <Link href="/bao-cao">Xem đầy đủ trong Báo cáo</Link>.
+                  </p>
                 )}
               </section>
             </div>
