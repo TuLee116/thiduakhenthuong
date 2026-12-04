@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { api, ErrorBox } from "@/components/client";
 
-export default function LoginForm({ domain, next, logo }: { domain: string; next: string; logo?: string | null }) {
+type Texts = { heading: string; subtitle: string; idLabel: string; help: string };
+export default function LoginForm({ domain, next, logo, texts, credit }: { domain: string; next: string; logo?: string | null; texts: Texts; credit: { line1: string; line2: string } }) {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState<Error | null>(null);
@@ -27,12 +28,12 @@ export default function LoginForm({ domain, next, logo }: { domain: string; next
             // eslint-disable-next-line @next/next/no-img-element
             <img src={logo} alt="Tân Minh Nhân" className="mx-auto h-24 w-auto" />
           )}
-          <h1>Thi đua – Khen thưởng</h1>
-          <p className="auth-sub">Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân</p>
+          <h1>{texts.heading}</h1>
+          {texts.subtitle && <p className="auth-sub">{texts.subtitle}</p>}
         </div>
         <ErrorBox error={err} />
         <div>
-          <label className="label" htmlFor="code">ID đăng nhập</label>
+          <label className="label" htmlFor="code">{texts.idLabel}</label>
           <div className="flex items-stretch">
             <input id="code" type="text" inputMode="email" autoCapitalize="none" spellCheck={false} className={`input ${code.includes("@") ? "" : "rounded-r-none"}`} placeholder="vd: nguyenvana" autoComplete="username" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
             {!code.includes("@") && <span className="flex items-center whitespace-nowrap rounded-r-[.6rem] border border-l-0 border-[#e3e8f1] bg-[#eef2f8] px-2.5 text-sm text-slate-500">@{domain}</span>}
@@ -43,9 +44,9 @@ export default function LoginForm({ domain, next, logo }: { domain: string; next
           <input id="pw" type="password" className="input" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
-        <p className="auth-help">Quên mật khẩu? Liên hệ quản trị viên để được cấp lại.</p>
+        {texts.help && <p className="auth-help">{texts.help}</p>}
       </form>
-      <p className="auth-credit"><span className="block">Hệ thống xây dựng bởi Ban Kiểm soát</span><span className="block">Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân</span></p>
+      <p className="auth-credit">{credit.line1 && <span className="block">{credit.line1}</span>}{credit.line2 && <span className="block">{credit.line2}</span>}</p>
     </main>
   );
 }

@@ -95,6 +95,26 @@ Hệ thống giữ điểm tự chấm, điểm từng cấp, điểm chốt, tr
 
 `https://<tên-miền>/` → chọn **Văn phòng** (`/danhgia/vp`) hoặc **Công trình** (`/danhgia/ct`); **Đăng nhập** ở góc phải. Chưa đăng nhập → đăng nhập xong tự về đúng nhánh đã chọn. Chữ trên trang sửa ở `src/config/welcome.ts`; logo thay file trong `public/theme/` (xem README trong thư mục).
 
+### Giao diện (Quản trị → Giao diện)
+
+Chỉnh không cần sửa code, xem trước trực tiếp, **Lưu** áp dụng ngay cho mọi người, **Khôi phục mặc định** khi cần. Mỗi lần lưu ghi nhật ký.
+
+- **Bố cục Welcome:** 2 thẻ nằm ngang / xếp dọc; thứ tự Văn phòng ↔ Công trình; căn giữa / trái; cỡ tiêu đề; in hoa; tấm kính mờ; bật/tắt logo TMN, logo 15 năm.
+- **Nội dung Welcome:** tên công ty, tiêu đề, câu hướng dẫn, nhãn + mô tả 2 thẻ, nút Đăng nhập, tiêu đề tab trình duyệt.
+- **Trang đăng nhập:** tiêu đề, phụ đề, nhãn ô ID, dòng hỗ trợ.
+- **Dòng ghi nhận** (2 hàng) ở Welcome, đăng nhập, cuối mọi trang. Để trống = ẩn.
+
+### Phân quyền theo khối
+
+| Người dùng | Khối Văn phòng | Khối Công trình |
+|---|---|---|
+| CBNV làm việc tại Văn phòng | ✅ | ❌ màn hình lưu ý |
+| CBNV tại Khu vực / Cụm công trình | ❌ màn hình lưu ý | ✅ |
+| Người duyệt / chốt / chấm đang được phân công hồ sơ của khối kia | ✅ | ✅ (chỉ hồ sơ được giao) |
+| HĐQT | ✅ | ✅ |
+
+Khối của mỗi người xác định theo **Nơi làm việc** trong tài khoản. Màn hình lưu ý có nút **Về màn hình chính** và nút vào đúng khối. Menu chỉ hiện khối được phép vào.
+
 ### Màn hình theo nơi làm việc
 
 | Đường dẫn | Nội dung |

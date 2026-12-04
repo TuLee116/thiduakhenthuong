@@ -263,3 +263,23 @@ describe("Chuyển trang sau đăng nhập", () => {
   });
 });
 
+describe("Quyền vào màn hình theo khối (Văn phòng / Công trình)", () => {
+  it("CBNV chỉ vào khối của mình; người được phân công hồ sơ khối kia vào được; HĐQT vào cả hai", async () => {
+    const { placeAccess } = await import("@/server/services/evaluations");
+    const { Role } = await import("@prisma/client");
+    const chk = async (u: typeof f.emp) => {
+      const a = await actorOf(u);
+      const [vp, ct] = [await placeAccess(a, "OFFICE"), await placeAccess(a, "CLUSTER")];
+      return `${vp.allowed ? "VP:" + vp.reason : "VP:chặn"} ${ct.allowed ? "CT:" + ct.reason : "CT:chặn"}`;
+    };
+    expect(await chk(f.emp)).toBe("VP:chặn CT:own");        // CBNV công trình
+    expect(await chk(f.empVP)).toBe("VP:own CT:chặn");      // CBNV văn phòng
+    expect(await chk(f.cht)).toBe("VP:chặn CT:own");        // BCH tại công trình
+    expect(await chk(f.tpA)).toBe("VP:own CT:assigned");    // TP ở VP, duyệt cấp 2 hồ sơ công trình
+    expect(await chk(f.fin)).toBe("VP:own CT:assigned");    // người chốt hồ sơ công trình
+    expect(await chk(f.gd)).toBe("VP:own CT:chặn");         // không có hồ sơ công trình nào
+    await prisma.userRole.create({ data: { userId: f.gd.id, role: Role.BOARD } });
+    expect(await chk(f.gd)).toBe("VP:board CT:board");      // HĐQT
+  });
+});
+

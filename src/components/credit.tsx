@@ -1,12 +1,12 @@
-import { BRAND } from "@/lib/brand";
+import { getUiSettings } from "@/server/services/ui-settings";
 
-/** Dòng ghi nhận 2 hàng: "Hệ thống xây dựng bởi Ban Kiểm soát" / "Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân" */
-export function Credit() {
+/** Dòng ghi nhận 2 hàng — nội dung chỉnh tại Quản trị → Giao diện */
+export async function Credit() {
+  const { credit } = await getUiSettings();
   return (
     <>
-      {BRAND.creditLines.map((l) => (
-        <span key={l} className="block">{l}</span>
-      ))}
+      {credit.line1 && <span className="block">{credit.line1}</span>}
+      {credit.line2 && <span className="block">{credit.line2}</span>}
     </>
   );
 }

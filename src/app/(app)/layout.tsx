@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LocationType, Role } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { getActor } from "@/lib/auth";
-import { prisma } from "@/lib/db";
 import { canOpen, POLICY_KEYS } from "@/server/services/access";
+import { placeAccess } from "@/server/services/evaluations";
 import { env } from "@/lib/env";
 import { loginId } from "@/lib/email";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -20,18 +20,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (a.mustChangePassword) redirect("/doi-mat-khau");
   const has = (r: Role) => a.roles.has(r);
   const logo = themeImage("logo-trang") ?? themeImage("logo");
-  const [bks, me] = await Promise.all([
-    canOpen(a, POLICY_KEYS.BKS),
-    prisma.user.findUnique({ where: { id: a.id }, select: { location: { select: { type: true } } } }),
-  ]);
-  // CBNV thường thấy màn hình đúng nơi làm việc; người duyệt/chốt/BĐH thấy cả hai
-  const reviewer = has(Role.MANAGER) || has(Role.FINALIZER) || has(Role.FUNCTIONAL_BOARD);
-  const atSite = me?.location.type === LocationType.CLUSTER;
+  // Menu chỉ hiện khối được phép vào (cùng quy tắc với màn hình khối)
+  const [bks, vp, ct] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER")]);
   const nav: { href: string; label: string }[] = [
     { href: "/tong-quan", label: "Tổng quan" },
     ...(bks ? [{ href: "/bks", label: "Màn hình tổng" }] : []),
-    ...(reviewer || !atSite ? [{ href: "/danhgia/vp", label: "Đánh giá Văn phòng" }] : []),
-    ...(reviewer || atSite ? [{ href: "/danhgia/ct", label: "Đánh giá Công trình" }] : []),
+    ...(vp.allowed ? [{ href: "/danhgia/vp", label: "Đánh giá Văn phòng" }] : []),
+    ...(ct.allowed ? [{ href: "/danhgia/ct", label: "Đánh giá Công trình" }] : []),
     { href: "/tu-danh-gia", label: "Tự đánh giá" },
     ...(has(Role.MANAGER) ? [{ href: "/danh-gia-nhan-su", label: "Đánh giá nhân sự" }] : []),
     ...(has(Role.FUNCTIONAL_BOARD) ? [{ href: "/danh-gia-phong-ban", label: "Đánh giá phòng ban" }] : []),

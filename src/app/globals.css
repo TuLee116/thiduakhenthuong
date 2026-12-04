@@ -109,7 +109,7 @@
   background: rgba(255, 255, 255, .72); backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1);
   box-shadow: 0 30px 60px -30px rgb(32 40 91 / 25%);
 }
-.tmn-welcome__main h1 { margin: 0; font-size: clamp(2rem, 5vw, 4rem); line-height: 1.12; font-weight: 800; color: var(--welcome-ink); text-transform: uppercase; letter-spacing: -.01em; }
+.tmn-welcome__main h1 { margin: 0; font-size: var(--welcome-h1, clamp(2rem, 5vw, 4rem)); line-height: 1.12; font-weight: 800; color: var(--welcome-ink); letter-spacing: -.01em; }
 .tmn-welcome__main p { margin: .875rem auto 0; max-inline-size: 48ch; color: #495675; line-height: 1.6; }
 .tmn-welcome__choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.75rem, 2vw, 1.5rem); margin-block-start: clamp(1.5rem, 4vw, 3rem); }
 .tmn-welcome__choice, .tmn-welcome__login, .tmn-welcome .btn {
@@ -150,3 +150,19 @@
   background-image: linear-gradient(90deg, #1c3366 0%, #1f5a86 50%, #14a8a0 100%); box-shadow: 0 12px 24px -10px rgba(20, 168, 160, .55); }
 .auth-help { margin-top: 1.5rem; text-align: center; font-size: .78rem; color: #6b7593; }
 .auth-credit { max-width: 26rem; text-align: center; font-size: .8rem; font-weight: 600; color: #34456b; }
+
+/* Tuỳ chọn bố cục Welcome (Quản trị → Giao diện) */
+.tmn-welcome--upper .tmn-welcome__main h1 { text-transform: uppercase; }
+.tmn-welcome--h-sm { --welcome-h1: clamp(1.6rem, 3.4vw, 2.6rem); }
+.tmn-welcome--h-md { --welcome-h1: clamp(1.8rem, 4.2vw, 3.2rem); }
+.tmn-welcome--h-lg { --welcome-h1: clamp(2rem, 5vw, 4rem); }
+.tmn-welcome--left .tmn-welcome__main { text-align: start; }
+.tmn-welcome--left .tmn-welcome__main p { margin-inline: 0; }
+.tmn-welcome--stack .tmn-welcome__choices { grid-template-columns: minmax(0, 1fr); max-inline-size: 40rem; }
+.tmn-welcome--stack.tmn-welcome--center .tmn-welcome__choices { margin-inline: auto; }
+.tmn-welcome--preview { min-block-size: 0; }
+.tmn-welcome--preview a { pointer-events: none; }
+
+/* Khung xem trước trong Quản trị → Giao diện: thu nhỏ như màn hình 1280px */
+.ui-preview { zoom: .62; }
+@media (max-width: 1279px) { .ui-preview { zoom: .5; } }

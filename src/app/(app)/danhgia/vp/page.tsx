@@ -1,8 +1,8 @@
 import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
-import PlaceView from "../place-view";
+import PlaceGuard from "../place-guard";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ tat_ca?: string }> }) {
   const a = await guard(requireActor());
-  return <PlaceView actor={a} place="OFFICE" all={(await searchParams).tat_ca === "1"} />;
+  return <PlaceGuard actor={a} place="OFFICE" all={(await searchParams).tat_ca === "1"} />;
 }

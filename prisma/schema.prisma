@@ -569,3 +569,13 @@ model VoteEntry {
   @@unique([ballotId, targetType, targetId])
   @@index([targetType, targetId])
 }
+
+// ───────────────────────── Cấu hình giao diện (quản trị chỉnh được) ─────────────────────────
+
+/// key = "ui": nội dung văn bản + bố cục trang Welcome, đăng nhập, dòng ghi nhận
+model SiteSetting {
+  key         String   @id
+  value       Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}

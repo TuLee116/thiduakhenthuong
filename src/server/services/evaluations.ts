@@ -447,6 +447,21 @@ export async function placeWhere(place: Place): Promise<Prisma.EvaluationWhereIn
   return { OR: [{ kind: EvalKind.DEPARTMENT }, { kind: EvalKind.INDIVIDUAL, snapLocationId: { in: ids } }] };
 }
 
+/**
+ * Quyền vào màn hình theo khối:
+ *  - HĐQT: cả hai khối.
+ *  - Mọi người: khối đúng nơi làm việc của mình (Văn phòng ↔ OFFICE, Khu vực/Cụm công trình ↔ CLUSTER).
+ *  - Người duyệt/chốt/chấm: thêm khối kia khi đang được phân công ít nhất một hồ sơ/phiếu thuộc khối đó.
+ */
+export async function placeAccess(actor: Actor, place: Place): Promise<{ allowed: boolean; ownPlace: Place | null; reason: "board" | "own" | "assigned" | "denied" }> {
+  const me = await prisma.user.findUnique({ where: { id: actor.id }, select: { location: { select: { type: true } } } });
+  const ownPlace: Place | null = me ? (me.location.type === LocationType.CLUSTER ? "CLUSTER" : "OFFICE") : null;
+  if (actor.roles.has(Role.BOARD)) return { allowed: true, ownPlace, reason: "board" };
+  if (ownPlace === place) return { allowed: true, ownPlace, reason: "own" };
+  const step = await prisma.evaluationStep.findFirst({ where: { approverId: actor.id, evaluation: { AND: [await placeWhere(place)] } }, select: { id: true } });
+  return step ? { allowed: true, ownPlace, reason: "assigned" } : { allowed: false, ownPlace, reason: "denied" };
+}
+
 export async function myEvaluations(actor: Actor, place?: Place) {
   return prisma.evaluation.findMany({
     where: { subjectUserId: actor.id, kind: EvalKind.INDIVIDUAL, ...(place ? { AND: [await placeWhere(place)] } : {}) },
