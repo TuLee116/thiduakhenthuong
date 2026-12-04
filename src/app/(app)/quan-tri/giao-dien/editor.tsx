@@ -64,7 +64,7 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
     catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
 
-  const w = ui.welcome, lg = ui.login, cr = ui.credit, L = ui.layout;
+  const w = ui.welcome, lg = ui.login, cr = ui.credit, L = ui.layout, hm = ui.home;
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       {/* Form */}
@@ -106,6 +106,13 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
           <Field label="Phụ đề" value={lg.subtitle} max={200} onChange={(v) => set("login", { subtitle: v })} hint="Để trống = ẩn" />
           <Field label="Nhãn ô ID" value={lg.idLabel} max={60} onChange={(v) => set("login", { idLabel: v })} />
           <Field label="Dòng hỗ trợ" value={lg.help} max={300} area onChange={(v) => set("login", { help: v })} hint="Để trống = ẩn" />
+        </section>
+
+        <section className="card space-y-3">
+          <h2>Khối chào trang Tổng quan</h2>
+          <Field label="Dòng nhỏ phía trên" value={hm.eyebrow} max={60} onChange={(v) => set("home", { eyebrow: v })} hint="Để trống = ẩn" />
+          <Field label="Tiêu đề" value={hm.heading} max={120} onChange={(v) => set("home", { heading: v })} />
+          <Field label="Câu khẩu hiệu" value={hm.subtitle} max={200} area onChange={(v) => set("home", { subtitle: v })} hint="Để trống = ẩn" />
         </section>
 
         <section className="card space-y-3">

@@ -26,6 +26,11 @@ export const uiSettingsSchema = z.object({
     idLabel: text(60),
     help: z.string().trim().max(300),
   }),
+  home: z.object({
+    eyebrow: z.string().trim().max(60),
+    heading: text(120),
+    subtitle: z.string().trim().max(200),
+  }),
   credit: z.object({
     line1: z.string().trim().max(160),
     line2: z.string().trim().max(160),
@@ -62,6 +67,11 @@ export const UI_DEFAULTS: UiSettings = {
     idLabel: "ID đăng nhập",
     help: "Quên mật khẩu? Liên hệ quản trị viên để được cấp lại.",
   },
+  home: {
+    eyebrow: "Performance & Rewards",
+    heading: "Đánh giá thi đua & Khen thưởng",
+    subtitle: "Ghi nhận nỗ lực. Tôn vinh giá trị. Cùng nhau phát triển.",
+  },
   credit: {
     line1: "Hệ thống xây dựng bởi Ban Kiểm soát",
     line2: "Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân",
@@ -84,6 +94,7 @@ function merge(saved: unknown): UiSettings {
   const out = {
     welcome: { ...UI_DEFAULTS.welcome, ...(s.welcome ?? {}) },
     login: { ...UI_DEFAULTS.login, ...(s.login ?? {}) },
+    home: { ...UI_DEFAULTS.home, ...(s.home ?? {}) },
     credit: { ...UI_DEFAULTS.credit, ...(s.credit ?? {}) },
     layout: { ...UI_DEFAULTS.layout, ...(s.layout ?? {}) },
   };

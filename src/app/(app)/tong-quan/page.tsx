@@ -4,7 +4,9 @@ import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { dashboard, type Counts } from "@/server/services/dashboard";
 import { EVAL_STATUS, PERIOD_STATUS, fmtDate, fmtDateTime } from "@/lib/labels";
-import { Icon } from "@/components/app-shell";
+import { Icon, type IconName } from "@/components/app-shell";
+import { Role } from "@prisma/client";
+import { getUiSettings } from "@/server/services/ui-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,7 @@ export const dynamic = "force-dynamic";
 const ORDER: EvalStatus[] = ["FINALIZED", "PENDING_FINAL", "IN_REVIEW", "RETURNED", "DRAFT"];
 const pct = (n: number, t: number) => (t ? Math.round((n / t) * 100) : 0);
 
-function Kpi({ icon, tone, label, value, sub, pill }: { icon: Parameters<typeof Icon>[0]["name"]; tone: string; label: string; value: string; sub: string; pill?: string }) {
+function Kpi({ icon, tone, label, value, sub, pill }: { icon: IconName; tone: string; label: string; value: string; sub: string; pill?: string }) {
   return (
     <div className="card dash-kpi">
       <div className="flex items-start justify-between gap-2">
@@ -41,14 +43,40 @@ export default async function Home() {
   const a = await guard(requireActor());
   const d = await dashboard(a);
   const tasks = d.tasks.items;
+  const home = (await getUiSettings()).home;
+  const has = (r: Role) => a.roles.has(r);
+  // Thẻ hành động lớn: ưu tiên theo vai trò, lấy tối đa 3
+  const actions = [
+    { href: "/tu-danh-gia", icon: "self", title: "Đánh giá cá nhân", sub: "Tự đánh giá kết quả của bạn", n: d.tasks.self, show: true },
+    { href: "/danh-gia-nhan-su", icon: "people", title: "Đánh giá CBNV", sub: "Duyệt hồ sơ nhân sự cấp dưới", n: d.tasks.review, show: has(Role.MANAGER) },
+    { href: "/danh-gia-phong-ban", icon: "office", title: "Đánh giá đơn vị", sub: "Chấm phiếu phòng ban", n: d.tasks.dept, show: has(Role.FUNCTIONAL_BOARD) },
+    { href: "/cho-chot", icon: "check", title: "Hồ sơ chờ chốt", sub: "Chốt kết quả đánh giá", n: d.tasks.final, show: has(Role.FINALIZER) },
+    { href: "/bao-cao", icon: "report", title: "Báo cáo", sub: "Tra cứu, xuất kết quả", n: 0, show: true },
+  ].filter((x) => x.show).slice(0, 3) as { href: string; icon: IconName; title: string; sub: string; n: number }[];
   const hello = (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="!mb-0">Xin chào, {a.fullName}</h1>
-        <p className="muted text-sm">{d.period ? <>Đợt xét: <b className="text-slate-700">{d.period.name}</b> · {d.scopeLabel}</> : "Chưa có đợt xét nào được mở."}</p>
+    <section className="dash-hero">
+      <div className="relative z-[1] max-w-3xl">
+        {home.eyebrow && <div className="dash-eyebrow">{home.eyebrow}</div>}
+        <h1 className="dash-hero-title">{home.heading}</h1>
+        {home.subtitle && <p className="dash-hero-sub">{home.subtitle}</p>}
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <span className="dash-chip">Xin chào, <b>{a.fullName}</b></span>
+          {d.period ? <>
+            <span className="dash-chip">{d.period.name}</span>
+            <span className={`badge ${PERIOD_STATUS[d.period.status].cls}`}>{PERIOD_STATUS[d.period.status].label}</span>
+          </> : <span className="dash-chip">Chưa có đợt xét nào được mở</span>}
+        </div>
+        <div className="dash-actions">
+          {actions.map((x, i) => (
+            <Link key={x.href} href={x.href} className={`dash-action${i === 0 ? " dash-action--primary" : ""}`}>
+              <span className="flex items-start justify-between gap-2"><Icon name={x.icon} size={26} />{x.n > 0 && <span className="dash-action-n">{x.n}</span>}</span>
+              <span className="dash-action-title">{x.title}</span>
+              <span className="dash-action-foot"><span className="dash-action-sub">{x.sub}</span><Icon name="arrow" size={20} /></span>
+            </Link>
+          ))}
+        </div>
       </div>
-      {d.period && <span className={`badge ${PERIOD_STATUS[d.period.status].cls}`}>{PERIOD_STATUS[d.period.status].label}</span>}
-    </div>
+    </section>
   );
 
   const taskCard = (
