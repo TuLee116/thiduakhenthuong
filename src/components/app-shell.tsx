@@ -34,6 +34,12 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   );
 }
 
+/** Chữ viết tắt avatar: chữ đầu của từ đầu + từ cuối (bỏ phần trong ngoặc) — "Ban Kiểm soát" → BS */
+function initials(name: string) {
+  const w = name.replace(/\([^)]*\)/g, "").trim().split(/\s+/).filter(Boolean);
+  return ((w[0]?.[0] ?? "?") + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase();
+}
+
 export type NavItem = { href: string; label: string; icon: IconName; badge?: number; children?: { href: string; label: string }[] };
 export type NavGroup = { title: string; items: NavItem[] };
 type Task = { key: string; href: string; title: string; sub: string; tone: "info" | "warn" };
@@ -87,15 +93,18 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
   const results = q.trim() ? flat.filter((x) => x.label.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
 
   const sidebar = (
-    <aside id="app-sidebar" className={`shell-side fixed inset-y-0 left-0 z-40 flex h-dvh w-64 flex-col transition-transform lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
-      <Link href="/" className="flex items-center gap-3 px-5 py-5 no-underline">
+    <aside id="app-sidebar" className={`shell-side fixed inset-y-0 left-0 z-40 flex h-dvh w-[272px] flex-col transition-transform lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
+      <Link href="/" className="shell-brandbar flex h-16 shrink-0 items-center gap-2.5 px-4 no-underline">
         {logo
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={logo} alt="Tân Minh Nhân" className="h-10 w-auto" />
-          : <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-white">🏆</span>}
-        <span className="shell-brand text-[15px] font-extrabold leading-tight tracking-tight">Thi đua –<br />Khen thưởng</span>
+          ? <img src={logo} alt="Tân Minh Nhân" className="h-8 w-auto" />
+          : <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-600 text-white">🏆</span>}
+        <span className="min-w-0 leading-tight">
+          <span className="shell-brand block whitespace-nowrap text-[13.5px] font-bold tracking-[-0.015em]">Thi đua – Khen thưởng</span>
+          <span className="shell-brand-sub block truncate text-[10.5px] font-semibold uppercase tracking-[0.12em]">Tân Minh Nhân</span>
+        </span>
       </Link>
-      <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Chức năng">
+      <nav className="flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Chức năng">
         {groups.map((g) => (
           <div key={g.title} className="mt-3 first:mt-1">
             <div className="shell-group px-3 pb-1.5 pt-2 text-[11px] font-bold uppercase tracking-[0.12em]">{g.title}</div>
@@ -148,9 +157,9 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
       {menu && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setMenu(false)} aria-hidden />}
       {sidebar}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="shell-top sticky top-0 z-20 flex items-center gap-3 px-3 py-3 md:px-6 lg:px-8">
+        <header className="shell-top sticky top-0 z-20 flex h-16 items-center gap-3 px-3 md:px-6 lg:px-8">
           <button type="button" className="shell-icon-btn lg:hidden" aria-label="Mở menu" aria-expanded={menu} aria-controls="app-sidebar" onClick={() => setMenu(true)}><Icon name="menu" /></button>
-          <div className="shell-title min-w-0 truncate text-lg font-extrabold md:text-xl">{title}</div>
+          <div className="shell-title min-w-0 truncate text-[17px] font-bold tracking-[-0.01em] md:text-lg">{title}</div>
           <div className="ml-auto flex items-center gap-1.5 md:gap-2">
             <div ref={qRef} className="relative hidden md:block">
               <label className="shell-search flex items-center gap-2 rounded-xl px-3 py-2">
@@ -196,8 +205,8 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
                   <span className="shell-title block max-w-44 truncate text-sm font-bold">{user.name}</span>
                   <span className="block max-w-44 truncate text-xs opacity-60">{user.roles || "CBNV"}</span>
                 </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-teal-brand text-sm font-bold text-white" aria-hidden>
-                  {(user.name.replace(/\([^)]*\)/g, "").trim().split(/\s+/).pop() ?? "?").charAt(0).toUpperCase()}
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-teal-brand text-[13px] font-bold tracking-tight text-white" aria-hidden>
+                  {initials(user.name)}
                 </span>
               </button>
               {acct && (

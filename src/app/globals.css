@@ -182,13 +182,16 @@
 .app-shell { background-image: none; }
 .shell-side { background: var(--shell-panel); border-right: 1px solid var(--shell-line); }
 .shell-brand, .shell-title { color: var(--shell-ink); }
-.shell-group { color: #98a2b8; }
-.shell-link { display: flex; align-items: center; gap: .7rem; border-radius: .65rem; padding: .6rem .75rem; margin-block: 1px; font-size: .92rem; font-weight: 500; color: #56617d; text-decoration: none; transition: background-color .15s, color .15s; }
+.shell-group { color: #9aa3b5; font-size: 10.5px !important; letter-spacing: .14em !important; font-weight: 600 !important; }
+.shell-brandbar { border-bottom: 1px solid var(--shell-line); }
+.shell-brand { color: var(--shell-ink); }
+.shell-brand-sub { color: var(--shell-primary); opacity: .9; }
+.shell-link { display: flex; align-items: center; gap: .7rem; border-radius: .65rem; padding: .55rem .75rem; margin-block: 1px; font-size: 14px; font-weight: 500; color: #4b5563; letter-spacing: -.005em; text-decoration: none; transition: background-color .15s, color .15s; }
 .shell-link:hover { background: var(--shell-hover); color: var(--shell-ink); }
-.shell-link--on { background: var(--shell-active-bg); color: var(--shell-active-ink); font-weight: 700; }
-.shell-sub { display: block; border-radius: .5rem; padding: .38rem .6rem; font-size: .85rem; color: #6b7593; text-decoration: none; }
+.shell-link--on { background: var(--shell-active-bg); color: var(--shell-active-ink); font-weight: 600; }
+.shell-sub { display: block; border-radius: .5rem; padding: .38rem .6rem; font-size: 13.5px; color: #6b7280; text-decoration: none; }
 .shell-sub:hover { background: var(--shell-hover); color: var(--shell-ink); }
-.shell-sub--on { color: var(--shell-active-ink); font-weight: 700; background: var(--shell-active-bg); }
+.shell-sub--on { color: var(--shell-active-ink); font-weight: 600; background: var(--shell-active-bg); }
 .shell-badge { min-width: 1.4rem; border-radius: 9999px; padding: .05rem .45rem; text-align: center; font-size: .72rem; font-weight: 700; background: var(--shell-badge-bg); color: var(--shell-badge-ink); }
 .shell-link--on .shell-badge { background: #fff; color: var(--shell-active-ink); }
 .shell-card-soft { background: var(--shell-hover); color: var(--shell-ink); }
@@ -327,3 +330,26 @@
 .shell-caret { color: var(--shell-muted); background: transparent; }
 .shell-caret:hover { background: color-mix(in srgb, var(--shell-primary) 12%, transparent); color: var(--shell-ink); }
 .shell-link--on + .shell-caret { color: var(--shell-active-ink); }
+
+/* ===== Thang chữ trong khu vực đã đăng nhập (Montserrat: 400 thân · 500 nhãn · 600 tiêu đề nhỏ · 700 tiêu đề) ===== */
+.app-shell { font-size: 14px; color: #1f2937; }
+.app-shell h1 { font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: var(--shell-ink); }
+.app-shell h2 { font-size: 15.5px; font-weight: 700; letter-spacing: -.01em; color: var(--shell-ink); }
+.app-shell h3 { font-size: 14px; font-weight: 600; color: var(--shell-ink); }
+.app-shell .dash-hero-title { font-size: clamp(1.5rem, 1rem + 1.3vw, 2.15rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.18; }
+.app-shell .dash-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .18em; }
+.app-shell .dash-hero-sub { font-size: 15px; }
+.app-shell .dash-action-title { font-size: 15.5px; font-weight: 600; letter-spacing: -.01em; }
+.app-shell .dash-kpi .text-2xl { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+.app-shell .tbl th { font-size: 11px; font-weight: 600; letter-spacing: .06em; }
+.dash-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.5rem; min-height:260px; text-align:center; }
+.dash-empty-icon { display:inline-flex; width:56px; height:56px; align-items:center; justify-content:center; border-radius:16px; background:var(--shell-active-bg); color:var(--shell-primary); }
+:root[data-theme="dark"] .app-shell { color: #e5e7eb; }
+:root[data-theme="dark"] .app-shell .shell-link { color: #b6c0d4; }
+:root[data-theme="dark"] .app-shell .shell-sub { color: #9aa6bd; }
+:root[data-theme="dark"] .app-shell .dash-empty-icon { background:#172238; }
+.app-shell .btn-primary { background: var(--shell-primary-600); background-image: none; border-color: transparent; color: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+.app-shell .btn-primary:hover:not(:disabled) { background: var(--shell-primary); filter: none; }
+:root[data-theme="dark"] .app-shell .btn-primary { background: #3b82f6; color: #fff; }
+:root[data-theme="dark"] .app-shell .btn-primary:hover:not(:disabled) { background: #2563eb; }
+:root[data-theme="dark"] .app-shell .shell-brandbar img { background: #fff; border-radius: 8px; padding: 2px 4px; }

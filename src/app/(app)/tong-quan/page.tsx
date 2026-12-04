@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { EvalStatus } from "@prisma/client";
-import { requireActor } from "@/lib/auth";
+import { canAdmin, requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { dashboard, type Counts } from "@/server/services/dashboard";
 import { EVAL_STATUS, PERIOD_STATUS, fmtDate, fmtDateTime } from "@/lib/labels";
@@ -95,7 +95,23 @@ export default async function Home() {
     </section>
   );
 
-  if (!d.period) return <div className="space-y-5">{hello}<div className="grid gap-5 xl:grid-cols-[1fr_360px]"><div /> {taskCard}</div></div>;
+  if (!d.period) {
+    const canPeriod = canAdmin(a, "dot-xet");
+    return (
+      <div className="space-y-5">
+        {hello}
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+          <section className="card dash-empty">
+            <span className="dash-empty-icon"><Icon name="chart" size={26} /></span>
+            <h2 className="mt-1">Chưa có đợt xét nào được mở</h2>
+            <p className="muted max-w-md text-sm">Số liệu tổng quan, tiến độ theo khối và bảng xếp hạng sẽ hiển thị tại đây khi có đợt xét đang mở hoặc đã đóng.</p>
+            {canPeriod && <Link href="/quan-tri/dot-xet" className="btn btn-primary mt-2 no-underline">Tạo / mở đợt xét</Link>}
+          </section>
+          {taskCard}
+        </div>
+      </div>
+    );
+  }
 
   const { ind, dep, byBlock, ranking, period } = d;
   const processing = ind.IN_REVIEW + ind.PENDING_FINAL;
