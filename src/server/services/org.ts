@@ -13,12 +13,16 @@ async function usage(type: OrgType, id: string): Promise<string[]> {
   const out: string[] = [];
   const add = (n: number, what: string) => n > 0 && out.push(`${n} ${what}`);
   switch (type) {
-    case "block":
-      add(await prisma.department.count({ where: { blockId: id } }), "phòng ban");
+    case "block": {
+      add(await prisma.department.count({ where: { blockId: id, isDirect: false } }), "phòng ban");
+      // Đơn vị trực thuộc (ẩn) của Khối/Ban: tính chung vào Khối/Ban
+      const direct = await prisma.department.findFirst({ where: { blockId: id, isDirect: true } });
+      if (direct) out.push(...(await usage("department", direct.id)));
       add(await prisma.evaluation.count({ where: { snapBlockId: id } }), "hồ sơ đánh giá");
       add(await prisma.voteCampaign.count({ where: { blockIds: { has: id } } }), "cuộc bình chọn");
       add(await prisma.voteEntry.count({ where: { targetId: id } }), "phiếu bình chọn");
       break;
+    }
     case "department":
       add(await prisma.user.count({ where: { departmentId: id } }), "tài khoản");
       add(await prisma.userScope.count({ where: { departmentId: id } }), "phạm vi phân quyền");
@@ -80,7 +84,9 @@ export async function deleteOrgItem(admin: Actor, type: OrgType, id: string) {
   const used = await usage(type, id);
   if (used.length) throw invalid(`Không xoá được vì đang được dùng: ${used.join(", ")}. Giữ ở trạng thái “Ngừng dùng” để bảo toàn lịch sử.`);
   switch (type) {
-    case "block": await prisma.block.delete({ where: { id } }); break;
+    case "block":
+      await prisma.$transaction([prisma.department.deleteMany({ where: { blockId: id, isDirect: true } }), prisma.block.delete({ where: { id } })]);
+      break;
     case "department": await prisma.department.delete({ where: { id } }); break;
     case "location": await prisma.location.delete({ where: { id } }); break;
     case "site": await prisma.site.delete({ where: { id } }); break;
@@ -89,3 +95,20 @@ export async function deleteOrgItem(admin: Actor, type: OrgType, id: string) {
   }
   await audit({ actorId: admin.id, action: "org.deleted", entityType: type, entityId: id, before: { code: item.code, name: item.name } });
 }
+
+/** Thêm/sửa Khối/Ban và đồng bộ đơn vị "trực thuộc" của nó (người thuộc thẳng Khối/Ban, không qua phòng ban).
+ *  Mỗi Khối/Ban luôn có đúng 1 đơn vị trực thuộc: cùng tên, cùng trạng thái; mã = mã Khối (trùng mã phòng ban khác → thêm -TT). */
+export async function saveBlock(id: string | undefined, base: { code: string; name: string; active: boolean }) {
+  return prisma.$transaction(async (tx) => {
+    const block = id ? await tx.block.update({ where: { id }, data: base }) : await tx.block.create({ data: base });
+    const direct = await tx.department.findFirst({ where: { blockId: block.id, isDirect: true } });
+    const taken = await tx.department.findFirst({ where: { code: base.code, NOT: direct ? { id: direct.id } : undefined } });
+    const code = taken ? `${base.code}-TT` : base.code;
+    if (direct) await tx.department.update({ where: { id: direct.id }, data: { code, name: base.name, active: base.active } });
+    else await tx.department.create({ data: { code, name: base.name, active: base.active, blockId: block.id, isDirect: true } });
+    return block;
+  });
+}
+
+/** Nhãn đơn vị trong ô chọn: đơn vị trực thuộc hiện "Trực thuộc <Khối/Ban>" */
+export const deptLabel = (d: { name: string; isDirect: boolean; block: { name: string } }) => (d.isDirect ? `Trực thuộc ${d.block.name}` : d.name);

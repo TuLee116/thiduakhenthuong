@@ -1,3 +1,4 @@
+import { deptLabel } from "@/server/services/org";
 import { loginId } from "@/lib/email";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -9,7 +10,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!p) notFound();
   const [versions, depts, locs, sites, positions, counts] = await Promise.all([
     prisma.criteriaVersion.findMany({ where: { status: { not: "DRAFT" } }, include: { set: true }, orderBy: [{ setId: "asc" }, { version: "desc" }] }),
-    prisma.department.findMany({ where: { active: true }, orderBy: { name: "asc" }, include: { block: true } }),
+    prisma.department.findMany({ where: { active: true }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
     prisma.location.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.site.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.position.findMany({ where: { active: true }, orderBy: { code: "asc" } }),
@@ -27,7 +28,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       labels={labels}
       counts={Object.fromEntries(counts.map((c) => [c.status, c._count]))}
       versions={versions.map((v) => ({ id: v.id, label: `${v.set.name} v${v.version}${v.status === "LOCKED" ? " (đã khóa)" : ""}`, kind: v.set.kind }))}
-      depts={depts.map((d) => ({ id: d.id, label: d.name, group: d.block.name }))}
+      depts={depts.map((d) => ({ id: d.id, label: deptLabel(d), group: d.block.name }))}
       locs={locs.map((l) => ({ id: l.id, label: l.name }))}
       sites={sites.map((s) => ({ id: s.id, label: s.name, parent: s.locationId }))}
       positions={positions.map((x) => ({ id: x.id, label: `${x.code} – ${x.name}` }))}

@@ -114,7 +114,7 @@ export async function campaignTargets(c: Pick<VoteCampaign, "targetTypes" | "dep
   const [depts, blocks] = await Promise.all([
     c.targetTypes.includes(VoteTargetType.DEPARTMENT)
       ? prisma.department.findMany({
-          where: { active: true, ...(c.departmentIds.length ? { id: { in: c.departmentIds } } : {}) },
+          where: { active: true, isDirect: false, ...(c.departmentIds.length ? { id: { in: c.departmentIds } } : {}) },
           include: { block: true },
           orderBy: [{ block: { name: "asc" } }, { name: "asc" }],
         })

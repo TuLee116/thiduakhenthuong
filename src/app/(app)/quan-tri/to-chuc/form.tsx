@@ -74,6 +74,11 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
         <table className="tbl">
           <thead><tr><th>Mã</th><th>Tên</th>{parentKind && <th>Thuộc</th>}<th>Ghi chú</th><th>Trạng thái</th><th></th></tr></thead>
           <tbody>
+            {data[kind].length === 0 && (
+              <tr><td colSpan={parentKind ? 6 : 5} className="py-6 text-center text-sm text-slate-500">
+                {kind === "department" ? "Chưa có phòng ban. Người thuộc thẳng Khối/Ban không cần phòng ban — chọn “Trực thuộc <Khối/Ban>” khi gán tài khoản." : `Chưa có ${TITLE[kind].toLowerCase()}.`}
+              </td></tr>
+            )}
             {data[kind].map((x) => (
               <tr key={x.id} className={x.active ? "" : "opacity-50"}>
                 <td className="font-mono text-xs">{x.code}</td><td>{x.name}</td>{parentKind && <td>{x.parent}</td>}<td className="text-xs">{x.extra ?? (x.level !== undefined ? `Thứ bậc ${x.level}` : "")}</td>

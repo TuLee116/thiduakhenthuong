@@ -29,6 +29,8 @@ model Department {
   blockId   String
   block     Block       @relation(fields: [blockId], references: [id])
   active    Boolean     @default(true)
+  /// Đơn vị "trực thuộc Khối/Ban" (tự tạo, mỗi Khối/Ban 1 đơn vị) — cho người thuộc thẳng Khối/Ban, không hiện trong danh mục Phòng ban
+  isDirect  Boolean     @default(false)
   users     User[]
   scopes    UserScope[]
 }

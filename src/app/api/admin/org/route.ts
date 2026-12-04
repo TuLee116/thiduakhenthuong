@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { invalid } from "@/lib/errors";
-import { deleteOrgItem } from "@/server/services/org";
+import { deleteOrgItem, saveBlock } from "@/server/services/org";
 
 const schema = z.object({
   type: z.enum(["block", "department", "location", "site", "position", "grade"]),
@@ -27,10 +27,12 @@ export const POST = route(async (req) => {
   let r: { id: string };
   switch (b.type) {
     case "block":
-      r = b.id ? await prisma.block.update({ where: { id: b.id }, data: base }) : await prisma.block.create({ data: base });
+      r = await saveBlock(b.id, base);
       break;
     case "department":
-      if (!b.parentId) throw invalid("Cần chọn Khối");
+      if (!b.parentId) throw invalid("Cần chọn Khối / Ban");
+      if (b.id && (await prisma.department.findUnique({ where: { id: b.id } }))?.isDirect)
+        throw invalid("Đơn vị trực thuộc Khối/Ban được cập nhật tự động theo Khối/Ban — sửa ở mục Khối / Ban.");
       r = b.id ? await prisma.department.update({ where: { id: b.id }, data: { ...base, blockId: b.parentId } }) : await prisma.department.create({ data: { ...base, blockId: b.parentId } });
       break;
     case "location":
