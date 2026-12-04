@@ -440,3 +440,6 @@
 .tw-site-open { display: inline-flex; align-items: center; gap: 6px; color: var(--c-accent-text); }
 :root[data-theme="dark"] .app-shell .bg-white\/95 { background: rgb(19 31 50 / 95%); border-color: var(--c-line); }
 .tw a.tw-visual { color: #fff; }
+
+button.theme-picker { cursor: pointer; transition: background-color .2s; }
+button.theme-picker:focus-visible { outline: 3px solid var(--c-focus); outline-offset: 2px; }
