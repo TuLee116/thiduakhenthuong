@@ -92,7 +92,7 @@ export function WelcomeView({
         <main className="tw-main" id="tw-main">
           <section className="tw-hero" aria-labelledby="tw-title">
             <div className="tw-copy">
-              <div className="tw-eyebrow"><span className="tw-eyebrow-rule" aria-hidden /><span>{welcomeCopy.eyebrow}</span></div>
+              <div className="tw-eyebrow">{welcomeCopy.eyebrow}</div>
               <h1 id="tw-title">{h1}{h2 && <><br /><span>{h2}</span></>}</h1>
               {w.intro && <p className="tw-lead">{w.intro}</p>}
               <div className="tw-select-panel">
