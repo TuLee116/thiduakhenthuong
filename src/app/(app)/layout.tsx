@@ -19,6 +19,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!a) redirect("/dang-nhap");
   if (a.mustChangePassword) redirect("/doi-mat-khau");
   const has = (r: Role) => a.roles.has(r);
+  // HĐQT chỉ xem kết quả: ẩn các màn đánh giá (vẫn giữ hàng chờ nếu kiêm vai trò duyệt/chốt)
+  const board = has(Role.BOARD);
   const logo = themeImage("logo");
   const [bks, vp, ct, tasks] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER"), myTasks(a)]);
   const adminNav = [
@@ -37,9 +39,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     {
       title: "Đánh giá",
       items: [
-        ...(vp.allowed ? [{ href: "/danhgia/vp", label: "Đánh giá Văn phòng", icon: "office" as const }] : []),
-        ...(ct.allowed ? [{ href: "/danhgia/ct", label: "Đánh giá Công trình", icon: "site" as const }] : []),
-        { href: "/tu-danh-gia", label: "Tự đánh giá", icon: "self", badge: tasks.self },
+        ...(vp.allowed && !board ? [{ href: "/danhgia/vp", label: "Đánh giá Văn phòng", icon: "office" as const }] : []),
+        ...(ct.allowed && !board ? [{ href: "/danhgia/ct", label: "Đánh giá Công trình", icon: "site" as const }] : []),
+        ...(!board ? [{ href: "/tu-danh-gia", label: "Tự đánh giá", icon: "self" as const, badge: tasks.self }] : []),
         ...(has(Role.MANAGER) ? [{ href: "/danh-gia-nhan-su", label: "Đánh giá nhân sự", icon: "people" as const, badge: tasks.review }] : []),
         ...(has(Role.FUNCTIONAL_BOARD) ? [{ href: "/danh-gia-phong-ban", label: "Đánh giá phòng ban", icon: "dept" as const, badge: tasks.dept }] : []),
         ...(has(Role.FINALIZER) ? [{ href: "/cho-chot", label: "Hồ sơ chờ chốt", icon: "check" as const, badge: tasks.final }] : []),
@@ -47,6 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     },
     ...(adminNav.length ? [{ title: "Hệ thống", items: [{ href: "/quan-tri", label: "Quản trị", icon: "admin" as const, children: adminNav }] }] : []),
   ];
+  const visibleGroups = groups.filter((g) => g.items.length > 0);
   const roles = [...a.roles].filter((r) => r !== Role.EMPLOYEE).map((r) => ROLE_LABEL[r]);
   return (
     <>
@@ -55,7 +58,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           MÔI TRƯỜNG {env.appEnv.toUpperCase()} – DỮ LIỆU MINH HỌA, KHÔNG DÙNG CHO QUYẾT ĐỊNH KHEN THƯỞNG
         </div>
       )}
-      <AppShell groups={groups} logo={logo} tasks={tasks.items} credit={<Credit />}
+      <AppShell groups={visibleGroups} logo={logo} tasks={tasks.items} credit={<Credit />}
         user={{ name: a.fullName, id: a.email ? loginId(a.email) : a.code, roles: roles.join(", ") }}>
         {children}
       </AppShell>

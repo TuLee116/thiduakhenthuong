@@ -13,8 +13,9 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ mustChangePassword: boolean; needMfa: boolean }>("/api/auth/login", { body: { code, password } });
-      window.location.href = r.mustChangePassword ? `/doi-mat-khau?next=${encodeURIComponent(next)}` : next;
+      const r = await api<{ mustChangePassword: boolean; needMfa: boolean; home: string | null }>("/api/auth/login", { body: { code, password } });
+      const dest = r.home ?? next; // HĐQT: luôn vào Tổng quan
+      window.location.href = r.mustChangePassword ? `/doi-mat-khau?next=${encodeURIComponent(dest)}` : dest;
     } catch (e) {
       setErr(e as Error);
       setBusy(false);

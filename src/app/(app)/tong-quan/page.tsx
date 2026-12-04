@@ -53,6 +53,13 @@ export default async function Home() {
     { href: "/cho-chot", icon: "check", title: "Hồ sơ chờ chốt", sub: "Chốt kết quả đánh giá", n: d.tasks.final, show: has(Role.FINALIZER) },
     { href: "/bao-cao", icon: "report", title: "Báo cáo", sub: "Tra cứu, xuất kết quả", n: 0, show: true },
   ].filter((x) => x.show).slice(0, 3) as { href: string; icon: IconName; title: string; sub: string; n: number }[];
+  // HĐQT: chỉ xem kết quả — thẻ dẫn tới báo cáo, không dẫn vào màn đánh giá
+  const boardActions: typeof actions = [
+    { href: "#xep-hang", icon: "chart", title: "Xếp hạng", sub: "Phòng ban & cá nhân", n: 0 },
+    { href: "/bao-cao", icon: "report", title: "Báo cáo chi tiết", sub: "Tra cứu, xuất kết quả", n: 0 },
+    { href: "/bks", icon: "dept", title: "Màn hình tổng", sub: "Tiến độ & bình chọn", n: 0 },
+  ];
+  const cards = has(Role.BOARD) ? boardActions : actions;
   const hello = (
     <section className="dash-hero">
       <div className="relative z-[1] max-w-3xl">
@@ -67,7 +74,7 @@ export default async function Home() {
           </> : <span className="dash-chip">Chưa có đợt xét nào được mở</span>}
         </div>
         <div className="dash-actions">
-          {actions.map((x, i) => (
+          {cards.map((x, i) => (
             <Link key={x.href} href={x.href} className={`dash-action${i === 0 ? " dash-action--primary" : ""}`}>
               <span className="flex items-start justify-between gap-2"><Icon name={x.icon} size={26} />{x.n > 0 && <span className="dash-action-n">{x.n}</span>}</span>
               <span className="dash-action-title">{x.title}</span>
@@ -168,7 +175,7 @@ export default async function Home() {
 
           {/* 3. Xếp hạng chi tiết */}
           {ranking ? (
-            <div className="grid gap-5 2xl:grid-cols-2">
+            <div id="xep-hang" className="grid scroll-mt-20 gap-5 2xl:grid-cols-2">
               <section className="card">
                 <div className="dash-head"><h2>Xếp hạng phòng ban</h2><span className="muted text-xs">Điểm TB hồ sơ đã chốt</span></div>
                 {ranking.departments.length === 0 ? <p className="muted text-sm">Chưa có hồ sơ được chốt.</p> : (
