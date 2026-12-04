@@ -13,7 +13,7 @@ export default async function PlaceGuard({ actor, place, all }: { actor: Actor; 
   const name = (p: Place) => (p === "OFFICE" ? ui.welcome.office : ui.welcome.site);
   const own = acc.ownPlace;
   return (
-    <div className="mx-auto max-w-xl py-6 sm:py-12">
+    <div className="place-denied mx-auto max-w-xl py-6 sm:py-12">
       <div className="card space-y-4 border-amber-200 p-6 text-center sm:p-8" role="alert">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-2xl text-amber-700" aria-hidden>!</div>
         <h1>Không thuộc khối {name(place)}</h1>

@@ -184,7 +184,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
               }}><Icon name="menu" /></button>
             <div className="shell-title min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.01em] md:text-lg">{title}</div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2.5">
-              <div ref={qRef} className="relative hidden md:block">
+              <div ref={qRef} className="shell-searchbox relative hidden md:block">
                 <label className="shell-search flex items-center gap-2 rounded-xl px-3 py-2">
                   <Icon name="search" size={16} />
                   <input value={q} onChange={(e) => { setQ(e.target.value); setQOpen(true); }} onFocus={() => setQOpen(true)}
