@@ -8,6 +8,6 @@
 
 Slot logo trên Welcome lấy **đúng tỷ lệ nội tại** của file (PNG: kích thước ảnh; SVG: `viewBox`), cao 40px — không kéo giãn, không crop, không filter.
 
-> ⚠️ `logo.png` và `logo-15nam.png` hiện tại được cắt từ ảnh chụp màn hình gửi qua chat (độ phân giải thấp), **không phải file gốc**. Thay bằng file gốc (PNG nền trong suốt hoặc SVG) với **cùng tên** — không cần sửa code.
+`logo.png` (2000×1310) và `logo-15nam.png` (2000×1890): file gốc PNG nền trong suốt do công ty cung cấp, đưa vào nguyên vẹn. Thay logo: ghi đè file **cùng tên** — không cần sửa code.
 
 Chữ trên Welcome: `src/config/welcome.ts`.
