@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LogoutButton } from "@/components/client";
+import { ThemeSwitch } from "@/components/theme-switch";
 
 // Icon nét mảnh theo bộ lucide (ISC) — vẽ trực tiếp, không thêm thư viện
 const ICON = {
@@ -44,18 +45,6 @@ export type NavItem = { href: string; label: string; icon: IconName; badge?: num
 export type NavGroup = { title: string; items: NavItem[] };
 type Task = { key: string; href: string; title: string; sub: string; tone: "info" | "warn" };
 
-function useTheme() {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-  useEffect(() => setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light"), []);
-  const toggle = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem("tdkt-theme", next); } catch { /* bỏ qua */ }
-    setTheme(next);
-  };
-  return { theme, toggle };
-}
-
 function useOutside(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -83,7 +72,6 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
   const [qOpen, setQOpen] = useState(false);
   // Menu con: mặc định mở khi đang ở trong nhóm; người dùng bấm để đóng/mở
   const [subOpen, setSubOpen] = useState<Record<string, boolean>>({});
-  const { theme, toggle } = useTheme();
   const bellRef = useOutside(bell, () => setBell(false));
   const acctRef = useOutside(acct, () => setAcct(false));
   const qRef = useOutside(qOpen, () => setQOpen(false));
@@ -208,9 +196,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
                 </div>
               )}
             </div>
-            <button type="button" className="shell-icon-btn" onClick={toggle} aria-label={theme === "dark" ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối"} title={theme === "dark" ? "Chế độ sáng" : "Chế độ tối"}>
-              <Icon name={theme === "dark" ? "sun" : "moon"} />
-            </button>
+            <ThemeSwitch size="sm" />
             <div ref={acctRef} className="relative ml-1 border-l border-[var(--shell-line)] pl-3">
               <button type="button" className="flex items-center gap-2.5 text-left" aria-expanded={acct} onClick={() => setAcct((v) => !v)}>
                 <span className="hidden leading-tight sm:block">
