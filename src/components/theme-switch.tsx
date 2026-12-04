@@ -20,9 +20,10 @@ const ICON: Record<ThemeMode, React.ReactNode> = {
   dark: <path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z" />,
   system: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M12 17v4m-4 0h8" /></>,
 };
+const MODES = ["light", "dark", "system"] as const;
 const LABEL: Record<ThemeMode, string> = { light: "Giao diện sáng", dark: "Giao diện tối", system: "Theo hệ thống" };
 
-export function ThemeSwitch({ size = "md", inert = false }: { size?: "sm" | "md"; inert?: boolean }) {
+export function ThemeSwitch({ size = "md", inert = false, compact = false }: { size?: "sm" | "md"; inert?: boolean; compact?: boolean }) {
   const [mode, setMode] = useState<ThemeMode>("system");
   useEffect(() => {
     setMode(readMode());
@@ -37,9 +38,19 @@ export function ThemeSwitch({ size = "md", inert = false }: { size?: "sm" | "md"
     apply(m);
     setMode(m);
   };
+  if (compact) {
+    return (
+      <div className="theme-picker" title={LABEL[mode]}>
+        <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICON[mode]}</svg>
+        <select aria-label="Chế độ giao diện" value={mode} disabled={inert} onChange={(event) => choose(event.target.value as ThemeMode)}>
+          {MODES.map((option) => <option key={option} value={option}>{LABEL[option]}</option>)}
+        </select>
+      </div>
+    );
+  }
   return (
     <div className={`theme-switch${size === "sm" ? " theme-switch--sm" : ""}`} role="group" aria-label="Chế độ giao diện">
-      {(["light", "dark", "system"] as const).map((m) => (
+      {MODES.map((m) => (
         <button key={m} type="button" aria-pressed={mode === m} aria-label={LABEL[m]} title={LABEL[m]} tabIndex={inert ? -1 : undefined} onClick={() => choose(m)}>
           <svg viewBox="0 0 24 24" width={size === "sm" ? 16 : 18} height={size === "sm" ? 16 : 18} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{ICON[m]}</svg>
         </button>

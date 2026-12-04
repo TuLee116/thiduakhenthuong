@@ -27,7 +27,7 @@ function VisualBox({ site, tab, children }: { site: { url: string; label: string
 function splitHeading(h: string): [string, string | null] {
   const amp = h.match(/^(.+?\s&)\s+(.+)$/);
   if (amp) return [amp[1], amp[2]];
-  const dash = h.match(/^(.+?)\s+[–-]\s+(.+)$/);
+  const dash = h.match(/^(.+?\s+[–-])\s+(.+)$/);
   if (dash) return [dash[1], dash[2]];
   return [h, null];
 }
@@ -62,6 +62,7 @@ export function WelcomeView({
   const [brand, brandSub] = splitBrand(w.brand);
   const tab = preview ? -1 : undefined;
   const cls = ["tw", `tw--h-${L.headingSize}`, L.choices === "row" ? "tw--row" : "", L.headingUppercase ? "tw--upper" : "", preview ? "tw--preview" : ""].join(" ");
+  const showEmbed = Boolean(site?.embed && !preview);
   return (
     <div className={cls}>
       {!preview && <a className="tw-skip" href="#tw-main">{welcomeCopy.skip}</a>}
@@ -82,7 +83,7 @@ export function WelcomeView({
             </span>
           </Link>
           <div className="tw-actions">
-            <ThemeSwitch inert={preview} />
+            <ThemeSwitch compact inert={preview} />
             {session ?? (
               <Link href={welcomeTargets.login} className="tw-login" tabIndex={tab}>
                 <span>{w.login}</span><Svg d={ICON.login} size={17} />
@@ -103,12 +104,12 @@ export function WelcomeView({
                   <Link key={c.key} href={c.href} className="tw-choice" tabIndex={tab}>
                     <span className="tw-choice-icon"><Svg d={ICON[c.key]} size={25} /></span>
                     <span className="tw-choice-copy"><strong>{c.label}</strong>{c.desc && <small>{c.desc}</small>}</span>
-                    <Svg d={ICON.arrow} size={21} className="tw-choice-arrow" />
+                    <Svg d={ICON.arrow} size={19} className="tw-choice-arrow" />
                   </Link>
                 ))}
               </div>
             </div>
-            {site?.embed && !preview ? (
+            {site && showEmbed && (
               // Website công ty nhúng trực tiếp (thu nhỏ, xem như trang thật); nút mở tab mới để duyệt đầy đủ
               <div className="tw-visual tw-visual--site">
                 <iframe src={site.url} title={`Website ${site.label}`} loading="lazy" referrerPolicy="no-referrer" />
@@ -116,7 +117,8 @@ export function WelcomeView({
                   <span><i aria-hidden /> {site.label}</span><span className="tw-site-open">Mở website <Svg d={ICON.external} size={15} /></span>
                 </a>
               </div>
-            ) : (
+            )}
+            <div className={showEmbed ? "tw-photo-fallback tw-photo-fallback--mobile" : "tw-photo-fallback"}>
               <VisualBox site={site} tab={tab}>
                 <WelcomePhoto {...photo} />
                 <div className="tw-visual-overlay" aria-hidden />
@@ -127,7 +129,7 @@ export function WelcomeView({
                   {site && <span className="tw-site-chip">{site.label} <Svg d={ICON.external} size={14} /></span>}
                 </div>
               </VisualBox>
-            )}
+            </div>
           </section>
         </main>
 
