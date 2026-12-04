@@ -48,8 +48,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             MÔI TRƯỜNG {env.appEnv.toUpperCase()} – DỮ LIỆU MINH HỌA, KHÔNG DÙNG CHO QUYẾT ĐỊNH KHEN THƯỞNG
           </div>
         )}
-        <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 p-3 md:p-6">{children}</main>
-        <footer className="mx-auto w-full max-w-7xl px-3 pb-5 pt-3 text-center text-xs text-slate-400 md:px-6"><Credit /></footer>
+        <main className="w-full max-w-[1680px] flex-1 space-y-5 px-3 py-4 md:px-6 lg:px-8 lg:py-6">{children}</main>
+        <footer className="w-full max-w-[1680px] px-3 pb-5 pt-3 text-center text-xs text-slate-400 md:px-6 lg:px-8"><Credit /></footer>
       </div>
     </div>
   );

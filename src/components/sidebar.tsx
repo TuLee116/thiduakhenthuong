@@ -96,7 +96,7 @@ export function AppSidebar({ items, user, logo }: { items: NavItem[]; user: { na
       {open && <div className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setOpen(false)} aria-hidden />}
       {/* Khung dọc */}
       <aside id="app-sidebar"
-        className={`on-dark bg-navy-solid fixed inset-y-0 left-0 z-40 flex w-64 flex-col text-white shadow-xl transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "-translate-x-full"}`}>
+        className={`on-dark bg-navy-solid fixed inset-y-0 h-dvh left-0 z-40 flex w-64 flex-col text-white shadow-xl transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-dvh lg:translate-x-0 lg:shadow-none ${open ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="tmn-rule" />
         <div className="px-4 pb-1 pt-4">{brand}</div>
         {nav}

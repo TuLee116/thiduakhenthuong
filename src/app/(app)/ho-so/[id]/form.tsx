@@ -112,7 +112,7 @@ export default function EvaluationForm({ view }: { view: View }) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <div className="text-xs text-slate-500">{v.period.name} · {v.kind === "DEPARTMENT" ? "Phiếu đánh giá phòng ban" : "Hồ sơ cá nhân"}</div>
-            <h1>{snap.fullName} <span className="font-mono text-sm text-slate-500">{snap.code}</span></h1>
+            <h1>{snap.fullName}</h1>
             <div className="text-sm text-slate-600">
               {snap.block} → {snap.department}
               {v.kind === "INDIVIDUAL" && <> · {snap.position} · Nơi làm việc: {snap.location}{snap.site ? ` → ${snap.site}` : ""}</>}
@@ -125,7 +125,7 @@ export default function EvaluationForm({ view }: { view: View }) {
           </div>
         </div>
         <ol className="flex flex-wrap gap-2 text-xs">
-          {v.kind === "INDIVIDUAL" && <li className="rounded border border-slate-200 px-2 py-1">Người lập: {snap.code}</li>}
+          {v.kind === "INDIVIDUAL" && <li className="rounded border border-slate-200 px-2 py-1">Người lập: {snap.fullName}</li>}
           {v.steps.map((s) => (
             <li key={s.level} className={`rounded border px-2 py-1 ${s.status === "PENDING" ? "border-brand-600 bg-brand-50" : s.status === "RETURNED" ? "border-amber-300 bg-amber-50" : s.status === "APPROVED" ? "border-emerald-300 bg-emerald-50" : "border-slate-200"}`}>
               <b>{s.level === 0 ? "BĐH chấm" : s.isFinal ? "Chốt" : `Cấp ${s.level}`}</b>: {s.approver.fullName} · {STEP_STATUS[s.status]}
@@ -186,7 +186,7 @@ export default function EvaluationForm({ view }: { view: View }) {
               )}
 
               {editing && (
-                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <div className="grid max-w-3xl gap-2 sm:grid-cols-[1fr_1fr_auto]">
                   {inp.na ? (
                     <div className="text-sm text-slate-600 sm:col-span-2">Đánh dấu Không áp dụng</div>
                   ) : it.method === "RATIO" ? (
@@ -272,8 +272,8 @@ export default function EvaluationForm({ view }: { view: View }) {
       </section>
 
       {(editing || acc.canReopen) && (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white/95 p-2 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl flex-wrap justify-end gap-2">
+        <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-slate-200 bg-white/95 py-2 shadow-[0_-6px_16px_-10px_rgba(15,23,42,.25)] backdrop-blur lg:left-64">
+          <div className="flex max-w-[1680px] flex-wrap justify-end gap-2 px-3 md:px-6 lg:px-8">
             {editing && <button className="btn" disabled={!!busy || !dirty} onClick={() => run("save", save, "Đã lưu nháp")}>{busy === "save" ? "Đang lưu…" : "Lưu nháp"}</button>}
             {acc.canSubmit && <button className="btn btn-primary" disabled={!!busy} onClick={() => window.confirm("Gửi hồ sơ? Sau khi gửi bạn không sửa được trừ khi bị trả bổ sung.") && act("submit")}>Gửi duyệt</button>}
             {acc.canReturn && <button className="btn" disabled={!!busy} onClick={() => { const r = ask("Lý do trả bổ sung:"); if (r) act("return", r); }}>Trả bổ sung</button>}
