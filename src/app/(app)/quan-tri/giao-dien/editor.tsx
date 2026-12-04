@@ -41,7 +41,7 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-export default function UiEditor({ initial, defaults, logos, photo, loginLogo }: { initial: UiSettings; defaults: UiSettings; logos: WelcomeLogo[]; photo: { light: string | null; dark: string | null; position: string }; loginLogo: string | null }) {
+export default function UiEditor({ initial, defaults, logos, loginLogo }: { initial: UiSettings; defaults: UiSettings; logos: WelcomeLogo[]; loginLogo: string | null }) {
   const router = useRouter();
   const [ui, setUi] = useState<UiSettings>(initial);
   const [saved, setSaved] = useState<UiSettings>(initial);
@@ -144,7 +144,7 @@ export default function UiEditor({ initial, defaults, logos, photo, loginLogo }:
         <div className="overflow-hidden rounded-xl border border-slate-200 shadow-sm" aria-label="Xem trước giao diện">
           <div className="ui-preview">
             {tab === "welcome" ? (
-              <WelcomeView ui={ui} logos={logos} photo={photo} preview />
+              <WelcomeView ui={ui} logos={logos} preview />
             ) : (
               <div className="auth-bg !min-h-[40rem]">
                 <div className="auth-card space-y-4">
