@@ -21,18 +21,23 @@
   --font-display: "Alata", "Montserrat Variable", system-ui, sans-serif;
 }
 
-/* ===== Token màu ngữ nghĩa (Mẫu 03 — Xưởng Thiết Kế Sáng / Architectural Studio Warm) — Light / Dark ===== */
+/* ===== Token màu ngữ nghĩa — theo mẫu "Quản trị tài chính": Navy #1F3A6E · Teal #0FA3A3 · nền pastel / đêm — Light / Dark ===== */
 :root {
-  --c-bg: #faf8f5; --c-surface: #ffffff; --c-text: #1c1917; --c-muted: #57534e; --c-line: #e7e2da;
-  --c-accent: #b45309; --c-accent-text: #9a4105; --c-hover: #fef7ee; --c-icon-bg: #fef3c7; --c-focus: #b45309;
-  --c-shadow: 0 10px 30px -24px rgb(41 37 36 / 18%);
-  --c-photo-overlay: linear-gradient(180deg, rgb(28 25 23 / 18%) 0%, rgb(28 25 23 / 30%) 40%, rgb(20 17 15 / 88%) 100%);
+  --c-bg: #f3f6fb; --c-surface: #ffffff; --c-text: #1b2a44; --c-muted: #64748b; --c-line: #e3e9f2;
+  --c-accent: #1f3a6e; --c-accent-text: #1f3a6e; --c-teal: #0fa3a3; --c-hover: #eef4fb; --c-icon-bg: #e4f7f3; --c-focus: #0fa3a3;
+  --c-shadow: 0 4px 18px rgb(31 58 110 / 8%);
+  --c-photo-overlay: linear-gradient(180deg, rgb(19 38 74 / 18%) 0%, rgb(19 38 74 / 28%) 40%, rgb(13 30 58 / 88%) 100%);
+  --grad-brand: radial-gradient(900px 600px at 12% 18%, rgb(95 212 200 / 22%), transparent 60%), radial-gradient(900px 700px at 100% 100%, rgb(15 163 163 / 45%), transparent 62%), linear-gradient(140deg, #13264a 0%, #1f3a6e 48%, #1d5f86 78%, #2aa3b8 100%);
+  --grad-btn: linear-gradient(120deg, #1f3a6e 0%, #0fa3a3 100%);
+  --grad-pastel: linear-gradient(135deg, #eaf2ff 0%, #e4f7f3 45%, #f1ecfb 100%);
 }
 :root[data-theme="dark"] {
-  --c-bg: #141210; --c-surface: #1e1b18; --c-text: #f5f2ed; --c-muted: #b5aea4; --c-line: #332e29;
-  --c-accent: #f59e0b; --c-accent-text: #fbbf24; --c-hover: #29241e; --c-icon-bg: #362916; --c-focus: #fbbf24;
-  --c-shadow: 0 14px 40px -28px rgb(0 0 0 / 60%);
-  --c-photo-overlay: linear-gradient(180deg, rgb(20 17 15 / 27%) 0%, rgb(20 17 15 / 35%) 35%, rgb(14 12 10 / 94%) 100%);
+  --c-bg: #0a1526; --c-surface: #131f33; --c-text: #e9eef7; --c-muted: #a7b5ca; --c-line: rgb(255 255 255 / 10%);
+  --c-accent: #93bbff; --c-accent-text: #93bbff; --c-teal: #2cc4bd; --c-hover: #17243a; --c-icon-bg: #12303a; --c-focus: #2cc4bd;
+  --c-shadow: 0 8px 28px rgb(0 0 0 / 35%);
+  --c-photo-overlay: linear-gradient(180deg, rgb(7 13 26 / 30%) 0%, rgb(7 13 26 / 40%) 35%, rgb(6 12 24 / 94%) 100%);
+  --grad-brand: radial-gradient(1100px 620px at 8% -8%, rgb(20 184 166 / 20%), transparent 60%), radial-gradient(900px 560px at 100% 0%, rgb(99 102 241 / 20%), transparent 62%), radial-gradient(800px 600px at 50% 110%, rgb(56 189 248 / 10%), transparent 60%), linear-gradient(160deg, #070d1a 0%, #0a1526 45%, #0d1024 100%);
+  --grad-pastel: var(--grad-brand);
 }
 
 @layer base {
@@ -97,7 +102,7 @@
 .auth-bg {
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem;
   min-height: 100vh; min-height: 100svh; padding: 1.5rem 1rem 2rem;
-  background: linear-gradient(180deg, rgba(250, 248, 245, .82) 0%, rgba(250, 248, 245, .94) 100%), url("/theme/nen.webp") center bottom / cover no-repeat, var(--c-bg);
+  background: var(--grad-brand), var(--c-bg); background-attachment: fixed;
 }
 .auth-topbar {
   width: 100%; max-width: 27.5rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem;
@@ -112,7 +117,7 @@
 .auth-card {
   width: 100%; max-width: 27.5rem; border-radius: 1.25rem; background: var(--c-surface);
   padding: clamp(1.5rem, 3.5vw, 2.25rem); border: 1px solid var(--c-line);
-  box-shadow: 0 28px 64px -28px rgba(41, 37, 36, .18);
+  box-shadow: 0 24px 60px rgb(10 25 55 / 30%);
 }
 .auth-card h1 {
   margin-top: .25rem; text-align: center; font-size: 1.3rem; font-weight: 800;
@@ -138,8 +143,8 @@
 .auth-pw-toggle:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
 .auth-card .btn-primary {
   height: 2.9rem; border-radius: .65rem; font-size: .95rem; font-weight: 700;
-  background-image: linear-gradient(105deg, #1c1917 0%, #44403c 52%, #b45309 100%);
-  box-shadow: 0 12px 24px -10px rgba(180, 83, 9, .38);
+  background-image: var(--grad-btn);
+  box-shadow: 0 12px 24px -10px rgb(15 163 163 / 45%);
 }
 .auth-help { margin-top: 1.25rem; text-align: center; font-size: .78rem; line-height: 1.5; color: var(--c-muted); }
 .auth-credit { max-width: 27.5rem; text-align: center; font-size: .78rem; font-weight: 600; color: var(--c-muted); line-height: 1.5; }
@@ -699,3 +704,38 @@
 :root[data-theme="dark"] .auth-card .err { background: #2c1517; border-color: #6b2a2e; color: #ffb4b4; }
 :root[data-theme="dark"] .auth-card .muted { color: var(--c-muted); }
 :root[data-theme="dark"] .app-shell .bg-white\/95 { background: rgb(19 31 50 / 95%); border-color: var(--shell-line); }
+
+/* ===== Mẫu 11 — Navy · Teal (theo "Quản trị tài chính"): nền gradient thương hiệu, thẻ trắng ở giữa ===== */
+.tw.tw-theme-navy-teal { background: var(--grad-brand), var(--c-bg); background-attachment: fixed; }
+.tw-theme-navy-teal .tw-header { border-bottom-color: rgb(255 255 255 / 14%); }
+.tw-theme-navy-teal .tw-brand-type strong, .tw-theme-navy-teal .tw-brand-type small { color: #fff; }
+.tw-theme-navy-teal .tw-brand-type small { opacity: .75; }
+.tw-theme-navy-teal .tw-logos img { background: #fff; border-radius: 10px; padding: 3px 6px; }
+.tw-theme-navy-teal .tw-login { background: #fff; color: #1f3a6e !important; }
+.tw-theme-navy-teal .tw-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+.tw-theme-navy-teal .tw-visual, .tw-theme-navy-teal .tw-photo-fallback { display: none !important; }
+.tw-theme-navy-teal .tw-copy { width: 100%; max-width: 640px; padding: clamp(28px, 4vw, 44px); border-radius: 22px; background: var(--c-surface); box-shadow: 0 24px 60px rgb(10 25 55 / 30%); text-align: center; }
+.tw-theme-navy-teal .tw-eyebrow { justify-content: center; color: var(--c-teal); }
+.tw-theme-navy-teal .tw-eyebrow-rule { background: var(--c-teal); }
+.tw-theme-navy-teal h1 { color: var(--c-accent); }
+.tw-theme-navy-teal h1 span { background: var(--grad-btn); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tw-theme-navy-teal .tw-lead { margin-inline: auto; }
+.tw-theme-navy-teal .tw-select-panel { text-align: left; }
+.tw-theme-navy-teal .tw-choice:hover, .tw-theme-navy-teal .tw-choice:focus-visible { border-color: var(--c-teal); }
+.tw-theme-navy-teal .tw-choice-icon { background: var(--c-icon-bg); color: var(--c-teal); }
+.tw-theme-navy-teal .tw-choice-arrow { color: var(--c-teal); }
+.tw-theme-navy-teal .tw-footer { border-top-color: rgb(255 255 255 / 14%); color: rgb(255 255 255 / 78%); }
+.tw-theme-navy-teal .tw-footer a, .tw-theme-navy-teal .tw-footer strong { color: #fff; }
+:root[data-theme="dark"] .tw-theme-navy-teal .tw-copy { background: var(--c-surface); border: 1px solid var(--c-line); box-shadow: 0 24px 60px rgb(0 0 0 / 60%); }
+:root[data-theme="dark"] .tw-theme-navy-teal h1 { color: var(--c-text); }
+:root[data-theme="dark"] .tw-theme-navy-teal .tw-login { background: var(--c-surface); color: var(--c-text) !important; border: 1px solid var(--c-line); }
+
+/* Khu vực làm việc theo mẫu: nút chính và thẻ nhấn gradient navy→teal */
+.app-shell .btn-primary { background: var(--grad-btn) !important; border-color: transparent; color: #fff; }
+.app-shell .btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+.app-shell .dash-action--primary { background: var(--grad-btn); }
+.app-shell .shell-link--on { color: #1f3a6e; }
+.app-shell .shell-brand-sub { color: var(--c-teal); }
+:root[data-theme="dark"] .app-shell .shell-link--on, :root[data-theme="dark"] .app-shell .shell-sub--on { background: linear-gradient(120deg, #1f3a6e, #0f8f8f); color: #fff; }
+.auth-credit { color: rgb(255 255 255 / 82%); }
+:root[data-theme="dark"] .app-shell .dash-action--primary { background: var(--grad-btn); }

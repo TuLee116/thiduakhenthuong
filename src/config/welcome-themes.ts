@@ -8,7 +8,8 @@ export type WelcomeThemeId =
   | "editorial-monograph"
   | "emerald-craft"
   | "heritage-crimson"
-  | "asymmetric-split";
+  | "asymmetric-split"
+  | "navy-teal";
 
 export interface WelcomeThemePreset {
   id: WelcomeThemeId;
@@ -22,7 +23,7 @@ export interface WelcomeThemePreset {
   darkPreferred?: boolean;
 }
 
-export const DEFAULT_WELCOME_THEME: WelcomeThemeId = "studio-warm";
+export const DEFAULT_WELCOME_THEME: WelcomeThemeId = "navy-teal";
 
 export const WELCOME_THEMES: WelcomeThemePreset[] = [
   {
@@ -116,6 +117,15 @@ export const WELCOME_THEMES: WelcomeThemePreset[] = [
     tagline: "Hai thẻ khối làm việc xếp ngang song song giúp toàn bộ thông tin nằm gọn trong một khung nhìn desktop 1440px.",
     swatches: ["#f6f8fc", "#ffffff", "#1d4ed8", "#14b8a6"],
     choicesLayout: "row",
+  },
+  {
+    id: "navy-teal",
+    code: "11",
+    name: "Navy · Teal (theo Quản trị tài chính)",
+    category: "Mặc định · Đồng bộ hệ thống",
+    tagline: "Nền chuyển sắc Navy → Teal, thẻ trắng ở giữa, nút gradient — cùng bảng màu với trang đăng nhập và khu vực làm việc.",
+    swatches: ["#13264a", "#ffffff", "#1f3a6e", "#0fa3a3"],
+    choicesLayout: "column",
   },
 ];
 
