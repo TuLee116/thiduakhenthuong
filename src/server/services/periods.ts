@@ -178,15 +178,27 @@ export function versionMatches(appliesTo: AppliesTo, e: Pick<Emp, "positionId" |
 
 export type Issue = { severity: "error" | "warning"; message: string; ref?: string };
 
+/** Điều kiện lọc CBNV theo đối tượng đợt: các nhóm kết hợp VÀ, trong nhóm là HOẶC, nhóm để trống = tất cả */
+function audienceWhere(a: z.infer<typeof audienceSchema>): Prisma.UserWhereInput {
+  return {
+    active: true,
+    ...(a.departmentIds?.length ? { departmentId: { in: a.departmentIds } } : {}),
+    ...(a.locationIds?.length ? { locationId: { in: a.locationIds } } : {}),
+    ...(a.positionIds?.length ? { positionId: { in: a.positionIds } } : {}),
+  };
+}
+
+/** Đếm nhanh số CBNV thuộc đối tượng (xem trước khi cấu hình, chưa cần lưu) */
+export async function countAudience(admin: Actor, input: unknown) {
+  assertAdmin(admin);
+  const a = audienceSchema.parse(input ?? {});
+  return { count: await prisma.user.count({ where: audienceWhere(a) }) };
+}
+
 async function loadAudience(p: { audience: Prisma.JsonValue }) {
   const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
   return prisma.user.findMany({
-    where: {
-      active: true,
-      ...(a.departmentIds?.length ? { departmentId: { in: a.departmentIds } } : {}),
-      ...(a.locationIds?.length ? { locationId: { in: a.locationIds } } : {}),
-      ...(a.positionIds?.length ? { positionId: { in: a.positionIds } } : {}),
-    },
+    where: audienceWhere(a),
     include: { department: { include: { block: true } }, location: true, site: true, position: true, grade: true },
   });
 }

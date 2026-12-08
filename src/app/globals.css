@@ -563,3 +563,23 @@
 .app-shell:has(.place-denied) #app-sidebar,
 .app-shell:has(.place-denied) .shell-top [aria-controls="app-sidebar"],
 .app-shell:has(.place-denied) .shell-searchbox { display: none !important; }
+
+/* ===== Cấu hình đợt xét: thanh bước, danh sách chọn, quy tắc tuyến ===== */
+.cfg-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.cfg-step { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--shell-line); background: var(--shell-panel); color: var(--shell-ink); font-size: 13.5px; text-align: left; cursor: pointer; transition: border-color .18s, box-shadow .18s, background-color .18s; }
+.cfg-step:hover { border-color: color-mix(in srgb, var(--c-teal) 55%, transparent); }
+.cfg-step--on { border-color: var(--c-teal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-teal) 18%, transparent); }
+.cfg-step-num { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--shell-badge-bg); color: var(--shell-badge-ink); }
+.cfg-step--ok .cfg-step-num { background: #0f9d76; color: #fff; }
+.cfg-step--error .cfg-step-num { background: #dc2626; color: #fff; }
+.cfg-step--on.cfg-step--todo .cfg-step-num { background: var(--grad-btn); color: #fff; }
+@media (max-width: 1023px) { .cfg-steps { grid-template-columns: repeat(5, minmax(150px, 1fr)); overflow-x: auto; padding-bottom: 4px; } }
+.cfg-opt { display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.cfg-opt:hover { background: var(--shell-hover); }
+.cfg-opt--on { background: color-mix(in srgb, var(--c-teal) 10%, transparent); font-weight: 600; }
+.cfg-opt input { margin-top: 2px; accent-color: var(--c-teal); }
+.cfg-chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--shell-line); font-size: 12.5px; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.cfg-chip:hover { border-color: var(--c-teal); }
+.cfg-chip--on { background: var(--grad-btn); border-color: transparent; color: #fff; font-weight: 600; }
+.cfg-rule { display: grid; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--shell-line); background: var(--shell-panel); }
+.cfg-rule--default { border-color: color-mix(in srgb, #0f9d76 45%, var(--shell-line)); }

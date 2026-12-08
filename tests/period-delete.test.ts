@@ -20,3 +20,17 @@ describe("Xoá đợt xét", () => {
     expect(await prisma.period.count({ where: { id: f.period.id } })).toBe(1);
   });
 });
+
+import { countAudience } from "@/server/services/periods";
+describe("Xem trước đối tượng đợt", () => {
+  it("đếm CBNV theo điều kiện (trống = tất cả; nhiều nhóm = VÀ); chỉ quản trị", async () => {
+    const f = await buildFixture({ open: false });
+    const all = (await countAudience(f.adminA, {})).count;
+    expect(all).toBe(await prisma.user.count({ where: { active: true } }));
+    const a = (await countAudience(f.adminA, { departmentIds: [f.dA.id] })).count;
+    expect(a).toBe(await prisma.user.count({ where: { active: true, departmentId: f.dA.id } }));
+    const ab = (await countAudience(f.adminA, { departmentIds: [f.dA.id], locationIds: [f.vp.id] })).count;
+    expect(ab).toBe(await prisma.user.count({ where: { active: true, departmentId: f.dA.id, locationId: f.vp.id } }));
+    await expectCode(countAudience(await actorOf(f.tpA), {}), "FORBIDDEN");
+  });
+});
