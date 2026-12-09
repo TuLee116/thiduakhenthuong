@@ -130,6 +130,8 @@ export default async function Home() {
   const kpi = canViewAllSiteKpi(a) ? await periodSummary(a, period.id).catch(() => null) : null;
   const kpiTop = kpi ? [...kpi.rows].sort((x, y) => (x.overallRank ?? 1e9) - (y.overallRank ?? 1e9)).slice(0, 5) : [];
   const kpiDone = kpi ? kpi.rows.filter((r) => r.status === "FINALIZED").length : 0;
+  // Màu thẻ hạn nộp theo tình trạng
+  const periodTone = period.status !== "OPEN" ? "dash-period--done" : period.daysLeft < 0 ? "dash-period--late" : period.daysLeft <= 3 ? "dash-period--soon" : "";
   const deadline = period.status !== "OPEN" ? "Đã đóng nộp" : period.daysLeft < 0 ? "Đã quá hạn nộp" : period.daysLeft === 0 ? "Hạn nộp hôm nay" : `Còn ${period.daysLeft} ngày`;
 
   return (
@@ -242,7 +244,7 @@ export default async function Home() {
 
         {/* Cột phải */}
         <aside className="space-y-5">
-          <section className="card dash-period">
+          <section className={`card dash-period ${periodTone}`}>
             <div className="text-xs font-semibold uppercase tracking-wide opacity-80">Hạn nộp hồ sơ</div>
             <div className="mt-1 text-2xl font-bold">{deadline}</div>
             <div className="text-sm opacity-90">{fmtDate(period.submitDeadline)}</div>

@@ -241,7 +241,11 @@
 .dash-dot.dash-tone-info { background:#257de0; } .dash-dot.dash-tone-warn { background:#f47230; } .dash-dot.dash-tone-good { background:#00b894; }
 .dash-rk { display:inline-flex; width:26px; height:26px; align-items:center; justify-content:center; border-radius:8px; font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; background:#eef2f7; color:#334155; }
 .dash-rk-1 { background:#fde68a; color:#78350f; } .dash-rk-2 { background:#e2e8f0; color:#1e293b; } .dash-rk-3 { background:#fed7aa; color:#7c2d12; }
-.dash-period { border:0; color:#fff; background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 55%,#0d9488 100%); }
+/* Thẻ hạn nộp: màu theo tình trạng — đang mở (navy→teal thương hiệu), sắp hết hạn ≤3 ngày (cam), quá hạn (đỏ), đã đóng/công bố (teal→xanh lá) */
+.dash-period { border:0; color:#fff; background:linear-gradient(135deg,#13264a 0%,#1f3a6e 50%,#0fa3a3 100%); box-shadow:0 14px 30px -18px rgb(15 58 110 / 70%); }
+.dash-period--soon { background:linear-gradient(135deg,#7c2d12 0%,#c2410c 55%,#f59e0b 100%); box-shadow:0 14px 30px -18px rgb(194 65 12 / 70%); }
+.dash-period--late { background:linear-gradient(135deg,#7f1d1d 0%,#b91c1c 60%,#ef4444 100%); box-shadow:0 14px 30px -18px rgb(185 28 28 / 70%); }
+.dash-period--done { background:linear-gradient(135deg,#0f3b46 0%,#0d7f7f 55%,#16a34a 100%); box-shadow:0 14px 30px -18px rgb(13 127 127 / 70%); }
 :root[data-theme="dark"] .app-shell .dash-tone-blue { background:#1e3a5f; color:#93c5fd; }
 :root[data-theme="dark"] .app-shell .dash-tone-orange { background:#4a2a17; color:#fdba74; }
 :root[data-theme="dark"] .app-shell .dash-tone-green { background:#12403a; color:#6ee7b7; }
