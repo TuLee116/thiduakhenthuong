@@ -4,7 +4,7 @@ import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { prisma } from "@/lib/db";
 import { EVAL_STATUS } from "@/lib/labels";
-import { canViewAllSiteKpi, periodSummary } from "@/server/services/site-kpi-sheets";
+import { canViewAllSiteKpi, periodSummary, siteKpiHistory } from "@/server/services/site-kpi-sheets";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const { periodId: q } = await searchParams;
   const periodId = q && periods.some((p) => p.id === q) ? q : periods[0]?.id;
   const s = periodId ? await guard(periodSummary(a, periodId)) : null;
+  const h = s ? await siteKpiHistory(a) : null;
   const done = s ? s.rows.filter((r) => r.status === "FINALIZED").length : 0;
   const maxA = 100;
 
@@ -111,6 +112,35 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                 </tbody>
               </table>
             </div>
+          </section>
+
+          <section className="card space-y-2">
+            <h2 className="!mb-0">Mục 3. Diễn biến điểm A qua các đợt</h2>
+            {!h || h.periods.length < 2 ? (
+              <p className="muted text-sm">Cần ít nhất 2 đợt có chấm KPI cụm để so sánh. Hiện có {h?.periods.length ?? 0} đợt.</p>
+            ) : (
+              <>
+                <p className="muted text-xs">{h.periods.length} đợt gần nhất, mới → cũ. Chữ nghiêng = tạm tính (phiếu chưa chốt). Chênh lệch so với đợt liền trước.</p>
+                <div className="tbl-wrap">
+                  <table className="tbl">
+                    <thead><tr><th>Cụm công trình</th>{h.periods.map((p) => <th key={p.id} className="text-right">{p.name}</th>)}<th className="text-right">Chênh lệch</th></tr></thead>
+                    <tbody>{h.rows.map((r) => (
+                      <tr key={r.siteId}>
+                        <td><div className="font-medium">{r.code} · {r.name}</div><div className="text-xs text-slate-500">{r.location}</div></td>
+                        {r.cells.map((c, i) => (
+                          <td key={i} className={`text-right tabular-nums ${c && !c.official ? "italic text-slate-500" : ""}`}>
+                            {c ? <><div className="font-semibold">{f1(c.a)}</div><div className="text-xs text-slate-500">{c.classification ?? "—"}</div></> : <span className="text-slate-400">—</span>}
+                          </td>
+                        ))}
+                        <td className={`text-right font-semibold tabular-nums ${r.delta === null ? "text-slate-400" : r.delta > 0 ? "text-emerald-700" : r.delta < 0 ? "text-red-600" : ""}`}>
+                          {r.delta === null ? "—" : `${r.delta > 0 ? "▲ +" : r.delta < 0 ? "▼ " : ""}${f1(r.delta)}`}
+                        </td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </section>
         </>
       )}

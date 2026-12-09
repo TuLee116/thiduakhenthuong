@@ -83,3 +83,31 @@ describe("Phiếu KPI cụm — luồng BCH → BKS → BLĐ", () => {
     expect(sum?.official).toBe(false);
   });
 });
+
+describe("KPI cụm — diễn biến qua các đợt", () => {
+  it("2 đợt cùng cụm: hiện điểm A từng đợt, chênh lệch so với đợt trước; chỉ người được xem tổng hợp", async () => {
+    const { f, sheet, bch, bks, bld } = await opened();
+    const { siteKpiHistory } = await import("@/server/services/site-kpi-sheets");
+    // Đợt 1 (cũ hơn): đã chốt theo số liệu CT01
+    let v = (await saveSheet(bch, sheet.id, 1, inputOf(0, "BCH"))).version;
+    await submitSheet(bch, sheet.id, v);
+    v = (await saveSheet(bks, sheet.id, v + 1, inputOf(0, "BKS"))).version;
+    await approveSheet(bks, sheet.id, v);
+    await finalizeSheet(bld, sheet.id, v + 1);
+    const old = await prisma.period.update({ where: { id: f.period.id }, data: { startDate: new Date("2025-01-01") } });
+    // Đợt 2 (mới): sao chép phiếu, chỉ có cột BCH với số liệu cụm khác (CT05) → tạm tính
+    const p2 = await prisma.period.create({ data: { code: "D2", name: "Đợt 2", startDate: new Date("2026-01-01"), endDate: old.endDate, submitDeadline: old.submitDeadline, status: "OPEN", individualVersionIds: old.individualVersionIds } });
+    const s1 = await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } });
+    const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = s1; // eslint-disable-line @typescript-eslint/no-unused-vars
+    const s2 = await prisma.siteKpiSheet.create({ data: { ...rest, periodId: p2.id, status: "DRAFT", stage: 0, config: rest.config as object, snapshot: rest.snapshot as object } });
+    await prisma.siteKpiEntry.create({ data: { sheetId: s2.id, stage: 0, input: inputOf(4, "BCH") as object } });
+
+    await expectCode(siteKpiHistory(bch), "FORBIDDEN");
+    const h = await siteKpiHistory(bks);
+    expect(h.periods.map((p) => p.name)).toEqual(["Đợt 2", old.name]);
+    const row = h.rows.find((r) => r.siteId === f.site.id)!;
+    expect(row.cells.map((c) => c?.official)).toEqual([false, true]);
+    const [a2, a1] = row.cells.map((c) => c!.a!);
+    expect(row.delta).toBe(Math.round((a2 - a1) * 10) / 10);
+  });
+});

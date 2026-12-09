@@ -211,3 +211,36 @@ export async function periodSummary(actor: Actor, periodId: string) {
     }),
   };
 }
+
+/**
+ * Diễn biến KPI từng cụm qua các đợt (tối đa `limit` đợt gần nhất có phiếu), mới → cũ.
+ * Mỗi ô: điểm A, xếp loại, chính thức hay tạm tính. Cụm nhận diện theo công trình (siteId).
+ */
+export async function siteKpiHistory(actor: Actor, limit = 5) {
+  if (!canViewAllSiteKpi(actor)) throw forbidden("Chỉ HĐQT, BKS/quản trị và người xem báo cáo toàn công ty xem được diễn biến KPI cụm");
+  const periods = await prisma.period.findMany({
+    where: { siteKpiSheets: { some: {} } }, orderBy: { startDate: "desc" }, take: limit, select: { id: true, name: true, startDate: true },
+  });
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId: { in: periods.map((p) => p.id) } }, select: { id: true, siteId: true, periodId: true, snapshot: true } });
+  const siteOf = new Map(sheets.map((s) => [s.id, s.siteId]));
+  const cells = new Map<string, Map<string, { a: number | null; classification: string | null; official: boolean; rank: number | null }>>();
+  for (const p of periods) {
+    const s = await periodSummary(actor, p.id);
+    if (!s) continue;
+    for (const r of s.rows) {
+      const site = siteOf.get(r.id);
+      if (!site) continue;
+      if (!cells.has(site)) cells.set(site, new Map());
+      cells.get(site)!.set(p.id, { a: r.a, classification: r.classification, official: r.status === EvalStatus.FINALIZED, rank: r.a === null ? null : r.overallRank });
+    }
+  }
+  // Tên cụm theo đợt mới nhất có phiếu
+  const label = new Map<string, { code: string; name: string; location: string }>();
+  for (const p of periods) for (const s of sheets.filter((x) => x.periodId === p.id)) if (!label.has(s.siteId)) label.set(s.siteId, s.snapshot as { code: string; name: string; location: string });
+  const rows = [...cells.entries()].map(([siteId, m]) => {
+    const vals = periods.map((p) => m.get(p.id) ?? null);
+    const [cur, prev] = [vals[0]?.a ?? null, vals[1]?.a ?? null];
+    return { siteId, ...label.get(siteId)!, cells: vals, delta: cur !== null && prev !== null ? Math.round((cur - prev) * 10) / 10 : null };
+  }).sort((x, y) => (y.cells[0]?.a ?? -1) - (x.cells[0]?.a ?? -1) || x.code.localeCompare(y.code));
+  return { periods, rows };
+}
