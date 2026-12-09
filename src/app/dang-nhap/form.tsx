@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api, ErrorBox } from "@/components/client";
 import { AuthTopbar } from "@/components/auth-topbar";
 import { PasswordInput } from "@/components/password-input";
+import { loginDestination } from "@/lib/next-path";
 
 type Texts = { heading: string; subtitle: string; idLabel: string; help: string };
 export default function LoginForm({ domain, next, logo, texts, credit }: { domain: string; next: string; logo?: string | null; texts: Texts; credit: { line1: string; line2: string } }) {
@@ -15,10 +16,9 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ mustChangePassword: boolean; needMfa: boolean; home: string | null }>("/api/auth/login", { body: { code, password } });
-      // HĐQT/BKS vào thẳng Tổng quan khi đi từ trang chủ hoặc nút chọn khối; liên kết cụ thể (vd hết phiên giữa chừng) → quay lại đúng trang
-      const fromWelcome = next === "/" || next.startsWith("/danhgia/");
-      const dest = r.home && fromWelcome ? r.home : next;
+      const r = await api<{ mustChangePassword: boolean; needMfa: boolean }>("/api/auth/login", { body: { code, password } });
+      // Từ trang chủ → Tổng quan; liên kết cụ thể (vd hết phiên giữa chừng) → quay lại đúng trang
+      const dest = loginDestination(next);
       window.location.href = r.mustChangePassword ? `/doi-mat-khau?next=${encodeURIComponent(dest)}` : dest;
     } catch (e) {
       setErr(e as Error);

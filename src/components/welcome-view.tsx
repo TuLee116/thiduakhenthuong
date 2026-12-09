@@ -7,8 +7,7 @@ import { WelcomeFx } from "@/components/welcome-fx";
 export type WelcomeLogo = { key: "primary" | "secondary"; src: string; width: number; height: number; alt: string };
 
 const ICON = {
-  office: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 7h1m4 0h1M9 11h1m4 0h1M9 15h1m4 0h1m-5 6v-3h4v3" /></>,
-  site: <path d="M3 21h18M6 21V4h3v17M3 8h18l-4-4H6M17 8v7m-2 0h4M12 21v-4h8v4" />,
+  home: <path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5h4v5" />,
   arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
   login: <path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h12m-4-4 4 4-4 4" />,
 };
@@ -32,8 +31,8 @@ function splitBrand(b: string): [string, string | null] {
 
 /**
  * Welcome dùng chung cho trang thật ("/") và khung xem trước (Quản trị → Giao diện).
- * Bố cục theo mẫu "Quản trị tài chính": nền gradient Navy→Teal, thẻ trắng ở giữa chứa tiêu đề + 2 lựa chọn khối.
- * Chỉ hiển thị nội dung tĩnh, không có dữ liệu CBNV; quyền vào khối vẫn kiểm tra ở máy chủ.
+ * Bố cục theo mẫu "Quản trị tài chính": nền gradient Navy→Teal, thẻ trắng ở giữa chứa tiêu đề + 1 nút chính.
+ * Không còn chọn khối: khối Văn phòng / Công trình xác định theo tài khoản; đăng nhập xong vào Tổng quan.
  */
 export function WelcomeView({
   ui, logos, session, preview = false,
@@ -45,18 +44,12 @@ export function WelcomeView({
 }) {
   const w = ui.welcome, L = ui.layout;
   const shown = logos.filter((l) => (l.key === "primary" ? L.showLogoTmn : L.showLogo15));
-  const choices = [
-    { key: "office" as const, href: welcomeTargets.office, label: w.office, desc: w.officeDesc },
-    { key: "site" as const, href: welcomeTargets.site, label: w.site, desc: w.siteDesc },
-  ];
-  if (L.order === "site-first") choices.reverse();
   const [h1, h2] = splitHeading(w.heading);
   const [brand, brandSub] = splitBrand(w.brand);
   const tab = preview ? -1 : undefined;
   const cls = [
     "tw",
     `tw--h-${L.headingSize}`,
-    L.choices === "row" ? "tw--row" : "",
     L.headingUppercase ? "tw--upper" : "",
     preview ? "tw--preview" : "",
   ].filter(Boolean).join(" ");
@@ -98,22 +91,19 @@ export function WelcomeView({
               <h1 id="tw-title">{h1}{h2 && <><br /><span>{h2}</span></>}</h1>
               {w.intro && <p className="tw-lead">{w.intro}</p>}
               <div className="tw-select-panel">
-                <div className="tw-select-head">
-                  <h2 className="tw-select-title">{welcomeCopy.selection}</h2>
-                  <span className="tw-select-meta">2 khối đánh giá</span>
-                </div>
-                <div className="tw-choices">
-                  {choices.map((c) => (
-                    <Link key={c.key} href={c.href} className="tw-choice" tabIndex={tab}>
-                      <span className="tw-choice-icon"><Svg d={ICON[c.key]} size={22} /></span>
-                      <span className="tw-choice-copy">
-                        <strong>{c.label}</strong>
-                        {c.desc && <small>{c.desc}</small>}
-                      </span>
-                      <Svg d={ICON.arrow} size={19} className="tw-choice-arrow" />
-                    </Link>
-                  ))}
-                </div>
+                {session ? (
+                  <Link href={welcomeTargets.overview} className="tw-choice" tabIndex={tab}>
+                    <span className="tw-choice-icon"><Svg d={ICON.home} size={22} /></span>
+                    <span className="tw-choice-copy"><strong>{welcomeCopy.overview}</strong><small>{welcomeCopy.overviewHint}</small></span>
+                    <Svg d={ICON.arrow} size={19} className="tw-choice-arrow" />
+                  </Link>
+                ) : (
+                  <Link href={welcomeTargets.login} className="tw-choice" tabIndex={tab}>
+                    <span className="tw-choice-icon"><Svg d={ICON.login} size={22} /></span>
+                    <span className="tw-choice-copy"><strong>{w.login}</strong><small>{welcomeCopy.loginHint}</small></span>
+                    <Svg d={ICON.arrow} size={19} className="tw-choice-arrow" />
+                  </Link>
+                )}
               </div>
             </div>
 

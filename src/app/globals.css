@@ -385,11 +385,6 @@
 
 /* Khối chọn làm việc: dùng đường phân tách mảnh + khoảng trắng thay cho khung bọc lồng nhau */
 .tw-select-panel { border-top: 1px solid var(--c-line); padding-top: 22px; }
-.tw-select-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.tw-select-title { margin: 0; font-size: 13px; font-weight: 700; color: var(--c-text); }
-.tw-select-meta { font-size: 12px; font-weight: 500; color: var(--c-muted); font-variant-numeric: tabular-nums; }
-.tw-choices { display: grid; gap: 12px; }
-.tw--row .tw-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tw-choice {
   display: flex; align-items: center; gap: 15px; min-height: 82px; padding: 16px 18px;
   border: 1px solid var(--c-line); border-radius: var(--tw-radius);
@@ -416,7 +411,6 @@
   .tw-hero { grid-template-columns: 1fr; gap: 26px; }
   .tw-choice { padding: 14px 16px; gap: 12px; }
   .tw-choice-copy small { font-size: 11.5px; }
-  .tw--row .tw-choices { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
   .tw-shell { padding: 0 18px; }

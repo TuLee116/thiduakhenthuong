@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { homeForUser } from "@/lib/home";
 import { getActor } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { welcomeLogos } from "@/lib/welcome-logos";
@@ -19,9 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Welcome public: nội dung + bố cục do quản trị chỉnh tại Quản trị → Giao diện */
 export default async function Welcome() {
   const [a, ui] = await Promise.all([getActor(), getUiSettings()]);
-  // HĐQT / Ban Kiểm soát đã đăng nhập: bỏ màn chọn khối, vào thẳng Tổng quan
-  const home = a && !a.mustChangePassword ? await homeForUser(a.id) : null;
-  if (home) redirect(home);
+  // Đã đăng nhập → vào thẳng Tổng quan (không còn màn chọn khối)
+  if (a && !a.mustChangePassword) redirect(welcomeTargets.overview);
   return (
     <>
       {env.appEnv !== "production" && (

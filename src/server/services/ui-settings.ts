@@ -14,10 +14,9 @@ export const uiSettingsSchema = z.object({
     brand: text(150),
     heading: text(120),
     intro: z.string().trim().max(300),
+    // Tên gọi 2 khối — dùng ở menu/thông báo "không thuộc khối"
     office: text(60),
-    officeDesc: z.string().trim().max(160),
     site: text(60),
-    siteDesc: z.string().trim().max(160),
     login: text(40),
   }),
   login: z.object({
@@ -36,8 +35,6 @@ export const uiSettingsSchema = z.object({
     line2: z.string().trim().max(160),
   }),
   layout: z.object({
-    choices: z.enum(["row", "column"]),
-    order: z.enum(["office-first", "site-first"]),
     align: z.enum(["center", "left"]),
     headingSize: z.enum(["sm", "md", "lg"]),
     headingUppercase: z.boolean(),
@@ -56,9 +53,7 @@ export const UI_DEFAULTS: UiSettings = {
     heading: "Thi đua & Khen thưởng.",
     intro: "Ghi nhận nỗ lực. Tôn vinh giá trị.\nCùng nhau kiến tạo thành công.",
     office: "Văn phòng",
-    officeDesc: "Ban Kiểm soát và các Khối chức năng",
     site: "Công trình",
-    siteDesc: "Các Khu vực và Cụm công trình",
     login: "Đăng nhập",
   },
   login: {
@@ -77,8 +72,6 @@ export const UI_DEFAULTS: UiSettings = {
     line2: "Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân",
   },
   layout: {
-    choices: "column",
-    order: "office-first",
     align: "center",
     headingSize: "lg",
     headingUppercase: false,

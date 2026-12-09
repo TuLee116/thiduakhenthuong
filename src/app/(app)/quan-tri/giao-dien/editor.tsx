@@ -71,8 +71,6 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
       <div className="space-y-4">
         <section className="card space-y-3">
           <h2>Bố cục trang Welcome</h2>
-          <Choice label="Hai lựa chọn" value={L.choices} options={[["column", "Xếp dọc (thiết kế chuẩn)"], ["row", "Nằm ngang"]]} onChange={(v) => set("layout", { choices: v })} />
-          <Choice label="Thứ tự thẻ" value={L.order} options={[["office-first", "Văn phòng trước"], ["site-first", "Công trình trước"]]} onChange={(v) => set("layout", { order: v })} />
           <Choice label="Cỡ tiêu đề" value={L.headingSize} options={[["sm", "Nhỏ"], ["md", "Vừa"], ["lg", "Lớn"]]} onChange={(v) => set("layout", { headingSize: v })} />
           <div className="grid gap-2 sm:grid-cols-2">
             <Toggle label="Tiêu đề in hoa" checked={L.headingUppercase} onChange={(v) => set("layout", { headingUppercase: v })} />
@@ -87,13 +85,11 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
           <Field label="Tiêu đề lớn" value={w.heading} max={120} onChange={(v) => set("welcome", { heading: v })} hint="Phần sau “&” hoặc “–” xuống dòng, tô màu nhấn" />
           <Field label="Khẩu hiệu (dưới tiêu đề)" value={w.intro} max={300} area onChange={(v) => set("welcome", { intro: v })} hint="Để trống = ẩn" />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Nhãn thẻ Văn phòng" value={w.office} max={60} onChange={(v) => set("welcome", { office: v })} />
-            <Field label="Mô tả thẻ Văn phòng" value={w.officeDesc} max={160} onChange={(v) => set("welcome", { officeDesc: v })} />
-            <Field label="Nhãn thẻ Công trình" value={w.site} max={60} onChange={(v) => set("welcome", { site: v })} />
-            <Field label="Mô tả thẻ Công trình" value={w.siteDesc} max={160} onChange={(v) => set("welcome", { siteDesc: v })} />
+            <Field label="Tên khối Văn phòng" value={w.office} max={60} onChange={(v) => set("welcome", { office: v })} hint="Dùng trong thông báo khi mở nhầm khối" />
+            <Field label="Tên khối Công trình" value={w.site} max={60} onChange={(v) => set("welcome", { site: v })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Nút Đăng nhập" value={w.login} max={40} onChange={(v) => set("welcome", { login: v })} />
+            <Field label="Nút Đăng nhập (đầu trang và nút chính)" value={w.login} max={40} onChange={(v) => set("welcome", { login: v })} />
             <Field label="Tiêu đề tab trình duyệt" value={w.pageTitle} max={120} onChange={(v) => set("welcome", { pageTitle: v })} />
           </div>
         </section>

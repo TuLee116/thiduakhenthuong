@@ -4,7 +4,7 @@ import { placeAccess, type Place } from "@/server/services/evaluations";
 import { getUiSettings } from "@/server/services/ui-settings";
 import PlaceView from "./place-view";
 
-/** Vào đúng khối → màn hình đánh giá; sai khối → màn hình lưu ý, nút về Welcome */
+/** Vào đúng khối → màn hình đánh giá; sai khối → màn hình lưu ý, nút về Tổng quan */
 export default async function PlaceGuard({ actor, place, all }: { actor: Actor; place: Place; all: boolean }) {
   const [acc, ui] = await Promise.all([placeAccess(actor, place), getUiSettings()]);
   if (acc.allowed) return <PlaceView actor={actor} place={place} all={all} />;
@@ -21,7 +21,7 @@ export default async function PlaceGuard({ actor, place, all }: { actor: Actor; 
         </p>
         <p className="text-sm text-slate-500">Nếu thông tin nơi làm việc chưa đúng, vui lòng liên hệ quản trị để cập nhật.</p>
         <div className="flex flex-wrap justify-center gap-2 pt-2">
-          <Link href="/" className="btn btn-primary">← Về màn hình chính</Link>
+          <Link href="/tong-quan" className="btn btn-primary">← Về Tổng quan</Link>
         </div>
       </div>
     </div>
