@@ -369,6 +369,8 @@ export async function publishPeriod(admin: Actor, periodId: string) {
   if (p.status !== PeriodStatus.CLOSED) throw invalid("Cần đóng đợt trước khi công bố");
   const pending = await prisma.evaluation.count({ where: { periodId, status: { not: "FINALIZED" } } });
   if (pending) throw invalid(`Còn ${pending} hồ sơ/phiếu chưa chốt`);
+  const sitePending = await prisma.siteKpiSheet.count({ where: { periodId, status: { not: "FINALIZED" } } });
+  if (sitePending) throw invalid(`Còn ${sitePending} phiếu KPI cụm công trình chưa chốt`);
   await prisma.$transaction(async (tx) => {
     await tx.evaluation.updateMany({ where: { periodId }, data: { published: true } });
     await tx.period.update({ where: { id: periodId }, data: { status: PeriodStatus.PUBLISHED, publishedAt: new Date(), version: { increment: 1 } } });

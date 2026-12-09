@@ -33,6 +33,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   const [savedJson, setSavedJson] = useState(JSON.stringify(initial));
   const [err, setErr] = useState<ApiError | Error | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [msgWarn, setMsgWarn] = useState(false);
   const [busy, setBusy] = useState(false);
   const dirty = draft !== null && JSON.stringify(draft) !== savedJson;
   useEffect(() => {
@@ -53,12 +54,12 @@ export default function SiteKpiSheet({ view }: { view: View }) {
     if (!draft || !dirty) return version;
     const r = await api<{ version: number }>(`/api/kpi-cum/${view.id}`, { method: "PUT", body: { version, input: draft } });
     setVersion(r.version); setSavedJson(JSON.stringify(draft));
-    if (!silent) setMsg("Đã lưu");
+    if (!silent) { setMsgWarn(false); setMsg("Đã lưu"); }
     return r.version;
   }
   async function run(fn: () => Promise<unknown>, ok: string) {
     setBusy(true); setErr(null); setMsg(null);
-    try { await fn(); setMsg(ok); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+    try { await fn(); setMsgWarn(false); setMsg(ok); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
   const act = (action: string, confirmText: string, ask?: string, required = false) => {
     let text: string | undefined;
@@ -140,8 +141,29 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       {es !== null
         ? <div className="ok">Bạn đang nhập cột <b>{COLS[es]}</b>{es > 0 && " — số liệu bên trước đã được điền sẵn, chỉ sửa ô cần điều chỉnh (ô khác bên trước hiện chữ đỏ)"}. Tỷ lệ nhập theo %, tiêu chí đếm số lần không phát sinh nhập 0.</div>
         : view.status !== "FINALIZED" && <div className="muted text-sm">Phiếu đang ở bước {COLS[view.stage]} — bạn chỉ xem.</div>}
+      {es !== null && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label className="btn btn-sm cursor-pointer">
+            ⬆ Nhập từ file Excel mẫu V8
+            <input type="file" accept=".xlsx" className="sr-only" disabled={busy} onChange={async (e) => {
+              const file = e.target.files?.[0]; e.target.value = "";
+              if (!file) return;
+              setBusy(true); setErr(null); setMsg(null);
+              try {
+                const form = new FormData(); form.append("file", file);
+                const r = await api<{ input: SiteKpiInput; foundCode: string | null; matched: boolean; sheets: number; warnings: string[] }>(`/api/kpi-cum/${view.id}/import`, { form });
+                setDraft(r.input);
+                setMsgWarn(!r.matched || r.warnings.length > 0);
+                setMsgWarn(!r.matched || r.warnings.length > 0);
+                setMsg(`Đã đọc file vào cột ${COLS[es]}${r.foundCode ? ` (phiếu ${r.foundCode}${r.matched ? "" : " — không trùng mã cụm, hãy kiểm tra"})` : ""}. Xem lại rồi bấm Lưu.${r.warnings.length ? " Lưu ý: " + r.warnings.join("; ") : ""}`);
+              } catch (er) { setErr(er as ApiError); } finally { setBusy(false); }
+            }} />
+          </label>
+          <span className="text-xs text-slate-500">Đọc phiếu có mã cụm {view.snapshot.code} trong sheet “3. Bảng chấm chi tiết” (cột {["BCH", "BKS", "BLĐ"][es]}); số liệu chỉ được lưu khi bạn bấm Lưu.</span>
+        </div>
+      )}
       <ErrorBox error={err} />
-      {msg && !err && <div className="ok">{msg}</div>}
+      {msg && !err && <div className={msgWarn ? "warn" : "ok"}>{msg}</div>}
 
       <section className="card space-y-2">
         <h2>Bước 1 – Thông tin cụm công trình</h2>

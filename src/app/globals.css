@@ -605,3 +605,5 @@
 .kpi-flow-step--on .kpi-flow-num { background: var(--grad-btn); color: #fff; }
 .kpi-flow-step--done .kpi-flow-num { background: #0f9d76; color: #fff; }
 @media (max-width: 640px) { .kpi-flow { grid-template-columns: 1fr; } }
+.kpi-bar { flex: 1; height: 10px; border-radius: 4px; background: var(--shell-hover); overflow: hidden; }
+.kpi-bar span { display: block; height: 100%; border-radius: 4px; background: var(--grad-btn); }
