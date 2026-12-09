@@ -90,13 +90,31 @@ export async function followUp(actor: Actor, periodId?: string) {
     };
   });
 
+  // 4. Phiếu KPI cá nhân BCH chưa duyệt — cấp 1 đang giữ (nháp/bị trả) hoặc BKS đang duyệt
+  const bchSheets = await prisma.bchKpiSheet.findMany({
+    where: { periodId: period.id, status: { not: EvalStatus.FINALIZED } },
+    select: { id: true, status: true, snapshot: true, updatedAt: true, assessorId: true, reviewerId: true },
+    orderBy: { updatedAt: "asc" },
+  });
+  const bchHolderIds = [...new Set(bchSheets.map((s) => (s.status === EvalStatus.IN_REVIEW ? s.reviewerId : s.assessorId)))];
+  const bchHolders = new Map((await prisma.user.findMany({ where: { id: { in: bchHolderIds } }, select: { id: true, fullName: true, email: true } })).map((u) => [u.id, u]));
+  const bch = bchSheets.map((s) => {
+    const snap = s.snapshot as { fullName?: string; code?: string; title?: { no: number; name: string }; site?: { code: string; name: string } | null };
+    const h = bchHolders.get(s.status === EvalStatus.IN_REVIEW ? s.reviewerId : s.assessorId);
+    return {
+      id: s.id, fullName: snap.fullName ?? "", code: snap.code ?? "", title: snap.title ? `${snap.title.no}. ${snap.title.name}` : "", site: snap.site?.code ?? "", status: s.status,
+      step: s.status === EvalStatus.IN_REVIEW ? "BKS duyệt" : "Cấp 1 chấm", holder: h?.fullName ?? "(chưa phân công)", holderEmail: h?.email ?? "",
+      idleDays: Math.max(0, Math.floor((now - s.updatedAt.getTime()) / DAY)),
+    };
+  });
+
   return {
     periods, period: { ...period, daysLeft },
-    notSubmitted, backlog, kpi,
+    notSubmitted, backlog, kpi, bch,
     totals: {
       notSubmitted: notSubmitted.length, returned: notSubmitted.filter((x) => x.status === EvalStatus.RETURNED).length,
       neverLoggedIn: notSubmitted.filter((x) => x.neverLoggedIn).length,
-      pendingSteps: steps.length, approvers: backlog.length, overdue7: backlog.filter((x) => x.oldestDays >= 7).length, kpi: kpi.length,
+      pendingSteps: steps.length, approvers: backlog.length, overdue7: backlog.filter((x) => x.oldestDays >= 7).length, kpi: kpi.length, bch: bch.length,
     },
   } as const;
 }
@@ -135,6 +153,11 @@ export async function exportFollowUp(actor: Actor, periodId?: string) {
       { header: "Khu vực", key: "location", width: 20 }, { header: "Đang ở bước", key: "step", width: 16 }, { header: "Người đang giữ", key: "holder", width: 26 },
       { header: "ID đăng nhập", key: "holderEmail", width: 30 }, { header: "Không thao tác (ngày)", key: "idleDays", width: 20 },
     ], d.kpi.map((x, i) => ({ ...x, stt: i + 1 })));
+    if (d.bch.length) sheet("4. KPI BCH chưa duyệt", [
+      { header: "STT", key: "stt", width: 6 }, { header: "Người được đánh giá", key: "fullName", width: 26 }, { header: "Mã", key: "code", width: 12 },
+      { header: "Chức danh", key: "title", width: 32 }, { header: "Cụm", key: "site", width: 10 }, { header: "Đang ở bước", key: "step", width: 14 },
+      { header: "Người đang giữ", key: "holder", width: 26 }, { header: "ID đăng nhập", key: "holderEmail", width: 30 }, { header: "Không thao tác (ngày)", key: "idleDays", width: 20 },
+    ], d.bch.map((x, i) => ({ ...x, stt: i + 1 })));
   }
   return { buffer: Buffer.from(await wb.xlsx.writeBuffer()), periodName: d.period?.name ?? "" };
 }

@@ -246,3 +246,26 @@ export async function siteKpiHistory(actor: Actor, limit = 5) {
   }).sort((x, y) => (y.cells[0]?.a ?? -1) - (x.cells[0]?.a ?? -1) || x.code.localeCompare(y.code));
   return { periods, rows };
 }
+
+/**
+ * Kết quả KPI cụm theo từng công trình của 1 đợt (dùng nội bộ cho KPI cá nhân BCH — không kiểm quyền xem tổng hợp).
+ * official = phiếu cụm đã được BLĐ chốt; chỉ khi đó xếp loại cụm mới dùng để xét thi đua cá nhân.
+ */
+export async function siteKpiResultsBySite(periodId: string) {
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
+  const out = new Map<string, { a: number | null; classification: string | null; flag: string; official: boolean; code: string; name: string }>();
+  if (!sheets.length) return out;
+  const cfg = parseCfg(sheets[0].config);
+  const list = sheets.map((s, i) => {
+    const input = [2, 1, 0].map((k) => entryOf(s, k)).find(Boolean) ?? emptySiteKpiInput();
+    const stage = computeStage(cfg, input);
+    return { id: s.id, order: i + 1, input, stage, missingCount: stage.missing.length };
+  });
+  const sum = summarize(cfg, list);
+  for (const r of sum.rows) {
+    const s = sheets.find((x) => x.id === r.id)!;
+    const snap = s.snapshot as { code: string; name: string };
+    out.set(s.siteId, { a: r.a, classification: r.classification, flag: r.flag, official: s.status === EvalStatus.FINALIZED, code: snap.code, name: snap.name });
+  }
+  return out;
+}

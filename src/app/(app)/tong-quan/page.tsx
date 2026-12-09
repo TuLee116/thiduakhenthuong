@@ -124,7 +124,7 @@ export default async function Home() {
 
   const { ind, dep, byBlock, ranking, period } = d;
   const processing = ind.IN_REVIEW + ind.PENDING_FINAL;
-  const pending = d.tasks.review + d.tasks.final + d.tasks.dept + d.tasks.votes + d.tasks.self + d.tasks.kpi;
+  const pending = d.tasks.review + d.tasks.final + d.tasks.dept + d.tasks.votes + d.tasks.self + d.tasks.kpi + d.tasks.bch;
   const done = pct(ind.FINALIZED, ind.total);
   // KPI cụm công trình — chỉ người xem toàn công ty (HĐQT, BKS/quản trị, người xem báo cáo)
   const kpi = canViewAllSiteKpi(a) ? await periodSummary(a, period.id).catch(() => null) : null;

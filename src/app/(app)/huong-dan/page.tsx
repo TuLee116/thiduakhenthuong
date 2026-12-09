@@ -7,6 +7,7 @@ import { PASSWORD_MIN } from "@/lib/password";
 import { ALLOWED_TYPES } from "@/lib/storage";
 import { canOpen, POLICY_KEYS } from "@/server/services/access";
 import { hasSiteKpiAccess } from "@/server/services/site-kpi-sheets";
+import { hasBchAccess } from "@/server/services/bch-kpi-sheets";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +18,8 @@ export default async function Page() {
   // Quản trị thấy mọi phần (để hướng dẫn lại người dùng); người khác thấy phần đúng vai trò
   const has = (r: Role) => admin || (r === Role.BOARD ? false : a.roles.has(r));
   const board = a.roles.has(Role.BOARD) && !admin;
-  const [bks0, kpi0] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), hasSiteKpiAccess(a)]);
-  const bks = bks0 || admin, kpi = kpi0 || admin;
+  const [bks0, kpi0, bch0] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), hasSiteKpiAccess(a), hasBchAccess(a)]);
+  const bks = bks0 || admin, kpi = kpi0 || admin, bch = bch0 || admin;
   const exts = Object.values(ALLOWED_TYPES).flat().map((x) => x.slice(1).toUpperCase()).join(", ");
   const toc = [
     ["bat-dau", "Bắt đầu: đăng nhập, mật khẩu", true],
@@ -27,6 +28,7 @@ export default async function Page() {
     ["chot", "Chốt kết quả", has(Role.FINALIZER)],
     ["phong-ban", "Phiếu phòng ban & bình chọn (BĐH)", has(Role.FUNCTIONAL_BOARD)],
     ["kpi-cum", "KPI cụm công trình", kpi],
+    ["kpi-bch", "KPI cá nhân Ban chỉ huy", bch],
     ["theo-doi", "Theo dõi, đôn đốc, báo cáo", bks || board || has(Role.REPORT_VIEWER)],
     ["quan-tri", "Quản trị: triển khai đợt xét", admin],
   ].filter(([, , show]) => show) as [string, string, boolean][];
@@ -107,6 +109,19 @@ export default async function Page() {
         </Sec>
       )}
 
+      {bch && (
+        <Sec id="kpi-bch" title="KPI cá nhân Ban chỉ huy công trường">
+          <p>Áp dụng cho 33 chức danh BCH (mẫu B4) — <b>thay cho</b> phiếu tự đánh giá cá nhân thông thường của những người này.</p>
+          <ol className="list-decimal space-y-1.5 pl-5">
+            <li><b>Người đánh giá cấp 1</b> (theo quy chế, ví dụ GĐĐH/CHT) mở <Link href="/kpi-bch">KPI cá nhân BCH</Link> → phiếu “Đến lượt bạn”. Nhập cột <i>Thực tế</i> từng tiêu chí (số lần, tỷ lệ, Đạt/Không đạt hoặc N/A) kèm <i>Diễn giải</i>. Thiếu diễn giải: chỉ được 50% điểm; N/A không diễn giải: 0 điểm. Có thể <b>Nhập Excel</b> từ file mẫu B4.</li>
+            <li>Chức danh có định mức theo số dự án (GĐĐH, ATLĐ…): nhập <b>Số dự án phụ trách</b> trước. Tiêu chí có dòng phụ (6a – QA/QC) phải điền để tính tiêu chí chính.</li>
+            <li><b>Gửi BKS duyệt</b> khi đã nhập đủ. BKS chỉnh cột của mình (ghi căn cứ), đánh dấu <b>ĐKKC</b> nếu vi phạm (nhóm bị 0 điểm, tổng bị giới hạn 64/74), rồi <b>Duyệt</b> — điểm BKS là chính thức; hoặc <b>Trả lại</b> kèm lý do.</li>
+            <li>Xét thi đua: lỗi KPI công trình → không xét; vi phạm ĐKKC → không xét; chỉ huy cụm mà cụm xếp loại “Cần cải thiện” → không xét; còn lại theo xếp loại. Cụm chưa chốt → “Chưa xét”.</li>
+            {bks && <li><Link href="/kpi-bch/tong-hop">Bảng tổng hợp</Link>: xếp hạng trong từng chức danh, tách điểm khi bằng nhau, xuất Excel.</li>}
+          </ol>
+        </Sec>
+      )}
+
       {(bks || board || has(Role.REPORT_VIEWER)) && (
         <Sec id="theo-doi" title="Theo dõi, đôn đốc, báo cáo">
           <ul className="list-disc space-y-1.5 pl-5">
@@ -125,8 +140,8 @@ export default async function Page() {
             <li><Link href="/quan-tri/nhap-excel">Nhập Excel</Link>: khai danh sách CBNV lần đầu; các lần sau tải <b>Danh sách hiện có</b>, sửa rồi nhập lại — email là khóa, đã có thì cập nhật.</li>
             <li><Link href="/quan-tri/tai-khoan">Tài khoản</Link>: lọc <i>Chưa đăng nhập lần nào</i> → <b>Cấp mật khẩu tạm</b> hàng loạt, tải CSV giao từng người (chỉ hiện một lần).</li>
             <li><Link href="/quan-tri/tieu-chi">Hệ quy chiếu</Link>: soạn và phát hành bộ tiêu chí.</li>
-            <li><Link href="/quan-tri/dot-xet">Đợt xét</Link>: 5 bước Thông tin → Đối tượng → Tiêu chí &amp; xếp loại (kèm KPI cụm) → Tuyến duyệt → Kiểm tra &amp; mở đợt.</li>
-            <li>Trong đợt: theo dõi ở <b>Đôn đốc</b>; hết hạn → đóng nộp; mọi hồ sơ và phiếu KPI cụm đã chốt → <b>Công bố</b>.</li>
+            <li><Link href="/quan-tri/dot-xet">Đợt xét</Link>: 5 bước Thông tin → Đối tượng → Tiêu chí &amp; xếp loại (kèm KPI cụm, KPI cá nhân BCH: gắn chức vụ ↔ chức danh, gợi ý phân công rồi sửa) → Tuyến duyệt → Kiểm tra &amp; mở đợt.</li>
+            <li>Trong đợt: theo dõi ở <b>Đôn đốc</b>; hết hạn → đóng nộp; mọi hồ sơ, phiếu KPI cụm và phiếu KPI BCH đã chốt/duyệt → <b>Công bố</b>.</li>
             <li>Mọi thao tác quan trọng được ghi tại <Link href="/quan-tri/nhat-ky">Nhật ký</Link>.</li>
           </ol>
         </Sec>

@@ -10,7 +10,7 @@ import { followUp } from "@/server/services/followup";
 import { Denied } from "@/components/denied";
 
 export const dynamic = "force-dynamic";
-type Tab = "chua-nop" | "ton-dong" | "kpi";
+type Tab = "chua-nop" | "ton-dong" | "kpi" | "bch";
 const LIMIT = 300;
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ dot?: string; tab?: string; q?: string }> }) {
@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   if (!(await canOpen(a, POLICY_KEYS.BKS))) return <Denied>Trang Đôn đốc mở cho cấp bậc / chức vụ được phân quyền Màn hình tổng.</Denied>;
   const sp = await searchParams;
   const d = await followUp(a, sp.dot);
-  const tab: Tab = sp.tab === "ton-dong" || sp.tab === "kpi" ? sp.tab : "chua-nop";
+  const tab: Tab = sp.tab === "ton-dong" || sp.tab === "kpi" || sp.tab === "bch" ? sp.tab : "chua-nop";
   const q = fold(sp.q);
   const hit = (...xs: (string | null | undefined)[]) => !q || xs.some((x) => fold(x).includes(q));
   const href = (t: Tab) => `?${new URLSearchParams({ ...(d.period ? { dot: d.period.id } : {}), tab: t }).toString()}`;
@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
         <div>
           <Link href="/bks" className="text-sm no-underline">← Màn hình tổng</Link>
           <h1 className="!mb-1">Đôn đốc</h1>
-          <p className="muted text-sm">Ai chưa nộp hồ sơ, ai đang giữ hồ sơ chờ duyệt/chốt, phiếu KPI cụm chưa xong — xuất Excel để nhắc việc.</p>
+          <p className="muted text-sm">Ai chưa nộp hồ sơ, ai đang giữ hồ sơ chờ duyệt/chốt, phiếu KPI cụm / KPI BCH chưa xong — xuất Excel để nhắc việc.</p>
         </div>
         {d.periods.length > 0 && (
           <Form action="/bks/don-doc" className="flex items-end gap-2">
@@ -60,7 +60,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {([["chua-nop", `Chưa nộp (${d.totals.notSubmitted})`], ["ton-dong", `Tồn đọng duyệt/chốt (${d.totals.approvers})`], ["kpi", `KPI cụm (${d.totals.kpi})`]] as [Tab, string][]).map(([k, l]) => (
+            {([["chua-nop", `Chưa nộp (${d.totals.notSubmitted})`], ["ton-dong", `Tồn đọng duyệt/chốt (${d.totals.approvers})`], ["kpi", `KPI cụm (${d.totals.kpi})`], ...(d.totals.bch ? [["bch", `KPI BCH (${d.totals.bch})`]] : [])] as [Tab, string][]).map(([k, l]) => (
               <Link key={k} href={href(k)} className={`btn btn-sm no-underline ${tab === k ? "btn-primary" : ""}`}>{l}</Link>
             ))}
             <Form action="/bks/don-doc" className="ml-auto flex gap-2">
@@ -132,6 +132,27 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
                     <tbody>{rows.map((x) => (
                       <tr key={x.id}>
                         <td><Link href={`/kpi-cum/${x.id}`} className="font-medium no-underline">{x.code} · {x.name}</Link><div className="text-xs text-slate-500">{x.location}</div></td>
+                        <td className="text-sm">{x.step}{x.status === "RETURNED" && <span className="badge ml-1 bg-amber-100 text-amber-800">Bị trả lại</span>}</td>
+                        <td><div>{x.holder}</div><div className="text-xs text-slate-500">{x.holderEmail}</div></td>
+                        <td className={`text-right tabular-nums ${x.idleDays >= 7 ? "font-semibold text-red-600" : ""}`}>{x.idleDays} ngày</td>
+                      </tr>
+                    ))}</tbody>
+                  </table></div>
+                )}
+              </section>
+            );
+          })()}
+          {tab === "bch" && (() => {
+            const rows = d.bch.filter((x) => hit(x.fullName, x.code, x.title, x.site, x.holder, x.holderEmail));
+            return (
+              <section className="card space-y-2">
+                {rows.length === 0 ? <p className="muted text-sm">{q ? "Không có kết quả phù hợp." : "Không có phiếu KPI BCH nào đang chờ."}</p> : (
+                  <div className="tbl-wrap"><table className="tbl">
+                    <thead><tr><th>Người được đánh giá</th><th>Chức danh</th><th>Đang ở bước</th><th>Người đang giữ</th><th className="text-right">Không thao tác</th></tr></thead>
+                    <tbody>{rows.map((x) => (
+                      <tr key={x.id}>
+                        <td><Link href={`/kpi-bch/${x.id}`} className="font-medium no-underline">{x.fullName}</Link><div className="text-xs text-slate-500">{x.code}{x.site && ` · ${x.site}`}</div></td>
+                        <td className="text-sm">{x.title}</td>
                         <td className="text-sm">{x.step}{x.status === "RETURNED" && <span className="badge ml-1 bg-amber-100 text-amber-800">Bị trả lại</span>}</td>
                         <td><div>{x.holder}</div><div className="text-xs text-slate-500">{x.holderEmail}</div></td>
                         <td className={`text-right tabular-nums ${x.idleDays >= 7 ? "font-semibold text-red-600" : ""}`}>{x.idleDays} ngày</td>

@@ -1,0 +1,314 @@
+/**
+ * Phiếu KPI cá nhân Ban chỉ huy công trường — nhập liệu và luồng xử lý:
+ *   Người đánh giá cấp 1 nhập Thực tế + Diễn giải [cột 0] → gửi → BKS duyệt [cột 1, điểm chính thức], ghi nhận ĐKKC.
+ *   BKS nhận sẵn số liệu cấp 1, chỉ sửa ô có căn cứ (ghi căn cứ); trả lại → về cấp 1. Quản trị mở lại phiếu đã duyệt (trước công bố).
+ *   Xét thi đua dùng xếp loại KPI cụm của chính đợt (chỉ khi phiếu cụm đã chốt).
+ */
+import ExcelJS from "exceljs";
+import { EvalStatus, PeriodStatus, Role, type BchKpiSheet, type Prisma } from "@prisma/client";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
+import { canAdmin, deptScope, type Actor } from "@/lib/auth";
+import { loginId } from "@/lib/email";
+import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
+import { awardBch, bchChanged, computeBch, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
+import { siteKpiResultsBySite } from "./site-kpi-sheets";
+
+export const BCH_STAGE = ["Người đánh giá cấp 1", "BKS duyệt"] as const;
+const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1 };
+
+type SheetCfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc"> & { title: BchTitle };
+type Snap = { code: string; fullName: string; position: string; grade: string; department: string; location: string; site: { code: string; name: string; location: string } | null; title: { no: number; name: string; section: string; grade: string }; template: { code: string; name: string } };
+type Loaded = BchKpiSheet & { entries: { stage: number; input: Prisma.JsonValue; byUserId: string | null; updatedAt: Date }[]; period: { id: string; name: string; status: PeriodStatus; isDemo: boolean; code: string } };
+
+const valueSchema = z.union([z.number().min(0).max(1e12), z.enum(["Đạt", "Không đạt", "N/A"]), z.null()]);
+export const bchInputSchema = z.object({
+  values: z.record(z.string(), valueSchema),
+  notes: z.record(z.string(), z.string().trim().max(1000)).default({}),
+  subs: z.record(z.string(), z.number().min(0).nullable()).optional(),
+  projects: z.number().int().min(0).max(500).nullable().optional(),
+  /** Căn cứ điều chỉnh của BKS theo tiêu chí (không ảnh hưởng điểm) */
+  bksNotes: z.record(z.string(), z.string().trim().max(1000)).optional(),
+});
+export const dkkcSchema = z.object({ I: z.boolean().optional(), II: z.boolean().optional(), III: z.boolean().optional(), IV: z.boolean().optional(), LT: z.boolean().optional() });
+const emptyInput = (): BchInput => ({ values: {}, notes: {} });
+
+async function load(id: string): Promise<Loaded> {
+  const s = await prisma.bchKpiSheet.findUnique({ where: { id }, include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } } });
+  if (!s) throw notFound("Không tìm thấy phiếu KPI BCH");
+  return s;
+}
+const cfgOf = (s: { config: Prisma.JsonValue }) => s.config as unknown as SheetCfg;
+const entryOf = (s: Loaded, stage: number): (BchInput & { bksNotes?: Record<string, string> }) | null => {
+  const e = s.entries.find((x) => x.stage === stage);
+  return e ? (bchInputSchema.parse(e.input) as BchInput & { bksNotes?: Record<string, string> }) : null;
+};
+
+/** Xem toàn bộ phiếu KPI BCH: quản trị, HĐQT, người xem báo cáo toàn công ty */
+export function canViewAllBch(a: Actor) {
+  return a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
+}
+
+export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "reviewerId" | "userId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string } }) {
+  const involved = a.id === s.assessorId || a.id === s.reviewerId;
+  const self = a.id === s.userId && s.status === EvalStatus.FINALIZED; // người được đánh giá xem phiếu đã duyệt
+  const view = involved || self || (canViewAllBch(a) && canSeePeriod(a, s.period));
+  const stage = STAGE_OF[s.status] ?? null;
+  const owner = stage === 0 ? s.assessorId : stage === 1 ? s.reviewerId : null;
+  const live = s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED;
+  const edit = stage !== null && owner === a.id && live && a.id !== s.userId;
+  return {
+    view, edit, editStage: edit ? stage : null,
+    canSubmit: edit && stage === 0, canFinalize: edit && stage === 1, canReturn: edit && stage === 1,
+    canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet"),
+  };
+}
+
+/** Kết quả 1 phiếu: cấp 1, BKS, điểm chính thức (BKS), xét thi đua theo xếp loại cụm */
+function results(s: Loaded, cluster: { classification: string | null; official: boolean; a: number | null; flag: string } | null) {
+  const cfg = cfgOf(s);
+  const dk = (s.dkkc ?? {}) as BchDkkc;
+  const inputs = [entryOf(s, 0), entryOf(s, 1)];
+  const res = inputs.map((inp) => (inp ? computeBch(cfg, cfg.title, inp, dk) : null)) as (BchResult | null)[];
+  const official = res[1] ?? null;
+  const latest = res[1] ?? res[0];
+  const clusterClass = cluster?.official ? cluster.classification : null;
+  const award = latest ? awardBch(cfg, cfg.title, latest, dk, clusterClass) : null;
+  const changed = inputs[0] && inputs[1] ? bchChanged(cfg.title, inputs[0], inputs[1]) : [];
+  return { cfg, dk, inputs, res, official, latest, award, changed };
+}
+
+export async function getBchView(actor: Actor, id: string) {
+  const s = await load(id);
+  const acc = bchAccess(actor, s);
+  if (!acc.view) throw forbidden("Bạn không có quyền xem phiếu KPI BCH này");
+  const clusters = s.siteId ? await siteKpiResultsBySite(s.periodId) : new Map();
+  const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
+  const r = results(s, cluster);
+  const people = await prisma.user.findMany({ where: { id: { in: [s.assessorId, s.reviewerId] } }, select: { id: true, fullName: true, email: true, code: true } });
+  const who = (uid: string) => { const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
+  return {
+    id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period,
+    snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, stages: [0, 1].map((k) => ({ stage: k, label: BCH_STAGE[k], input: r.inputs[k], result: r.res[k] })),
+    award: r.award, changed: r.changed, cluster, access: acc, people: { assessor: who(s.assessorId), reviewer: who(s.reviewerId) },
+  };
+}
+
+export async function saveBchSheet(actor: Actor, id: string, version: number, input: unknown, dkkc?: unknown) {
+  const s = await load(id);
+  const acc = bchAccess(actor, s);
+  if (!acc.edit || acc.editStage === null) throw forbidden("Phiếu không ở bước của bạn hoặc đợt đã đóng");
+  const data = bchInputSchema.parse(input);
+  const t = cfgOf(s).title;
+  for (const c of t.criteria) {
+    const v = data.values[String(c.no)];
+    if (v === "N/A" && !c.allowNa) throw invalid(`Tiêu chí ${c.no} không được nhập N/A`);
+    if ((v === "Đạt" || v === "Không đạt") && c.method !== "PASS") throw invalid(`Tiêu chí ${c.no} nhập số, không nhập Đạt/Không đạt`);
+    if (typeof v === "number" && c.method === "PASS") throw invalid(`Tiêu chí ${c.no} chọn Đạt / Không đạt`);
+  }
+  const dk = acc.editStage === 1 && dkkc !== undefined ? dkkcSchema.parse(dkkc) : null;
+  await prisma.$transaction(async (tx) => {
+    const r = await tx.bchKpiSheet.updateMany({ where: { id, version }, data: { version: { increment: 1 }, ...(dk ? { dkkc: dk } : {}) } });
+    if (!r.count) throw conflict();
+    // BKS dùng chung diễn giải của cấp 1 (theo mẫu): giữ nguyên notes cấp 1, BKS ghi căn cứ ở bksNotes
+    const stored = acc.editStage === 1 ? { ...data, notes: entryOf(s, 0)?.notes ?? data.notes, projects: data.projects ?? entryOf(s, 0)?.projects ?? null } : data;
+    await tx.bchKpiEntry.upsert({
+      where: { sheetId_stage: { sheetId: id, stage: acc.editStage! } },
+      create: { sheetId: id, stage: acc.editStage!, input: stored as Prisma.InputJsonValue, byUserId: actor.id },
+      update: { input: stored as Prisma.InputJsonValue, byUserId: actor.id },
+    });
+    if (dk) await audit({ actorId: actor.id, action: "bch.dkkc_saved", entityType: "BchKpiSheet", entityId: id, before: s.dkkc as Prisma.InputJsonValue, after: dk }, tx);
+  });
+  return { version: version + 1 };
+}
+
+async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, acc: ReturnType<typeof bchAccess>) => { to: EvalStatus; copy?: boolean; data?: Prisma.BchKpiSheetUpdateManyMutationInput; action: string; reason?: string }) {
+  const s = await load(id);
+  const acc = bchAccess(actor, s);
+  const m = fn(s, acc);
+  await prisma.$transaction(async (tx) => {
+    const r = await tx.bchKpiSheet.updateMany({ where: { id, version, status: s.status }, data: { status: m.to, version: { increment: 1 }, ...m.data } });
+    if (!r.count) throw conflict();
+    if (m.copy) {
+      const from = entryOf(s, 0) ?? emptyInput();
+      await tx.bchKpiEntry.upsert({ where: { sheetId_stage: { sheetId: id, stage: 1 } }, create: { sheetId: id, stage: 1, input: from as Prisma.InputJsonValue }, update: { input: from as Prisma.InputJsonValue, byUserId: null } });
+    }
+    await audit({ actorId: actor.id, action: m.action, entityType: "BchKpiSheet", entityId: id, before: { status: s.status }, after: { status: m.to }, reason: m.reason }, tx);
+  });
+}
+
+/** Cấp 1 gửi BKS: phải nhập đủ (và số dự án nếu chức danh phụ trách nhiều dự án); BKS nhận sẵn số liệu cấp 1 */
+export const submitBch = (actor: Actor, id: string, version: number) => move(actor, id, version, (s, acc) => {
+  if (!acc.canSubmit) throw forbidden();
+  const inp = entryOf(s, 0);
+  const t = cfgOf(s).title;
+  const miss = inp ? computeBch(cfgOf(s), t, inp).missing : t.criteria.map((c) => String(c.no));
+  if (t.projects && (inp?.projects === null || inp?.projects === undefined)) miss.unshift(`${t.projects.code} ${t.projects.label}`);
+  if (miss.length) throw invalid(`Còn ${miss.length} mục chưa nhập: ${miss.slice(0, 12).join(", ")}${miss.length > 12 ? "…" : ""}`);
+  // Phiếu gửi lại sau khi bị trả: BKS nhận lại số liệu mới của cấp 1
+  return { to: EvalStatus.IN_REVIEW, copy: true, data: { stage: 1, submittedAt: new Date(), returnReason: null }, action: "bch.submitted" };
+});
+export const finalizeBch = (actor: Actor, id: string, version: number, comment?: string) => move(actor, id, version, (_s, acc) => {
+  if (!acc.canFinalize) throw forbidden();
+  return { to: EvalStatus.FINALIZED, data: { finalizedAt: new Date() }, action: "bch.finalized", reason: comment };
+});
+export const returnBch = (actor: Actor, id: string, version: number, reason: string) => move(actor, id, version, (_s, acc) => {
+  if (!acc.canReturn) throw forbidden();
+  if (!reason?.trim()) throw invalid("Cần nhập lý do trả lại");
+  return { to: EvalStatus.RETURNED, data: { stage: 0, returnReason: reason.trim() }, action: "bch.returned", reason };
+});
+export const reopenBch = (actor: Actor, id: string, version: number, reason: string) => move(actor, id, version, (_s, acc) => {
+  if (!acc.canReopen) throw forbidden();
+  if (!reason?.trim()) throw invalid("Cần nhập lý do mở lại");
+  return { to: EvalStatus.IN_REVIEW, data: { stage: 1, finalizedAt: null }, action: "bch.reopened", reason };
+});
+
+/** Danh sách phiếu: người được giao thấy phiếu của mình; người xem toàn bộ thấy tất cả (đúng loại dữ liệu) */
+export async function listBchSheets(actor: Actor, periodId?: string) {
+  const all = canViewAllBch(actor);
+  const sheets = await prisma.bchKpiSheet.findMany({
+    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED }] }) },
+    include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } },
+    orderBy: [{ period: { startDate: "desc" } }, { titleNo: "asc" }, { createdAt: "asc" }],
+  });
+  return sheets.map((s) => {
+    const acc = bchAccess(actor, s);
+    const r = results(s, null);
+    const snap = s.snapshot as unknown as Snap;
+    return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, a: r.latest?.a ?? null, classification: r.latest?.classification ?? null,
+      myTurn: acc.edit, role: s.assessorId === actor.id ? "Cấp 1" : s.reviewerId === actor.id ? "BKS duyệt" : s.userId === actor.id ? "Phiếu của bạn" : null };
+  });
+}
+
+export async function myBchTasks(actor: Actor) {
+  const rows = await prisma.bchKpiSheet.findMany({
+    where: { OR: [{ assessorId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }], period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
+    select: { id: true, status: true, snapshot: true },
+  });
+  return rows.map((r) => ({ id: r.id, status: r.status, name: (r.snapshot as unknown as Snap).fullName, title: (r.snapshot as unknown as Snap).title.name }));
+}
+
+export async function hasBchAccess(actor: Actor) {
+  if (canViewAllBch(actor)) return (await prisma.bchKpiSheet.count({ where: { period: periodScope(actor) } })) > 0;
+  return (await prisma.bchKpiSheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED }] } })) > 0;
+}
+
+/**
+ * Bảng tổng hợp KPI BCH của đợt + xếp thứ tự trong từng chức danh (cùng chức danh, bằng điểm A — xét lần lượt):
+ *  1) điểm A KPI cụm cao hơn · 2) điểm nhóm có trọng số lớn nhất của chức danh cao hơn · 3) ít tiêu chí BKS điều chỉnh hơn · 4) BLĐ quyết định.
+ */
+export async function bchSummary(actor: Actor, periodId: string) {
+  if (!canViewAllBch(actor)) throw forbidden("Chỉ HĐQT, BKS/quản trị và người xem báo cáo toàn công ty xem được tổng hợp KPI BCH");
+  const per = await prisma.period.findUnique({ where: { id: periodId }, select: { isDemo: true, code: true } });
+  if (!per) throw notFound("Đợt xét không tồn tại");
+  assertSeePeriod(actor, per);
+  const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } }, orderBy: [{ titleNo: "asc" }, { createdAt: "asc" }] });
+  const clusters = await siteKpiResultsBySite(periodId);
+  const rows = sheets.map((s) => {
+    const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
+    const r = results(s, cluster);
+    const t = r.cfg.title;
+    const gw = Object.fromEntries(t.groups.map((g) => [g.code, t.criteria.filter((c) => c.group === g.code).reduce((a, c) => a + c.weight, 0)]));
+    const mainGroup = [...t.groups].sort((x, y) => gw[y.code] - gw[x.code])[0]?.code;
+    const g = r.latest?.groups[mainGroup ?? ""];
+    const snap = s.snapshot as unknown as Snap;
+    return {
+      id: s.id, status: s.status, official: s.status === EvalStatus.FINALIZED, snapshot: snap, titleNo: s.titleNo, a: r.latest?.a ?? null, total: r.latest?.total ?? null, cap: r.latest?.cap ?? 100,
+      classification: r.latest?.classification ?? null, award: r.award, dkkc: r.dk, changed: r.changed.length, missing: r.latest?.missing.length ?? t.criteria.length,
+      cluster: cluster ? { code: cluster.code, name: cluster.name, a: cluster.a, classification: cluster.classification, official: cluster.official } : null,
+      tie: { clusterA: cluster?.a ?? -1, mainGroup: mainGroup ?? "", mainGroupScore: typeof g === "number" ? g : -1 },
+      rank: 0, tieNote: null as string | null,
+    };
+  });
+  // Xếp thứ tự trong từng chức danh + ghi chú tiêu chí tách điểm
+  const byTitle = new Map<number, typeof rows>();
+  rows.forEach((r) => byTitle.set(r.titleNo, [...(byTitle.get(r.titleNo) ?? []), r]));
+  for (const list of byTitle.values()) {
+    const key = (r: (typeof rows)[number]) => [r.a ?? -1, r.tie.clusterA, r.tie.mainGroupScore, -r.changed];
+    list.sort((x, y) => { const a = key(x), b = key(y); for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return b[i] - a[i]; return 0; });
+    list.forEach((r, i) => {
+      r.rank = i + 1;
+      const prev = list[i - 1], next = list[i + 1];
+      const same = [prev, next].filter((o) => o && o.a === r.a);
+      if (r.a === null || !same.length) return; // chưa chấm thì không ghi chú bằng điểm
+      const k = key(r);
+      const full = same.some((o) => key(o!).every((v, j) => v === k[j]));
+      r.tieNote = full ? "Bằng điểm mọi tiêu chí tách — BLĐ quyết định" : "Bằng điểm A — tách theo KPI cụm / nhóm chính / số ô BKS điều chỉnh";
+    });
+  }
+  const valid = rows.map((r) => r.a).filter((x): x is number => x !== null);
+  return {
+    rows, titles: [...byTitle.keys()],
+    totals: {
+      sheets: rows.length, finalized: rows.filter((r) => r.official).length, average: valid.length ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 100) / 100 : null,
+      eligible: rows.filter((r) => r.award?.eligible).length, dkkc: rows.filter((r) => r.cap < 100).length, lt: rows.filter((r) => r.dkkc.LT).length,
+    },
+  };
+}
+
+/** Xuất Excel tổng hợp KPI BCH */
+export async function exportBchSummary(actor: Actor, periodId: string) {
+  const s = await bchSummary(actor, periodId);
+  const period = await prisma.period.findUniqueOrThrow({ where: { id: periodId }, select: { name: true } });
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("KPI cá nhân BCH");
+  ws.columns = [
+    { header: "STT", key: "stt", width: 5 }, { header: "Chức danh", key: "title", width: 30 }, { header: "Hạng trong chức danh", key: "rank", width: 10 },
+    { header: "Họ và tên", key: "name", width: 26 }, { header: "Mã", key: "code", width: 12 }, { header: "Cụm công trình", key: "cluster", width: 28 },
+    { header: "Điểm A", key: "a", width: 9 }, { header: "Xếp loại", key: "cls", width: 14 }, { header: "ĐKKC", key: "dk", width: 16 },
+    { header: "Xếp loại cụm", key: "ccls", width: 14 }, { header: "Điểm A cụm", key: "ca", width: 10 }, { header: "Xét thi đua", key: "award", width: 34 },
+    { header: "Ô BKS điều chỉnh", key: "changed", width: 10 }, { header: "Tách điểm", key: "tie", width: 40 }, { header: "Trạng thái", key: "status", width: 14 },
+  ];
+  ws.getRow(1).font = { bold: true };
+  ws.views = [{ state: "frozen", ySplit: 1 }];
+  s.rows.forEach((r, i) => ws.addRow({
+    stt: i + 1, title: `${r.titleNo}. ${r.snapshot.title.name}`, rank: r.rank, name: r.snapshot.fullName, code: r.snapshot.code, cluster: r.cluster ? `${r.cluster.code} – ${r.cluster.name}` : r.snapshot.site ? `${r.snapshot.site.code} – ${r.snapshot.site.name}` : "",
+    a: r.a, cls: r.classification, dk: r.cap < 100 ? `Vi phạm (≤ ${r.cap})` : r.dkkc.LT ? "Lỗi KPI công trình" : "", ccls: r.cluster?.official ? r.cluster.classification : r.cluster ? "Chưa chốt" : "",
+    ca: r.cluster?.a ?? null, award: r.award?.text ?? "", changed: r.changed, tie: r.tieNote ?? "", status: r.official ? "BKS đã duyệt" : "Tạm tính",
+  }));
+  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 15 } };
+  return { buffer: Buffer.from(await wb.xlsx.writeBuffer()), periodName: period.name };
+}
+
+/**
+ * Nhập phiếu từ file mẫu KPI cá nhân BCH (B4): sheet của chức danh ("NN. …"), cột G = Thực tế cấp 1, I = Diễn giải, J = BKS.
+ * Trả số liệu để xem lại rồi mới Lưu.
+ */
+export async function importBchForSheet(actor: Actor, id: string, buffer: Buffer) {
+  const v = await getBchView(actor, id);
+  if (!v.access.edit || v.access.editStage === null) throw forbidden("Phiếu không ở bước của bạn");
+  const wb = new ExcelJS.Workbook();
+  try { await wb.xlsx.load(buffer as unknown as ArrayBuffer); } catch { throw invalid("Không đọc được file Excel (.xlsx)"); }
+  const t = v.config.title;
+  const pre = `${String(t.no).padStart(2, "0")}.`;
+  const ws = wb.worksheets.find((x) => x.name.startsWith(pre)) ?? wb.worksheets.find((x) => x.name.toLowerCase().includes(t.name.toLowerCase().slice(0, 12)));
+  if (!ws) throw invalid(`Không thấy sheet của chức danh "${t.no}. ${t.name}" trong file`);
+  const val = (c: ExcelJS.Cell): unknown => {
+    const x = c.value as unknown;
+    if (x && typeof x === "object" && ("formula" in (x as object) || "sharedFormula" in (x as object) || "result" in (x as object))) {
+      const res = (x as { result?: unknown }).result;
+      return res !== undefined ? res : Number(c.col) === 10 ? val(ws.getRow(Number(c.row)).getCell(7)) : null; // cột BKS chưa có kết quả = chép cột cấp 1
+    }
+    if (x && typeof x === "object" && "richText" in (x as object)) return (x as { richText: { text: string }[] }).richText.map((r) => r.text).join("");
+    return x;
+  };
+  const col = v.access.editStage === 0 ? 7 : 10;
+  const input: BchInput & { bksNotes?: Record<string, string> } = { values: {}, notes: {}, subs: {} };
+  const warnings: string[] = [];
+  const rowOf = new Map<string, number>();
+  ws.eachRow((row, r) => { const b = String(val(row.getCell(2)) ?? "").trim(); if (b && !rowOf.has(b)) rowOf.set(b, r); });
+  for (const c of t.criteria) {
+    const r = rowOf.get(String(c.no));
+    if (!r) { warnings.push(`Không thấy tiêu chí ${c.no}`); continue; }
+    const raw = val(ws.getRow(r).getCell(col));
+    const txt = typeof raw === "string" ? raw.trim() : null;
+    input.values[String(c.no)] = raw === null || raw === undefined || txt === "" ? null : txt === "N/A" ? "N/A" : txt === "Đạt" || txt === "Không đạt" ? txt : typeof raw === "number" ? raw : Number.isFinite(Number(String(raw).replace(",", "."))) ? Number(String(raw).replace(",", ".")) : null;
+    const note = String(val(ws.getRow(r).getCell(9)) ?? "").trim();
+    if (note && note !== "—") input.notes[String(c.no)] = note.slice(0, 1000);
+    if (c.sub) { const rs = rowOf.get(c.sub.code); const sv = rs ? val(ws.getRow(rs).getCell(col)) : null; input.subs![String(c.no)] = typeof sv === "number" ? sv : null; }
+  }
+  if (t.projects) { const r = rowOf.get(t.projects.code); const pv = r ? val(ws.getRow(r).getCell(7)) : null; input.projects = typeof pv === "number" ? Math.round(pv) : null; }
+  return { input: bchInputSchema.parse(input), sheet: ws.name, warnings };
+}
