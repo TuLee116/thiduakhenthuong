@@ -3,9 +3,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox } from "@/components/client";
 
-type Item = { id: string; code: string; name: string; active: boolean; parentId?: string; parent?: string; extra?: string; locationType?: string; level?: number; defaultGradeId?: string };
+type Item = { id: string; code: string; name: string; active: boolean; parentId?: string; parent?: string; extra?: string; locationType?: string; level?: number; defaultGradeId?: string; defaultRoles?: string[]; holders?: number };
 type Kind = "block" | "department" | "location" | "site" | "position" | "grade";
 const TITLE: Record<Kind, string> = { block: "Khối / Ban", department: "Phòng ban", location: "Văn phòng / Khu vực", site: "Cụm công trình", position: "Chức vụ", grade: "Cấp bậc" };
+/** Vai trò mặc định theo chức vụ (khớp POSITION_DEFAULT_ROLES ở máy chủ) */
+const DEFAULT_ROLES: [string, string][] = [["MANAGER", "CBQL/BCH"], ["FINALIZER", "Người chốt"], ["BOARD", "HĐQT"]];
 const PARENT: Partial<Record<Kind, Kind>> = { department: "block", site: "location" };
 
 export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
@@ -13,13 +15,15 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
   const [kind, setKind] = useState<Kind>("department");
   const [form, setForm] = useState<Partial<Item>>({});
   const [err, setErr] = useState<Error | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
   const parentKind = PARENT[kind];
   const parents = parentKind ? data[parentKind].filter((p) => kind !== "site" || p.locationType === "CLUSTER") : [];
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    setErr(null);
+    setErr(null); setMsg(null);
     try {
-      await api("/api/admin/org", { body: { type: kind, id: form.id, code: form.code, name: form.name, parentId: form.parentId, locationType: form.locationType, level: form.level ? Number(form.level) : undefined, defaultGradeId: kind === "position" ? form.defaultGradeId || null : undefined, active: form.active ?? true } });
+      const r = await api<{ rolesAdded?: number }>("/api/admin/org", { body: { type: kind, id: form.id, code: form.code, name: form.name, parentId: form.parentId, locationType: form.locationType, level: form.level ? Number(form.level) : undefined, defaultGradeId: kind === "position" ? form.defaultGradeId || null : undefined, defaultRoles: kind === "position" ? form.defaultRoles ?? [] : undefined, active: form.active ?? true } });
+      if (r?.rolesAdded) setMsg(`Đã cấp bổ sung ${r.rolesAdded} vai trò cho người đang giữ chức vụ “${form.name}”.`);
       setForm({});
       router.refresh();
     } catch (e) { setErr(e as Error); }
@@ -62,13 +66,25 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
             </select>
           </div>
         )}
+        {kind === "position" && (
+          <div className="sm:col-span-3"><label className="label">Vai trò tự cấp cho người giữ chức vụ</label>
+            <div className="flex flex-wrap gap-3 pt-1.5">
+              {DEFAULT_ROLES.map(([k, l]) => (
+                <label key={k} className="flex items-center gap-1 text-sm">
+                  <input type="checkbox" checked={(form.defaultRoles ?? []).includes(k)} onChange={(e) => setForm({ ...form, defaultRoles: e.target.checked ? [...(form.defaultRoles ?? []), k] : (form.defaultRoles ?? []).filter((x) => x !== k) })} /> {l}
+                </label>
+              ))}
+            </div>
+            <p className="muted mt-1 text-xs">Tự cấp khi nhập Excel và khi lưu tại đây{form.id && form.holders ? ` (cấp bổ sung cho ${form.holders} người đang giữ chức vụ)` : ""}. Bỏ tích không gỡ vai trò đã cấp — gỡ ở Tài khoản.</p>
+          </div>
+        )}
         {kind === "grade" && <div><label className="label">Thứ bậc (lớn = cao)</label><input className="input" type="number" value={form.level ?? 0} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} /></div>}
         <label className="flex items-end gap-1 pb-2 text-sm"><input type="checkbox" checked={form.active ?? true} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Đang dùng</label>
         <div className="flex items-end gap-2 sm:col-span-6">
           <button className="btn btn-primary">{form.id ? "Cập nhật" : "Thêm mới"}</button>
           {form.id && <button type="button" className="btn" onClick={() => setForm({})}>Hủy sửa</button>}
         </div>
-        <div className="sm:col-span-6"><ErrorBox error={err} /></div>
+        <div className="sm:col-span-6"><ErrorBox error={err} />{msg && <div className="ok">{msg}</div>}</div>
       </form>
       <div className="tbl-wrap">
         <table className="tbl">

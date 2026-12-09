@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { invalid } from "@/lib/errors";
 import { deleteOrgItem, saveBlock } from "@/server/services/org";
+import { applyPositionDefaults, POSITION_DEFAULT_ROLES } from "@/server/services/userCreate";
 
 const schema = z.object({
   type: z.enum(["block", "department", "location", "site", "position", "grade"]),
@@ -16,6 +17,7 @@ const schema = z.object({
   locationType: z.enum(["OFFICE", "CLUSTER"]).optional(),
   level: z.number().int().optional(),
   defaultGradeId: z.string().nullable().optional(),
+  defaultRoles: z.array(z.enum(POSITION_DEFAULT_ROLES)).optional(),
   active: z.boolean().default(true),
 });
 
@@ -25,6 +27,7 @@ export const POST = route(async (req) => {
   const b = await jsonBody(req, schema);
   const base = { code: b.code, name: b.name, active: b.active };
   let r: { id: string };
+  let rolesAdded = 0;
   switch (b.type) {
     case "block":
       r = await saveBlock(b.id, base);
@@ -44,16 +47,21 @@ export const POST = route(async (req) => {
       break;
     case "position":
       {
-        const data = { ...base, defaultGradeId: b.defaultGradeId || null };
-        r = b.id ? await prisma.position.update({ where: { id: b.id }, data }) : await prisma.position.create({ data });
+        const data = { ...base, defaultGradeId: b.defaultGradeId || null, ...(b.defaultRoles ? { defaultRoles: [...new Set(b.defaultRoles)] } : {}) };
+        // Lưu chức vụ + cấp bổ sung vai trò mặc định cho người đang giữ chức vụ (chỉ thêm, không gỡ vai trò đã có)
+        r = await prisma.$transaction(async (tx) => {
+          const p = b.id ? await tx.position.update({ where: { id: b.id }, data }) : await tx.position.create({ data });
+          rolesAdded = await applyPositionDefaults(tx, p.id, p.defaultRoles);
+          return p;
+        });
       }
       break;
     case "grade":
       r = b.id ? await prisma.grade.update({ where: { id: b.id }, data: { ...base, level: b.level ?? 0 } }) : await prisma.grade.create({ data: { ...base, level: b.level ?? 0 } });
       break;
   }
-  await audit({ actorId: a.id, action: b.id ? "org.updated" : "org.created", entityType: b.type, entityId: r.id, after: b });
-  return { id: r.id };
+  await audit({ actorId: a.id, action: b.id ? "org.updated" : "org.created", entityType: b.type, entityId: r.id, after: { ...b, ...(rolesAdded ? { rolesAdded } : {}) } });
+  return { id: r.id, rolesAdded };
 });
 
 /** Xoá hẳn danh mục đang "Ngừng dùng" và chưa từng được dùng */

@@ -71,6 +71,8 @@ model Position {
   /// Cấp bậc mặc định của chức vụ (tự điền khi tạo tài khoản / nhập Excel)
   defaultGradeId String?
   defaultGrade   Grade?  @relation("PositionDefaultGrade", fields: [defaultGradeId], references: [id])
+  /// Vai trò tự cấp cho người giữ chức vụ (vd Chỉ huy trưởng → CBQL/BCH) — áp dụng khi nhập Excel và khi lưu chức vụ
+  defaultRoles   Role[]  @default([])
   users          User[]
 }
 

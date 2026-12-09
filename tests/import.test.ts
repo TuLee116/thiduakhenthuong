@@ -61,7 +61,7 @@ describe("Nhập Excel – mẫu mới (7 trường + Ghi chú)", () => {
     await expectCode(commitImport(await actorOf(f.tpA), r2.batchId), "FORBIDDEN");
   });
 
-  it("Báo lỗi từng dòng: thiếu trường, email trùng/đã có, không có trong danh mục, vai trò sai", async () => {
+  it("Báo lỗi từng dòng: thiếu trường, email trùng trong file, không có trong danh mục, vai trò sai (email đã có → cập nhật, không lỗi)", async () => {
     await prisma.user.update({ where: { id: f.empVP.id }, data: { email: "da.co@tanminhnhan.com.vn" } });
     const r = await previewImport(f.adminA, "loi.xlsx", await xlsx([
       [1, "", "", "KS", "B1", "KT", "", "", ""],
@@ -74,7 +74,8 @@ describe("Nhập Excel – mẫu mới (7 trường + Ghi chú)", () => {
     expect(e[0]).toMatch(/Thiếu "Họ và tên".*Thiếu "ID đăng nhập/);
     expect(e[1]).toBe("");
     expect(e[2]).toMatch(/Email trùng với dòng 3/);
-    expect(e[3]).toMatch(/Email đã tồn tại/);
+    expect(e[3]).toBe("");
+    expect(r.rows[3].action).toBe("update"); // email đã có → cập nhật người đó
     expect(e[4]).toMatch(/Chức vụ "Giám đốc vũ trụ" không có trong danh mục/);
     expect(e[4]).toMatch(/Cấp bậc "Z9"/);
     expect(e[4]).toMatch(/Phòng ban "Phòng Không Tồn Tại"/);

@@ -12,6 +12,24 @@ import { generateTempPassword, hashPassword } from "@/lib/password";
 /** Vai trò được cấp khi tạo tài khoản (quyền quản trị chỉ cấp qua “Vai trò”, có lý do) */
 export const CREATABLE_ROLES = [Role.BOARD, Role.MANAGER, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER] as const;
 
+/** Vai trò được gắn mặc định theo Chức vụ — chỉ vai trò không cần phạm vi phòng ban */
+export const POSITION_DEFAULT_ROLES = [Role.BOARD, Role.MANAGER, Role.FINALIZER] as const;
+
+/** Tên vai trò ghi trong Excel (đọc lại được bằng parseRoles) */
+export const ROLE_EXCEL: Partial<Record<Role, string>> = {
+  BOARD: "HĐQT", MANAGER: "CBQL/BCH", FUNCTIONAL_BOARD: "BĐH chức năng", FINALIZER: "Người chốt", REPORT_VIEWER: "Xem báo cáo",
+};
+
+/** Cấp bổ sung vai trò mặc định của chức vụ cho mọi người đang giữ chức vụ (chỉ thêm, không gỡ). Trả số vai trò đã thêm. */
+export async function applyPositionDefaults(tx: Pick<typeof prisma, "user" | "userRole">, positionId: string, roles: Role[]) {
+  const allowed = roles.filter((r) => (POSITION_DEFAULT_ROLES as readonly Role[]).includes(r));
+  if (!allowed.length) return 0;
+  const users = await tx.user.findMany({ where: { positionId }, select: { id: true } });
+  if (!users.length) return 0;
+  const r = await tx.userRole.createMany({ data: users.flatMap((u) => allowed.map((role) => ({ userId: u.id, role }))), skipDuplicates: true });
+  return r.count;
+}
+
 /** Nhận diện vai trò từ mã ngắn hoặc tên tiếng Việt (có/không dấu) */
 const ROLE_ALIASES: Record<string, Role | null> = {
   hdqt: Role.BOARD, "hoi dong quan tri": Role.BOARD,

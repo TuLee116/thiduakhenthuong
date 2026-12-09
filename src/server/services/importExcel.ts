@@ -7,7 +7,8 @@ import { audit } from "@/lib/audit";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { EMAIL_RE, normalizeEmail } from "@/lib/email";
 import { fold } from "@/lib/text";
-import { createUsers, parseRoles } from "./userCreate";
+import { CREATABLE_ROLES, createUsers, parseRoles, POSITION_DEFAULT_ROLES, ROLE_EXCEL } from "./userCreate";
+import { revokeUserSessions } from "@/lib/session";
 
 /** Cột file Excel (theo thứ tự file mẫu). Các cột tên nhận cả MÃ hoặc TÊN trong danh mục. */
 export const IMPORT_COLUMNS = [
@@ -26,7 +27,9 @@ export const IMPORT_COLUMNS = [
 ] as const;
 
 type Key = (typeof IMPORT_COLUMNS)[number]["key"];
-export type ImportRow = { row: number; data: Record<Key, string>; errors: string[] };
+/** create = tạo mới; update = email đã có, có thay đổi; same = email đã có, không đổi gì */
+export type ImportAction = "create" | "update" | "same";
+export type ImportRow = { row: number; data: Record<Key, string>; errors: string[]; action?: ImportAction; changes?: string[] };
 
 const cellText = (v: ExcelJS.CellValue): string => {
   if (v === null || v === undefined) return "";
@@ -38,7 +41,8 @@ const cellText = (v: ExcelJS.CellValue): string => {
   return String(v);
 };
 
-export async function buildTemplate(): Promise<Buffer> {
+/** File mẫu; withUsers = điền sẵn danh sách CBNV đang hoạt động để sửa rồi nhập lại (cập nhật theo email) */
+export async function buildTemplate(withUsers = false): Promise<Buffer> {
   const [positions, grades, depts, locs, sites] = await Promise.all([
     prisma.position.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }] }),
@@ -53,10 +57,28 @@ export async function buildTemplate(): Promise<Buffer> {
   ws.getRow(1).font = { bold: true };
   ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCE8F7" } };
   ws.views = [{ state: "frozen", ySplit: 1 }];
-  const posName = (code: string, alt: string) => positions.find((x) => x.code === code)?.name ?? alt;
-  const dp = depts[0]?.name ?? "Khối Kỹ thuật";
-  ws.addRow({ stt: 1, fullName: "Nguyễn Văn A", email: "nguyenvana", position: posName("CV", "Chuyên viên"), grade: "", department: dp, roles: "", note: "Cấp bậc bỏ trống = theo chức vụ", place: "" });
-  ws.addRow({ stt: 2, fullName: "Trần Thị B", email: "tranthib", position: posName("CHT", "Chỉ huy trưởng"), grade: "", department: dp, roles: "CBQL/BCH", note: "", place: sites[0]?.name ?? locs.find((l) => l.type === "CLUSTER")?.name ?? "" });
+  if (withUsers) {
+    // Ghi TÊN; tên trùng trong danh mục → ghi MÃ để nhập lại không lỗi
+    const label = <T extends { id: string; code: string; name: string }>(xs: T[]) => {
+      const n = new Map<string, number>();
+      xs.forEach((x) => n.set(fold(x.name), (n.get(fold(x.name)) ?? 0) + 1));
+      return (id: string | null | undefined) => { const x = xs.find((y) => y.id === id); return !x ? "" : (n.get(fold(x.name)) ?? 0) > 1 ? x.code : x.name; };
+    };
+    const allPos = await prisma.position.findMany(), allDept = await prisma.department.findMany(), allLoc = await prisma.location.findMany(), allSite = await prisma.site.findMany();
+    // Tên cụm và tên khu vực dùng chung một cột → kiểm tra trùng trên cả hai danh mục
+    const placeLabel = label([...allLoc, ...allSite]);
+    const P = label(allPos), D = label(allDept);
+    const users = await prisma.user.findMany({ where: { active: true }, include: { grade: true, roles: true }, orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }] });
+    users.forEach((u, i) => ws.addRow({
+      stt: i + 1, fullName: u.fullName, email: u.email ?? "", position: P(u.positionId), grade: u.grade.code, department: D(u.departmentId),
+      roles: u.roles.map((r) => ROLE_EXCEL[r.role]).filter(Boolean).join(", "), note: u.note ?? "", place: placeLabel(u.siteId ?? u.locationId),
+    }));
+  } else {
+    const posName = (code: string, alt: string) => positions.find((x) => x.code === code)?.name ?? alt;
+    const dp = depts[0]?.name ?? "Khối Kỹ thuật";
+    ws.addRow({ stt: 1, fullName: "Nguyễn Văn A", email: "nguyenvana", position: posName("CV", "Chuyên viên"), grade: "", department: dp, roles: "", note: "Cấp bậc bỏ trống = theo chức vụ", place: "" });
+    ws.addRow({ stt: 2, fullName: "Trần Thị B", email: "tranthib", position: posName("CHT", "Chỉ huy trưởng"), grade: "", department: dp, roles: "CBQL/BCH", note: "", place: sites[0]?.name ?? locs.find((l) => l.type === "CLUSTER")?.name ?? "" });
+  }
 
   const help = wb.addWorksheet("Hướng dẫn");
   help.columns = [{ width: 34 }, { width: 90 }];
@@ -64,11 +86,12 @@ export async function buildTemplate(): Promise<Buffer> {
     ["Cột", "Cách điền"],
     ["STT", "Số thứ tự — không bắt buộc, chỉ để dễ đối chiếu."],
     ["Họ và tên *", "Họ tên đầy đủ."],
-    ["ID đăng nhập (email) *", `Email công ty chỉ cần phần trước @ (vd "test" → test@${env.companyDomain}). Email khác ghi đầy đủ. Không trùng.`],
+    ["ID đăng nhập (email) *", `KHÓA ĐỊNH DANH: email chưa có → tạo tài khoản mới; email đã có → CẬP NHẬT người đó theo dòng này. Email công ty chỉ cần phần trước @ (vd "test" → test@${env.companyDomain}). Mỗi email một dòng.`],
     ["Chức vụ * / Phòng ban *", "Ghi TÊN hoặc MÃ đúng như danh mục (xem các trang Danh mục bên cạnh). Không phân biệt hoa/thường, có/không dấu."],
     ["Cấp bậc", "Mã cấp (HDQT, 1A, 1B, 2A, 2B, 2C, 2D, 3A, 3B, 4A, 5). Bỏ trống = cấp mặc định của chức vụ (xem trang DM Chức vụ)."],
-    ["Vai trò", "Bỏ trống = CBNV. Nhiều vai trò cách nhau dấu phẩy: HĐQT, CBQL/BCH, BĐH chức năng, Người chốt, Xem báo cáo. Quyền quản trị không cấp qua Excel."],
-    ["Ghi chú", "Tự do, hiển thị trong danh sách tài khoản."],
+    ["Vai trò", "Nhiều vai trò cách nhau dấu phẩy: HĐQT, CBQL/BCH, BĐH chức năng, Người chốt, Xem báo cáo. Bỏ trống: người mới = CBNV, người đã có = giữ nguyên vai trò. Ghi CBNV = gỡ hết vai trò. Vai trò mặc định của Chức vụ (DM Chức vụ) luôn được cộng thêm. Quyền quản trị không cấp qua Excel."],
+    ["Cập nhật hàng loạt", "Quản trị → Nhập CBNV từ Excel → tải 'Danh sách hiện có', sửa các cột (lọc, kéo thả trong Excel) rồi nhập lại. Hệ thống xem trước từng thay đổi trước khi ghi. Người không có trong file không bị ảnh hưởng."],
+    ["Ghi chú", "Tự do, hiển thị trong danh sách tài khoản. Bỏ trống khi cập nhật = giữ ghi chú cũ."],
     ["Nơi làm việc", "Bỏ trống = Văn phòng. CBNV công trình: ghi tên/mã Cụm công trình (hoặc Khu vực nếu chưa có cụm)."],
   ].forEach((r) => help.addRow(r));
   help.getRow(1).font = { bold: true };
@@ -78,7 +101,7 @@ export async function buildTemplate(): Promise<Buffer> {
     w.getRow(1).font = { bold: true };
     rows.forEach((r) => w.addRow(r));
   };
-  list("DM Chức vụ", ["Tên", "Mã", "Cấp mặc định"], positions.map((x) => [x.name, x.code, grades.find((g) => g.id === x.defaultGradeId)?.code ?? ""]));
+  list("DM Chức vụ", ["Tên", "Mã", "Cấp mặc định", "Vai trò mặc định"], positions.map((x) => [x.name, x.code, grades.find((g) => g.id === x.defaultGradeId)?.code ?? "", x.defaultRoles.map((r) => ROLE_EXCEL[r]).join(", ")]));
   list("DM Cấp bậc", ["Mã", "Tên"], grades.map((x) => [x.code, x.name]));
   list("DM Phòng ban", ["Tên", "Mã", "Khối"], depts.map((x) => [x.name, x.code, x.block.name]));
   list("DM Nơi làm việc", ["Tên", "Mã", "Loại"], [
@@ -124,7 +147,9 @@ async function parse(buf: Buffer): Promise<Record<Key, string>[]> {
   return out;
 }
 
-type Ref = { positionId: string; gradeId: string; departmentId: string; locationId: string; siteId: string | null; roles: Role[] };
+type Ref = { positionId: string; gradeId: string; departmentId: string; locationId: string; siteId: string | null; roles: Role[]; userId?: string };
+const CREATABLE = CREATABLE_ROLES as readonly Role[];
+const DEFAULTABLE = POSITION_DEFAULT_ROLES as readonly Role[];
 
 /** Tra danh mục theo MÃ (chính xác) hoặc TÊN (không dấu, không phân biệt hoa/thường) */
 function resolver<T extends { id: string; code: string; name: string }>(xs: T[], label: string) {
@@ -148,13 +173,13 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     prisma.department.findMany({ where: { active: true } }),
     prisma.location.findMany({ where: { active: true } }),
     prisma.site.findMany({ where: { active: true } }),
-    prisma.user.findMany({ select: { code: true, email: true } }),
+    prisma.user.findMany({ select: { id: true, code: true, email: true, fullName: true, positionId: true, gradeId: true, departmentId: true, locationId: true, siteId: true, note: true, active: true, roles: { select: { role: true } } } }),
   ]);
   const P = resolver(positions, "Chức vụ"), G = resolver(grades, "Cấp bậc"), Dp = resolver(depts, "Phòng ban");
   const L = resolver(locs, "Nơi làm việc"), S = resolver(sites, "Cụm công trình");
   const office = defaultOffice(locs);
-  const exists = new Set(existing.map((u) => u.code));
-  const emails = new Set(existing.map((u) => u.email).filter(Boolean));
+  const codeOwner = new Map(existing.map((u) => [u.code, u.id]));
+  const byEmail = new Map(existing.filter((u) => u.email).map((u) => [u.email!, u]));
   const seen = new Map<string, number>();
   const seenEmail = new Map<string, number>();
   return rows.map((raw) => {
@@ -169,11 +194,12 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     if (data.code && !/^[A-Z0-9._-]{2,20}$/.test(data.code)) errors.push("Mã CBNV chỉ gồm chữ, số, . _ - (2–20 ký tự)");
     if (data.code && seen.has(data.code)) errors.push(`Mã CBNV trùng với dòng ${seen.get(data.code)}`);
     else if (data.code) seen.set(data.code, Number(r.__row));
-    if (data.code && exists.has(data.code)) errors.push("Mã CBNV đã tồn tại trong hệ thống");
+    const cur = data.email ? byEmail.get(data.email) : undefined;
+    if (data.code && cur && data.code !== cur.code) errors.push(`Mã CBNV khác mã hiện có của người này (${cur.code}) — không đổi mã qua Excel`);
+    else if (data.code && !cur && codeOwner.has(data.code)) errors.push("Mã CBNV đã tồn tại trong hệ thống");
     if (data.email && !EMAIL_RE.test(data.email)) errors.push("ID đăng nhập / email không hợp lệ");
     else if (data.email && seenEmail.has(data.email)) errors.push(`Email trùng với dòng ${seenEmail.get(data.email)}`);
     else if (data.email) seenEmail.set(data.email, Number(r.__row));
-    if (data.email && emails.has(data.email)) errors.push("Email đã tồn tại trong hệ thống");
 
     const pick = <T,>(v: string, f: (v: string) => { item?: T; error?: string }) => { if (!v) return undefined; const x = f(v); if (x.error) errors.push(x.error); return x.item; };
     const pos = pick(data.position, P), dept = pick(data.department, Dp);
@@ -208,8 +234,27 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     }
     const pr = parseRoles(data.roles);
     errors.push(...pr.errors);
-    const ref = pos && grade && dept && locationId ? { positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId, roles: pr.roles } : undefined;
-    return { row: Number(r.__row), data, errors, ref };
+    // Vai trò: cột Vai trò (bỏ trống khi cập nhật = giữ nguyên) + vai trò mặc định của chức vụ
+    const curRoles = (cur?.roles ?? []).map((x) => x.role).filter((x) => CREATABLE.includes(x));
+    const base = cur && !data.roles ? curRoles : pr.roles;
+    const roles = [...new Set([...base, ...(pos?.defaultRoles ?? []).filter((x) => DEFAULTABLE.includes(x))])].filter((x) => CREATABLE.includes(x));
+    const ref = pos && grade && dept && locationId ? { positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId, roles, userId: cur?.id } : undefined;
+    let action: ImportAction = "create";
+    const changes: string[] = [];
+    if (cur) {
+      if (ref) {
+        if (cur.fullName !== data.fullName) changes.push("Họ tên");
+        if (cur.positionId !== ref.positionId) changes.push("Chức vụ");
+        if (cur.gradeId !== ref.gradeId) changes.push("Cấp bậc");
+        if (cur.departmentId !== ref.departmentId) changes.push("Phòng ban");
+        if (cur.locationId !== ref.locationId || cur.siteId !== ref.siteId) changes.push("Nơi làm việc");
+        if ([...curRoles].sort().join() !== [...roles].sort().join()) changes.push("Vai trò");
+        if (data.note && data.note !== (cur.note ?? "")) changes.push("Ghi chú");
+      }
+      action = changes.length ? "update" : "same";
+      if (!cur.active) changes.push("(tài khoản đang khóa — vẫn khóa)");
+    } else if (pos?.defaultRoles.length && !data.roles) changes.push("Vai trò theo chức vụ");
+    return { row: Number(r.__row), data, errors, ref, action, changes };
   });
 }
 
@@ -224,11 +269,13 @@ export async function previewImport(admin: Actor, fileName: string, buf: Buffer)
   const rows = (await validate(await parse(buf))).map(({ ref: _ref, ...x }) => x); // eslint-disable-line @typescript-eslint/no-unused-vars
   if (!rows.length) throw invalid("File không có dòng dữ liệu nào");
   const errorCount = rows.filter((r) => r.errors.length).length;
+  const count = (a: ImportAction) => rows.filter((r) => !r.errors.length && r.action === a).length;
+  const summary = { create: count("create"), update: count("update"), same: count("same") };
   const batch = await prisma.importBatch.create({
     data: { createdById: admin.id, fileName, rows: rows as unknown as Prisma.InputJsonValue, errorCount },
   });
-  await audit({ actorId: admin.id, action: "import.preview", entityType: "ImportBatch", entityId: batch.id, after: { fileName, rows: rows.length, errorCount } });
-  return { batchId: batch.id, total: rows.length, errorCount, rows };
+  await audit({ actorId: admin.id, action: "import.preview", entityType: "ImportBatch", entityId: batch.id, after: { fileName, rows: rows.length, errorCount, ...summary } });
+  return { batchId: batch.id, total: rows.length, errorCount, summary, rows };
 }
 
 /** Ghi dữ liệu. Chỉ khi không còn lỗi; kiểm tra lại vì danh mục có thể đã thay đổi. Trả mật khẩu tạm một lần. */
@@ -242,11 +289,36 @@ export async function commitImport(admin: Actor, batchId: string) {
   const bad = rows.filter((r) => r.errors.length);
   if (bad.length) throw invalid(`Còn ${bad.length} dòng lỗi. Vui lòng sửa file và nhập lại.`, bad);
 
+  const creates = rows.filter((r) => r.action === "create");
+  const updates = rows.filter((r) => r.action === "update");
+  const revoke: string[] = [];
   const res = await createUsers(
     admin.id,
-    rows.map((r) => ({ fullName: r.data.fullName, email: r.data.email, code: r.data.code || null, note: r.data.note || null, ...r.ref! })),
+    creates.map((r) => ({ fullName: r.data.fullName, email: r.data.email, code: r.data.code || null, note: r.data.note || null, ...r.ref! })),
     { action: "import.commit", entityType: "ImportBatch", entityId: batchId },
-    async (tx) => { await tx.importBatch.update({ where: { id: batchId }, data: { committedAt: new Date() } }); },
+    async (tx) => {
+      // Cập nhật người đã có (khóa = email). Vai trò quản trị và phạm vi của vai trò còn giữ không bị động tới.
+      for (const r of updates) {
+        const ref = r.ref!, userId = ref.userId!;
+        await tx.user.update({
+          where: { id: userId },
+          data: { fullName: r.data.fullName, positionId: ref.positionId, gradeId: ref.gradeId, departmentId: ref.departmentId, locationId: ref.locationId, siteId: ref.siteId, ...(r.data.note ? { note: r.data.note } : {}) },
+        });
+        const have = (await tx.userRole.findMany({ where: { userId }, select: { role: true } })).map((x) => x.role).filter((x) => CREATABLE.includes(x));
+        const removed = have.filter((x) => !ref.roles.includes(x));
+        const added = ref.roles.filter((x) => !have.includes(x));
+        if (removed.length) {
+          await tx.userRole.deleteMany({ where: { userId, role: { in: removed } } });
+          await tx.userScope.deleteMany({ where: { userId, role: { in: removed } } });
+          revoke.push(userId);
+        }
+        if (added.length) await tx.userRole.createMany({ data: added.map((role) => ({ userId, role })), skipDuplicates: true });
+      }
+      if (updates.length) await audit({ actorId: admin.id, action: "import.update", entityType: "ImportBatch", entityId: batchId, after: { updated: updates.length, rows: updates.slice(0, 200).map((r) => ({ email: r.data.email, changes: r.changes })) } }, tx);
+      await tx.importBatch.update({ where: { id: batchId }, data: { committedAt: new Date() } });
+    },
   );
-  return res;
+  // Bị gỡ vai trò → buộc đăng nhập lại để áp quyền mới
+  for (const id of revoke) await revokeUserSessions(id);
+  return { ...res, updated: updates.length, unchanged: rows.filter((r) => r.action === "same").length };
 }

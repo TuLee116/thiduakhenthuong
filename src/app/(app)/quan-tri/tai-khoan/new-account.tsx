@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { CredentialModal, type Cred } from "./credential";
 
-type Opt = { id: string; label: string; group?: string; parent?: string };
+type Opt = { id: string; label: string; group?: string; parent?: string; roles?: string[] };
 const ROLES = [
   ["BOARD", "HĐQT"],
   ["MANAGER", "CBQL/BCH"],
@@ -65,7 +65,7 @@ export default function NewAccount(props: { domain: string; positions: Opt[]; gr
               </span>
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block"><span className="label">Chức vụ *</span><Select value={f.positionId} onChange={(v) => set({ positionId: v, gradeId: props.positions.find((x) => x.id === v)?.parent ?? f.gradeId })} opts={props.positions} placeholder="— Chọn —" /></label>
+              <label className="block"><span className="label">Chức vụ *</span><Select value={f.positionId} onChange={(v) => { const p = props.positions.find((x) => x.id === v); set({ positionId: v, gradeId: p?.parent ?? f.gradeId, roles: [...new Set([...f.roles, ...((p?.roles ?? []) as typeof f.roles)])] }); }} opts={props.positions} placeholder="— Chọn —" /></label>
               <label className="block"><span className="label">Cấp bậc *</span><Select value={f.gradeId} onChange={(v) => set({ gradeId: v })} opts={props.grades} placeholder="— Chọn —" /></label>
             </div>
             <label className="block"><span className="label">Phòng ban *</span><Select value={f.departmentId} onChange={(v) => set({ departmentId: v })} opts={props.depts} placeholder="— Chọn —" /></label>

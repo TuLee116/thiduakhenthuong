@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         <div className="flex gap-2">
           <NewAccount
             domain={env.companyDomain}
-            positions={positions.map((x) => ({ id: x.id, label: x.name, group: x.defaultGrade ? `Cấp ${x.defaultGrade.code}` : "Khác", parent: x.defaultGradeId ?? undefined }))}
+            positions={positions.map((x) => ({ id: x.id, label: x.name, group: x.defaultGrade ? `Cấp ${x.defaultGrade.code}` : "Khác", parent: x.defaultGradeId ?? undefined, roles: x.defaultRoles }))}
             grades={grades.map((x) => ({ id: x.id, label: x.code === x.name ? x.code : `${x.code} – ${x.name}` }))}
             depts={depts.map((x) => ({ id: x.id, label: deptLabel(x), group: x.block.name }))}
             locs={locs.map((x) => ({ id: x.id, label: x.name, group: x.type === "OFFICE" ? "Văn phòng" : "Khu vực công trình" }))}
