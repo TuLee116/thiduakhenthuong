@@ -76,11 +76,8 @@ export function WelcomeView({
           </Link>
           <div className="tw-actions">
             <ThemeSwitch compact inert={preview} />
-            {session ?? (
-              <Link href={welcomeTargets.login} className="tw-login" tabIndex={tab}>
-                <span>{w.login}</span><Svg d={ICON.login} size={17} />
-              </Link>
-            )}
+            {/* Chưa đăng nhập: chỉ 1 nút Đăng nhập ở giữa thẻ (không lặp ở góc) */}
+            {session}
           </div>
         </header>
 

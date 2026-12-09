@@ -33,7 +33,7 @@ export function generateTempPassword(len = 12) {
 }
 
 /** Độ dài tối thiểu mật khẩu người dùng tự đặt */
-export const PASSWORD_MIN = 6;
+export const PASSWORD_MIN = 8;
 
 export function validateNewPassword(pw: string, code: string) {
   if (pw.length < PASSWORD_MIN) throw invalid(`Mật khẩu tối thiểu ${PASSWORD_MIN} ký tự`);

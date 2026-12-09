@@ -81,16 +81,16 @@ describe("Tài khoản và đăng nhập", () => {
 });
 
 describe("Quy tắc mật khẩu", () => {
-  it("Tối thiểu 6 ký tự, đủ chữ thường, chữ hoa, số, ký tự đặc biệt; không chứa ID", async () => {
+  it("Tối thiểu 8 ký tự, đủ chữ thường, chữ hoa, số, ký tự đặc biệt; không chứa ID", async () => {
     const { validateNewPassword } = await import("@/lib/password");
     const bad = (pw: string, re: RegExp) => expect(() => validateNewPassword(pw, "test")).toThrow(re);
-    bad("Ab1@x", /tối thiểu 6/);
-    bad("ab1@xy", /chữ hoa/);
-    bad("AB1@XY", /chữ thường/);
-    bad("Abc@xy", /số/);
-    bad("Abc1xy", /ký tự đặc biệt/);
+    bad("Ab1@xyz", /tối thiểu 8/);
+    bad("ab1@xyzw", /chữ hoa/);
+    bad("AB1@XYZW", /chữ thường/);
+    bad("Abc@xyzw", /số/);
+    bad("Abc1xyzw", /ký tự đặc biệt/);
     bad("Test@123", /không được chứa/);
-    expect(() => validateNewPassword("Ab1@xy", "test")).not.toThrow();
+    expect(() => validateNewPassword("Ab1@xyzw", "test")).not.toThrow();
     expect(() => validateNewPassword("Mk#2026 vui", "test")).not.toThrow(); // khoảng trắng tính là ký tự đặc biệt
   });
 });

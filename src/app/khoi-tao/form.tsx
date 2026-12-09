@@ -33,7 +33,7 @@ export default function SetupForm({ domain }: { domain: string }) {
         </span></label>
       <label className="block"><span className="label">Họ và tên</span>
         <input className="input" value={f.fullName} onChange={set("fullName")} required /></label>
-      <label className="block"><span className="label">Mật khẩu (tối thiểu 6 ký tự, gồm chữ thường, chữ hoa, số, ký tự đặc biệt; không chứa ID đăng nhập)</span>
+      <label className="block"><span className="label">Mật khẩu (tối thiểu 8 ký tự, gồm chữ thường, chữ hoa, số, ký tự đặc biệt; không chứa ID đăng nhập)</span>
         <PasswordInput autoComplete="new-password" value={f.password} onChange={set("password")} required /></label>
       <label className="block"><span className="label">Nhập lại mật khẩu</span>
         <PasswordInput autoComplete="new-password" value={f.confirm} onChange={set("confirm")} required /></label>

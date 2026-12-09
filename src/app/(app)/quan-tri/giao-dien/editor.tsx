@@ -89,7 +89,7 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
             <Field label="Tên khối Công trình" value={w.site} max={60} onChange={(v) => set("welcome", { site: v })} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Nút Đăng nhập (đầu trang và nút chính)" value={w.login} max={40} onChange={(v) => set("welcome", { login: v })} />
+            <Field label="Nút Đăng nhập" value={w.login} max={40} onChange={(v) => set("welcome", { login: v })} />
             <Field label="Tiêu đề tab trình duyệt" value={w.pageTitle} max={120} onChange={(v) => set("welcome", { pageTitle: v })} />
           </div>
         </section>
