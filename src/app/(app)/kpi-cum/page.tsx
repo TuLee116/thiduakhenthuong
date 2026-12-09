@@ -15,7 +15,7 @@ export default async function Page() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="!mb-1">KPI tập thể Cụm công trình</h1>
+        <div className="flex flex-wrap items-center gap-2"><h1 className="!mb-1">KPI tập thể Cụm công trình</h1><Link href="/kpi-cum/huong-dan" className="btn btn-sm ml-auto no-underline">? Hướng dẫn</Link></div>
         <p className="muted text-sm">Mỗi cụm 1 phiếu: GĐDA/GĐĐH tự đánh giá → BKS kiểm tra → BLĐ chốt (cột BLĐ là điểm chính thức).{all ? " Bạn xem được toàn bộ phiếu." : " Danh sách phiếu bạn được phân công."}</p>
       </div>
       {rows.length === 0 && <div className="card text-sm text-slate-600">Chưa có phiếu KPI cụm nào{all ? "" : " được phân công cho bạn"}. Phiếu được tạo khi mở đợt xét có chấm KPI cụm.</div>}

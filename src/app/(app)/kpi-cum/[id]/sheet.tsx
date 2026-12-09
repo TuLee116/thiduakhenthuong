@@ -121,7 +121,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
 
   return (
     <div className="space-y-4 pb-24">
-      <Link href="/kpi-cum" className="text-sm no-underline">← Danh sách phiếu KPI cụm</Link>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-cum" className="no-underline">← Danh sách phiếu KPI cụm</Link><Link href="/kpi-cum/huong-dan" className="no-underline">? Hướng dẫn chấm</Link></div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="!mb-0">Phiếu KPI – {view.snapshot.code} · {view.snapshot.name}</h1>
         <span className={`badge ${st.cls}`}>{st.label}</span>

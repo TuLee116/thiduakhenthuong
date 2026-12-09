@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
 
   return (
     <div className="space-y-4">
-      <Link href="/kpi-cum" className="text-sm no-underline">← Danh sách phiếu KPI cụm</Link>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-cum" className="no-underline">← Danh sách phiếu KPI cụm</Link><Link href="/kpi-cum/huong-dan" className="no-underline">? Hướng dẫn chấm</Link></div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="!mb-0">Bảng tổng hợp KPI tập thể Cụm công trình</h1>
         {s && <span className={`badge ${s.official ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{s.official ? "Điểm chính thức" : "Tạm tính"}</span>}
