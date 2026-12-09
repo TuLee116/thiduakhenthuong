@@ -583,3 +583,25 @@
 .cfg-chip--on { background: var(--grad-btn); border-color: transparent; color: #fff; font-weight: 600; }
 .cfg-rule { display: grid; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--shell-line); background: var(--shell-panel); }
 .cfg-rule--default { border-color: color-mix(in srgb, #0f9d76 45%, var(--shell-line)); }
+
+/* ===== Phiếu KPI cụm công trình ===== */
+.kpi-tbl th, .kpi-tbl td { vertical-align: middle; }
+.kpi-tbl td { font-size: 13px; }
+.kpi-col-on { background: color-mix(in srgb, var(--c-teal) 7%, transparent); }
+.kpi-in { width: 92px; height: 30px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--shell-line); background: var(--shell-panel); color: var(--shell-ink); text-align: right; font-variant-numeric: tabular-nums; }
+.kpi-in:focus { outline: none; border-color: var(--c-teal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-teal) 18%, transparent); }
+.kpi-in--empty { background: #fff1f2; border-color: #fecdd3; }
+:root[data-theme="dark"] .kpi-in--empty { background: #3a1a22; border-color: #6b2a3a; }
+.kpi-in--changed { color: #dc2626; font-weight: 700; }
+.kpi-in:disabled { opacity: .55; }
+.kpi-group td { background: var(--shell-hover); font-weight: 700; }
+.kpi-sub td { background: color-mix(in srgb, var(--shell-hover) 60%, transparent); }
+.kpi-sum td { background: color-mix(in srgb, var(--c-teal) 12%, transparent); font-weight: 700; }
+.kpi-hint { color: var(--c-teal); cursor: help; font-size: 11px; }
+.kpi-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kpi-flow-step { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--shell-line); background: var(--shell-panel); }
+.kpi-flow-num { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--shell-badge-bg); color: var(--shell-badge-ink); }
+.kpi-flow-step--on { border-color: var(--c-teal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-teal) 18%, transparent); }
+.kpi-flow-step--on .kpi-flow-num { background: var(--grad-btn); color: #fff; }
+.kpi-flow-step--done .kpi-flow-num { background: #0f9d76; color: #fff; }
+@media (max-width: 640px) { .kpi-flow { grid-template-columns: 1fr; } }

@@ -4,6 +4,7 @@ import { canAdmin, getActor } from "@/lib/auth";
 import { canOpen, POLICY_KEYS } from "@/server/services/access";
 import { placeAccess } from "@/server/services/evaluations";
 import { myTasks } from "@/server/services/dashboard";
+import { hasSiteKpiAccess } from "@/server/services/site-kpi-sheets";
 import { env } from "@/lib/env";
 import { loginId } from "@/lib/email";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -22,7 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // HĐQT chỉ xem kết quả: ẩn các màn đánh giá (vẫn giữ hàng chờ nếu kiêm vai trò duyệt/chốt)
   const board = has(Role.BOARD);
   const logo = themeImage("logo");
-  const [bks, vp, ct, tasks] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER"), myTasks(a)]);
+  const [bks, vp, ct, tasks, kpiCum] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER"), myTasks(a), hasSiteKpiAccess(a)]);
   const adminNav = [
     ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
     ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }] : []),
@@ -44,6 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...(!board ? [{ href: "/tu-danh-gia", label: "Tự đánh giá", icon: "self" as const, badge: tasks.self }] : []),
         ...(has(Role.MANAGER) ? [{ href: "/danh-gia-nhan-su", label: "Đánh giá nhân sự", icon: "people" as const, badge: tasks.review }] : []),
         ...(has(Role.FUNCTIONAL_BOARD) ? [{ href: "/danh-gia-phong-ban", label: "Đánh giá phòng ban", icon: "dept" as const, badge: tasks.dept }] : []),
+        ...(kpiCum ? [{ href: "/kpi-cum", label: "KPI cụm công trình", icon: "site" as const, badge: tasks.kpi }] : []),
         ...(has(Role.FINALIZER) ? [{ href: "/cho-chot", label: "Hồ sơ chờ chốt", icon: "check" as const, badge: tasks.final }] : []),
       ],
     },

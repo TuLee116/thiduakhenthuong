@@ -122,7 +122,7 @@ export default async function Home() {
 
   const { ind, dep, byBlock, ranking, period } = d;
   const processing = ind.IN_REVIEW + ind.PENDING_FINAL;
-  const pending = d.tasks.review + d.tasks.final + d.tasks.dept + d.tasks.votes + d.tasks.self;
+  const pending = d.tasks.review + d.tasks.final + d.tasks.dept + d.tasks.votes + d.tasks.self + d.tasks.kpi;
   const done = pct(ind.FINALIZED, ind.total);
   const deadline = period.status !== "OPEN" ? "Đã đóng nộp" : period.daysLeft < 0 ? "Đã quá hạn nộp" : period.daysLeft === 0 ? "Hạn nộp hôm nay" : `Còn ${period.daysLeft} ngày`;
 

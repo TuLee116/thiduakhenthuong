@@ -1,3 +1,4 @@
+import { myKpiSheetTasks } from "@/server/services/site-kpi-sheets";
 import { cache } from "react";
 import Decimal from "decimal.js";
 import { EvalKind, EvalStatus, PeriodStatus, Role, StepStatus, type Prisma } from "@prisma/client";
@@ -12,12 +13,13 @@ const STATUSES: EvalStatus[] = ["DRAFT", "RETURNED", "IN_REVIEW", "PENDING_FINAL
 /** Việc đang chờ người dùng (dùng cho chuông thông báo, số đếm trên menu, "Việc của tôi") */
 export const myTasks = cache(async (actor: Actor) => {
   const has = (r: Role) => actor.roles.has(r);
-  const [review, final, dept, votes, mine] = await Promise.all([
+  const [review, final, dept, votes, mine, kpi] = await Promise.all([
     has(Role.MANAGER) ? queue(actor, "review") : Promise.resolve([]),
     has(Role.FINALIZER) ? queue(actor, "final") : Promise.resolve([]),
     has(Role.FUNCTIONAL_BOARD) ? queue(actor, "dept") : Promise.resolve([]),
     myVotes(actor),
     myEvaluations(actor),
+    myKpiSheetTasks(actor),
   ]);
   const deptOpen = dept.filter((d) => d.status === "DRAFT" || d.status === "RETURNED");
   const now = Date.now();
@@ -32,9 +34,10 @@ export const myTasks = cache(async (actor: Actor) => {
     ...(review.length ? [{ key: "review", href: "/danh-gia-nhan-su", title: `${review.length} hồ sơ chờ bạn duyệt`, sub: "Đánh giá nhân sự", tone: "info" as const }] : []),
     ...(final.length ? [{ key: "final", href: "/cho-chot", title: `${final.length} hồ sơ/phiếu chờ bạn chốt`, sub: "Hồ sơ chờ chốt", tone: "info" as const }] : []),
     ...(deptOpen.length ? [{ key: "dept", href: "/danh-gia-phong-ban", title: `${deptOpen.length} phiếu phòng ban cần chấm`, sub: "Đánh giá phòng ban", tone: "info" as const }] : []),
+    ...kpi.map((k) => ({ key: `kpi-${k.id}`, href: `/kpi-cum/${k.id}`, title: k.status === "IN_REVIEW" ? "Kiểm tra phiếu KPI cụm" : k.status === "PENDING_FINAL" ? "Chốt phiếu KPI cụm" : k.status === "RETURNED" ? "Phiếu KPI cụm bị trả lại" : "Nhập phiếu KPI cụm", sub: k.name, tone: k.status === "RETURNED" ? "warn" as const : "info" as const })),
     ...votes.filter((v) => !v.submittedAt).map((v) => ({ key: `vote-${v.id}`, href: `/danhgia/vp/binh-chon/${v.id}`, title: "Bình chọn phòng/ban/khối chưa gửi", sub: v.name, tone: "info" as const })),
   ];
-  return { review: review.length, final: final.length, dept: deptOpen.length, votes: votes.filter((v) => !v.submittedAt).length, self: selfOpen.length, items };
+  return { kpi: kpi.length, review: review.length, final: final.length, dept: deptOpen.length, votes: votes.filter((v) => !v.submittedAt).length, self: selfOpen.length, items };
 });
 
 export type Counts = Record<EvalStatus, number> & { total: number };

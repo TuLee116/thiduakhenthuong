@@ -1,0 +1,213 @@
+/**
+ * Phiếu KPI tập thể Cụm công trình — nhập liệu và luồng xử lý:
+ *   BCH (GĐDA/GĐĐH) tự đánh giá [cột 0] → gửi → BKS kiểm tra [cột 1] → xác nhận → BLĐ chốt [cột 2].
+ *   Bên sau nhận sẵn số liệu bên trước; BKS trả lại → về BCH; BLĐ trả lại → về BKS. Mọi thao tác ghi nhật ký.
+ */
+import { EvalStatus, PeriodStatus, Role, type Prisma, type SiteKpiSheet } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
+import { canAdmin, deptScope, type Actor } from "@/lib/auth";
+import { loginId } from "@/lib/email";
+import {
+  changedCells, computeStage, emptySiteKpiInput, siteKpiConfigSchema, siteKpiInputSchema, summarize,
+  type SiteKpiConfig, type SiteKpiInput,
+} from "@/server/kpi/site-kpi";
+
+export const STAGE_LABEL = ["BCH tự đánh giá", "BKS kiểm tra", "BLĐ chốt"] as const;
+const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1, PENDING_FINAL: 2 };
+
+type Loaded = SiteKpiSheet & { entries: { stage: number; input: Prisma.JsonValue; byUserId: string | null; updatedAt: Date }[]; period: { id: string; name: string; status: PeriodStatus } };
+
+async function load(id: string): Promise<Loaded> {
+  const s = await prisma.siteKpiSheet.findUnique({ where: { id }, include: { entries: true, period: { select: { id: true, name: true, status: true } } } });
+  if (!s) throw notFound("Không tìm thấy phiếu KPI cụm");
+  return s;
+}
+
+/** Ai được xem toàn bộ phiếu KPI cụm: quản trị, HĐQT, người xem báo cáo toàn công ty */
+export function canViewAllSiteKpi(a: Actor) {
+  return a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
+}
+
+export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparerId" | "checkerId" | "finalizerId"> & { period: { status: PeriodStatus } }) {
+  const involved = [s.preparerId, s.checkerId, s.finalizerId].includes(a.id);
+  const view = involved || canViewAllSiteKpi(a);
+  const stage = STAGE_OF[s.status] ?? null;
+  const owner = stage === 0 ? s.preparerId : stage === 1 ? s.checkerId : stage === 2 ? s.finalizerId : null;
+  const periodLive = s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED;
+  // BCH chỉ nhập/gửi khi đợt đang mở; BKS/BLĐ xử lý được đến khi công bố
+  const edit = stage !== null && owner === a.id && periodLive && (stage > 0 || s.period.status === PeriodStatus.OPEN);
+  return {
+    view, edit, editStage: edit ? stage : null,
+    canSubmit: edit && stage === 0,
+    canApprove: edit && stage === 1,
+    canFinalize: edit && stage === 2,
+    canReturn: edit && (stage === 1 || stage === 2),
+    canReopen: s.status === EvalStatus.FINALIZED && canAdmin(a, "dot-xet") && s.period.status !== PeriodStatus.PUBLISHED,
+  };
+}
+
+const parseCfg = (c: Prisma.JsonValue) => siteKpiConfigSchema.parse(c) as SiteKpiConfig;
+const entryOf = (s: Loaded, stage: number): SiteKpiInput | null => {
+  const e = s.entries.find((x) => x.stage === stage);
+  return e ? siteKpiInputSchema.parse(e.input) : null;
+};
+
+/** Dữ liệu màn hình phiếu: 3 cột nhập + kết quả tính từng cột + ô điều chỉnh */
+export async function getSheetView(actor: Actor, id: string) {
+  const s = await load(id);
+  const acc = sheetAccess(actor, s);
+  if (!acc.view) throw forbidden("Bạn không có quyền xem phiếu KPI cụm này");
+  const cfg = parseCfg(s.config);
+  const stages = [0, 1, 2].map((k) => {
+    const input = entryOf(s, k);
+    return { stage: k, label: STAGE_LABEL[k], input, result: input ? computeStage(cfg, input) : null, updatedAt: s.entries.find((e) => e.stage === k)?.updatedAt ?? null };
+  });
+  const changes = [1, 2].map((k) => (stages[k].input && stages[k - 1].input ? changedCells(cfg, stages[k - 1].input!, stages[k].input!) : { count: 0, cells: [] as string[] }));
+  const people = await prisma.user.findMany({ where: { id: { in: [s.preparerId, s.checkerId, s.finalizerId] } }, select: { id: true, fullName: true, email: true, code: true } });
+  const who = (uid: string) => { const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
+  return {
+    id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 2, returnReason: s.returnReason,
+    period: s.period, snapshot: s.snapshot as { code: string; name: string; location: string; template: { code: string; name: string } },
+    config: cfg, stages, changes, access: acc,
+    people: { preparer: who(s.preparerId), checker: who(s.checkerId), finalizer: who(s.finalizerId) },
+  };
+}
+
+/** Lưu số liệu cột đang xử lý (chưa gửi) */
+export async function saveSheet(actor: Actor, id: string, version: number, input: unknown) {
+  const s = await load(id);
+  const acc = sheetAccess(actor, s);
+  if (!acc.edit || acc.editStage === null) throw forbidden("Phiếu không ở bước của bạn hoặc đợt đã đóng");
+  const data = siteKpiInputSchema.parse(input);
+  const cfg = parseCfg(s.config);
+  for (const c of cfg.criteria) if (data.values[c.code] === "NA" && !c.allowNa) throw invalid(`Tiêu chí ${c.code} không được nhập N/A`);
+  await prisma.$transaction(async (tx) => {
+    const r = await tx.siteKpiSheet.updateMany({ where: { id, version }, data: { version: { increment: 1 } } });
+    if (!r.count) throw conflict();
+    await tx.siteKpiEntry.upsert({
+      where: { sheetId_stage: { sheetId: id, stage: acc.editStage! } },
+      create: { sheetId: id, stage: acc.editStage!, input: data, byUserId: actor.id },
+      update: { input: data, byUserId: actor.id },
+    });
+  });
+  return { version: version + 1 };
+}
+
+async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, acc: ReturnType<typeof sheetAccess>, cfg: SiteKpiConfig) => { to: EvalStatus; copyTo?: number; data?: Prisma.SiteKpiSheetUpdateManyMutationInput; action: string; reason?: string }) {
+  const s = await load(id);
+  const acc = sheetAccess(actor, s);
+  const cfg = parseCfg(s.config);
+  const m = fn(s, acc, cfg);
+  await prisma.$transaction(async (tx) => {
+    const r = await tx.siteKpiSheet.updateMany({ where: { id, version, status: s.status }, data: { status: m.to, version: { increment: 1 }, ...m.data } });
+    if (!r.count) throw conflict();
+    if (m.copyTo !== undefined) {
+      const from = entryOf(s, m.copyTo - 1) ?? emptySiteKpiInput();
+      await tx.siteKpiEntry.upsert({ where: { sheetId_stage: { sheetId: id, stage: m.copyTo } }, create: { sheetId: id, stage: m.copyTo, input: from, byUserId: null }, update: { input: from, byUserId: null } });
+    }
+    await audit({ actorId: actor.id, action: m.action, entityType: "SiteKpiSheet", entityId: id, before: { status: s.status }, after: { status: m.to }, reason: m.reason }, tx);
+  });
+}
+
+const requireComplete = (s: Loaded, stage: number, cfg: SiteKpiConfig) => {
+  const input = entryOf(s, stage);
+  const miss = input ? computeStage(cfg, input).missing : ["(chưa nhập)"];
+  if (miss.length) throw invalid(`Còn ${miss.length} mục chưa nhập: ${miss.slice(0, 12).join(", ")}${miss.length > 12 ? "…" : ""}`);
+};
+
+/** BCH gửi phiếu → BKS kiểm tra (BKS nhận sẵn số liệu BCH) */
+export const submitSheet = (actor: Actor, id: string, version: number) => move(actor, id, version, (s, acc, cfg) => {
+  if (!acc.canSubmit) throw forbidden();
+  requireComplete(s, 0, cfg);
+  return { to: EvalStatus.IN_REVIEW, copyTo: 1, data: { stage: 1, submittedAt: new Date(), returnReason: null }, action: "sitekpi.submitted" };
+});
+/** BKS xác nhận → BLĐ chốt (BLĐ nhận sẵn số liệu BKS) */
+export const approveSheet = (actor: Actor, id: string, version: number, comment?: string) => move(actor, id, version, (s, acc, cfg) => {
+  if (!acc.canApprove) throw forbidden();
+  requireComplete(s, 1, cfg);
+  return { to: EvalStatus.PENDING_FINAL, copyTo: 2, data: { stage: 2, returnReason: null }, action: "sitekpi.checked", reason: comment };
+});
+/** BLĐ chốt — cột BLĐ là điểm chính thức */
+export const finalizeSheet = (actor: Actor, id: string, version: number, comment?: string) => move(actor, id, version, (s, acc, cfg) => {
+  if (!acc.canFinalize) throw forbidden();
+  requireComplete(s, 2, cfg);
+  return { to: EvalStatus.FINALIZED, data: { finalizedAt: new Date() }, action: "sitekpi.finalized", reason: comment };
+});
+/** Trả lại: BKS → BCH bổ sung; BLĐ → BKS kiểm tra lại */
+export const returnSheet = (actor: Actor, id: string, version: number, reason: string) => move(actor, id, version, (s, acc) => {
+  if (!acc.canReturn) throw forbidden();
+  if (!reason?.trim()) throw invalid("Cần nhập lý do trả lại");
+  const toBch = s.status === EvalStatus.IN_REVIEW;
+  return { to: toBch ? EvalStatus.RETURNED : EvalStatus.IN_REVIEW, data: { stage: toBch ? 0 : 1, returnReason: reason.trim() }, action: "sitekpi.returned", reason };
+});
+/** Quản trị mở lại phiếu đã chốt (trước khi công bố) → về BLĐ */
+export const reopenSheet = (actor: Actor, id: string, version: number, reason: string) => move(actor, id, version, (_s, acc) => {
+  if (!acc.canReopen) throw forbidden();
+  if (!reason?.trim()) throw invalid("Cần nhập lý do mở lại");
+  return { to: EvalStatus.PENDING_FINAL, data: { stage: 2, finalizedAt: null }, action: "sitekpi.reopened", reason };
+});
+
+/** Danh sách phiếu: người được phân công thấy phiếu của mình; HĐQT/quản trị/xem báo cáo thấy toàn bộ */
+export async function listSheets(actor: Actor, periodId?: string) {
+  const all = canViewAllSiteKpi(actor);
+  const sheets = await prisma.siteKpiSheet.findMany({
+    where: { ...(periodId ? { periodId } : {}), ...(all ? {} : { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }] }) },
+    include: { entries: true, period: { select: { id: true, name: true, status: true } } },
+    orderBy: [{ period: { startDate: "desc" } }, { createdAt: "asc" }],
+  });
+  return sheets.map((s) => {
+    const cfg = parseCfg(s.config);
+    const stage = STAGE_OF[s.status] ?? 2;
+    const latest = [2, 1, 0].map((k) => entryOf(s, k)).find(Boolean) ?? null;
+    const r = latest ? computeStage(cfg, latest) : null;
+    const acc = sheetAccess(actor, s);
+    return {
+      id: s.id, period: s.period, status: s.status, stage, snapshot: s.snapshot as { code: string; name: string; location: string },
+      aTemp: r?.aTemp ?? null, classTemp: r?.classTemp ?? null, flags: r?.flags ?? [], missing: r?.missing.length ?? null,
+      myTurn: acc.edit, role: s.preparerId === actor.id ? "Người lập" : s.checkerId === actor.id ? "BKS kiểm tra" : s.finalizerId === actor.id ? "BLĐ chốt" : null,
+    };
+  });
+}
+
+/** Phiếu KPI cụm đang chờ chính người dùng xử lý (cho "Việc của tôi" và số trên menu) */
+export async function myKpiSheetTasks(actor: Actor) {
+  const sheets = await prisma.siteKpiSheet.findMany({
+    where: { OR: [
+      { preparerId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] }, period: { status: PeriodStatus.OPEN } },
+      { checkerId: actor.id, status: EvalStatus.IN_REVIEW, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
+      { finalizerId: actor.id, status: EvalStatus.PENDING_FINAL, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
+    ] },
+    select: { id: true, status: true, snapshot: true },
+  });
+  return sheets.map((s) => ({ id: s.id, status: s.status, name: (s.snapshot as { name?: string }).name ?? "Cụm công trình" }));
+}
+
+/** Có liên quan tới KPI cụm không (để hiện menu) */
+export async function hasSiteKpiAccess(actor: Actor) {
+  if (canViewAllSiteKpi(actor)) return (await prisma.siteKpiSheet.count()) > 0;
+  return (await prisma.siteKpiSheet.count({ where: { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }] } })) > 0;
+}
+
+/** Bảng tổng hợp các cụm của 1 đợt (dùng cột mới nhất đã có; chính thức khi mọi phiếu đã chốt) */
+export async function periodSummary(actor: Actor, periodId: string) {
+  if (!canViewAllSiteKpi(actor)) throw forbidden("Chỉ HĐQT, BKS/quản trị và người xem báo cáo toàn công ty xem được bảng tổng hợp");
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true } } }, orderBy: { createdAt: "asc" } });
+  if (!sheets.length) return null;
+  const cfg = parseCfg(sheets[0].config);
+  const list = sheets.map((s, i) => {
+    const input = [2, 1, 0].map((k) => entryOf(s, k)).find(Boolean) ?? emptySiteKpiInput();
+    const stage = computeStage(cfg, input);
+    return { id: s.id, order: i + 1, input, stage, missingCount: stage.missing.length };
+  });
+  const sum = summarize(cfg, list);
+  return {
+    config: cfg, official: sheets.every((s) => s.status === EvalStatus.FINALIZED), ...sum,
+    rows: sum.rows.map((r) => {
+      const s = sheets.find((x) => x.id === r.id)!;
+      const it = list.find((x) => x.id === r.id)!;
+      return { ...r, status: s.status, snapshot: s.snapshot as { code: string; name: string; location: string }, kLabel: it.stage.kTier?.label ?? null, kApplied: it.stage.kApplied, plan: it.input.plan, actualSL: it.input.actualSL, slCum: it.input.slCum, penalty: it.input.penalty, unresolved: it.input.unresolved };
+    }),
+  };
+}
