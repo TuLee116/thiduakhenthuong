@@ -1,3 +1,4 @@
+import { periodScope } from "@/lib/demo";
 import Link from "next/link";
 import { EvalKind, EvalStatus, PeriodStatus, Role } from "@prisma/client";
 import { requireActor } from "@/lib/auth";
@@ -12,7 +13,7 @@ type SP = Record<string, string | undefined>;
 export default async function Page({ searchParams }: { searchParams: Promise<SP> }) {
   const a = await guard(requireActor());
   const sp = await searchParams;
-  const periods = await prisma.period.findMany({ where: { status: { not: PeriodStatus.DRAFT } }, orderBy: { startDate: "desc" } });
+  const periods = await prisma.period.findMany({ where: { status: { not: PeriodStatus.DRAFT }, ...periodScope(a) }, orderBy: { startDate: "desc" } });
   if (!periods.length) return <Empty>Chưa có đợt xét nào được mở.</Empty>;
   const periodId = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : periods[0].id;
   const [blocks, depts, locs, sites] = await Promise.all([

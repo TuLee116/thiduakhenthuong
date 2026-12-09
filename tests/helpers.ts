@@ -93,7 +93,7 @@ export async function buildFixture(opts: { open?: boolean; reviewersForSite?: "s
     gradingRules: [{ label: "Xuất sắc", minPercent: 90 }, { label: "Tốt", minPercent: 80 }, { label: "Khá", minPercent: 0 }],
     awardRules: [{ title: "Lao động tiên tiến", kind: "INDIVIDUAL", minPercent: 80 }, { title: "Tập thể tiên tiến", kind: "DEPARTMENT", minPercent: 80 }],
     deptAggregation: { individualWeight: 0.3 },
-    isDemo: true,
+    isDemo: false,
   });
   await saveRouteRules(adminA, period.id, [
     { name: "VP KT", priority: 0, departmentId: dA.id, locationId: vp.id, reviewerIds: [tpA.id], finalizerId: fin.id },

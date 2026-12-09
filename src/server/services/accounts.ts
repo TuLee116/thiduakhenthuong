@@ -165,11 +165,12 @@ export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
   CHANGED: "Đã đổi mật khẩu",
 };
 
-export type AccountFilter = { search?: string; departmentId?: string; status?: AccountStatus; active?: string; login?: string };
+export type AccountFilter = { search?: string; departmentId?: string; status?: AccountStatus; active?: string; login?: string; demo?: string };
 
 /** Điều kiện lọc dùng chung cho danh sách và thao tác hàng loạt "theo bộ lọc" */
 export function accountWhere(q: AccountFilter): Prisma.UserWhereInput {
-  const where: Prisma.UserWhereInput = {};
+  // Mặc định ẩn tài khoản MÔ PHỎNG; demo="1" chỉ hiện tài khoản mô phỏng
+  const where: Prisma.UserWhereInput = { isDemo: q.demo === "1" };
   if (q.search) where.OR = [
     { fullName: { contains: q.search.trim(), mode: "insensitive" } },
     { email: { contains: q.search.trim(), mode: "insensitive" } },

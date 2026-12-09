@@ -1,3 +1,4 @@
+import { isSimPeriod, periodScope } from "@/lib/demo";
 import { EvalKind, EvalStatus, LocationType, PeriodStatus, VoteStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import type { Actor } from "@/lib/auth";
@@ -22,14 +23,14 @@ export async function bksOverview(actor: Actor, periodId?: string) {
   await assertCanOpen(actor, POLICY_KEYS.BKS);
   const periods = await prisma.period.findMany({
     // Đợt đã mở, hoặc đợt (kể cả đang cấu hình) đã có cuộc bình chọn
-    where: { OR: [{ status: { not: PeriodStatus.DRAFT } }, { voteCampaign: { isNot: null } }] },
+    where: { OR: [{ status: { not: PeriodStatus.DRAFT } }, { voteCampaign: { isNot: null } }], ...periodScope(actor) },
     orderBy: { startDate: "desc" },
-    select: { id: true, name: true, status: true, startDate: true, endDate: true, submitDeadline: true },
+    select: { id: true, name: true, status: true, startDate: true, endDate: true, submitDeadline: true, isDemo: true, code: true },
   });
   const period = periods.find((p) => p.id === periodId) ?? periods[0] ?? null;
   const [usersActive, usersChanged] = await Promise.all([
-    prisma.user.count({ where: { active: true } }),
-    prisma.user.count({ where: { active: true, isTempPassword: false } }),
+    prisma.user.count({ where: { active: true, isDemo: !!actor.isDemo } }),
+    prisma.user.count({ where: { active: true, isTempPassword: false, isDemo: !!actor.isDemo } }),
   ]);
   if (!period) return { periods, period: null, users: { active: usersActive, changed: usersChanged } } as const;
 
@@ -76,7 +77,7 @@ export async function bksOverview(actor: Actor, periodId?: string) {
   let vote = null;
   if (campaign) {
     const [eligible, voted] = await Promise.all([
-      prisma.user.count({ where: voterWhere(campaign) }),
+      prisma.user.count({ where: voterWhere(campaign, isSimPeriod(period)) }),
       prisma.voteBallot.count({ where: { campaignId: campaign.id } }),
     ]);
     vote = {

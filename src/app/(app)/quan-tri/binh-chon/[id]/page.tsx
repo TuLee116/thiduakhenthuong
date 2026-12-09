@@ -1,3 +1,4 @@
+import { isSimPeriod } from "@/lib/demo";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { campaignTargets, participation } from "@/server/services/votes";
@@ -5,13 +6,13 @@ import VoteConfigForm from "./form";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const c = await prisma.voteCampaign.findUnique({ where: { id }, include: { period: { select: { name: true } } } });
+  const c = await prisma.voteCampaign.findUnique({ where: { id }, include: { period: { select: { name: true, isDemo: true, code: true } } } });
   if (!c) notFound();
   const [depts, blocks, grades, positions, part, targets] = await Promise.all([
-    prisma.department.findMany({ where: { active: true, isDirect: false }, include: { block: true }, orderBy: [{ block: { name: "asc" } }, { name: "asc" }] }),
-    prisma.block.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
-    prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }], include: { _count: { select: { users: { where: { active: true } } } } } }),
-    prisma.position.findMany({ where: { active: true }, orderBy: { code: "asc" }, include: { _count: { select: { users: { where: { active: true } } } } } }),
+    prisma.department.findMany({ where: { active: true, isDirect: false, isDemo: isSimPeriod(c.period) }, include: { block: true }, orderBy: [{ block: { name: "asc" } }, { name: "asc" }] }),
+    prisma.block.findMany({ where: { active: true, isDemo: isSimPeriod(c.period) }, orderBy: { name: "asc" } }),
+    prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }], include: { _count: { select: { users: { where: { active: true, isDemo: isSimPeriod(c.period) } } } } } }),
+    prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(c.period) }, orderBy: { code: "asc" }, include: { _count: { select: { users: { where: { active: true } } } } } }),
     participation(id),
     campaignTargets(c),
   ]);

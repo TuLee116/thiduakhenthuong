@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   if (!a) return null;
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
-  const filter = { search: sp.q || undefined, departmentId: sp.departmentId || undefined, status: (sp.status || undefined) as AccountStatus | undefined, active: sp.active || undefined, login: sp.login || undefined };
+  const filter = { search: sp.q || undefined, departmentId: sp.departmentId || undefined, status: (sp.status || undefined) as AccountStatus | undefined, active: sp.active || undefined, login: sp.login || undefined, demo: sp.demo || undefined };
   const [data, depts, positions, grades, locs, sites] = await Promise.all([
     listAccounts(a, { ...filter, page }),
     prisma.department.findMany({ where: { active: true }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
@@ -52,13 +52,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       </div>
       <p className="muted">Mật khẩu chỉ lưu dạng băm Argon2id — không ai (kể cả quản trị) xem hoặc xuất được. Khi CBNV quên mật khẩu: “Cấp lại mã tạm” (mọi phiên của người đó bị thu hồi).</p>
       <BulkProvider>
-      <form className="card grid gap-2 sm:grid-cols-6" method="get">
+      <form className="card grid gap-2 sm:grid-cols-7" method="get">
         <input name="q" defaultValue={sp.q ?? ""} placeholder="Họ tên / ID đăng nhập" className="input sm:col-span-2" />
         <select name="departmentId" defaultValue={sp.departmentId ?? ""} className="input"><option value="">Tất cả phòng ban</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         <select name="status" defaultValue={sp.status ?? ""} className="input"><option value="">Mọi trạng thái mật khẩu</option>{Object.entries(ACCOUNT_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="active" defaultValue={sp.active ?? ""} className="input"><option value="">Hoạt động + khóa</option><option value="1">Đang hoạt động</option><option value="0">Đang khóa</option></select>
         <select name="login" defaultValue={sp.login ?? ""} className="input"><option value="">Đã / chưa đăng nhập</option><option value="never">Chưa đăng nhập lần nào</option><option value="ever">Đã đăng nhập</option></select>
-        <div className="flex gap-2 sm:col-span-6"><button className="btn btn-primary">Lọc</button><Link className="btn" href="/quan-tri/tai-khoan">Xóa lọc</Link></div>
+        <select name="demo" defaultValue={sp.demo ?? ""} className="input"><option value="">Tài khoản thật</option><option value="1">Tài khoản mô phỏng</option></select>
+        <div className="flex gap-2 sm:col-span-7"><button className="btn btn-primary">Lọc</button><Link className="btn" href="/quan-tri/tai-khoan">Xóa lọc</Link></div>
       </form>
       <BulkBar total={data.total} filter={filter} />
       <div className="tbl-wrap">

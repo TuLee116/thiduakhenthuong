@@ -68,7 +68,7 @@ export async function buildTemplate(withUsers = false): Promise<Buffer> {
     // Tên cụm và tên khu vực dùng chung một cột → kiểm tra trùng trên cả hai danh mục
     const placeLabel = label([...allLoc, ...allSite]);
     const P = label(allPos), D = label(allDept);
-    const users = await prisma.user.findMany({ where: { active: true }, include: { grade: true, roles: true }, orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }] });
+    const users = await prisma.user.findMany({ where: { active: true, isDemo: false }, include: { grade: true, roles: true }, orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }] });
     users.forEach((u, i) => ws.addRow({
       stt: i + 1, fullName: u.fullName, email: u.email ?? "", position: P(u.positionId), grade: u.grade.code, department: D(u.departmentId),
       roles: u.roles.map((r) => ROLE_EXCEL[r.role]).filter(Boolean).join(", "), note: u.note ?? "", place: placeLabel(u.siteId ?? u.locationId),

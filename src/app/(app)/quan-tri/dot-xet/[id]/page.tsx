@@ -1,3 +1,4 @@
+import { isSimPeriod } from "@/lib/demo";
 import { deptLabel } from "@/server/services/org";
 import { loginId } from "@/lib/email";
 import { notFound } from "next/navigation";
@@ -11,10 +12,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!p) notFound();
   const [versions, depts, locs, sites, positions, counts, templates, sheetCount] = await Promise.all([
     prisma.criteriaVersion.findMany({ where: { status: { not: "DRAFT" } }, include: { set: true }, orderBy: [{ setId: "asc" }, { version: "desc" }] }),
-    prisma.department.findMany({ where: { active: true }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
-    prisma.location.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
-    prisma.site.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
-    prisma.position.findMany({ where: { active: true }, orderBy: { code: "asc" } }),
+    prisma.department.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
+    prisma.location.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: { name: "asc" } }),
+    prisma.site.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: { name: "asc" } }),
+    prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: { code: "asc" } }),
     prisma.evaluation.groupBy({ by: ["status"], where: { periodId: id }, _count: true }),
     listSiteKpiTemplates(),
     prisma.siteKpiSheet.count({ where: { periodId: id } }),

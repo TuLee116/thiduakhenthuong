@@ -1,3 +1,4 @@
+import { isSimPeriod, SIM_PREFIX } from "@/lib/demo";
 import Decimal from "decimal.js";
 import { VoteStatus, VoteTargetType, type Prisma, type VoteCampaign } from "@prisma/client";
 import { z } from "zod";
@@ -105,22 +106,29 @@ function pickConfig(c: VoteCampaign) {
 }
 
 /** Điều kiện người bầu (cấp bậc HOẶC chức vụ) */
-export function voterWhere(c: Pick<VoteCampaign, "voterGradeIds" | "voterPositionIds">): Prisma.UserWhereInput {
-  return { active: true, OR: [{ gradeId: { in: c.voterGradeIds } }, { positionId: { in: c.voterPositionIds } }] };
+export function voterWhere(c: Pick<VoteCampaign, "voterGradeIds" | "voterPositionIds">, demo = false): Prisma.UserWhereInput {
+  return { active: true, isDemo: demo, OR: [{ gradeId: { in: c.voterGradeIds } }, { positionId: { in: c.voterPositionIds } }] };
+}
+
+/** Đợt của cuộc bình chọn là mô phỏng? (người bầu / đơn vị phải cùng loại dữ liệu) */
+export async function campaignDemo(c: Pick<VoteCampaign, "periodId">) {
+  const p = await prisma.period.findUnique({ where: { id: c.periodId }, select: { isDemo: true, code: true } });
+  return p ? isSimPeriod(p) : false;
 }
 
 /** Danh sách đơn vị được bình chọn theo cấu hình */
-export async function campaignTargets(c: Pick<VoteCampaign, "targetTypes" | "departmentIds" | "blockIds">) {
+export async function campaignTargets(c: Pick<VoteCampaign, "targetTypes" | "departmentIds" | "blockIds" | "periodId">) {
+  const demo = await campaignDemo(c);
   const [depts, blocks] = await Promise.all([
     c.targetTypes.includes(VoteTargetType.DEPARTMENT)
       ? prisma.department.findMany({
-          where: { active: true, isDirect: false, ...(c.departmentIds.length ? { id: { in: c.departmentIds } } : {}) },
+          where: { active: true, isDirect: false, isDemo: demo, ...(c.departmentIds.length ? { id: { in: c.departmentIds } } : {}) },
           include: { block: true },
           orderBy: [{ block: { name: "asc" } }, { name: "asc" }],
         })
       : [],
     c.targetTypes.includes(VoteTargetType.BLOCK)
-      ? prisma.block.findMany({ where: { active: true, ...(c.blockIds.length ? { id: { in: c.blockIds } } : {}) }, orderBy: { name: "asc" } })
+      ? prisma.block.findMany({ where: { active: true, isDemo: demo, ...(c.blockIds.length ? { id: { in: c.blockIds } } : {}) }, orderBy: { name: "asc" } })
       : [],
   ]);
   return [
@@ -139,7 +147,7 @@ export async function campaignAction(admin: Actor, id: string, action: "open" | 
     if (action === "open") {
       if (c.status !== VoteStatus.DRAFT) throw invalid("Chỉ mở được bình chọn đang cấu hình");
       if (new Decimal(c.scoreMax.toString()).lte(c.scoreMin.toString())) throw invalid("Thang điểm chưa hợp lệ");
-      const voters = await tx.user.count({ where: voterWhere(c) });
+      const voters = await tx.user.count({ where: voterWhere(c, await campaignDemo(c)) });
       if (!voters) throw invalid("Chưa có người đủ điều kiện bình chọn — chọn cấp bậc/chức vụ được bầu");
       const targets = await campaignTargets(c);
       if (!targets.length) throw invalid("Chưa có đơn vị nào để bình chọn");
@@ -169,7 +177,7 @@ export async function participation(campaignId: string) {
   if (!c) throw notFound("Không tìm thấy cuộc bình chọn");
   const [eligible, ballots] = await Promise.all([
     prisma.user.findMany({
-      where: voterWhere(c),
+      where: voterWhere(c, await campaignDemo(c)),
       select: { id: true, code: true, email: true, fullName: true, department: { select: { name: true } }, grade: { select: { code: true } }, position: { select: { name: true } } },
       orderBy: { code: "asc" },
       take: 2000,
@@ -191,7 +199,7 @@ export async function participation(campaignId: string) {
 async function voterProfile(userId: string) {
   return prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { id: true, code: true, fullName: true, active: true, gradeId: true, positionId: true, departmentId: true,
+    select: { id: true, code: true, fullName: true, active: true, isDemo: true, gradeId: true, positionId: true, departmentId: true,
       grade: { select: { code: true } }, position: { select: { name: true } }, department: { select: { name: true, blockId: true } } },
   });
 }
@@ -204,7 +212,7 @@ export async function myVotes(actor: Actor) {
   const u = await voterProfile(actor.id);
   if (!u.active) return [];
   const open = await prisma.voteCampaign.findMany({
-    where: { status: VoteStatus.OPEN, OR: [{ voterGradeIds: { has: u.gradeId } }, { voterPositionIds: { has: u.positionId } }] },
+    where: { status: VoteStatus.OPEN, period: u.isDemo ? { isDemo: true, code: { startsWith: SIM_PREFIX } } : { NOT: { isDemo: true, code: { startsWith: SIM_PREFIX } } }, OR: [{ voterGradeIds: { has: u.gradeId } }, { voterPositionIds: { has: u.positionId } }] },
     include: { period: { select: { name: true } }, ballots: { where: { voterId: actor.id }, select: { submittedAt: true } } },
     orderBy: { openedAt: "desc" },
   });
@@ -216,7 +224,7 @@ export async function ballotForm(actor: Actor, campaignId: string) {
   const c = await prisma.voteCampaign.findUnique({ where: { id: campaignId }, include: { period: { select: { name: true } } } });
   if (!c || c.status === VoteStatus.DRAFT) throw notFound("Không tìm thấy cuộc bình chọn");
   const u = await voterProfile(actor.id);
-  if (!u.active || !matchesGradePosition({ gradeIds: c.voterGradeIds, positionIds: c.voterPositionIds }, u))
+  if (!u.active || u.isDemo !== (await campaignDemo(c)) || !matchesGradePosition({ gradeIds: c.voterGradeIds, positionIds: c.voterPositionIds }, u))
     throw forbidden("Bạn không thuộc đối tượng bình chọn của cuộc này");
   const ballot = await prisma.voteBallot.findUnique({ where: { campaignId_voterId: { campaignId, voterId: actor.id } }, include: { entries: true } });
   const targets = (await campaignTargets(c)).map((t) => ({ ...t, own: isOwnUnit(t, u) }));
@@ -241,7 +249,7 @@ export async function submitBallot(actor: Actor, campaignId: string, input: z.in
     if (!c || c.status === VoteStatus.DRAFT) throw notFound("Không tìm thấy cuộc bình chọn");
     if (c.status !== VoteStatus.OPEN) throw invalid("Bình chọn đã đóng");
     const u = await voterProfile(actor.id);
-    if (!u.active || !matchesGradePosition({ gradeIds: c.voterGradeIds, positionIds: c.voterPositionIds }, u))
+    if (!u.active || u.isDemo !== (await campaignDemo(c)) || !matchesGradePosition({ gradeIds: c.voterGradeIds, positionIds: c.voterPositionIds }, u))
       throw forbidden("Bạn không thuộc đối tượng bình chọn của cuộc này");
     if (await tx.voteBallot.findUnique({ where: { campaignId_voterId: { campaignId, voterId: actor.id } } }))
       throw conflict("Bạn đã gửi phiếu bình chọn — mỗi người chỉ bình chọn một lần");

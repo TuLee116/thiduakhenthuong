@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [bks, vp, ct, tasks, kpiCum] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER"), myTasks(a), hasSiteKpiAccess(a)]);
   const adminNav = [
     ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
-    ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }] : []),
+    ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }, { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }] : []),
   ];
   const groups: NavGroup[] = [
     {

@@ -9,7 +9,7 @@ export const GET = route(async (req) => {
   const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
   if (q.length < 2) return [];
   const rows = await prisma.user.findMany({
-    where: { active: true, OR: [{ email: { contains: q, mode: "insensitive" } }, { fullName: { contains: q, mode: "insensitive" } }, { code: { equals: q, mode: "insensitive" } }] },
+    where: { active: true, isDemo: false, OR: [{ email: { contains: q, mode: "insensitive" } }, { fullName: { contains: q, mode: "insensitive" } }, { code: { equals: q, mode: "insensitive" } }] },
     select: { id: true, code: true, email: true, fullName: true, department: { select: { name: true } }, position: { select: { name: true } } },
     take: 20,
     orderBy: { fullName: "asc" },

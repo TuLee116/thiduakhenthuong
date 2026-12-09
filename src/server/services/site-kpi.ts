@@ -1,3 +1,4 @@
+import { isSimPeriod } from "@/lib/demo";
 /**
  * KPI tập thể Cụm công trình — cấu hình theo đợt (mẫu KPI + phân công) và tạo phiếu khi mở đợt.
  * Phiếu cụm lưu ở bảng riêng (SiteKpiSheet) nên không ảnh hưởng hồ sơ cá nhân / phiếu phòng ban.
@@ -51,7 +52,7 @@ export async function saveSiteKpiSetup(admin: Actor, periodId: string, input: Si
 }
 
 /** Kiểm tra cấu hình KPI cụm trước khi mở đợt (gộp vào validatePeriod) */
-export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id: string }): Promise<Issue[]> {
+export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id: string; isDemo?: boolean; code?: string }): Promise<Issue[]> {
   if (!p.siteKpiTemplateId) return [];
   const issues: Issue[] = [];
   const tpl = await prisma.siteKpiTemplate.findUnique({ where: { id: p.siteKpiTemplateId } });
@@ -60,14 +61,18 @@ export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id:
   if (!cfg.success) issues.push({ severity: "error", message: `Mẫu KPI cụm "${tpl.name}" chưa hợp lệ: ${cfg.error.issues[0]?.message}` });
   const asg = await prisma.siteKpiAssignment.findMany({ where: { periodId: p.id } });
   if (!asg.length) issues.push({ severity: "error", message: "KPI cụm: chưa chọn cụm công trình nào" });
-  const sites = await prisma.site.findMany({ where: { id: { in: asg.map((a) => a.siteId) } }, select: { id: true, code: true, name: true, active: true } });
-  const users = new Map((await prisma.user.findMany({ where: { id: { in: asg.flatMap((a) => [a.preparerId, a.checkerId, a.finalizerId]) } }, select: { id: true, active: true } })).map((u) => [u.id, u.active]));
+  const sites = await prisma.site.findMany({ where: { id: { in: asg.map((a) => a.siteId) } }, select: { id: true, code: true, name: true, active: true, isDemo: true } });
+  const users = new Map((await prisma.user.findMany({ where: { id: { in: asg.flatMap((a) => [a.preparerId, a.checkerId, a.finalizerId]) } }, select: { id: true, active: true, isDemo: true } })).map((u) => [u.id, u]));
+  // Không trộn dữ liệu mô phỏng với dữ liệu thật
+  const demo = isSimPeriod({ isDemo: !!p.isDemo, code: p.code ?? "" });
+  if (sites.some((x) => x.isDemo !== demo) || [...users.values()].some((u) => u.isDemo !== demo))
+    issues.push({ severity: "error", message: `KPI cụm: có cụm / người phụ trách không thuộc dữ liệu ${demo ? "mô phỏng" : "thật"} của đợt` });
   for (const a of asg) {
     const s = sites.find((x) => x.id === a.siteId);
     const ref = s ? `Cụm ${s.code} – ${s.name}` : "Cụm (đã xoá)";
     if (!s || !s.active) issues.push({ severity: "error", message: "KPI cụm: cụm công trình không còn hoạt động", ref });
     for (const [uid, what] of [[a.preparerId, "Người lập (GĐDA/GĐĐH)"], [a.checkerId, "Người kiểm tra (BKS)"], [a.finalizerId, "Người chốt (BLĐ)"]] as const) {
-      if (!users.get(uid)) issues.push({ severity: "error", message: `KPI cụm: ${what} không tồn tại hoặc đã bị khoá`, ref });
+      if (!users.get(uid)?.active) issues.push({ severity: "error", message: `KPI cụm: ${what} không tồn tại hoặc đã bị khoá`, ref });
     }
     if (a.preparerId === a.checkerId || a.preparerId === a.finalizerId) issues.push({ severity: "error", message: "KPI cụm: xung đột quyền — người lập đồng thời kiểm tra/chốt", ref });
     if (a.checkerId === a.finalizerId) issues.push({ severity: "warning", message: "KPI cụm: người kiểm tra (BKS) đồng thời là người chốt (BLĐ)", ref });

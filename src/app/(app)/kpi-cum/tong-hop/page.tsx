@@ -1,3 +1,4 @@
+import { periodScope } from "@/lib/demo";
 import Link from "next/link";
 import { Denied } from "@/components/denied";
 import { requireActor } from "@/lib/auth";
@@ -15,7 +16,7 @@ const pct = (v: number | "NA" | null | undefined, d = 2) => (v === null || v ===
 export default async function Page({ searchParams }: { searchParams: Promise<{ periodId?: string }> }) {
   const a = await guard(requireActor());
   if (!canViewAllSiteKpi(a)) return <Denied>Bảng tổng hợp KPI cụm dành cho HĐQT, BKS/quản trị và người được cấp quyền xem báo cáo toàn công ty.</Denied>;
-  const periods = await prisma.period.findMany({ where: { siteKpiSheets: { some: {} } }, orderBy: { startDate: "desc" }, select: { id: true, name: true } });
+  const periods = await prisma.period.findMany({ where: { siteKpiSheets: { some: {} }, ...periodScope(a) }, orderBy: { startDate: "desc" }, select: { id: true, name: true } });
   const { periodId: q } = await searchParams;
   const periodId = q && periods.some((p) => p.id === q) ? q : periods[0]?.id;
   const s = periodId ? await guard(periodSummary(a, periodId)) : null;

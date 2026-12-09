@@ -1,3 +1,4 @@
+import { isSimPeriod, SIM_PREFIX } from "@/lib/demo";
 import { randomUUID } from "crypto";
 import { EvalKind, PeriodStatus, StepStatus, VersionStatus, type Prisma, type RouteRule } from "@prisma/client";
 import { z } from "zod";
@@ -48,9 +49,11 @@ function checkDates(p: { startDate: Date; endDate: Date; submitDeadline: Date })
   if (p.submitDeadline < p.startDate) throw invalid("Hạn nộp phải sau ngày bắt đầu");
 }
 
-export async function createPeriod(admin: Actor, input: PeriodInput) {
+export async function createPeriod(admin: Actor, input: PeriodInput, opts: { simulation?: boolean } = {}) {
   assertAdmin(admin);
   checkDates(input);
+  // Mã "MP-" dành riêng cho Mô phỏng đợt xét (được xóa hàng loạt) — không cho đặt tay
+  if (!opts.simulation && input.code.toUpperCase().startsWith(SIM_PREFIX)) throw invalid(`Mã đợt không được bắt đầu bằng "${SIM_PREFIX}" (dành cho mô phỏng)`);
   const p = await prisma.period.create({
     data: { ...input, code: input.code.toUpperCase(), departmentVersionId: input.departmentVersionId ?? null },
   });
@@ -65,6 +68,9 @@ export async function updatePeriod(admin: Actor, id: string, version: number, in
   const p = await prisma.period.findUnique({ where: { id } });
   if (!p) throw notFound();
   if (p.status === PeriodStatus.PUBLISHED) throw invalid("Đợt đã công bố, không thể sửa");
+  // Đợt mô phỏng giữ nguyên mã & cờ; đợt khác không được đổi sang mã "MP-"
+  if (isSimPeriod(p) ? input.code.toUpperCase() !== p.code || !input.isDemo : input.code.toUpperCase().startsWith(SIM_PREFIX))
+    throw invalid(`Mã "${SIM_PREFIX}…" và cờ minh họa của đợt mô phỏng không đổi được`);
   const data: Prisma.PeriodUpdateInput =
     p.status === PeriodStatus.DRAFT
       ? { ...input, code: input.code.toUpperCase(), departmentVersionId: input.departmentVersionId ?? null }
@@ -180,9 +186,10 @@ export function versionMatches(appliesTo: AppliesTo, e: Pick<Emp, "positionId" |
 export type Issue = { severity: "error" | "warning"; message: string; ref?: string };
 
 /** Điều kiện lọc CBNV theo đối tượng đợt: các nhóm kết hợp VÀ, trong nhóm là HOẶC, nhóm để trống = tất cả */
-function audienceWhere(a: z.infer<typeof audienceSchema>): Prisma.UserWhereInput {
+function audienceWhere(a: z.infer<typeof audienceSchema>, demo = false): Prisma.UserWhereInput {
   return {
     active: true,
+    isDemo: demo, // đợt mô phỏng chỉ lấy người mô phỏng; đợt khác chỉ lấy người thật
     ...(a.departmentIds?.length ? { departmentId: { in: a.departmentIds } } : {}),
     ...(a.locationIds?.length ? { locationId: { in: a.locationIds } } : {}),
     ...(a.positionIds?.length ? { positionId: { in: a.positionIds } } : {}),
@@ -196,10 +203,10 @@ export async function countAudience(admin: Actor, input: unknown) {
   return { count: await prisma.user.count({ where: audienceWhere(a) }) };
 }
 
-async function loadAudience(p: { audience: Prisma.JsonValue }) {
+async function loadAudience(p: { audience: Prisma.JsonValue; isDemo: boolean; code: string }) {
   const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
   return prisma.user.findMany({
-    where: audienceWhere(a),
+    where: audienceWhere(a, isSimPeriod(p)),
     include: { department: { include: { block: true } }, location: true, site: true, position: true, grade: true },
   });
 }
@@ -214,6 +221,13 @@ export async function validatePeriod(periodId: string) {
   const activeUsers = new Set((await prisma.user.findMany({ where: { active: true }, select: { id: true } })).map((u) => u.id));
 
   if (!emps.length) issues.push({ severity: "error", message: "Đợt không có CBNV nào thuộc đối tượng" });
+  // Không trộn dữ liệu mô phỏng với dữ liệu thật
+  const sim = isSimPeriod(p);
+  const kind = sim ? "mô phỏng" : "thật";
+  const mixUsers = await prisma.user.count({ where: { isDemo: !sim, id: { in: [...p.routeRules.flatMap((r) => [...r.reviewerIds, r.finalizerId]), ...p.deptAssignments.flatMap((d) => [d.evaluatorId, d.finalizerId])] } } });
+  if (mixUsers) issues.push({ severity: "error", message: `Tuyến duyệt / phân công có ${mixUsers} người không thuộc dữ liệu ${kind} của đợt` });
+  const mixDepts = await prisma.department.count({ where: { isDemo: !sim, id: { in: p.deptAssignments.map((d) => d.departmentId) } } });
+  if (mixDepts) issues.push({ severity: "error", message: `Phiếu phòng ban có ${mixDepts} phòng không thuộc dữ liệu ${kind} của đợt` });
   if (!p.individualVersionIds.length) issues.push({ severity: "error", message: "Chưa chọn bộ tiêu chí cá nhân" });
   for (const v of versions) if (v.status === VersionStatus.DRAFT) issues.push({ severity: "error", message: `Bộ tiêu chí phiên bản ${v.version} chưa ban hành` });
   if (!(p.gradingRules as unknown[]).length) issues.push({ severity: "warning", message: "Chưa thiết lập ngưỡng xếp loại" });
@@ -242,7 +256,7 @@ export async function validatePeriod(periodId: string) {
 
   if (p.departmentVersionId) {
     const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
-    const depts = await prisma.department.findMany({ where: { active: true, ...(a.departmentIds?.length ? { id: { in: a.departmentIds } } : {}) } });
+    const depts = await prisma.department.findMany({ where: { active: true, isDemo: isSimPeriod(p), ...(a.departmentIds?.length ? { id: { in: a.departmentIds } } : {}) } });
     const dv = await prisma.criteriaVersion.findUnique({ where: { id: p.departmentVersionId } });
     if (!dv || dv.status === VersionStatus.DRAFT) issues.push({ severity: "error", message: "Bộ tiêu chí tập thể chưa ban hành" });
     const scopes = await prisma.userScope.findMany({ where: { role: "FUNCTIONAL_BOARD" } });

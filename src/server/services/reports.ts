@@ -1,3 +1,4 @@
+import { assertSeePeriod, periodScope } from "@/lib/demo";
 import ExcelJS from "exceljs";
 import Decimal from "decimal.js";
 import { EvalKind, EvalStatus, Role, type Prisma } from "@prisma/client";
@@ -56,7 +57,7 @@ function filterWhere(f: ReportFilter): Prisma.EvaluationWhereInput {
 
 export async function progress(actor: Actor, f: ReportFilter) {
   const sc = reportScope(actor);
-  const where: Prisma.EvaluationWhereInput = { AND: [sc.progressOnlyAll ? {} : sc.where, filterWhere(f)] };
+  const where: Prisma.EvaluationWhereInput = { AND: [sc.progressOnlyAll ? {} : sc.where, filterWhere(f), { period: periodScope(actor) }] };
   const [byStatus, byDept] = await Promise.all([
     prisma.evaluation.groupBy({ by: ["kind", "status"], where, _count: true }),
     prisma.evaluation.groupBy({ by: ["snapDepartmentId", "status"], where: { AND: [where, { kind: EvalKind.INDIVIDUAL }] }, _count: true }),
@@ -77,7 +78,7 @@ type Row = Awaited<ReturnType<typeof queryRows>>[number];
 
 async function queryRows(actor: Actor, f: ReportFilter, page?: { skip: number; take: number }) {
   const sc = reportScope(actor);
-  const where: Prisma.EvaluationWhereInput = { AND: [sc.progressOnlyAll ? {} : sc.where, filterWhere(f)] };
+  const where: Prisma.EvaluationWhereInput = { AND: [sc.progressOnlyAll ? {} : sc.where, filterWhere(f), { period: periodScope(actor) }] };
   return prisma.evaluation.findMany({
     where,
     include: { steps: { select: { approverId: true } }, period: { select: { awardRules: true } } },
@@ -118,7 +119,7 @@ function rowView(actor: Actor, r: Row) {
 export async function results(actor: Actor, f: ReportFilter, pageNo = 1) {
   const take = 50;
   const sc = reportScope(actor);
-  const where: Prisma.EvaluationWhereInput = { AND: [sc.progressOnlyAll ? {} : sc.where, filterWhere(f)] };
+  const where: Prisma.EvaluationWhereInput = { AND: [sc.progressOnlyAll ? {} : sc.where, filterWhere(f), { period: periodScope(actor) }] };
   const [total, rows] = await Promise.all([prisma.evaluation.count({ where }), queryRows(actor, f, { skip: (pageNo - 1) * take, take })]);
   return { total, page: pageNo, pages: Math.max(1, Math.ceil(total / take)), rows: rows.map((r) => rowView(actor, r)) };
 }
@@ -128,6 +129,7 @@ export async function exportResults(actor: Actor, f: ReportFilter) {
   const onlyAdmin = ![Role.BOARD, Role.MANAGER, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER].some((r) => actor.roles.has(r));
   if (onlyAdmin && actor.roles.has(Role.ADMIN)) throw forbidden("Chủ quản trị chỉ xem tiến độ, không xuất kết quả chấm");
   const period = await prisma.period.findUniqueOrThrow({ where: { id: f.periodId } });
+  assertSeePeriod(actor, period);
   const rows = (await queryRows(actor, f)).map((r) => rowView(actor, r));
   const wb = new ExcelJS.Workbook();
   wb.creator = "He thong thi dua khen thuong";

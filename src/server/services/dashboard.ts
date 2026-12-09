@@ -1,3 +1,4 @@
+import { periodScope } from "@/lib/demo";
 import { myKpiSheetTasks } from "@/server/services/site-kpi-sheets";
 import { cache } from "react";
 import Decimal from "decimal.js";
@@ -54,8 +55,8 @@ const zero = (): Counts => ({ ...(Object.fromEntries(STATUSES.map((s) => [s, 0])
 /** Số liệu trang Tổng quan — tự giới hạn theo quyền xem (giống trang Báo cáo) */
 export async function dashboard(actor: Actor) {
   const period =
-    (await prisma.period.findFirst({ where: { status: PeriodStatus.OPEN }, orderBy: { startDate: "desc" } })) ??
-    (await prisma.period.findFirst({ where: { status: { in: [PeriodStatus.CLOSED, PeriodStatus.PUBLISHED] } }, orderBy: { startDate: "desc" } }));
+    (await prisma.period.findFirst({ where: { status: PeriodStatus.OPEN, ...periodScope(actor) }, orderBy: { startDate: "desc" } })) ??
+    (await prisma.period.findFirst({ where: { status: { in: [PeriodStatus.CLOSED, PeriodStatus.PUBLISHED] }, ...periodScope(actor) }, orderBy: { startDate: "desc" } }));
   const tasks = await myTasks(actor);
   if (!period) return { period: null, tasks } as const;
 

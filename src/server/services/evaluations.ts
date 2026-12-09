@@ -1,3 +1,4 @@
+import { canSeePeriod } from "@/lib/demo";
 import { EvalKind, EvalStatus, LocationType, PeriodStatus, Role, StepStatus, type Prisma } from "@prisma/client";
 import Decimal from "decimal.js";
 import { prisma, type Tx } from "@/lib/db";
@@ -60,7 +61,8 @@ export function accessFor(actor: Actor, ev: LoadedEval): Access {
   const isSubject = ev.kind === EvalKind.INDIVIDUAL && ev.subjectUserId === actor.id;
   const isApprover = ev.steps.some((s) => s.approverId === actor.id);
   const scope = deptScope(actor, Role.FUNCTIONAL_BOARD, Role.REPORT_VIEWER);
-  const isScopedViewer = scope === "ALL" || scope.has(ev.snapDepartmentId);
+  // Người xem theo phạm vi không xem chéo dữ liệu thật ↔ mô phỏng
+  const isScopedViewer = (scope === "ALL" || scope.has(ev.snapDepartmentId)) && canSeePeriod(actor, ev.period);
   const canView = isSubject || isApprover || isScopedViewer;
   const fl = finalLevel(ev);
   const periodActive = ev.period.status === PeriodStatus.OPEN || ev.period.status === PeriodStatus.CLOSED;

@@ -1,3 +1,4 @@
+import { periodScope } from "@/lib/demo";
 import ExcelJS from "exceljs";
 import { EvalKind, EvalStatus, PeriodStatus, StepStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -15,7 +16,7 @@ type Snap = { code?: string; fullName?: string; block?: string; department?: str
 export async function followUp(actor: Actor, periodId?: string) {
   await assertCanOpen(actor, POLICY_KEYS.BKS);
   const periods = await prisma.period.findMany({
-    where: { status: { not: PeriodStatus.DRAFT } },
+    where: { status: { not: PeriodStatus.DRAFT }, ...periodScope(actor) },
     orderBy: { startDate: "desc" },
     select: { id: true, name: true, status: true, submitDeadline: true, openedAt: true },
   });

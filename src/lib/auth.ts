@@ -23,6 +23,8 @@ export type Actor = {
   isOwner: boolean;
   /** Các mục Quản trị được cấp */
   adminModules: Set<string>;
+  /** Tài khoản MÔ PHỎNG — chỉ thấy đợt xét mô phỏng */
+  isDemo?: boolean;
 };
 
 type UserWithAuth = Prisma.UserGetPayload<{ include: { roles: true; scopes: true; adminGrants: true } }>;
@@ -55,6 +57,7 @@ export async function loadActor(userId: string, session: { id: string; mfaVerifi
     mfaEnabled: u.mfaEnabled,
     isOwner: u.isOwner,
     adminModules: new Set(u.adminGrants.map((g) => g.module)),
+    isDemo: u.isDemo,
   };
 }
 
