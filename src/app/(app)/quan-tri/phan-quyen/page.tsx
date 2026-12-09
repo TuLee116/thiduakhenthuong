@@ -1,5 +1,5 @@
 import { requireAdmin } from "@/lib/auth";
-import { guard } from "@/lib/page";
+import { adminPage } from "@/lib/page";
 import { listAdminGrants } from "@/server/services/admin-perms";
 import { ADMIN_MODULES } from "@/config/admin-modules";
 import GrantEditor from "./editor";
@@ -7,7 +7,8 @@ import GrantEditor from "./editor";
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
-  const a = await guard(requireAdmin("owner"));
+  const a = await adminPage(requireAdmin("owner"));
+  if (!a) return null;
   const rows = await listAdminGrants(a);
   return (
     <>

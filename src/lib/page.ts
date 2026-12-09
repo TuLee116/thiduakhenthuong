@@ -15,3 +15,16 @@ export async function guard<T>(p: Promise<T>): Promise<T> {
     throw e;
   }
 }
+
+/**
+ * Trang Quản trị: không đủ quyền → null (layout Quản trị đã hiện màn "Chưa được cấp quyền"),
+ * tránh ném lỗi làm server ghi nhận lỗi 500. Hết phiên / cần MFA → chuyển trang như guard.
+ */
+export async function adminPage<T>(p: Promise<T>): Promise<T | null> {
+  try {
+    return await guard(p);
+  } catch (e) {
+    if (e instanceof AppError && e.code === "FORBIDDEN") return null;
+    throw e;
+  }
+}

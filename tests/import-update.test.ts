@@ -47,7 +47,7 @@ describe("Nhập Excel — cập nhật theo email + vai trò mặc định theo
   });
 
   it("Vai trò mặc định của chức vụ: tự cộng khi nhập; lưu chức vụ cấp bổ sung cho người đang giữ (chỉ thêm, không gỡ)", async () => {
-    const cht = await prisma.position.create({ data: { code: "CHT", name: "Chỉ huy trưởng", defaultGradeId: f.grade.id, defaultRoles: [Role.MANAGER] } });
+    await prisma.position.create({ data: { code: "CHT", name: "Chỉ huy trưởng", defaultGradeId: f.grade.id, defaultRoles: [Role.MANAGER] } });
     const r = await previewImport(f.adminA, "cht.xlsx", await xlsx([
       [1, "CHT Mới", "chtmoi", "Chỉ huy trưởng", "", "KT", "", "", "Công trình A"],
       [2, "CHT Chốt", "chtchot", "CHT", "", "KT", "Người chốt", "", "Công trình A"],

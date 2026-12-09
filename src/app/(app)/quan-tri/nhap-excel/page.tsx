@@ -31,7 +31,9 @@ export default function ImportPage() {
   }
   function downloadCsv() {
     if (!done) return;
-    const lines = ["ID đăng nhập,Email,Họ và tên,Mật khẩu tạm,Hết hạn", ...done.credentials.map((c) => `${c.loginId},${c.email},"${c.fullName.replace(/"/g, '""')}",${c.tempPassword},${new Date(done.expires).toLocaleString("vi-VN")}`)];
+    // Ô bắt đầu bằng = + - @ bị Excel hiểu là công thức → thêm dấu ' (chống chèn công thức)
+    const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+    const lines = ["ID đăng nhập,Email,Họ và tên,Mật khẩu tạm,Hết hạn", ...done.credentials.map((c) => [c.loginId, c.email, c.fullName, c.tempPassword, new Date(done.expires).toLocaleString("vi-VN")].map(cell).join(","))];
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

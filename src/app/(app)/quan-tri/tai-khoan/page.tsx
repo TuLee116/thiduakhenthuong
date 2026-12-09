@@ -3,6 +3,7 @@ import { sortByGrade } from "@/lib/text";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { adminPage } from "@/lib/page";
 import { env } from "@/lib/env";
 import { listAccounts, ACCOUNT_STATUS_LABEL, type AccountStatus } from "@/server/services/accounts";
 import { ROLE_LABEL, fmtDateTime } from "@/lib/labels";
@@ -18,7 +19,8 @@ const statusCls: Record<AccountStatus, string> = {
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<SP> }) {
-  const a = await requireAdmin();
+  const a = await adminPage(requireAdmin());
+  if (!a) return null;
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
   const [data, depts, positions, grades, locs, sites] = await Promise.all([

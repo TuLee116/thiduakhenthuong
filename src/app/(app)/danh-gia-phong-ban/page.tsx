@@ -1,12 +1,13 @@
 import { Role } from "@prisma/client";
-import { assertRole, requireActor } from "@/lib/auth";
+import { requireActor } from "@/lib/auth";
+import { Denied } from "@/components/denied";
 import { guard } from "@/lib/page";
 import { queue } from "@/server/services/evaluations";
 import { QueueTable } from "@/components/ui";
 
 export default async function Page() {
   const a = await guard(requireActor());
-  assertRole(a, Role.FUNCTIONAL_BOARD);
+  if (!a.roles.has(Role.FUNCTIONAL_BOARD)) return <Denied>{<>Mục <b>Đánh giá phòng ban</b> dành cho BĐH chức năng được phân công. Liên hệ quản trị nếu bạn cần quyền này.</>}</Denied>;
   const rows = await queue(a, "dept", { all: true });
   return (
     <>

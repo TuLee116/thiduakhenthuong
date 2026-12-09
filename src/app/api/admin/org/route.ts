@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { route } from "@/lib/http";
 import { jsonBody } from "@/lib/body";
-import { requireAdmin } from "@/lib/auth";
+import { canAdmin, requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { invalid } from "@/lib/errors";
+import { forbidden, invalid } from "@/lib/errors";
 import { deleteOrgItem, saveBlock } from "@/server/services/org";
 import { applyPositionDefaults, POSITION_DEFAULT_ROLES } from "@/server/services/userCreate";
 
@@ -47,7 +47,13 @@ export const POST = route(async (req) => {
       break;
     case "position":
       {
-        const data = { ...base, defaultGradeId: b.defaultGradeId || null, ...(b.defaultRoles ? { defaultRoles: [...new Set(b.defaultRoles)] } : {}) };
+        // Vai trò tự cấp = cấp quyền hàng loạt → cần thêm quyền mục Tài khoản (không chỉ Tổ chức)
+        const want = b.defaultRoles ? [...new Set(b.defaultRoles)].sort() : undefined;
+        if (want) {
+          const cur = b.id ? ((await prisma.position.findUnique({ where: { id: b.id }, select: { defaultRoles: true } }))?.defaultRoles ?? []) : [];
+          if (want.join() !== [...cur].sort().join() && !canAdmin(a, "tai-khoan")) throw forbidden("Đổi vai trò tự cấp của chức vụ cần quyền mục Tài khoản");
+        }
+        const data = { ...base, defaultGradeId: b.defaultGradeId || null, ...(want ? { defaultRoles: want } : {}) };
         // Lưu chức vụ + cấp bổ sung vai trò mặc định cho người đang giữ chức vụ (chỉ thêm, không gỡ vai trò đã có)
         r = await prisma.$transaction(async (tx) => {
           const p = b.id ? await tx.position.update({ where: { id: b.id }, data }) : await tx.position.create({ data });
