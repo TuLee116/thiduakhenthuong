@@ -88,6 +88,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
               </select>
             </label>
             <button className="btn">Xem</button>
+            <Link href={`/bks/don-doc${d.period ? `?dot=${d.period.id}` : ""}`} className="btn btn-primary no-underline">Đôn đốc →</Link>
           </form>
         )}
       </div>

@@ -42,7 +42,7 @@ function initials(name: string) {
   return ((w[0]?.[0] ?? "?") + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase();
 }
 
-export type NavItem = { href: string; label: string; icon: IconName; badge?: number; children?: { href: string; label: string }[] };
+export type NavItem = { href: string; label: string; icon: IconName; badge?: number; exact?: boolean; children?: { href: string; label: string }[] };
 export type NavGroup = { title: string; items: NavItem[] };
 type Task = { key: string; href: string; title: string; sub: string; tone: "info" | "warn" };
 
@@ -78,7 +78,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
   useEffect(() => { setMenu(false); setBell(false); setAcct(false); setQOpen(false); setSubOpen({}); }, [path]);
 
   const on = (href: string, exact = false) => path === href || (!exact && path.startsWith(href + "/"));
-  const flat = useMemo(() => groups.flatMap((g) => g.items.flatMap((i) => [{ href: i.href, label: i.label, exact: !!i.children }, ...(i.children ?? []).map((c) => ({ href: c.href, label: c.label, exact: c.href === i.href }))])), [groups]);
+  const flat = useMemo(() => groups.flatMap((g) => g.items.flatMap((i) => [{ href: i.href, label: i.label, exact: !!i.children || !!i.exact }, ...(i.children ?? []).map((c) => ({ href: c.href, label: c.label, exact: c.href === i.href }))])), [groups]);
   const title = [...flat].sort((a, b) => b.href.length - a.href.length).find((x) => on(x.href, x.exact))?.label ?? (path.startsWith("/ho-so/") ? "Hồ sơ đánh giá" : path.startsWith("/doi-mat-khau") ? "Đổi mật khẩu" : "Thi đua – Khen thưởng");
   const results = q.trim() ? flat.filter((x) => x.label.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
   const submitSearch = () => {
@@ -124,7 +124,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
           <div key={g.title} className="mt-3 first:mt-1">
             <div className="shell-group px-3 pb-1.5 pt-2 text-[11px] font-bold uppercase tracking-[0.12em]">{g.title}</div>
             {g.items.map((it) => {
-              const active = on(it.href);
+              const active = on(it.href, it.exact);
               const open = !!it.children && (subOpen[it.href] ?? active);
               const toggle = () => setSubOpen((m) => ({ ...m, [it.href]: !open }));
               const link = (

@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       title: "Chính",
       items: [
         { href: "/tong-quan", label: "Tổng quan", icon: "home" },
-        ...(bks ? [{ href: "/bks", label: "Màn hình tổng", icon: "chart" as const }] : []),
+        ...(bks ? [{ href: "/bks", label: "Màn hình tổng", icon: "chart" as const, exact: true }, { href: "/bks/don-doc", label: "Đôn đốc", icon: "bell" as const }] : []),
         { href: "/bao-cao", label: "Báo cáo", icon: "report" },
       ],
     },

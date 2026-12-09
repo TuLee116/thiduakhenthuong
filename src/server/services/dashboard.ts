@@ -10,6 +10,13 @@ import { myVotes } from "./votes";
 
 const STATUSES: EvalStatus[] = ["DRAFT", "RETURNED", "IN_REVIEW", "PENDING_FINAL", "FINALIZED"];
 
+const dueDays = (d: Date, now: number) => Math.ceil((d.getTime() - now) / 86_400_000);
+/** "còn 5 ngày" / "hạn hôm nay" / "quá hạn 2 ngày" */
+export function dueText(d: Date, now = Date.now()) {
+  const n = dueDays(d, now);
+  return n < 0 ? `quá hạn ${-n} ngày` : n === 0 ? "hạn nộp hôm nay" : `còn ${n} ngày`;
+}
+
 /** Việc đang chờ người dùng (dùng cho chuông thông báo, số đếm trên menu, "Việc của tôi") */
 export const myTasks = cache(async (actor: Actor) => {
   const has = (r: Role) => actor.roles.has(r);
@@ -28,8 +35,9 @@ export const myTasks = cache(async (actor: Actor) => {
     ...selfOpen.map((e) => ({
       key: `self-${e.id}`, href: `/ho-so/${e.id}`,
       title: e.status === "RETURNED" ? "Hồ sơ của bạn bị trả bổ sung" : "Hoàn thành tự đánh giá",
-      sub: `${e.period.name} · còn ${Math.max(0, Math.ceil((e.period.submitDeadline.getTime() - now) / 86400000))} ngày`,
-      tone: e.status === "RETURNED" ? "warn" as const : "info" as const,
+      sub: `${e.period.name} · ${dueText(e.period.submitDeadline, now)}`,
+      // Bị trả, quá hạn hoặc còn ≤ 3 ngày → tô cảnh báo
+      tone: e.status === "RETURNED" || dueDays(e.period.submitDeadline, now) <= 3 ? "warn" as const : "info" as const,
     })),
     ...(review.length ? [{ key: "review", href: "/danh-gia-nhan-su", title: `${review.length} hồ sơ chờ bạn duyệt`, sub: "Đánh giá nhân sự", tone: "info" as const }] : []),
     ...(final.length ? [{ key: "final", href: "/cho-chot", title: `${final.length} hồ sơ/phiếu chờ bạn chốt`, sub: "Hồ sơ chờ chốt", tone: "info" as const }] : []),
