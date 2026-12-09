@@ -5,10 +5,11 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import PeriodConfig from "./config";
 import { listSiteKpiTemplates } from "@/server/services/site-kpi";
+import { listBchTemplates, parseBchConfig, suggestTitleNo, userLabels } from "@/server/services/bch-kpi";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const p = await prisma.period.findUnique({ where: { id }, include: { routeRules: { orderBy: { name: "asc" } }, deptAssignments: true, siteKpiAssignments: true } });
+  const p = await prisma.period.findUnique({ where: { id }, include: { routeRules: { orderBy: { name: "asc" } }, deptAssignments: true, siteKpiAssignments: true, bchKpiAssignments: true } });
   if (!p) notFound();
   const [versions, depts, locs, sites, positions, counts, templates, sheetCount] = await Promise.all([
     prisma.criteriaVersion.findMany({ where: { status: { not: "DRAFT" } }, include: { set: true }, orderBy: [{ setId: "asc" }, { version: "desc" }] }),
@@ -20,6 +21,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     listSiteKpiTemplates(),
     prisma.siteKpiSheet.count({ where: { periodId: id } }),
   ]);
+  const [bchTpls, bchSheetCount, allPositions] = await Promise.all([
+    listBchTemplates(), prisma.bchKpiSheet.count({ where: { periodId: id } }),
+    prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true, bchTitleNo: true } }),
+  ]);
+  const bchCfg = bchTpls[0] ? parseBchConfig(bchTpls[0].config) : null;
+  const bchLabels = await userLabels(p.bchKpiAssignments.flatMap((a) => [a.userId, a.assessorId, a.reviewerId]));
   const userIds = new Set<string>();
   p.routeRules.forEach((r) => { r.reviewerIds.forEach((x) => userIds.add(x)); userIds.add(r.finalizerId); if (r.employeeId) userIds.add(r.employeeId); });
   p.deptAssignments.forEach((a) => { userIds.add(a.evaluatorId); userIds.add(a.finalizerId); });
@@ -38,6 +45,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       sites={sites.map((s) => ({ id: s.id, label: s.code ? `${s.code} – ${s.name}` : s.name, parent: s.locationId, group: locs.find((l) => l.id === s.locationId)?.name }))}
       siteKpi={{ templateId: p.siteKpiTemplateId, assignments: p.siteKpiAssignments.map(({ siteId, preparerId, checkerId, finalizerId }) => ({ siteId, preparerId, checkerId, finalizerId })), templates: templates.map((t) => ({ id: t.id, label: t.name })), sheetCount }}
       positions={positions.map((x) => ({ id: x.id, label: `${x.code} – ${x.name}` }))}
+      bch={{
+        templateId: p.bchKpiTemplateId, sheetCount: bchSheetCount, labels: bchLabels,
+        templates: bchTpls.map((t) => ({ id: t.id, label: t.name, titles: parseBchConfig(t.config).titles.map((x) => ({ no: x.no, name: x.name, section: x.section, assessor: x.assessor })) })),
+        assignments: p.bchKpiAssignments.map(({ userId, titleNo, siteId, assessorId, reviewerId }) => ({ userId, titleNo, siteId, assessorId, reviewerId })),
+        positions: allPositions.map((x) => ({ id: x.id, label: `${x.code} – ${x.name}`, name: x.name, titleNo: x.bchTitleNo, suggest: bchCfg ? suggestTitleNo(bchCfg, x.name) : null })),
+        sites: sites.map((s) => ({ id: s.id, label: s.code ? `${s.code} – ${s.name}` : s.name })),
+      }}
     />
   );
 }

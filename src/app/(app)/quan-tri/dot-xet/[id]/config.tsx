@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox, UserPicker } from "@/components/client";
 import { EVAL_STATUS, PERIOD_STATUS } from "@/lib/labels";
+import BchSetup, { type BchProps } from "./bch-setup";
 
 type Opt = { id: string; label: string; group?: string; parent?: string; kind?: string };
 type Rule = { name: string; priority: number; employeeId: string | null; departmentId: string | null; locationId: string | null; siteId: string | null; positionId: string | null; reviewerIds: string[]; finalizerId: string };
@@ -22,7 +23,7 @@ type Issue = { severity: "error" | "warning"; message: string; ref?: string };
 type Check = { ok: boolean; employeeCount: number; issues: Issue[] };
 type SiteAsg = { siteId: string; preparerId: string; checkerId: string; finalizerId: string };
 type SiteKpiProps = { templateId: string | null; assignments: SiteAsg[]; templates: Opt[]; sheetCount: number };
-type Props = { period: Period; labels: Record<string, string>; counts: Record<string, number>; versions: Opt[]; depts: Opt[]; locs: Opt[]; sites: Opt[]; positions: Opt[]; siteKpi: SiteKpiProps };
+type Props = { period: Period; labels: Record<string, string>; counts: Record<string, number>; versions: Opt[]; depts: Opt[]; locs: Opt[]; sites: Opt[]; positions: Opt[]; siteKpi: SiteKpiProps; bch: BchProps };
 
 const d10 = (s: string) => s.slice(0, 10);
 const STEPS = [
@@ -79,7 +80,8 @@ export default function PeriodConfig(props: Props) {
   const rulesNow = JSON.stringify(rules), asgNow = JSON.stringify(asg), siteNow = JSON.stringify({ stpl, sasg });
   const saved = useRef({ general: generalNow, rules: rulesNow, asg: asgNow, site: siteNow });
   const dirty = { general: generalNow !== saved.current.general, rules: rulesNow !== saved.current.rules, asg: asgNow !== saved.current.asg, site: siteNow !== saved.current.site };
-  const anyDirty = dirty.general || dirty.rules || dirty.asg || dirty.site;
+  const [bchDirty, setBchDirty] = useState(false);
+  const anyDirty = dirty.general || dirty.rules || dirty.asg || dirty.site || bchDirty;
   useEffect(() => {
     if (!anyDirty) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); };
@@ -401,6 +403,7 @@ export default function PeriodConfig(props: Props) {
           {stpl && (
             <SiteKpiAssign draft={draft} sites={props.sites} value={sasg} onChange={setSasg} lab={lab} remember={remember} error={siteErr} />
           )}
+          <BchSetup periodId={p.id} draft={draft} data={props.bch} onDirtyChange={setBchDirty} />
         </section>
       )}
 

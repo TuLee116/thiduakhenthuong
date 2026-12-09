@@ -8,6 +8,7 @@ import { audit } from "@/lib/audit";
 import { conflict, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { createSiteKpiSheets, validateSiteKpi } from "@/server/services/site-kpi";
+import { bchUserIds, createBchSheets, validateBch } from "@/server/services/bch-kpi";
 
 // ───────── Kiểu cấu hình ─────────
 
@@ -203,10 +204,12 @@ export async function countAudience(admin: Actor, input: unknown) {
   return { count: await prisma.user.count({ where: audienceWhere(a) }) };
 }
 
-async function loadAudience(p: { audience: Prisma.JsonValue; isDemo: boolean; code: string }) {
+async function loadAudience(p: { id: string; audience: Prisma.JsonValue; isDemo: boolean; code: string; bchKpiTemplateId: string | null }) {
   const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
+  // Người có phiếu KPI cá nhân BCH không làm hồ sơ cá nhân thường (thay thế)
+  const bch = [...(await bchUserIds(p))];
   return prisma.user.findMany({
-    where: audienceWhere(a, isSimPeriod(p)),
+    where: { ...audienceWhere(a, isSimPeriod(p)), ...(bch.length ? { id: { notIn: bch } } : {}) },
     include: { department: { include: { block: true } }, location: true, site: true, position: true, grade: true },
   });
 }
@@ -220,7 +223,8 @@ export async function validatePeriod(periodId: string) {
   const versions = await prisma.criteriaVersion.findMany({ where: { id: { in: p.individualVersionIds } } });
   const activeUsers = new Set((await prisma.user.findMany({ where: { active: true }, select: { id: true } })).map((u) => u.id));
 
-  if (!emps.length) issues.push({ severity: "error", message: "Đợt không có CBNV nào thuộc đối tượng" });
+  const bchCount = (await bchUserIds(p)).size;
+  if (!emps.length && !bchCount) issues.push({ severity: "error", message: "Đợt không có CBNV nào thuộc đối tượng" });
   // Không trộn dữ liệu mô phỏng với dữ liệu thật
   const sim = isSimPeriod(p);
   const kind = sim ? "mô phỏng" : "thật";
@@ -275,6 +279,7 @@ export async function validatePeriod(periodId: string) {
     }
   }
   issues.push(...(await validateSiteKpi(p)));
+  issues.push(...(await validateBch(p)));
   return { issues, employeeCount: emps.length, ok: !issues.some((i) => i.severity === "error") };
 }
 
@@ -347,7 +352,7 @@ export async function openPeriod(admin: Actor, periodId: string) {
     }
   }
 
-  let siteSheets = 0;
+  let siteSheets = 0, bchSheets = 0;
   await prisma.$transaction(
     async (tx) => {
       const r = await tx.period.updateMany({
@@ -361,11 +366,12 @@ export async function openPeriod(admin: Actor, periodId: string) {
       for (let i = 0; i < steps.length; i += 2000) await tx.evaluationStep.createMany({ data: steps.slice(i, i + 2000) });
       for (let i = 0; i < items.length; i += 5000) await tx.evaluationItem.createMany({ data: items.slice(i, i + 5000) });
       siteSheets = await createSiteKpiSheets(tx, p);
-      await audit({ actorId: admin.id, action: "period.opened", entityType: "Period", entityId: periodId, after: { evaluations: evals.length, siteKpiSheets: siteSheets } }, tx);
+      bchSheets = await createBchSheets(tx, p);
+      await audit({ actorId: admin.id, action: "period.opened", entityType: "Period", entityId: periodId, after: { evaluations: evals.length, siteKpiSheets: siteSheets, bchKpiSheets: bchSheets } }, tx);
     },
     { timeout: 180_000 },
   );
-  return { evaluations: evals.length, siteKpiSheets: siteSheets };
+  return { evaluations: evals.length, siteKpiSheets: siteSheets, bchKpiSheets: bchSheets };
 }
 
 export async function closePeriod(admin: Actor, periodId: string) {
@@ -385,6 +391,8 @@ export async function publishPeriod(admin: Actor, periodId: string) {
   if (pending) throw invalid(`Còn ${pending} hồ sơ/phiếu chưa chốt`);
   const sitePending = await prisma.siteKpiSheet.count({ where: { periodId, status: { not: "FINALIZED" } } });
   if (sitePending) throw invalid(`Còn ${sitePending} phiếu KPI cụm công trình chưa chốt`);
+  const bchPending = await prisma.bchKpiSheet.count({ where: { periodId, status: { not: "FINALIZED" } } });
+  if (bchPending) throw invalid(`Còn ${bchPending} phiếu KPI cá nhân BCH chưa được BKS duyệt`);
   await prisma.$transaction(async (tx) => {
     await tx.evaluation.updateMany({ where: { periodId }, data: { published: true } });
     await tx.period.update({ where: { id: periodId }, data: { status: PeriodStatus.PUBLISHED, publishedAt: new Date(), version: { increment: 1 } } });

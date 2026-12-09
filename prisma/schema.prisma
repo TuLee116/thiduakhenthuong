@@ -69,6 +69,7 @@ model Site {
   active        Boolean        @default(true)
   users         User[]
   siteKpiSheets SiteKpiSheet[]
+  bchKpiSheets  BchKpiSheet[]
 }
 
 model Position {
@@ -84,6 +85,8 @@ model Position {
   /// Vai trò tự cấp cho người giữ chức vụ (vd Chỉ huy trưởng → CBQL/BCH) — áp dụng khi nhập Excel và khi lưu chức vụ
   defaultRoles   Role[]  @default([])
   users          User[]
+  /// Chức danh KPI cá nhân BCH (1..33 theo mẫu) — tự phân công khi bật KPI BCH trong đợt xét
+  bchTitleNo     Int?
 }
 
 model Grade {
@@ -326,6 +329,11 @@ model Period {
   siteKpiSheets        SiteKpiSheet[]
   evaluations          Evaluation[]
   voteCampaign         VoteCampaign?
+  /// KPI cá nhân Ban chỉ huy công trường (33 chức danh): người được giao phiếu KPI BCH không làm hồ sơ cá nhân thường
+  bchKpiTemplateId     String?
+  bchKpiTemplate       BchKpiTemplate?     @relation(fields: [bchKpiTemplateId], references: [id])
+  bchKpiAssignments    BchKpiAssignment[]
+  bchKpiSheets         BchKpiSheet[]
 }
 
 /// Tuyến duyệt hồ sơ cá nhân. Quy tắc cụ thể nhất (điểm khớp cao nhất, rồi priority) được áp dụng.
@@ -684,6 +692,77 @@ model SiteKpiEntry {
   input     Json
   byUserId  String?
   updatedAt DateTime     @updatedAt
+
+  @@unique([sheetId, stage])
+}
+
+// ───────────────── KPI cá nhân Ban chỉ huy công trường (33 chức danh) ─────────────────
+
+model BchKpiTemplate {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  config    Json
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  periods   Period[]
+}
+
+/// Phân công theo đợt: người được đánh giá · chức danh KPI · cụm · người đánh giá cấp 1 · BKS duyệt
+model BchKpiAssignment {
+  id         String  @id @default(cuid())
+  periodId   String
+  period     Period  @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  userId     String
+  titleNo    Int
+  siteId     String?
+  assessorId String
+  reviewerId String
+
+  @@unique([periodId, userId])
+}
+
+model BchKpiSheet {
+  id           String        @id @default(cuid())
+  periodId     String
+  period       Period        @relation(fields: [periodId], references: [id])
+  userId       String
+  titleNo      Int
+  siteId       String?
+  site         Site?         @relation(fields: [siteId], references: [id])
+  /// Ảnh chụp cấu hình chức danh + thang điểm lúc mở đợt
+  config       Json
+  /// Ảnh chụp thông tin người được đánh giá, chức danh, cụm lúc mở đợt
+  snapshot     Json          @default("{}")
+  status       EvalStatus    @default(DRAFT)
+  /// 0 = người đánh giá cấp 1 · 1 = BKS duyệt
+  stage        Int           @default(0)
+  assessorId   String
+  reviewerId   String
+  /// ĐKKC & lỗi KPI công trình do BKS ghi nhận: { I, II, III, IV, LT }
+  dkkc         Json          @default("{}")
+  returnReason String?
+  submittedAt  DateTime?
+  finalizedAt  DateTime?
+  version      Int           @default(1)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  entries      BchKpiEntry[]
+
+  @@unique([periodId, userId])
+  @@index([assessorId])
+  @@index([reviewerId])
+}
+
+model BchKpiEntry {
+  id        String      @id @default(cuid())
+  sheetId   String
+  sheet     BchKpiSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  stage     Int
+  input     Json
+  byUserId  String?
+  updatedAt DateTime    @updatedAt
 
   @@unique([sheetId, stage])
 }

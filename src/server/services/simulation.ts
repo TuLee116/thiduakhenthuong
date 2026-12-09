@@ -394,6 +394,7 @@ export async function cleanSimulation(admin: Actor) {
     counts.campaigns = (await tx.voteCampaign.deleteMany({ where: { periodId: { in: periods } } })).count;
     await tx.voteBallot.deleteMany({ where: { voterId: { in: users } } });
     counts.siteKpiSheets = (await tx.siteKpiSheet.deleteMany({ where: { periodId: { in: periods } } })).count;
+    counts.bchKpiSheets = (await tx.bchKpiSheet.deleteMany({ where: { periodId: { in: periods } } })).count;
     counts.evaluations = (await tx.evaluation.deleteMany({ where: { periodId: { in: periods } } })).count;
     counts.periods = (await tx.period.deleteMany({ where: { id: { in: periods } } })).count;
     const sets = (await tx.criteriaSet.findMany({ where: { isDemo: true, code: { startsWith: SIM_CODE } }, select: { id: true } })).map((s) => s.id);
