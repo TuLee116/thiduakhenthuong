@@ -271,7 +271,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     const q = Math.max(0.35, Math.min(0.97, 0.5 + rnd() * 0.47 + (rnd() < 0.05 ? 0.03 : 0)));
     let v = (await saveScores(me, ev.id, ev.version, 0, ev.items.map((it) => ({ criterionId: it.criterionId, input: inputFor(it.criterion, q) })))).version;
     await submit(me, ev.id, v);
-    let returnedOnce = rnd() >= 0.06;
+    let returnedOnce = i % 16 !== 5; // ~6% hồ sơ bị trả bổ sung 1 lần (cố định, luôn có)
     for (;;) {
       const cur = await prisma.evaluation.findUniqueOrThrow({ where: { id: ev.id }, include: { steps: true } });
       if (cur.status === "FINALIZED") { finalized++; break; }
