@@ -31,10 +31,11 @@ describe("Đôn đốc", () => {
     await prisma.evaluation.update({ where: { id: ev.id }, data: { submittedAt: new Date(Date.now() - 5 * 86_400_000) } });
 
     const d = await followUp(viewer, f.period.id);
+    if (!d.period) throw new Error("thiếu đợt");
     expect(d.totals.notSubmitted).toBe(total - 1);
-    expect(d.notSubmitted!.some((x) => x.id === ev.id)).toBe(false);
+    expect(d.notSubmitted.some((x) => x.id === ev.id)).toBe(false);
     const step = await prisma.evaluationStep.findFirstOrThrow({ where: { evaluationId: ev.id, status: "PENDING" } });
-    const row = d.backlog!.find((x) => x.approverId === step.approverId)!;
+    const row = d.backlog.find((x) => x.approverId === step.approverId)!;
     expect(row.review).toBeGreaterThanOrEqual(1);
     expect(row.oldestDays).toBe(5);
 
