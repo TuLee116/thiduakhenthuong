@@ -23,20 +23,20 @@ model Block {
 
 /// Phòng ban (đơn vị trực thuộc cấp 2)
 model Department {
-  id        String      @id @default(cuid())
-  code      String      @unique
-  name      String
-  blockId   String
-  block     Block       @relation(fields: [blockId], references: [id])
-  active    Boolean     @default(true)
+  id       String      @id @default(cuid())
+  code     String      @unique
+  name     String
+  blockId  String
+  block    Block       @relation(fields: [blockId], references: [id])
+  active   Boolean     @default(true)
   /// Đơn vị "trực thuộc Khối/Ban" (tự tạo, mỗi Khối/Ban 1 đơn vị) — cho người thuộc thẳng Khối/Ban, không hiện trong danh mục Phòng ban
-  isDirect  Boolean     @default(false)
-  users     User[]
-  scopes    UserScope[]
+  isDirect Boolean     @default(false)
+  users    User[]
+  scopes   UserScope[]
 }
 
 enum LocationType {
-  OFFICE  // Văn phòng
+  OFFICE // Văn phòng
   CLUSTER // Cụm công trình
 }
 
@@ -53,13 +53,14 @@ model Location {
 
 /// Nơi bố trí cấp 2: Công trình cụ thể
 model Site {
-  id         String   @id @default(cuid())
-  code       String   @unique
-  name       String
-  locationId String
-  location   Location @relation(fields: [locationId], references: [id])
-  active     Boolean  @default(true)
-  users      User[]
+  id            String         @id @default(cuid())
+  code          String         @unique
+  name          String
+  locationId    String
+  location      Location       @relation(fields: [locationId], references: [id])
+  active        Boolean        @default(true)
+  users         User[]
+  siteKpiSheets SiteKpiSheet[]
 }
 
 model Position {
@@ -74,71 +75,71 @@ model Position {
 }
 
 model Grade {
-  id     String  @id @default(cuid())
-  code   String  @unique
-  name   String
-  level  Int     @default(0)
-  active Boolean @default(true)
-  users  User[]
+  id                  String     @id @default(cuid())
+  code                String     @unique
+  name                String
+  level               Int        @default(0)
+  active              Boolean    @default(true)
+  users               User[]
   defaultForPositions Position[] @relation("PositionDefaultGrade")
 }
 
 // ───────────────────────── Tài khoản & phân quyền ─────────────────────────
 
 enum Role {
-  BOARD            // HĐQT — cao nhất: xem toàn bộ hồ sơ, điểm, báo cáo, màn hình tổng
-  EMPLOYEE         // CBNV
-  MANAGER          // CBQL / BCH
+  BOARD // HĐQT — cao nhất: xem toàn bộ hồ sơ, điểm, báo cáo, màn hình tổng
+  EMPLOYEE // CBNV
+  MANAGER // CBQL / BCH
   FUNCTIONAL_BOARD // BĐH chức năng
-  FINALIZER        // Người có quyền chốt
-  REPORT_VIEWER    // Xem báo cáo theo phạm vi (Thường trực HĐ TĐKT)
-  ADMIN            // Chủ quản trị
+  FINALIZER // Người có quyền chốt
+  REPORT_VIEWER // Xem báo cáo theo phạm vi (Thường trực HĐ TĐKT)
+  ADMIN // Chủ quản trị
 }
 
 model User {
-  id                  String     @id @default(cuid())
-  code                String     @unique // Mã nội bộ (tự sinh nếu không có mã CBNV)
-  fullName            String
+  id           String     @id @default(cuid())
+  code         String     @unique // Mã nội bộ (tự sinh nếu không có mã CBNV)
+  fullName     String
   /// Email đăng nhập — lưu chữ thường, không trùng
-  email               String?    @unique
+  email        String?    @unique
   /// Ghi chú của quản trị về tài khoản
-  note                String?
-  positionId          String
-  position            Position   @relation(fields: [positionId], references: [id])
-  gradeId             String
-  grade               Grade      @relation(fields: [gradeId], references: [id])
-  departmentId        String
-  department          Department @relation(fields: [departmentId], references: [id])
-  locationId          String
-  location            Location   @relation(fields: [locationId], references: [id])
-  siteId              String?
-  site                Site?      @relation(fields: [siteId], references: [id])
-  active              Boolean    @default(true)
+  note         String?
+  positionId   String
+  position     Position   @relation(fields: [positionId], references: [id])
+  gradeId      String
+  grade        Grade      @relation(fields: [gradeId], references: [id])
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  locationId   String
+  location     Location   @relation(fields: [locationId], references: [id])
+  siteId       String?
+  site         Site?      @relation(fields: [siteId], references: [id])
+  active       Boolean    @default(true)
 
   // Xác thực — chỉ lưu băm Argon2id
   passwordHash        String?
-  isTempPassword      Boolean    @default(true)
+  isTempPassword      Boolean   @default(true)
   tempPasswordExpires DateTime?
   passwordChangedAt   DateTime?
   credentialIssuedAt  DateTime?
   lastLoginAt         DateTime?
-  failedLogins        Int        @default(0)
+  failedLogins        Int       @default(0)
   lockedUntil         DateTime?
   mfaSecret           String?
-  mfaEnabled          Boolean    @default(false)
+  mfaEnabled          Boolean   @default(false)
 
-  createdAt           DateTime   @default(now())
-  updatedAt           DateTime   @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   /// Chủ hệ thống (bankiemsoat): mở mọi mục Quản trị và cấp quyền cho người khác
-  isOwner             Boolean    @default(false)
-  adminGrants         AdminGrant[]
-  roles               UserRole[]
-  scopes              UserScope[]
-  sessions            Session[]
-  evaluations         Evaluation[] @relation("EvaluationSubject")
-  steps               EvaluationStep[]
-  voteBallots         VoteBallot[]
+  isOwner     Boolean          @default(false)
+  adminGrants AdminGrant[]
+  roles       UserRole[]
+  scopes      UserScope[]
+  sessions    Session[]
+  evaluations Evaluation[]     @relation("EvaluationSubject")
+  steps       EvaluationStep[]
+  voteBallots VoteBallot[]
 
   @@index([departmentId])
   @@index([locationId])
@@ -215,52 +216,52 @@ model CriteriaSet {
 
 enum ScoreMethod {
   MANUAL // Nhập điểm trực tiếp 0..max
-  RATIO  // max × tử số / mẫu số
-  TIERS  // Mốc quy đổi: giá trị ≥ mốc → điểm
+  RATIO // max × tử số / mẫu số
+  TIERS // Mốc quy đổi: giá trị ≥ mốc → điểm
 }
 
 enum NaPolicy {
-  EXCLUDE   // Không áp dụng: loại khỏi mẫu, quy đổi lại thang điểm
-  FULL      // Tính đủ điểm tối đa
-  ZERO      // Tính 0 điểm
+  EXCLUDE // Không áp dụng: loại khỏi mẫu, quy đổi lại thang điểm
+  FULL // Tính đủ điểm tối đa
+  ZERO // Tính 0 điểm
 }
 
 model CriteriaVersion {
-  id          String        @id @default(cuid())
-  setId       String
-  set         CriteriaSet   @relation(fields: [setId], references: [id])
-  version     Int
-  status      VersionStatus @default(DRAFT)
+  id        String        @id @default(cuid())
+  setId     String
+  set       CriteriaSet   @relation(fields: [setId], references: [id])
+  version   Int
+  status    VersionStatus @default(DRAFT)
   /// Đối tượng áp dụng: { positionIds: string[], gradeIds: string[] } — rỗng = tất cả
-  appliesTo   Json          @default("{}")
-  note        String?
-  createdAt   DateTime      @default(now())
-  lockedAt    DateTime?
-  criteria    Criterion[]
+  appliesTo Json          @default("{}")
+  note      String?
+  createdAt DateTime      @default(now())
+  lockedAt  DateTime?
+  criteria  Criterion[]
 
   @@unique([setId, version])
 }
 
 model Criterion {
-  id             String          @id @default(cuid())
-  versionId      String
-  version        CriteriaVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  order          Int
-  code           String
-  name           String
-  description    String?
-  evidenceSource String?
-  maxScore       Decimal         @db.Decimal(8, 2)
-  weight         Decimal         @default(1) @db.Decimal(6, 3)
-  method         ScoreMethod
+  id              String           @id @default(cuid())
+  versionId       String
+  version         CriteriaVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  order           Int
+  code            String
+  name            String
+  description     String?
+  evidenceSource  String?
+  maxScore        Decimal          @db.Decimal(8, 2)
+  weight          Decimal          @default(1) @db.Decimal(6, 3)
+  method          ScoreMethod
   /// RATIO: { numeratorLabel, denominatorLabel, zeroDenominator: "FULL"|"ZERO"|"NA" }
   /// TIERS: { valueLabel, tiers: [{ min: number, score: number }] }
-  params         Json            @default("{}")
-  decimals       Int             @default(2)
-  naPolicy       NaPolicy        @default(EXCLUDE)
-  allowNa        Boolean         @default(false)
-  requireEvidence Boolean        @default(false)
-  items          EvaluationItem[]
+  params          Json             @default("{}")
+  decimals        Int              @default(2)
+  naPolicy        NaPolicy         @default(EXCLUDE)
+  allowNa         Boolean          @default(false)
+  requireEvidence Boolean          @default(false)
+  items           EvaluationItem[]
 
   @@unique([versionId, code])
 }
@@ -268,42 +269,47 @@ model Criterion {
 // ───────────────────────── Đợt xét ─────────────────────────
 
 enum PeriodStatus {
-  DRAFT     // Đang cấu hình
-  OPEN      // Đang chấm
-  CLOSED    // Hết hạn nộp, chỉ duyệt/chốt
+  DRAFT // Đang cấu hình
+  OPEN // Đang chấm
+  CLOSED // Hết hạn nộp, chỉ duyệt/chốt
   PUBLISHED // Đã công bố
 }
 
 model Period {
-  id                    String       @id @default(cuid())
-  code                  String       @unique
-  name                  String
-  startDate             DateTime
-  endDate               DateTime
-  submitDeadline        DateTime
-  status                PeriodStatus @default(DRAFT)
-  isDemo                Boolean      @default(false)
+  id                   String              @id @default(cuid())
+  code                 String              @unique
+  name                 String
+  startDate            DateTime
+  endDate              DateTime
+  submitDeadline       DateTime
+  status               PeriodStatus        @default(DRAFT)
+  isDemo               Boolean             @default(false)
   /// Các bộ tiêu chí cá nhân (mỗi CBNV khớp đúng 1 bộ theo appliesTo)
-  individualVersionIds  String[]
-  departmentVersionId   String?
+  individualVersionIds String[]
+  departmentVersionId  String?
   /// Đối tượng: { departmentIds: string[], locationIds: string[], positionIds: string[] } — rỗng = tất cả
-  audience              Json         @default("{}")
+  audience             Json                @default("{}")
   /// Ngưỡng xếp loại theo % thang điểm: [{ label, minPercent }]
-  gradingRules          Json         @default("[]")
+  gradingRules         Json                @default("[]")
   /// Danh hiệu: [{ title, kind: "INDIVIDUAL"|"DEPARTMENT", minPercent, classifications?: string[] }]
-  awardRules            Json         @default("[]")
+  awardRules           Json                @default("[]")
   /// Điểm tập thể: { individualWeight: 0..1 } — 0 = không đưa điểm cá nhân vào
-  deptAggregation       Json         @default("{\"individualWeight\":0}")
+  deptAggregation      Json                @default("{\"individualWeight\":0}")
   /// Người chốt phiếu phòng ban mặc định
-  deptFinalizerId       String?
-  openedAt              DateTime?
-  publishedAt           DateTime?
-  version               Int          @default(1)
-  createdAt             DateTime     @default(now())
-  routeRules            RouteRule[]
-  deptAssignments       DeptAssignment[]
-  evaluations           Evaluation[]
-  voteCampaign          VoteCampaign?
+  deptFinalizerId      String?
+  openedAt             DateTime?
+  publishedAt          DateTime?
+  version              Int                 @default(1)
+  createdAt            DateTime            @default(now())
+  routeRules           RouteRule[]
+  deptAssignments      DeptAssignment[]
+  /// KPI tập thể Cụm công trình: mẫu KPI dùng cho đợt (null = đợt không chấm KPI cụm)
+  siteKpiTemplateId    String?
+  siteKpiTemplate      SiteKpiTemplate?    @relation(fields: [siteKpiTemplateId], references: [id])
+  siteKpiAssignments   SiteKpiAssignment[]
+  siteKpiSheets        SiteKpiSheet[]
+  evaluations          Evaluation[]
+  voteCampaign         VoteCampaign?
 }
 
 /// Tuyến duyệt hồ sơ cá nhân. Quy tắc cụ thể nhất (điểm khớp cao nhất, rồi priority) được áp dụng.
@@ -314,7 +320,7 @@ model RouteRule {
   name         String
   priority     Int      @default(0)
   // Điều kiện khớp (null = mọi giá trị)
-  employeeId   String?  // phân công đầu mối cho cá nhân (CBNV làm nhiều nơi)
+  employeeId   String? // phân công đầu mối cho cá nhân (CBNV làm nhiều nơi)
   departmentId String?
   locationId   String?
   siteId       String?
@@ -322,68 +328,70 @@ model RouteRule {
   /// Các cấp duyệt nối tiếp: [userId, ...] (có thể 1 người duyệt chính)
   reviewerIds  String[]
   finalizerId  String
+
   @@index([periodId])
 }
 
 /// Phân công chấm phiếu phòng ban trong đợt
 model DeptAssignment {
-  id           String  @id @default(cuid())
+  id           String @id @default(cuid())
   periodId     String
-  period       Period  @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  period       Period @relation(fields: [periodId], references: [id], onDelete: Cascade)
   departmentId String
-  evaluatorId  String  // BĐH chức năng
+  evaluatorId  String // BĐH chức năng
   finalizerId  String
+
   @@unique([periodId, departmentId])
 }
 
 // ───────────────────────── Hồ sơ / phiếu ─────────────────────────
 
 enum EvalStatus {
-  DRAFT       // Nháp
-  IN_REVIEW   // Đang duyệt (currentLevel)
-  RETURNED    // Trả bổ sung
+  DRAFT // Nháp
+  IN_REVIEW // Đang duyệt (currentLevel)
+  RETURNED // Trả bổ sung
   PENDING_FINAL // Chờ chốt
-  FINALIZED   // Đã chốt (khóa)
+  FINALIZED // Đã chốt (khóa)
 }
 
 model Evaluation {
-  id                 String     @id @default(cuid())
-  periodId           String
-  period             Period     @relation(fields: [periodId], references: [id])
-  kind               EvalKind
-  subjectUserId      String?
-  subjectUser        User?      @relation("EvaluationSubject", fields: [subjectUserId], references: [id])
-  subjectDeptId      String?
+  id                   String     @id @default(cuid())
+  periodId             String
+  period               Period     @relation(fields: [periodId], references: [id])
+  kind                 EvalKind
+  subjectUserId        String?
+  subjectUser          User?      @relation("EvaluationSubject", fields: [subjectUserId], references: [id])
+  subjectDeptId        String?
   // Ảnh chụp lúc mở đợt
-  snapBlockId        String
-  snapDepartmentId   String
-  snapLocationId     String?
-  snapSiteId         String?
-  snapPositionId     String?
-  snapGradeId        String?
-  snapshot           Json       @default("{}") // tên hiển thị tại thời điểm mở đợt
-  criteriaVersionId  String
-  status             EvalStatus @default(DRAFT)
-  currentLevel       Int        @default(0) // 0 = người lập; 1..n = cấp duyệt; n+1 = chốt
-  selfScore          Decimal?   @db.Decimal(8, 2)
-  finalScore         Decimal?   @db.Decimal(8, 2)
-  finalPercent       Decimal?   @db.Decimal(6, 2)
-  classification     String?
+  snapBlockId          String
+  snapDepartmentId     String
+  snapLocationId       String?
+  snapSiteId           String?
+  snapPositionId       String?
+  snapGradeId          String?
+  snapshot             Json       @default("{}") // tên hiển thị tại thời điểm mở đợt
+  criteriaVersionId    String
+  status               EvalStatus @default(DRAFT)
+  currentLevel         Int        @default(0) // 0 = người lập; 1..n = cấp duyệt; n+1 = chốt
+  selfScore            Decimal?   @db.Decimal(8, 2)
+  finalScore           Decimal?   @db.Decimal(8, 2)
+  finalPercent         Decimal?   @db.Decimal(6, 2)
+  classification       String?
   /// Phiếu phòng ban: điểm tập thể thuần & điểm tổng hợp có điểm cá nhân
-  collectivePercent  Decimal?   @db.Decimal(6, 2)
-  individualAvgPercent Decimal? @db.Decimal(6, 2)
-  published          Boolean    @default(false)
-  submittedAt        DateTime?
-  finalizedAt        DateTime?
-  finalizedById      String?
-  returnReason       String?
-  version            Int        @default(1)
-  createdAt          DateTime   @default(now())
-  updatedAt          DateTime   @updatedAt
+  collectivePercent    Decimal?   @db.Decimal(6, 2)
+  individualAvgPercent Decimal?   @db.Decimal(6, 2)
+  published            Boolean    @default(false)
+  submittedAt          DateTime?
+  finalizedAt          DateTime?
+  finalizedById        String?
+  returnReason         String?
+  version              Int        @default(1)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
 
-  steps              EvaluationStep[]
-  items              EvaluationItem[]
-  evidences          Evidence[]
+  steps     EvaluationStep[]
+  items     EvaluationItem[]
+  evidences Evidence[]
 
   @@unique([periodId, subjectUserId])
   @@unique([periodId, subjectDeptId])
@@ -393,8 +401,8 @@ model Evaluation {
 }
 
 enum StepStatus {
-  WAITING   // chưa tới lượt
-  PENDING   // đang chờ người này
+  WAITING // chưa tới lượt
+  PENDING // đang chờ người này
   APPROVED
   RETURNED
 }
@@ -419,11 +427,11 @@ model EvaluationStep {
 }
 
 model EvaluationItem {
-  id           String       @id @default(cuid())
+  id           String      @id @default(cuid())
   evaluationId String
-  evaluation   Evaluation   @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  evaluation   Evaluation  @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
   criterionId  String
-  criterion    Criterion    @relation(fields: [criterionId], references: [id])
+  criterion    Criterion   @relation(fields: [criterionId], references: [id])
   scores       ItemScore[]
 
   @@unique([evaluationId, criterionId])
@@ -431,16 +439,16 @@ model EvaluationItem {
 
 /// Điểm theo từng cấp: stage 0 = tự chấm (hoặc BĐH với phiếu phòng ban), 1..n = cấp duyệt, n+1 = chốt
 model ItemScore {
-  id         String         @id @default(cuid())
-  itemId     String
-  item       EvaluationItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  stage      Int
-  input      Json           // { value } | { numerator, denominator } | { na: true }
-  na         Boolean        @default(false)
-  score      Decimal?       @db.Decimal(8, 2)
-  note       String?
-  byUserId   String
-  updatedAt  DateTime       @updatedAt
+  id        String         @id @default(cuid())
+  itemId    String
+  item      EvaluationItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  stage     Int
+  input     Json // { value } | { numerator, denominator } | { na: true }
+  na        Boolean        @default(false)
+  score     Decimal?       @db.Decimal(8, 2)
+  note      String?
+  byUserId  String
+  updatedAt DateTime       @updatedAt
 
   @@unique([itemId, stage])
 }
@@ -464,9 +472,9 @@ model Evidence {
 // ───────────────────────── Nhập Excel & nhật ký ─────────────────────────
 
 model ImportBatch {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   createdById String
-  createdAt   DateTime @default(now())
+  createdAt   DateTime  @default(now())
   fileName    String
   rows        Json
   errorCount  Int
@@ -505,14 +513,14 @@ model AccessPolicy {
 // ───────────────────────── Bình chọn phòng/ban/khối (cấp BĐH – BTGĐ) ─────────────────────────
 
 enum VoteStatus {
-  DRAFT  // Đang cấu hình
-  OPEN   // Đang bình chọn
+  DRAFT // Đang cấu hình
+  OPEN // Đang bình chọn
   CLOSED // Đã đóng — công bố xếp hạng trên /bks
 }
 
 enum VoteTargetType {
   DEPARTMENT // Phòng/ban
-  BLOCK      // Khối
+  BLOCK // Khối
 }
 
 /// Mỗi đợt xét có tối đa 1 cuộc bình chọn. Thang điểm, thể lệ, đối tượng bầu cấu hình được.
@@ -587,9 +595,78 @@ model SiteSetting {
 
 /// Quyền mở từng mục Quản trị (do chủ hệ thống cấp). module: tong-quan, tai-khoan, ...
 model AdminGrant {
-  userId  String
-  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  module  String
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  module String
 
   @@id([userId, module])
+}
+
+// ───────── KPI tập thể Cụm công trình (phiếu riêng, tách khỏi hồ sơ cá nhân / phiếu phòng ban) ─────────
+
+/// Mẫu KPI cụm (vd "V8"): tỷ trọng, nhóm, tiêu chí, thang xếp loại, hệ số K… — xem src/server/kpi/site-kpi.ts
+model SiteKpiTemplate {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  config    Json
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  periods   Period[]
+}
+
+/// Phân công theo cụm trong đợt: người lập (GĐDA/GĐĐH) → BKS kiểm tra → BLĐ chốt
+model SiteKpiAssignment {
+  id          String @id @default(cuid())
+  periodId    String
+  period      Period @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  siteId      String
+  preparerId  String
+  checkerId   String
+  finalizerId String
+
+  @@unique([periodId, siteId])
+}
+
+/// Phiếu KPI của 1 cụm trong 1 đợt (tạo khi mở đợt; cấu hình mẫu được chụp lại để không đổi giữa chừng)
+model SiteKpiSheet {
+  id           String         @id @default(cuid())
+  periodId     String
+  period       Period         @relation(fields: [periodId], references: [id])
+  siteId       String
+  site         Site           @relation(fields: [siteId], references: [id])
+  config       Json
+  snapshot     Json           @default("{}")
+  status       EvalStatus     @default(DRAFT)
+  /// 0 = BCH tự đánh giá · 1 = BKS kiểm tra · 2 = BLĐ chốt
+  stage        Int            @default(0)
+  preparerId   String
+  checkerId    String
+  finalizerId  String
+  returnReason String?
+  submittedAt  DateTime?
+  finalizedAt  DateTime?
+  version      Int            @default(1)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  entries      SiteKpiEntry[]
+
+  @@unique([periodId, siteId])
+  @@index([preparerId])
+  @@index([checkerId])
+  @@index([finalizerId])
+}
+
+/// Số liệu nhập của 1 cột (BCH / BKS / BLĐ)
+model SiteKpiEntry {
+  id        String       @id @default(cuid())
+  sheetId   String
+  sheet     SiteKpiSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  stage     Int
+  input     Json
+  byUserId  String?
+  updatedAt DateTime     @updatedAt
+
+  @@unique([sheetId, stage])
 }

@@ -3,23 +3,27 @@ import { loginId } from "@/lib/email";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import PeriodConfig from "./config";
+import { listSiteKpiTemplates } from "@/server/services/site-kpi";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const p = await prisma.period.findUnique({ where: { id }, include: { routeRules: { orderBy: { name: "asc" } }, deptAssignments: true } });
+  const p = await prisma.period.findUnique({ where: { id }, include: { routeRules: { orderBy: { name: "asc" } }, deptAssignments: true, siteKpiAssignments: true } });
   if (!p) notFound();
-  const [versions, depts, locs, sites, positions, counts] = await Promise.all([
+  const [versions, depts, locs, sites, positions, counts, templates, sheetCount] = await Promise.all([
     prisma.criteriaVersion.findMany({ where: { status: { not: "DRAFT" } }, include: { set: true }, orderBy: [{ setId: "asc" }, { version: "desc" }] }),
     prisma.department.findMany({ where: { active: true }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
     prisma.location.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.site.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.position.findMany({ where: { active: true }, orderBy: { code: "asc" } }),
     prisma.evaluation.groupBy({ by: ["status"], where: { periodId: id }, _count: true }),
+    listSiteKpiTemplates(),
+    prisma.siteKpiSheet.count({ where: { periodId: id } }),
   ]);
   const userIds = new Set<string>();
   p.routeRules.forEach((r) => { r.reviewerIds.forEach((x) => userIds.add(x)); userIds.add(r.finalizerId); if (r.employeeId) userIds.add(r.employeeId); });
   p.deptAssignments.forEach((a) => { userIds.add(a.evaluatorId); userIds.add(a.finalizerId); });
   if (p.deptFinalizerId) userIds.add(p.deptFinalizerId);
+  p.siteKpiAssignments.forEach((a) => { userIds.add(a.preparerId); userIds.add(a.checkerId); userIds.add(a.finalizerId); });
   const users = await prisma.user.findMany({ where: { id: { in: [...userIds] } }, select: { id: true, code: true, email: true, fullName: true } });
   const labels = Object.fromEntries(users.map((u) => [u.id, `${u.fullName} (${u.email ? loginId(u.email) : u.code})`]));
   return (
@@ -30,7 +34,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       versions={versions.map((v) => ({ id: v.id, label: `${v.set.name} v${v.version}${v.status === "LOCKED" ? " (đã khóa)" : ""}`, kind: v.set.kind }))}
       depts={depts.map((d) => ({ id: d.id, label: deptLabel(d), group: d.block.name }))}
       locs={locs.map((l) => ({ id: l.id, label: l.name }))}
-      sites={sites.map((s) => ({ id: s.id, label: s.name, parent: s.locationId }))}
+      sites={sites.map((s) => ({ id: s.id, label: s.code ? `${s.code} – ${s.name}` : s.name, parent: s.locationId, group: locs.find((l) => l.id === s.locationId)?.name }))}
+      siteKpi={{ templateId: p.siteKpiTemplateId, assignments: p.siteKpiAssignments.map(({ siteId, preparerId, checkerId, finalizerId }) => ({ siteId, preparerId, checkerId, finalizerId })), templates: templates.map((t) => ({ id: t.id, label: t.name })), sheetCount }}
       positions={positions.map((x) => ({ id: x.id, label: `${x.code} – ${x.name}` }))}
     />
   );

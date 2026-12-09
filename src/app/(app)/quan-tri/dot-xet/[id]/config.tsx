@@ -20,7 +20,9 @@ type Period = {
 };
 type Issue = { severity: "error" | "warning"; message: string; ref?: string };
 type Check = { ok: boolean; employeeCount: number; issues: Issue[] };
-type Props = { period: Period; labels: Record<string, string>; counts: Record<string, number>; versions: Opt[]; depts: Opt[]; locs: Opt[]; sites: Opt[]; positions: Opt[] };
+type SiteAsg = { siteId: string; preparerId: string; checkerId: string; finalizerId: string };
+type SiteKpiProps = { templateId: string | null; assignments: SiteAsg[]; templates: Opt[]; sheetCount: number };
+type Props = { period: Period; labels: Record<string, string>; counts: Record<string, number>; versions: Opt[]; depts: Opt[]; locs: Opt[]; sites: Opt[]; positions: Opt[]; siteKpi: SiteKpiProps };
 
 const d10 = (s: string) => s.slice(0, 10);
 const STEPS = [
@@ -62,6 +64,8 @@ export default function PeriodConfig(props: Props) {
   const [weightPct, setWeightPct] = useState(Math.round((p.deptAggregation?.individualWeight ?? 0) * 100));
   const [rules, setRules] = useState<Rule[]>(p.routeRules);
   const [asg, setAsg] = useState<Asg[]>(p.deptAssignments);
+  const [stpl, setStpl] = useState<string | null>(props.siteKpi.templateId);
+  const [sasg, setSasg] = useState<SiteAsg[]>(props.siteKpi.assignments);
   const [audCount, setAudCount] = useState<number | null>(null);
   const [check, setCheck] = useState<Check | null>(null);
   const [err, setErr] = useState<ApiError | Error | null>(null);
@@ -72,10 +76,10 @@ export default function PeriodConfig(props: Props) {
 
   // ── Thay đổi chưa lưu ──
   const generalNow = JSON.stringify({ g, aud, iv, dv, grading, awards, weightPct });
-  const rulesNow = JSON.stringify(rules), asgNow = JSON.stringify(asg);
-  const saved = useRef({ general: generalNow, rules: rulesNow, asg: asgNow });
-  const dirty = { general: generalNow !== saved.current.general, rules: rulesNow !== saved.current.rules, asg: asgNow !== saved.current.asg };
-  const anyDirty = dirty.general || dirty.rules || dirty.asg;
+  const rulesNow = JSON.stringify(rules), asgNow = JSON.stringify(asg), siteNow = JSON.stringify({ stpl, sasg });
+  const saved = useRef({ general: generalNow, rules: rulesNow, asg: asgNow, site: siteNow });
+  const dirty = { general: generalNow !== saved.current.general, rules: rulesNow !== saved.current.rules, asg: asgNow !== saved.current.asg, site: siteNow !== saved.current.site };
+  const anyDirty = dirty.general || dirty.rules || dirty.asg || dirty.site;
   useEffect(() => {
     if (!anyDirty) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); };
@@ -108,11 +112,14 @@ export default function PeriodConfig(props: Props) {
     : rules.some((r) => r.reviewerIds.some((x) => !x)) ? "Có cấp duyệt chưa chọn người"
     : rules.some((r) => CONDS.some((c) => r[c.key] === "")) ? "Có điều kiện áp dụng chưa chọn giá trị"
     : dv && audDepts.some((d) => !asg.find((a) => a.departmentId === d.id && a.evaluatorId && a.finalizerId)) ? "Chưa phân công đủ phiếu phòng ban" : null;
+  const siteErr = !stpl ? null
+    : sasg.length === 0 ? "KPI cụm: chưa chọn cụm công trình nào"
+    : sasg.some((a) => !a.preparerId || !a.checkerId || !a.finalizerId) ? "KPI cụm: có cụm chưa phân công đủ người lập / BKS / BLĐ" : null;
   const status: Record<StepKey, State> = {
     info: g.code.trim() && g.name.trim() && !dateErr ? "ok" : "todo",
     aud: audCount === 0 ? "error" : audCount ? "ok" : "todo",
     crit: iv.length && !gradeErr ? "ok" : "todo",
-    route: ruleErr ? "todo" : "ok",
+    route: ruleErr || siteErr ? "todo" : "ok",
     check: check ? (check.ok ? "ok" : "error") : "todo",
   };
 
@@ -127,12 +134,14 @@ export default function PeriodConfig(props: Props) {
     ...(!iv.length ? [{ step: "crit" as const, text: "Bước 3: chưa chọn bộ tiêu chí cá nhân" }] : []),
     ...(gradeErr && gradeErr !== "Mức cuối nên là 0% để ai cũng có xếp loại" ? [{ step: "crit" as const, text: `Bước 3: ${gradeErr}` }] : []),
     ...(ruleErr ? [{ step: "route" as const, text: `Bước 4: ${ruleErr}` }] : []),
+    ...(siteErr ? [{ step: "route" as const, text: `Bước 4: ${siteErr}` }] : []),
   ];
 
   // ── Lưu (một nút cho mọi phần đã thay đổi) ──
   async function saveAll() {
     const stop = (dirty.general && (hardDate || hardGrade || !g.code.trim() || !g.name.trim())) ? (hardDate ?? hardGrade ?? "Nhập mã và tên đợt")
-      : dirty.rules && draft && hardRule ? hardRule : null;
+      : dirty.rules && draft && hardRule ? hardRule
+      : dirty.site && draft && siteErr && siteErr !== "KPI cụm: chưa chọn cụm công trình nào" ? siteErr : null;
     if (stop) { setErr(new Error(`Chưa lưu được: ${stop}.`)); return false; }
     let reason: string | undefined;
     if (dirty.general && !draft) { const r = window.prompt("Đợt đang mở — nhập lý do sửa cấu hình (ghi nhật ký):"); if (!r?.trim()) return false; reason = r; }
@@ -155,10 +164,13 @@ export default function PeriodConfig(props: Props) {
       if (dirty.rules && draft) {
         await api(`/api/admin/periods/${p.id}/routes`, { method: "PUT", body: rules.map((r) => ({ ...r, reviewerIds: r.reviewerIds.filter(Boolean), ...Object.fromEntries(CONDS.map((c) => [c.key, r[c.key] || null])) })) });
       }
+      if (dirty.site && draft) {
+        await api(`/api/admin/periods/${p.id}/site-kpi`, { method: "PUT", body: { templateId: stpl, assignments: stpl ? sasg : [] } });
+      }
       if (dirty.asg && draft) {
         await api(`/api/admin/periods/${p.id}/dept-assignments`, { method: "PUT", body: asg.filter((a) => a.evaluatorId && a.finalizerId) });
       }
-      saved.current = { general: generalNow, rules: rulesNow, asg: asgNow };
+      saved.current = { general: generalNow, rules: rulesNow, asg: asgNow, site: siteNow };
       setCheck(null);
       setMsg("Đã lưu cấu hình đợt");
       router.refresh();
@@ -273,6 +285,16 @@ export default function PeriodConfig(props: Props) {
             </div>
           </div>
 
+          <div className="space-y-1">
+            <div className="label">KPI tập thể Cụm công trình</div>
+            <p className="text-xs text-slate-500">Không bắt buộc. Có chọn thì mỗi cụm được chấm 1 phiếu: GĐDA/GĐĐH tự đánh giá → BKS kiểm tra → BLĐ chốt. Phân công ở bước Tuyến duyệt.</p>
+            <select className="input max-w-xl" disabled={!draft} value={stpl ?? ""} onChange={(e) => setStpl(e.target.value || null)}>
+              <option value="">— Không chấm KPI cụm —</option>
+              {props.siteKpi.templates.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+            {!draft && props.siteKpi.sheetCount > 0 && <p className="text-xs text-slate-500">Đã tạo {props.siteKpi.sheetCount} phiếu KPI cụm khi mở đợt.</p>}
+          </div>
+
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="label !mb-0">Ngưỡng xếp loại (% điểm đạt được) <span className="text-red-600">*</span></div>
@@ -374,6 +396,10 @@ export default function PeriodConfig(props: Props) {
                 </table>
               </div>
             </div>
+          )}
+
+          {stpl && (
+            <SiteKpiAssign draft={draft} sites={props.sites} value={sasg} onChange={setSasg} lab={lab} remember={remember} error={siteErr} />
           )}
         </section>
       )}
@@ -542,6 +568,61 @@ function RuleCard({ r, draft, lab, remember, opts, onChange, onRemove }: {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Phân công phiếu KPI cụm: chọn cụm tham gia, người lập (GĐDA/GĐĐH) → BKS kiểm tra → BLĐ chốt */
+function SiteKpiAssign({ draft, sites, value, onChange, lab, remember, error }: {
+  draft: boolean; sites: Opt[]; value: SiteAsg[]; onChange: (v: SiteAsg[]) => void;
+  lab: (id: string | null) => string | null; remember: (id: string | null, l: string | null) => void; error: string | null;
+}) {
+  const [all, setAll] = useState<{ checkerId: string; finalizerId: string }>({ checkerId: "", finalizerId: "" });
+  const get = (siteId: string) => value.find((a) => a.siteId === siteId);
+  const set = (siteId: string, patch: Partial<SiteAsg>) => onChange(value.map((a) => (a.siteId === siteId ? { ...a, ...patch } : a)));
+  const toggle = (siteId: string) => onChange(get(siteId) ? value.filter((a) => a.siteId !== siteId) : [...value, { siteId, preparerId: "", checkerId: all.checkerId, finalizerId: all.finalizerId }]);
+  const applyAll = (patch: Partial<SiteAsg>) => onChange(value.map((a) => ({ ...a, ...patch })));
+  return (
+    <div className="space-y-3 border-t border-[var(--shell-line)] pt-4">
+      <h3>Phiếu KPI tập thể Cụm công trình</h3>
+      <p className="text-xs text-slate-500">Tick các cụm tham gia đợt, chọn người lập (GĐDA/GĐĐH), người kiểm tra (BKS) và người chốt (BLĐ) cho từng cụm. Mỗi cụm được tạo 1 phiếu khi mở đợt.</p>
+      {sites.length === 0 ? (
+        <EmptyNote>Chưa có Cụm công trình nào. Tạo cụm trong <Link href="/quan-tri/to-chuc">Quản trị → Tổ chức (tab Cụm công trình)</Link> rồi quay lại.</EmptyNote>
+      ) : (
+        <>
+          {draft && (
+            <div className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed border-[var(--shell-line)] p-3 text-sm">
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-sm" onClick={() => onChange(sites.map((s) => get(s.id) ?? { siteId: s.id, preparerId: "", checkerId: all.checkerId, finalizerId: all.finalizerId }))}>Chọn tất cả cụm</button>
+                {value.length > 0 && <button type="button" className="btn btn-sm" onClick={() => onChange([])}>Bỏ chọn</button>}
+              </div>
+              <div className="min-w-56 flex-1"><span className="label">BKS kiểm tra – áp dụng cho mọi cụm đã chọn</span><UserPicker value={all.checkerId || null} label={lab(all.checkerId)} onChange={(id, l) => { remember(id, l); setAll({ ...all, checkerId: id ?? "" }); if (id) applyAll({ checkerId: id }); }} /></div>
+              <div className="min-w-56 flex-1"><span className="label">BLĐ chốt – áp dụng cho mọi cụm đã chọn</span><UserPicker value={all.finalizerId || null} label={lab(all.finalizerId)} onChange={(id, l) => { remember(id, l); setAll({ ...all, finalizerId: id ?? "" }); if (id) applyAll({ finalizerId: id }); }} /></div>
+            </div>
+          )}
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th className="w-10"></th><th>Cụm công trình</th><th>Người lập (GĐDA/GĐĐH)</th><th>BKS kiểm tra</th><th>BLĐ chốt</th></tr></thead>
+              <tbody>
+                {sites.map((s) => {
+                  const a = get(s.id);
+                  const pick = (k: "preparerId" | "checkerId" | "finalizerId") => !a ? <span className="text-xs text-slate-400">—</span>
+                    : draft ? <UserPicker value={a[k] || null} label={lab(a[k])} onChange={(id, l) => { remember(id, l); set(s.id, { [k]: id ?? "" } as Partial<SiteAsg>); }} />
+                    : <span className="text-sm">{lab(a[k]) ?? "—"}</span>;
+                  return (
+                    <tr key={s.id} className={a ? "" : "opacity-60"}>
+                      <td><input type="checkbox" aria-label={`Chấm KPI cụm ${s.label}`} disabled={!draft} checked={!!a} onChange={() => toggle(s.id)} /></td>
+                      <td>{s.label}<div className="text-xs text-slate-500">{s.group}</div></td>
+                      <td>{pick("preparerId")}</td><td>{pick("checkerId")}</td><td>{pick("finalizerId")}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      <p className={`text-sm ${error ? "text-amber-700" : "text-emerald-700"}`}>{error ?? `Đã phân công ${value.length} cụm.`}</p>
     </div>
   );
 }

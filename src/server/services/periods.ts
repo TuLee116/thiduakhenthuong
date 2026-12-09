@@ -6,6 +6,7 @@ import { loginId } from "@/lib/email";
 import { audit } from "@/lib/audit";
 import { conflict, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
+import { createSiteKpiSheets, validateSiteKpi } from "@/server/services/site-kpi";
 
 // ───────── Kiểu cấu hình ─────────
 
@@ -259,6 +260,7 @@ export async function validatePeriod(periodId: string) {
       if (!inScope) issues.push({ severity: "warning", message: "BĐH được phân công nhưng phòng ban không thuộc phạm vi chức năng", ref });
     }
   }
+  issues.push(...(await validateSiteKpi(p)));
   return { issues, employeeCount: emps.length, ok: !issues.some((i) => i.severity === "error") };
 }
 
@@ -331,6 +333,7 @@ export async function openPeriod(admin: Actor, periodId: string) {
     }
   }
 
+  let siteSheets = 0;
   await prisma.$transaction(
     async (tx) => {
       const r = await tx.period.updateMany({
@@ -343,11 +346,12 @@ export async function openPeriod(admin: Actor, periodId: string) {
       for (let i = 0; i < evals.length; i += 1000) await tx.evaluation.createMany({ data: evals.slice(i, i + 1000) });
       for (let i = 0; i < steps.length; i += 2000) await tx.evaluationStep.createMany({ data: steps.slice(i, i + 2000) });
       for (let i = 0; i < items.length; i += 5000) await tx.evaluationItem.createMany({ data: items.slice(i, i + 5000) });
-      await audit({ actorId: admin.id, action: "period.opened", entityType: "Period", entityId: periodId, after: { evaluations: evals.length } }, tx);
+      siteSheets = await createSiteKpiSheets(tx, p);
+      await audit({ actorId: admin.id, action: "period.opened", entityType: "Period", entityId: periodId, after: { evaluations: evals.length, siteKpiSheets: siteSheets } }, tx);
     },
     { timeout: 180_000 },
   );
-  return { evaluations: evals.length };
+  return { evaluations: evals.length, siteKpiSheets: siteSheets };
 }
 
 export async function closePeriod(admin: Actor, periodId: string) {
