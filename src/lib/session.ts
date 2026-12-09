@@ -7,7 +7,23 @@ export const SESSION_COOKIE = "tdkt_session";
 
 export const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
 
+let lastCleanup = 0;
+/** Dọn phiên hết hạn / bị thu hồi quá 7 ngày và bộ đếm đăng nhập đã hết hiệu lực — tối đa 1 lần/giờ, không chặn đăng nhập */
+export async function cleanupAuthData(force = false) {
+  const now = Date.now();
+  if (!force && now - lastCleanup < 3600_000) return;
+  lastCleanup = now;
+  const cutoff = new Date(now - 7 * 86_400_000);
+  try {
+    await prisma.session.deleteMany({ where: { OR: [{ expiresAt: { lt: cutoff } }, { revokedAt: { lt: cutoff } }] } });
+    await prisma.loginThrottle.deleteMany({ where: { resetAt: { lt: new Date(now - 86_400_000) } } });
+  } catch {
+    // Dọn dẹp là phụ — lỗi không ảnh hưởng đăng nhập
+  }
+}
+
 export async function createSession(userId: string, meta: { ip?: string | null; userAgent?: string | null }) {
+  void cleanupAuthData();
   const token = randomBytes(32).toString("base64url");
   const now = Date.now();
   await prisma.session.create({

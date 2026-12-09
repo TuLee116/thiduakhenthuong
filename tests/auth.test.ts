@@ -95,3 +95,22 @@ describe("Quy tắc mật khẩu", () => {
   });
 });
 
+
+describe("Dọn dữ liệu đăng nhập", () => {
+  it("Xóa phiên hết hạn/thu hồi quá 7 ngày và bộ đếm hết hiệu lực; giữ phiên còn dùng", async () => {
+    const { prisma } = await import("@/lib/db");
+    const { cleanupAuthData, createSession } = await import("@/lib/session");
+    const u = await prisma.user.findFirstOrThrow();
+    const old = new Date(Date.now() - 10 * 86_400_000);
+    await prisma.session.createMany({ data: [
+      { tokenHash: "h-old-exp", userId: u.id, expiresAt: old },
+      { tokenHash: "h-old-rev", userId: u.id, expiresAt: new Date(Date.now() + 86_400_000), revokedAt: old },
+    ] });
+    await prisma.loginThrottle.create({ data: { key: "acc:cu", count: 3, resetAt: old } });
+    await createSession(u.id, {}); // phiên đang dùng
+    await cleanupAuthData(true);
+    expect(await prisma.session.count({ where: { tokenHash: { in: ["h-old-exp", "h-old-rev"] } } })).toBe(0);
+    expect(await prisma.session.count({ where: { userId: u.id } })).toBeGreaterThanOrEqual(1);
+    expect(await prisma.loginThrottle.count({ where: { key: "acc:cu" } })).toBe(0);
+  });
+});

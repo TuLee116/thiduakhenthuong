@@ -397,6 +397,7 @@ model Evaluation {
 
   @@unique([periodId, subjectUserId])
   @@unique([periodId, subjectDeptId])
+  @@index([subjectUserId])
   @@index([periodId, status])
   @@index([periodId, snapDepartmentId])
   @@index([periodId, snapSiteId])
