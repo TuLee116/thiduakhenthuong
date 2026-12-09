@@ -1,0 +1,4440 @@
+{
+ "source": "Mẫu KPI_ca_nhan_BCH_B4_v04 (ẩn danh: bỏ họ tên, diễn giải chỉ giữ có/không)",
+ "sheets": [
+  {
+   "no": 1,
+   "projects": 4,
+   "items": [
+    {
+     "no": 1,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 9.63,
+     "scoreBks": 9.63
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 3,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.81,
+     "scoreBks": 4.81
+    },
+    {
+     "no": 4,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 5,
+     "l1": 0.88,
+     "note": true,
+     "bks": 0.88,
+     "scoreL1": 13.2,
+     "scoreBks": 13.2
+    },
+    {
+     "no": 6,
+     "l1": 1100,
+     "note": true,
+     "bks": 1100,
+     "scoreL1": 13.75,
+     "scoreBks": 13.75
+    },
+    {
+     "no": 7,
+     "l1": 0.98,
+     "note": true,
+     "bks": 0.98,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 8,
+     "l1": 0.012,
+     "note": true,
+     "bks": 0.012,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 9,
+     "l1": 0.95,
+     "note": true,
+     "bks": 0.95,
+     "scoreL1": 4.75,
+     "scoreBks": 4.75
+    },
+    {
+     "no": 10,
+     "l1": 5,
+     "note": true,
+     "bks": 5,
+     "scoreL1": 4,
+     "scoreBks": 4
+    },
+    {
+     "no": 11,
+     "l1": "N/A",
+     "note": true,
+     "bks": "N/A",
+     "scoreL1": "N/A",
+     "scoreBks": "N/A"
+    },
+    {
+     "no": 12,
+     "l1": 0.71,
+     "note": true,
+     "bks": 0.71,
+     "scoreL1": 4.44,
+     "scoreBks": 4.44
+    }
+   ],
+   "groups": {
+    "I": [
+     9.63,
+     9.63
+    ],
+    "II": [
+     11.81,
+     11.81
+    ],
+    "III": [
+     13.2,
+     13.2
+    ],
+    "IV": [
+     51.21,
+     51.21
+    ]
+   },
+   "total": [
+    85.85,
+    85.85
+   ],
+   "a": [
+    85.85,
+    85.85
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": null
+  },
+  {
+   "no": 2,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 12.75,
+     "scoreBks": 12.75
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 3,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 6,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 4,
+     "scoreBks": 4
+    },
+    {
+     "no": 7,
+     "l1": 0.95,
+     "note": true,
+     "bks": 0.95,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 8,
+     "l1": 0.98,
+     "note": true,
+     "bks": 0.98,
+     "scoreL1": 4.9,
+     "scoreBks": 4.9
+    },
+    {
+     "no": 9,
+     "l1": 330,
+     "note": true,
+     "bks": 330,
+     "scoreL1": 9.43,
+     "scoreBks": 9.43
+    },
+    {
+     "no": 10,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    },
+    {
+     "no": 11,
+     "l1": "N/A",
+     "note": true,
+     "bks": "N/A",
+     "scoreL1": "N/A",
+     "scoreBks": "N/A"
+    },
+    {
+     "no": 12,
+     "l1": 0.68,
+     "note": true,
+     "bks": 0.68,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    }
+   ],
+   "groups": {
+    "I": [
+     12.75,
+     12.75
+    ],
+    "II": [
+     18,
+     18
+    ],
+    "III": [
+     19,
+     19
+    ],
+    "IV": [
+     42.84,
+     42.84
+    ]
+   },
+   "total": [
+    92.59,
+    92.59
+   ],
+   "a": [
+    92.59,
+    92.59
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  },
+  {
+   "no": 3,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 4,
+     "l1": 0.93,
+     "note": true,
+     "bks": 0.93,
+     "scoreL1": 13.95,
+     "scoreBks": 13.95
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 7,
+     "l1": 0.93,
+     "note": true,
+     "bks": 0.93,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 8,
+     "l1": 1.287,
+     "note": true,
+     "bks": 1.287,
+     "scoreL1": 0,
+     "scoreBks": 0
+    },
+    {
+     "no": 9,
+     "l1": 1.02,
+     "note": true,
+     "bks": 1.02,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 10,
+     "l1": 0.028,
+     "note": true,
+     "bks": 0.028,
+     "scoreL1": 3,
+     "scoreBks": 3
+    },
+    {
+     "no": 11,
+     "l1": "Đạt",
+     "note": true,
+     "bks": "Đạt",
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 12,
+     "l1": 0.72,
+     "note": true,
+     "bks": 0.72,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    }
+   ],
+   "groups": {
+    "I": [
+     15,
+     15
+    ],
+    "II": [
+     20,
+     20
+    ],
+    "III": [
+     23.45,
+     23.45
+    ],
+    "IV": [
+     32.5,
+     32.5
+    ]
+   },
+   "total": [
+    90.95,
+    90.95
+   ],
+   "a": [
+    90.95,
+    90.95
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "KHÔNG XÉT – cụm Cần cải thiện",
+    "KHÔNG XÉT – cụm Cần cải thiện"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Cần cải thiện"
+  },
+  {
+   "no": 4,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 10.5,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 3,
+     "l1": 2,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 12,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 5,
+     "l1": 0.98,
+     "note": true,
+     "bks": 0.98,
+     "scoreL1": 14.7,
+     "scoreBks": 14.7
+    },
+    {
+     "no": 6,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    },
+    {
+     "no": 7,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 8,
+     "l1": 1.01,
+     "note": true,
+     "bks": 1.01,
+     "scoreL1": 9,
+     "scoreBks": 9
+    },
+    {
+     "no": 9,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 10,
+     "l1": 0.028,
+     "note": true,
+     "bks": 0.028,
+     "scoreL1": 3,
+     "scoreBks": 3
+    },
+    {
+     "no": 11,
+     "l1": "Đạt",
+     "note": true,
+     "bks": "Đạt",
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 12,
+     "l1": 0.8,
+     "note": true,
+     "bks": 0.8,
+     "scoreL1": 5,
+     "scoreBks": 5
+    }
+   ],
+   "groups": {
+    "I": [
+     20.5,
+     20.5
+    ],
+    "II": [
+     15.5,
+     14
+    ],
+    "III": [
+     24.2,
+     24.2
+    ],
+    "IV": [
+     27,
+     27
+    ]
+   },
+   "total": [
+    87.2,
+    85.7
+   ],
+   "a": [
+    87.2,
+    85.7
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 1,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  },
+  {
+   "no": 5,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 10.5,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 6,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 9,
+     "scoreBks": 9
+    },
+    {
+     "no": 7,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 8,
+     "l1": 0.93,
+     "note": true,
+     "bks": 0.93,
+     "scoreL1": 18.6,
+     "scoreBks": 18.6
+    },
+    {
+     "no": 9,
+     "l1": 0.95,
+     "note": true,
+     "bks": 0.95,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 10,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 11,
+     "l1": "Đạt",
+     "note": true,
+     "bks": "Đạt",
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 12,
+     "l1": 0.75,
+     "note": true,
+     "bks": 0.75,
+     "scoreL1": 4.69,
+     "scoreBks": 4.69
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     25.5,
+     25.5
+    ],
+    "III": [
+     17.5,
+     17.5
+    ],
+    "IV": [
+     40.29,
+     40.29
+    ]
+   },
+   "total": [
+    88.29,
+    88.29
+   ],
+   "a": [
+    88.29,
+    88.29
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Tốt"
+  },
+  {
+   "no": 6,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 6,
+     "scoreBks": 6
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 7,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 13.5,
+     "scoreBks": 13.5
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 9,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 10,
+     "l1": 0.027,
+     "note": true,
+     "bks": 0.027,
+     "scoreL1": 6.5,
+     "scoreBks": 6.5
+    },
+    {
+     "no": 11,
+     "l1": "Không đạt",
+     "note": true,
+     "bks": "Không đạt",
+     "scoreL1": 0,
+     "scoreBks": 0
+    },
+    {
+     "no": 12,
+     "l1": 0.73,
+     "note": true,
+     "bks": 0.73,
+     "scoreL1": 4.56,
+     "scoreBks": 4.56
+    }
+   ],
+   "groups": {
+    "I": [
+     16,
+     16
+    ],
+    "II": [
+     24.5,
+     24.5
+    ],
+    "III": [
+     23.5,
+     23.5
+    ],
+    "IV": [
+     14.56,
+     14.56
+    ]
+   },
+   "total": [
+    78.56,
+    78.56
+   ],
+   "a": [
+    78.56,
+    78.56
+   ],
+   "cls": [
+    "Đạt",
+    "Đạt"
+   ],
+   "award": [
+    "KHÔNG XÉT – cụm Cần cải thiện",
+    "KHÔNG XÉT – cụm Cần cải thiện"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Cần cải thiện"
+  },
+  {
+   "no": 7,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 6,
+     "scoreBks": 6
+    },
+    {
+     "no": 2,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 12.75,
+     "scoreBks": 12.75
+    },
+    {
+     "no": 3,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 6,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 7,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 9,
+     "l1": 0.022,
+     "note": true,
+     "bks": 0.022,
+     "scoreL1": 9,
+     "scoreBks": 9
+    },
+    {
+     "no": 10,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    }
+   ],
+   "groups": {
+    "I": [
+     18.75,
+     18.75
+    ],
+    "II": [
+     24,
+     24
+    ],
+    "III": [
+     25,
+     25
+    ],
+    "IV": [
+     14,
+     14
+    ]
+   },
+   "total": [
+    81.75,
+    81.75
+   ],
+   "a": [
+    81.75,
+    81.75
+   ],
+   "cls": [
+    "Đạt",
+    "Đạt"
+   ],
+   "award": [
+    "KHÔNG XÉT – xếp loại Đạt",
+    "KHÔNG XÉT – xếp loại Đạt"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  },
+  {
+   "no": 8,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 6,
+     "scoreBks": 6
+    },
+    {
+     "no": 2,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 12.75,
+     "scoreBks": 12.75
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 4,
+     "l1": "N/A",
+     "note": true,
+     "bks": "N/A",
+     "scoreL1": "N/A",
+     "scoreBks": "N/A"
+    },
+    {
+     "no": 5,
+     "l1": 2,
+     "note": false,
+     "bks": 2,
+     "scoreL1": 1,
+     "scoreBks": 1
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 7,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 9,
+     "l1": 0.017,
+     "note": true,
+     "bks": 0.017,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 10,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    }
+   ],
+   "groups": {
+    "I": [
+     18.75,
+     18.75
+    ],
+    "II": [
+     32.67,
+     32.67
+    ],
+    "III": [
+     20,
+     20
+    ],
+    "IV": [
+     10,
+     10
+    ]
+   },
+   "total": [
+    81.42,
+    81.42
+   ],
+   "a": [
+    81.42,
+    81.42
+   ],
+   "cls": [
+    "Đạt",
+    "Đạt"
+   ],
+   "award": [
+    "KHÔNG XÉT – xếp loại Đạt",
+    "KHÔNG XÉT – xếp loại Đạt"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  },
+  {
+   "no": 9,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 5,
+     "l1": 4,
+     "note": true,
+     "bks": 4,
+     "scoreL1": 4,
+     "scoreBks": 4
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 7,
+     "l1": 22.7,
+     "note": true,
+     "bks": 22.7,
+     "scoreL1": 4.54,
+     "scoreBks": 4.54
+    },
+    {
+     "no": 8,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 8.5,
+     "scoreBks": 8.5
+    },
+    {
+     "no": 9,
+     "l1": 0.9,
+     "note": true,
+     "bks": 0.9,
+     "scoreL1": 18,
+     "scoreBks": 18
+    },
+    {
+     "no": 10,
+     "l1": 0.95,
+     "note": true,
+     "bks": 0.95,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 11,
+     "l1": "Đạt",
+     "note": true,
+     "bks": "Đạt",
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 12,
+     "l1": 0.79,
+     "note": true,
+     "bks": 0.79,
+     "scoreL1": 4.94,
+     "scoreBks": 4.94
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     20,
+     20
+    ],
+    "III": [
+     19,
+     19
+    ],
+    "IV": [
+     45.98,
+     45.98
+    ]
+   },
+   "total": [
+    89.98,
+    89.98
+   ],
+   "a": [
+    89.98,
+    89.98
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  },
+  {
+   "no": 10,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 2,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 17,
+     "scoreBks": 17
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 4,
+     "l1": 4,
+     "note": true,
+     "bks": 4,
+     "scoreL1": 4,
+     "scoreBks": 4
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 6,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 7,
+     "l1": 19.7,
+     "note": true,
+     "bks": 19.7,
+     "scoreL1": 4.48,
+     "scoreBks": 4.48
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 9,
+     "l1": 0.89,
+     "note": true,
+     "bks": 0.89,
+     "scoreL1": 13.35,
+     "scoreBks": 13.35
+    },
+    {
+     "no": 10,
+     "l1": 0.91,
+     "note": true,
+     "bks": 0.91,
+     "scoreL1": 9.58,
+     "scoreBks": 9.58
+    },
+    {
+     "no": 11,
+     "l1": "Đạt",
+     "note": true,
+     "bks": "Đạt",
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 12,
+     "l1": 0.75,
+     "note": true,
+     "bks": 0.75,
+     "scoreL1": 4.69,
+     "scoreBks": 4.69
+    }
+   ],
+   "groups": {
+    "I": [
+     2,
+     2
+    ],
+    "II": [
+     22,
+     22
+    ],
+    "III": [
+     17.5,
+     17.5
+    ],
+    "IV": [
+     42.1,
+     42.1
+    ]
+   },
+   "total": [
+    83.6,
+    83.6
+   ],
+   "a": [
+    83.6,
+    83.6
+   ],
+   "cls": [
+    "Đạt",
+    "Đạt"
+   ],
+   "award": [
+    "KHÔNG XÉT – xếp loại Đạt",
+    "KHÔNG XÉT – xếp loại Đạt"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Tốt"
+  },
+  {
+   "no": 11,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 3,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 9,
+     "scoreBks": 8
+    },
+    {
+     "no": 6,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 7,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    },
+    {
+     "no": 8,
+     "l1": 4,
+     "note": true,
+     "bks": 4,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 9,
+     "l1": 0.93,
+     "note": true,
+     "bks": 0.93,
+     "scoreL1": 18.6,
+     "scoreBks": 18.6
+    },
+    {
+     "no": 10,
+     "l1": 0.95,
+     "note": true,
+     "bks": 0.95,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 11,
+     "l1": "Đạt",
+     "note": true,
+     "bks": "Đạt",
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 12,
+     "l1": 0.68,
+     "note": true,
+     "bks": 0.68,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     27,
+     27
+    ],
+    "III": [
+     19,
+     18
+    ],
+    "IV": [
+     37.85,
+     37.85
+    ]
+   },
+   "total": [
+    88.85,
+    87.85
+   ],
+   "a": [
+    88.85,
+    87.85
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 1,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  },
+  {
+   "no": 12,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 4,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 10.5,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 5,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 7,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 8,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 9,
+     "l1": "N/A",
+     "note": false,
+     "bks": "N/A",
+     "scoreL1": 0,
+     "scoreBks": 0
+    },
+    {
+     "no": 10,
+     "l1": 0.97,
+     "note": true,
+     "bks": 0.97,
+     "scoreL1": 10,
+     "scoreBks": 10
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     35.5,
+     35.5
+    ],
+    "III": [
+     25.5,
+     25.5
+    ],
+    "IV": [
+     10,
+     10
+    ]
+   },
+   "total": [
+    76,
+    76
+   ],
+   "a": [
+    76,
+    76
+   ],
+   "cls": [
+    "Đạt",
+    "Đạt"
+   ],
+   "award": [
+    "KHÔNG XÉT – xếp loại Đạt",
+    "KHÔNG XÉT – xếp loại Đạt"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Tốt"
+  },
+  {
+   "no": 13,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 6,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    },
+    {
+     "no": 7,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 4,
+     "scoreBks": 4
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 9,
+     "l1": 0.99,
+     "note": true,
+     "bks": 0.99,
+     "scoreL1": 19.8,
+     "scoreBks": 19.8
+    },
+    {
+     "no": 10,
+     "l1": 0.95,
+     "note": true,
+     "bks": 0.95,
+     "scoreL1": 10,
+     "scoreBks": 10
+    }
+   ],
+   "groups": {
+    "I": [
+     2,
+     2
+    ],
+    "II": [
+     30,
+     30
+    ],
+    "III": [
+     33.5,
+     33.5
+    ],
+    "IV": [
+     29.8,
+     29.8
+    ]
+   },
+   "total": [
+    95.3,
+    95.3
+   ],
+   "a": [
+    95.3,
+    95.3
+   ],
+   "cls": [
+    "Xuất sắc",
+    "Xuất sắc"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Đạt"
+  },
+  {
+   "no": 14,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 1.5,
+     "scoreBks": 1.5
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 5,
+     "l1": 4,
+     "note": true,
+     "bks": 4,
+     "scoreL1": 1,
+     "scoreBks": 1
+    },
+    {
+     "no": 6,
+     "l1": 0.78,
+     "note": true,
+     "bks": 0.78,
+     "scoreL1": 11.7,
+     "scoreBks": 11.7
+    },
+    {
+     "no": 7,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 8,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 4,
+     "scoreBks": 4
+    },
+    {
+     "no": 9,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 10,
+     "l1": 0.81,
+     "note": true,
+     "bks": 0.81,
+     "scoreL1": 8.53,
+     "scoreBks": 8.53
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     17.5,
+     17.5
+    ],
+    "III": [
+     20.7,
+     20.7
+    ],
+    "IV": [
+     23.53,
+     23.53
+    ]
+   },
+   "total": [
+    66.73,
+    66.73
+   ],
+   "a": [
+    66.73,
+    66.73
+   ],
+   "cls": [
+    "Cần cải thiện",
+    "Cần cải thiện"
+   ],
+   "award": [
+    "KHÔNG XÉT – xếp loại Cần cải thiện",
+    "KHÔNG XÉT – xếp loại Cần cải thiện"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Tốt"
+  },
+  {
+   "no": 15,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 10.5,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 6,
+     "l1": 1.03,
+     "note": true,
+     "bks": 1.03,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 7,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 9,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 10,
+     "l1": 0.81,
+     "note": true,
+     "bks": 0.81,
+     "scoreL1": 4.26,
+     "scoreBks": 4.26
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     40.5,
+     40.5
+    ],
+    "III": [
+     28.5,
+     28.5
+    ],
+    "IV": [
+     19.26,
+     19.26
+    ]
+   },
+   "total": [
+    93.26,
+    93.26
+   ],
+   "a": [
+    93.26,
+    93.26
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Tốt"
+  },
+  {
+   "no": 16,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 6,
+     "scoreBks": 6
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 7,
+     "l1": 4,
+     "note": true,
+     "bks": 4,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 9,
+     "l1": 40.8,
+     "note": true,
+     "bks": 40.8,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 10,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 12.75,
+     "scoreBks": 12.75
+    },
+    {
+     "no": 11,
+     "l1": "Đạt",
+     "note": true,
+     "bks": "Đạt",
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 12,
+     "l1": 0.73,
+     "note": true,
+     "bks": 0.73,
+     "scoreL1": 4.56,
+     "scoreBks": 4.56
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     26,
+     26
+    ],
+    "III": [
+     27,
+     27
+    ],
+    "IV": [
+     27.31,
+     27.31
+    ]
+   },
+   "total": [
+    85.31,
+    85.31
+   ],
+   "a": [
+    85.31,
+    85.31
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Cần cải thiện"
+  },
+  {
+   "no": 17,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 8.5,
+     "scoreBks": 8.5
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 7,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 9,
+     "l1": 32.4,
+     "note": true,
+     "bks": 32.4,
+     "scoreL1": 9,
+     "scoreBks": 9
+    },
+    {
+     "no": 10,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 12.75,
+     "scoreBks": 12.75
+    }
+   ],
+   "groups": {
+    "I": [
+     3.5,
+     3.5
+    ],
+    "II": [
+     37,
+     37
+    ],
+    "III": [
+     30,
+     30
+    ],
+    "IV": [
+     21.75,
+     21.75
+    ]
+   },
+   "total": [
+    92.25,
+    92.25
+   ],
+   "a": [
+    92.25,
+    92.25
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Cần cải thiện"
+  },
+  {
+   "no": 18,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 4,
+     "scoreBks": 4
+    },
+    {
+     "no": 3,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 6,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 0,
+     "scoreBks": 0
+    },
+    {
+     "no": 7,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 10.5,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 8,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    },
+    {
+     "no": 9,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 10,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 14,
+     "scoreBks": 14
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     21,
+     21
+    ],
+    "III": [
+     24.75,
+     24.75
+    ],
+    "IV": [
+     14,
+     14
+    ]
+   },
+   "total": [
+    64.75,
+    64.75
+   ],
+   "a": [
+    64.75,
+    64.75
+   ],
+   "cls": [
+    "Cần cải thiện",
+    "Cần cải thiện"
+   ],
+   "award": [
+    "KHÔNG XÉT – xếp loại Cần cải thiện",
+    "KHÔNG XÉT – xếp loại Cần cải thiện"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Đạt"
+  },
+  {
+   "no": 19,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 8.5,
+     "scoreBks": 8.5
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 7,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 9,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 10,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     40.5,
+     40.5
+    ],
+    "III": [
+     35,
+     35
+    ],
+    "IV": [
+     15,
+     15
+    ]
+   },
+   "total": [
+    95.5,
+    95.5
+   ],
+   "a": [
+    95.5,
+    95.5
+   ],
+   "cls": [
+    "Xuất sắc",
+    "Xuất sắc"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  },
+  {
+   "no": 20,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 8,
+     "scoreBks": 8
+    },
+    {
+     "no": 3,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 9,
+     "scoreBks": 9
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 8.5,
+     "scoreBks": 8.5
+    },
+    {
+     "no": 6,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 17,
+     "scoreBks": 17,
+     "subL1": 0,
+     "subBks": 0
+    },
+    {
+     "no": 7,
+     "l1": 0.043,
+     "note": true,
+     "bks": 0.043,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 8,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    },
+    {
+     "no": 9,
+     "l1": 26.4,
+     "note": true,
+     "bks": 26.4,
+     "scoreL1": 8.8,
+     "scoreBks": 8.8
+    },
+    {
+     "no": 10,
+     "l1": 0.84,
+     "note": true,
+     "bks": 0.84,
+     "scoreL1": 13.26,
+     "scoreBks": 13.26
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     46,
+     46
+    ],
+    "III": [
+     14.5,
+     14.5
+    ],
+    "IV": [
+     22.06,
+     22.06
+    ]
+   },
+   "total": [
+    87.56,
+    87.56
+   ],
+   "a": [
+    87.56,
+    87.56
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Cần cải thiện"
+  },
+  {
+   "no": 21,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 6,
+     "l1": 0.88,
+     "note": true,
+     "bks": 0.84,
+     "scoreL1": 19.56,
+     "scoreBks": 18.67
+    },
+    {
+     "no": 7,
+     "l1": 0.037,
+     "note": true,
+     "bks": 0.037,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 8,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 8.5,
+     "scoreBks": 8.5
+    },
+    {
+     "no": 9,
+     "l1": 0.89,
+     "note": true,
+     "bks": 0.89,
+     "scoreL1": 14.05,
+     "scoreBks": 14.05
+    },
+    {
+     "no": 10,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    }
+   ],
+   "groups": {
+    "I": [
+     2,
+     2
+    ],
+    "II": [
+     48.56,
+     47.67
+    ],
+    "III": [
+     18.5,
+     18.5
+    ],
+    "IV": [
+     19.05,
+     19.05
+    ]
+   },
+   "total": [
+    88.11,
+    87.22
+   ],
+   "a": [
+    88.11,
+    87.22
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 1,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  },
+  {
+   "no": 22,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 2,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 8.5,
+     "scoreBks": 8.5
+    },
+    {
+     "no": 3,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 10.5,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 6,
+     "l1": 0.84,
+     "note": true,
+     "bks": 0.84,
+     "scoreL1": 14,
+     "scoreBks": 14
+    },
+    {
+     "no": 7,
+     "l1": 2,
+     "note": false,
+     "bks": 2,
+     "scoreL1": 5.25,
+     "scoreBks": 5.25
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 9,
+     "l1": 0.9,
+     "note": true,
+     "bks": 0.9,
+     "scoreL1": 14.21,
+     "scoreBks": 14.21
+    },
+    {
+     "no": 10,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    }
+   ],
+   "groups": {
+    "I": [
+     3.5,
+     3.5
+    ],
+    "II": [
+     43.5,
+     43.5
+    ],
+    "III": [
+     10.25,
+     10.25
+    ],
+    "IV": [
+     19.21,
+     19.21
+    ]
+   },
+   "total": [
+    76.46,
+    76.46
+   ],
+   "a": [
+    76.46,
+    76.46
+   ],
+   "cls": [
+    "Đạt",
+    "Đạt"
+   ],
+   "award": [
+    "KHÔNG XÉT – xếp loại Đạt",
+    "KHÔNG XÉT – xếp loại Đạt"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Cần cải thiện"
+  },
+  {
+   "no": 23,
+   "projects": 3,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 4,
+     "l1": 0.88,
+     "note": true,
+     "bks": 0.88,
+     "scoreL1": 4.4,
+     "scoreBks": 4.4
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 9.67,
+     "scoreBks": 9.67
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 7,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 8,
+     "scoreBks": 8
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 9,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 10,
+     "l1": 0.95,
+     "note": true,
+     "bks": 0.95,
+     "scoreL1": 4.75,
+     "scoreBks": 4.75
+    },
+    {
+     "no": 11,
+     "l1": "Đạt",
+     "note": true,
+     "bks": "Đạt",
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 12,
+     "l1": 0.77,
+     "note": true,
+     "bks": 0.77,
+     "scoreL1": 4.81,
+     "scoreBks": 4.81
+    }
+   ],
+   "groups": {
+    "I": [
+     49.4,
+     49.4
+    ],
+    "II": [
+     14.67,
+     14.67
+    ],
+    "III": [
+     13,
+     13
+    ],
+    "IV": [
+     19.56,
+     19.56
+    ]
+   },
+   "total": [
+    96.63,
+    96.63
+   ],
+   "a": [
+    96.63,
+    96.63
+   ],
+   "cls": [
+    "Xuất sắc",
+    "Xuất sắc"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": null
+  },
+  {
+   "no": 24,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 12.75,
+     "scoreBks": 12.75
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 7,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 9,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    },
+    {
+     "no": 10,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 8,
+     "scoreBks": 8
+    }
+   ],
+   "groups": {
+    "I": [
+     52.75,
+     52.75
+    ],
+    "II": [
+     15,
+     15
+    ],
+    "III": [
+     15,
+     15
+    ],
+    "IV": [
+     12.5,
+     12.5
+    ]
+   },
+   "total": [
+    95.25,
+    95.25
+   ],
+   "a": [
+    95.25,
+    95.25
+   ],
+   "cls": [
+    "Xuất sắc",
+    "Xuất sắc"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Tốt"
+  },
+  {
+   "no": 25,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 10.5,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 4,
+     "l1": 0.91,
+     "note": true,
+     "bks": 0.91,
+     "scoreL1": 9.1,
+     "scoreBks": 9.1
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 7,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 8,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 4,
+     "scoreBks": 4
+    },
+    {
+     "no": 9,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    },
+    {
+     "no": 10,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    }
+   ],
+   "groups": {
+    "I": [
+     49.6,
+     49.6
+    ],
+    "II": [
+     20,
+     20
+    ],
+    "III": [
+     7.5,
+     7.5
+    ],
+    "IV": [
+     9.25,
+     9.25
+    ]
+   },
+   "total": [
+    86.35,
+    86.35
+   ],
+   "a": [
+    86.35,
+    86.35
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  },
+  {
+   "no": 26,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 2,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 10.5,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 4,
+     "l1": 0.93,
+     "note": true,
+     "bks": 0.93,
+     "scoreL1": 9.3,
+     "scoreBks": 9.3
+    },
+    {
+     "no": 5,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 7,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    },
+    {
+     "no": 8,
+     "l1": 2,
+     "note": false,
+     "bks": 2,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 9,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    },
+    {
+     "no": 10,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    }
+   ],
+   "groups": {
+    "I": [
+     49.8,
+     49.8
+    ],
+    "II": [
+     17,
+     17
+    ],
+    "III": [
+     6.25,
+     6.25
+    ],
+    "IV": [
+     8.5,
+     8.5
+    ]
+   },
+   "total": [
+    81.55,
+    81.55
+   ],
+   "a": [
+    81.55,
+    81.55
+   ],
+   "cls": [
+    "Đạt",
+    "Đạt"
+   ],
+   "award": [
+    "KHÔNG XÉT – xếp loại Đạt",
+    "KHÔNG XÉT – xếp loại Đạt"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Cần cải thiện"
+  },
+  {
+   "no": 27,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 6,
+     "scoreBks": 6
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 3,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 5,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 7,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 8,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 6,
+     "scoreBks": 6
+    },
+    {
+     "no": 9,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 10,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    }
+   ],
+   "groups": {
+    "I": [
+     26,
+     26
+    ],
+    "II": [
+     21,
+     21
+    ],
+    "III": [
+     14.5,
+     14.5
+    ],
+    "IV": [
+     7,
+     7
+    ]
+   },
+   "total": [
+    68.5,
+    68.5
+   ],
+   "a": [
+    68.5,
+    68.5
+   ],
+   "cls": [
+    "Cần cải thiện",
+    "Cần cải thiện"
+   ],
+   "award": [
+    "KHÔNG XÉT – xếp loại Cần cải thiện",
+    "KHÔNG XÉT – xếp loại Cần cải thiện"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  },
+  {
+   "no": 28,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 3,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 2,
+     "scoreBks": 2
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 9,
+     "scoreBks": 9
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 7,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.5,
+     "scoreBks": 4.5
+    },
+    {
+     "no": 8,
+     "l1": 0.02,
+     "note": true,
+     "bks": 0.02,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 9,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 10,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    }
+   ],
+   "groups": {
+    "I": [
+     15,
+     15
+    ],
+    "II": [
+     26,
+     26
+    ],
+    "III": [
+     19.5,
+     19.5
+    ],
+    "IV": [
+     30.5,
+     30.5
+    ]
+   },
+   "total": [
+    91,
+    91
+   ],
+   "a": [
+    91,
+    91
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Tốt"
+  },
+  {
+   "no": 29,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 2,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 7,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 8,
+     "l1": 0.025,
+     "note": true,
+     "bks": 0.025,
+     "scoreL1": 18.75,
+     "scoreBks": 18.75
+    },
+    {
+     "no": 9,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    },
+    {
+     "no": 10,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    }
+   ],
+   "groups": {
+    "I": [
+     15,
+     15
+    ],
+    "II": [
+     32,
+     32
+    ],
+    "III": [
+     18.5,
+     18.5
+    ],
+    "IV": [
+     28,
+     28
+    ]
+   },
+   "total": [
+    93.5,
+    93.5
+   ],
+   "a": [
+    93.5,
+    93.5
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Cần cải thiện"
+  },
+  {
+   "no": 30,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 15,
+     "scoreBks": 15
+    },
+    {
+     "no": 2,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 12.75,
+     "scoreBks": 12.75
+    },
+    {
+     "no": 3,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 8.5,
+     "scoreBks": 8.5
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    },
+    {
+     "no": 6,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 12.75,
+     "scoreBks": 12.75
+    },
+    {
+     "no": 7,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    },
+    {
+     "no": 8,
+     "l1": 0.024,
+     "note": true,
+     "bks": 0.024,
+     "scoreL1": 14.25,
+     "scoreBks": 14.25
+    },
+    {
+     "no": 9,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 10,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    }
+   ],
+   "groups": {
+    "I": [
+     15,
+     15
+    ],
+    "II": [
+     29,
+     29
+    ],
+    "III": [
+     17,
+     17
+    ],
+    "IV": [
+     0,
+     0
+    ]
+   },
+   "total": [
+    61,
+    61
+   ],
+   "a": [
+    61,
+    61
+   ],
+   "cls": [
+    "Cần cải thiện",
+    "Cần cải thiện"
+   ],
+   "award": [
+    "KHÔNG XÉT – vi phạm ĐKKC",
+    "KHÔNG XÉT – vi phạm ĐKKC"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": true,
+    "LT": false
+   },
+   "clusterClass": "Cần cải thiện"
+  },
+  {
+   "no": 31,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 10.5,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 7,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 8,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 9,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 10,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    }
+   ],
+   "groups": {
+    "I": [
+     30.5,
+     30.5
+    ],
+    "II": [
+     30,
+     30
+    ],
+    "III": [
+     15,
+     15
+    ],
+    "IV": [
+     15.5,
+     15.5
+    ]
+   },
+   "total": [
+    91,
+    91
+   ],
+   "a": [
+    91,
+    91
+   ],
+   "cls": [
+    "Tốt",
+    "Tốt"
+   ],
+   "award": [
+    "ĐƯỢC XÉT THI ĐUA",
+    "ĐƯỢC XÉT THI ĐUA"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Đạt"
+  },
+  {
+   "no": 32,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 10.5,
+     "scoreBks": 10.5
+    },
+    {
+     "no": 2,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 3,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 4,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 3.5,
+     "scoreBks": 3.5
+    },
+    {
+     "no": 5,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 7,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 8,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 7,
+     "scoreBks": 7
+    },
+    {
+     "no": 9,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 10,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    }
+   ],
+   "groups": {
+    "I": [
+     0,
+     0
+    ],
+    "II": [
+     23.5,
+     23.5
+    ],
+    "III": [
+     17,
+     17
+    ],
+    "IV": [
+     17,
+     17
+    ]
+   },
+   "total": [
+    57.5,
+    57.5
+   ],
+   "a": [
+    57.5,
+    57.5
+   ],
+   "cls": [
+    "Cần cải thiện",
+    "Cần cải thiện"
+   ],
+   "award": [
+    "KHÔNG XÉT – lỗi KPI công trình",
+    "KHÔNG XÉT – lỗi KPI công trình"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": true,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": true
+   },
+   "clusterClass": "Cần cải thiện"
+  },
+  {
+   "no": 33,
+   "projects": null,
+   "items": [
+    {
+     "no": 1,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 5,
+     "scoreBks": 5
+    },
+    {
+     "no": 2,
+     "l1": 3,
+     "note": true,
+     "bks": 3,
+     "scoreL1": 4,
+     "scoreBks": 4
+    },
+    {
+     "no": 3,
+     "l1": 2,
+     "note": true,
+     "bks": 2,
+     "scoreL1": 6,
+     "scoreBks": 6
+    },
+    {
+     "no": 4,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 5,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 8.5,
+     "scoreBks": 8.5
+    },
+    {
+     "no": 6,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 10,
+     "scoreBks": 10
+    },
+    {
+     "no": 7,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 8.5,
+     "scoreBks": 8.5
+    },
+    {
+     "no": 8,
+     "l1": 0,
+     "note": true,
+     "bks": 0,
+     "scoreL1": 20,
+     "scoreBks": 20
+    },
+    {
+     "no": 9,
+     "l1": null,
+     "note": false,
+     "bks": null,
+     "scoreL1": 0,
+     "scoreBks": 0
+    },
+    {
+     "no": 10,
+     "l1": 1,
+     "note": true,
+     "bks": 1,
+     "scoreL1": 4.25,
+     "scoreBks": 4.25
+    }
+   ],
+   "groups": {
+    "I": [
+     5,
+     5
+    ],
+    "II": [
+     20,
+     20
+    ],
+    "III": [
+     27,
+     27
+    ],
+    "IV": [
+     24.25,
+     24.25
+    ]
+   },
+   "total": [
+    76.25,
+    76.25
+   ],
+   "a": [
+    76.25,
+    76.25
+   ],
+   "cls": [
+    "Đạt",
+    "Đạt"
+   ],
+   "award": [
+    "KHÔNG XÉT – xếp loại Đạt",
+    "KHÔNG XÉT – xếp loại Đạt"
+   ],
+   "changed": 0,
+   "dkkc": {
+    "I": false,
+    "II": false,
+    "III": false,
+    "IV": false,
+    "LT": false
+   },
+   "clusterClass": "Xuất sắc"
+  }
+ ]
+}
