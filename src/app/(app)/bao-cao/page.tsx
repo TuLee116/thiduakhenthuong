@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db";
 import { progress, results, type ReportFilter } from "@/server/services/reports";
 import { EVAL_STATUS, fmtNum } from "@/lib/labels";
 import { Empty, StatusBadge } from "@/components/ui";
+import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
 
 type SP = Record<string, string | undefined>;
 
@@ -35,7 +36,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     search: sp.q?.trim() || undefined,
   };
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
-  const [prog, res] = await Promise.all([progress(a, f), results(a, f, page)]);
+  const [prog, res, bchAll] = await Promise.all([progress(a, f), results(a, f, page), listBchSheets(a, periodId)]);
+  // KPI cá nhân BCH: cùng bộ lọc cụm / trạng thái / họ tên (lọc khối, phòng ban, loại PB không áp dụng)
+  const siteCode = sp.siteId ? sites.find((x) => x.id === sp.siteId)?.code : null;
+  const bch = sp.kind === "DEPARTMENT" || sp.blockId || sp.departmentId ? [] : bchAll.filter((r) =>
+    (!siteCode || r.snapshot.site?.code === siteCode) && (!sp.status || r.status === sp.status) && (!f.search || r.snapshot.fullName.toLowerCase().includes(f.search.toLowerCase())));
   const total = prog.byStatus.reduce((s, x) => s + x.count, 0);
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, periodId, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
   const onlyAdmin = a.roles.has(Role.ADMIN) && ![Role.MANAGER, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER].some((r) => a.roles.has(r));
@@ -135,6 +140,34 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
           </div>
         )}
       </section>
+      {bch.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="!mb-0">KPI cá nhân Ban chỉ huy công trường ({bch.length})</h2>
+            {canViewAllBch(a) && <Link href={`/kpi-bch/tong-hop?periodId=${periodId}`} className="btn btn-sm ml-auto no-underline">Bảng tổng hợp, xếp hạng →</Link>}
+          </div>
+          <p className="muted text-xs">Người giữ 33 chức danh BCH được chấm theo phiếu KPI BCH thay cho hồ sơ cá nhân ở bảng trên. Điểm BKS duyệt là điểm chính thức.</p>
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>Họ tên</th><th>Chức danh</th><th className="hidden lg:table-cell">Cụm</th><th>Trạng thái</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th></th></tr></thead>
+              <tbody>
+                {bch.slice(0, 300).map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.snapshot.fullName}<div className="text-xs text-slate-500">{r.snapshot.code}</div></td>
+                    <td className="text-sm">{r.snapshot.title.no}. {r.snapshot.title.name}</td>
+                    <td className="hidden lg:table-cell">{r.snapshot.site?.code ?? "—"}</td>
+                    <td><StatusBadge s={r.status} /></td>
+                    <td className="text-right">{fmtNum(r.a)}{r.status !== "FINALIZED" && r.a !== null && <span className="text-xs text-slate-500"> (tạm)</span>}</td>
+                    <td>{r.classification ?? "—"}</td>
+                    <td><span className="flex gap-1"><Link href={`/kpi-bch/${r.id}`} className="btn btn-sm">Mở</Link><a href={`/api/kpi-bch/${r.id}/export`} className="btn btn-sm" title="Xuất Excel phiếu">⬇</a></span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {bch.length > 300 && <p className="muted text-xs">Đang hiện 300/{bch.length} — dùng bộ lọc hoặc Bảng tổng hợp.</p>}
+        </section>
+      )}
     </>
   );
 }

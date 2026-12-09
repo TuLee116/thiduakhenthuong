@@ -3,15 +3,36 @@ import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { myEvaluations } from "@/server/services/evaluations";
 import { Empty, StatusBadge } from "@/components/ui";
-import { fmtDate, fmtNum } from "@/lib/labels";
+import { EVAL_STATUS, fmtDate, fmtNum } from "@/lib/labels";
+import { mySubjectBchSheets } from "@/server/services/bch-kpi-sheets";
 
 export default async function Page() {
   const a = await guard(requireActor());
-  const rows = await myEvaluations(a);
+  const [rows, bch] = await Promise.all([myEvaluations(a), mySubjectBchSheets(a)]);
   return (
     <>
       <h1>Tự đánh giá</h1>
-      {rows.length === 0 ? <Empty>Bạn chưa có hồ sơ trong đợt xét nào.</Empty> : (
+      {bch.length > 0 && (
+        <section className="card mb-4 space-y-2">
+          <h2 className="!mb-0">KPI cá nhân Ban chỉ huy công trường</h2>
+          <p className="muted text-sm">Bạn được chấm theo phiếu KPI BCH (người đánh giá cấp 1 → BKS duyệt) thay cho hồ sơ tự đánh giá của đợt này. Xem chi tiết khi BKS đã duyệt.</p>
+          <div className="tbl-wrap"><table className="tbl">
+            <thead><tr><th>Đợt xét</th><th>Chức danh</th><th>Trạng thái</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th>Xét thi đua</th><th></th></tr></thead>
+            <tbody>{bch.map((r) => (
+              <tr key={r.id}>
+                <td>{r.period}</td>
+                <td className="text-sm">{r.title}</td>
+                <td><span className={`badge ${EVAL_STATUS[r.status].cls}`}>{r.official ? "BKS đã duyệt" : "Đang chấm"}</span></td>
+                <td className="text-right tabular-nums">{r.official ? fmtNum(r.a) : "—"}</td>
+                <td>{r.official ? r.classification : "—"}</td>
+                <td className="text-xs">{r.official ? r.award ?? "—" : "—"}</td>
+                <td>{r.official && <span className="flex gap-1"><Link className="btn btn-sm" href={`/kpi-bch/${r.id}`}>Xem</Link><a className="btn btn-sm" href={`/api/kpi-bch/${r.id}/export`} title="Xuất Excel phiếu">⬇</a></span>}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        </section>
+      )}
+      {rows.length === 0 && bch.length > 0 ? null : rows.length === 0 ? <Empty>Bạn chưa có hồ sơ trong đợt xét nào.</Empty> : (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>Đợt xét</th><th>Hạn nộp</th><th>Trạng thái</th><th className="text-right">Tự chấm</th><th className="text-right">Kết quả</th><th></th></tr></thead>

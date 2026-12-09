@@ -182,6 +182,29 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
   });
 }
 
+/** Phiếu KPI BCH mà mình là người được đánh giá (trang Tự đánh giá) — chỉ lộ điểm khi BKS đã duyệt */
+export async function mySubjectBchSheets(actor: Actor) {
+  const sheets = await prisma.bchKpiSheet.findMany({
+    where: { userId: actor.id, period: { status: { not: PeriodStatus.DRAFT } } },
+    include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } },
+    orderBy: { period: { startDate: "desc" } },
+  });
+  const clusters = new Map<string, Awaited<ReturnType<typeof siteKpiResultsBySite>>>();
+  const out = [];
+  for (const s of sheets) {
+    const official = s.status === EvalStatus.FINALIZED;
+    let cluster = null;
+    if (official && s.siteId) {
+      if (!clusters.has(s.periodId)) clusters.set(s.periodId, await siteKpiResultsBySite(s.periodId));
+      cluster = clusters.get(s.periodId)!.get(s.siteId) ?? null;
+    }
+    const r = official ? results(s, cluster) : null;
+    const snap = s.snapshot as unknown as Snap;
+    out.push({ id: s.id, period: s.period.name, status: s.status, official, title: `${snap.title.no}. ${snap.title.name}`, a: r?.official?.a ?? null, classification: r?.official?.classification ?? null, award: r?.award?.text ?? null });
+  }
+  return out;
+}
+
 export async function myBchTasks(actor: Actor) {
   const rows = await prisma.bchKpiSheet.findMany({
     where: { OR: [{ assessorId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }], period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },

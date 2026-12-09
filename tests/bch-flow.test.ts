@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
 import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
-import { bchSummary, finalizeBch, getBchView, listBchSheets, myBchTasks, reopenBch, returnBch, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
+import { bchSummary, finalizeBch, mySubjectBchSheets, getBchView, listBchSheets, myBchTasks, reopenBch, returnBch, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
 import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
+import ExcelJS from "exceljs";
 import { savePolicy } from "@/server/services/access";
+import { exportBchSheet } from "@/server/services/bch-kpi-excel";
 import { followUp } from "@/server/services/followup";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
@@ -30,6 +32,7 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
   it("nhập → gửi (thiếu thì chặn) → BKS sửa ô, ghi ĐKKC → duyệt; điểm A, số ô điều chỉnh; quyền xem", async () => {
     const { f, sheet, l1, bks, subject, other } = await opened();
     expect((await myBchTasks(l1)).length).toBe(1);
+    expect((await mySubjectBchSheets(subject))[0]).toMatchObject({ official: false, a: null }); // chưa duyệt → không lộ điểm
     // Đôn đốc: phiếu BCH đang ở cấp 1
     await savePolicy(f.adminA, "BKS", { gradeIds: [f.grade.id], positionIds: [] });
     const fu = await followUp(await actorOf(f.gd), f.period.id);
@@ -56,6 +59,25 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
     expect(view.award!.text).toBe("KHÔNG XÉT – vi phạm ĐKKC");
     expect(await myBchTasks(bks)).toEqual([]);
     expect((await listBchSheets(subject)).length).toBe(1);
+    const mine = await mySubjectBchSheets(subject);
+    expect(mine[0]).toMatchObject({ official: true, a: view.stages[1].result!.a, award: "KHÔNG XÉT – vi phạm ĐKKC" });
+
+    // Xuất Excel phiếu chi tiết: người được đánh giá xuất được; người ngoài bị chặn
+    await expectCode(exportBchSheet(other, sheet.id), "FORBIDDEN");
+    const x = await exportBchSheet(subject, sheet.id);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(x.buffer as unknown as ArrayBuffer);
+    const ws = wb.worksheets[0];
+    const text: string[] = [];
+    ws.eachRow((r) => r.eachCell((cell) => text.push(String(cell.value ?? ""))));
+    const all = text.join("|");
+    expect(all).toContain("PHIẾU ĐÁNH GIÁ KPI CÁ NHÂN");
+    expect(all).toContain("Theo BB kiểm tra 05/11"); // căn cứ BKS
+    expect(all).toContain("KHÔNG XÉT – vi phạm ĐKKC");
+    expect(all).toContain(String(view.stages[1].result!.a));
+    const critRow = ws.getRows(1, ws.rowCount)!.find((r) => r.getCell(1).value === c.no && r.getCell(2).value === c.name)!;
+    expect(critRow.getCell(9).value).toBe((c.norm as number) + 1);
+    expect(critRow.getCell(9).font?.color?.argb).toBe("FFDC2626"); // ô BKS sửa tô đỏ
   });
 
   it("trả lại về cấp 1 (bắt buộc lý do); quản trị mở lại; xét thi đua theo xếp loại KPI cụm của đợt", async () => {

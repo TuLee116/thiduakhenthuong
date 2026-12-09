@@ -117,6 +117,7 @@ export default async function Page() {
             <li>Chức danh có định mức theo số dự án (GĐĐH, ATLĐ…): nhập <b>Số dự án phụ trách</b> trước. Tiêu chí có dòng phụ (6a – QA/QC) phải điền để tính tiêu chí chính.</li>
             <li><b>Gửi BKS duyệt</b> khi đã nhập đủ. BKS chỉnh cột của mình (ghi căn cứ), đánh dấu <b>ĐKKC</b> nếu vi phạm (nhóm bị 0 điểm, tổng bị giới hạn 64/74), rồi <b>Duyệt</b> — điểm BKS là chính thức; hoặc <b>Trả lại</b> kèm lý do.</li>
             <li>Xét thi đua: lỗi KPI công trình → không xét; vi phạm ĐKKC → không xét; chỉ huy cụm mà cụm xếp loại “Cần cải thiện” → không xét; còn lại theo xếp loại. Cụm chưa chốt → “Chưa xét”.</li>
+            <li><b>Xem lại sau khi duyệt</b>: người được đánh giá xem ở <Link href="/tu-danh-gia">Tự đánh giá</Link> (mục KPI cá nhân BCH); người chấm và người xem báo cáo xem ở <Link href="/kpi-bch">KPI cá nhân BCH</Link> hoặc <Link href="/bao-cao">Báo cáo</Link>. Nút <b>⬇ Xuất Excel phiếu</b> tải phiếu chi tiết theo mẫu B4 (cột cấp 1 + cột BKS, ô BKS sửa tô đỏ, kết luận, khối ký) để lưu hồ sơ.</li>
             {bks && <li><Link href="/kpi-bch/tong-hop">Bảng tổng hợp</Link>: xếp hạng trong từng chức danh, tách điểm khi bằng nhau, xuất Excel.</li>}
           </ol>
         </Sec>

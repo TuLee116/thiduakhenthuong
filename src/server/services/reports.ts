@@ -1,5 +1,6 @@
 import { assertSeePeriod, periodScope } from "@/lib/demo";
 import ExcelJS from "exceljs";
+import { listBchSheets } from "./bch-kpi-sheets";
 import Decimal from "decimal.js";
 import { EvalKind, EvalStatus, Role, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -179,6 +180,18 @@ export async function exportResults(actor: Actor, f: ReportFilter) {
   for (const r of rows)
     for (const a of r.awards)
       ws2.addRow({ award: a, kind: r.kind === "INDIVIDUAL" ? "Cá nhân" : "Phòng ban", fullName: r.fullName, department: r.department, finalPercent: r.finalPercent ? Number(r.finalPercent) : null, classification: r.classification });
+  // Phiếu KPI cá nhân BCH (thay hồ sơ cá nhân của 33 chức danh) — theo quyền xem phiếu
+  const bch = (await listBchSheets(actor, f.periodId)).filter((r) => (!f.status || r.status === f.status) && (!f.search || r.snapshot.fullName.toLowerCase().includes(f.search.toLowerCase())));
+  if (bch.length && f.kind !== "DEPARTMENT") {
+    const ws3 = wb.addWorksheet("KPI cá nhân BCH");
+    ws3.columns = [
+      { header: "Họ tên", key: "name", width: 26 }, { header: "Mã", key: "code", width: 12 }, { header: "Chức danh KPI", key: "title", width: 34 },
+      { header: "Cụm công trình", key: "site", width: 28 }, { header: "Trạng thái", key: "status", width: 14 }, { header: "Điểm A", key: "a", width: 10 },
+      { header: "Xếp loại", key: "cls", width: 14 }, { header: "Chính thức", key: "official", width: 10 },
+    ];
+    head(ws3);
+    for (const r of bch) ws3.addRow({ name: r.snapshot.fullName, code: r.snapshot.code, title: `${r.snapshot.title.no}. ${r.snapshot.title.name}`, site: r.snapshot.site ? `${r.snapshot.site.code} – ${r.snapshot.site.name}` : "", status: STATUS_LABEL[r.status], a: r.a, cls: r.classification, official: r.status === "FINALIZED" ? "Có" : "Tạm tính" });
+  }
   const info = wb.addWorksheet("Thông tin");
   info.addRows([
     ["Đợt xét", period.name],

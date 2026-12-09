@@ -135,7 +135,7 @@ export default function BchSheet({ view }: { view: View }) {
 
   return (
     <div className="space-y-4 pb-24">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-bch" className="no-underline">← Danh sách phiếu KPI cá nhân BCH</Link><Link href="/huong-dan#kpi-bch" className="no-underline">? Hướng dẫn</Link></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-bch" className="no-underline">← Danh sách phiếu KPI cá nhân BCH</Link><span className="flex items-center gap-3"><a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký">⬇ Xuất Excel phiếu</a><Link href="/huong-dan#kpi-bch" className="no-underline">? Hướng dẫn</Link></span></div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="!mb-0">KPI cá nhân – {view.snapshot.fullName}</h1>
         <span className={`badge ${st.cls}`}>{st.label}</span>
