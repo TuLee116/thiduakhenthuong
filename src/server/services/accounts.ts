@@ -165,11 +165,10 @@ export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
   CHANGED: "Đã đổi mật khẩu",
 };
 
-export async function listAccounts(
-  admin: Actor,
-  q: { search?: string; departmentId?: string; status?: AccountStatus; active?: string; page?: number },
-) {
-  assertAdmin(admin);
+export type AccountFilter = { search?: string; departmentId?: string; status?: AccountStatus; active?: string; login?: string };
+
+/** Điều kiện lọc dùng chung cho danh sách và thao tác hàng loạt "theo bộ lọc" */
+export function accountWhere(q: AccountFilter): Prisma.UserWhereInput {
   const where: Prisma.UserWhereInput = {};
   if (q.search) where.OR = [
     { fullName: { contains: q.search.trim(), mode: "insensitive" } },
@@ -179,11 +178,19 @@ export async function listAccounts(
   if (q.departmentId) where.departmentId = q.departmentId;
   if (q.active === "1") where.active = true;
   if (q.active === "0") where.active = false;
+  if (q.login === "never") where.lastLoginAt = null;
+  if (q.login === "ever") where.lastLoginAt = { not: null };
   const now = new Date();
   if (q.status === "NOT_ISSUED") where.passwordHash = null;
   if (q.status === "CHANGED") where.isTempPassword = false;
   if (q.status === "TEMP_VALID") Object.assign(where, { passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { gte: now } });
   if (q.status === "TEMP_EXPIRED") Object.assign(where, { passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { lt: now } });
+  return where;
+}
+
+export async function listAccounts(admin: Actor, q: AccountFilter & { page?: number }) {
+  assertAdmin(admin);
+  const where = accountWhere(q);
   const page = Math.max(1, q.page ?? 1);
   const take = 50;
   const [total, rows] = await Promise.all([
@@ -220,6 +227,70 @@ export async function listAccounts(
       lastLoginAt: u.lastLoginAt,
     })),
   };
+}
+
+// ── Thao tác hàng loạt ──
+
+export const BULK_MAX = 2000;
+export type BulkAction = "temp" | "lock" | "unlock";
+export type BulkInput = { action: BulkAction; ids?: string[]; filter?: AccountFilter; reason: string; includeChanged?: boolean };
+
+/**
+ * Cấp lại mật khẩu tạm / khóa / mở khóa nhiều tài khoản: theo danh sách chọn hoặc toàn bộ kết quả lọc.
+ * Luôn bỏ qua tài khoản quản trị và chính mình (làm từng người). Cấp mật khẩu tạm: mặc định bỏ qua người đã tự đổi mật khẩu.
+ * Trả mật khẩu tạm MỘT lần (không lưu).
+ */
+export async function bulkAccounts(admin: Actor, input: BulkInput) {
+  assertAdmin(admin);
+  if (!input.reason?.trim()) throw invalid("Cần nhập lý do");
+  if (!input.ids?.length && !input.filter) throw invalid("Chưa chọn tài khoản");
+  const where: Prisma.UserWhereInput = input.ids?.length ? { id: { in: input.ids } } : accountWhere(input.filter!);
+  const found = await prisma.user.findMany({
+    where, take: BULK_MAX + 1,
+    select: { id: true, code: true, email: true, fullName: true, active: true, isOwner: true, isTempPassword: true, passwordHash: true, roles: { select: { role: true } } },
+    orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }],
+  });
+  if (found.length > BULK_MAX) throw invalid(`Tối đa ${BULK_MAX} tài khoản mỗi lần — hãy lọc hẹp hơn`);
+  const skipped: { fullName: string; why: string }[] = [];
+  const targets = found.filter((u) => {
+    const why = u.id === admin.id ? "chính bạn" : u.isOwner || u.roles.some((r) => r.role === Role.ADMIN) ? "tài khoản quản trị — làm từng người"
+      : input.action === "temp" && !input.includeChanged && u.passwordHash && !u.isTempPassword ? "đã tự đổi mật khẩu"
+      : input.action === "temp" && !u.active ? "đang khóa — mở khóa trước"
+      : input.action === "lock" && !u.active ? "đã khóa" : input.action === "unlock" && u.active ? "đang hoạt động" : null;
+    if (why) skipped.push({ fullName: u.fullName, why });
+    return !why;
+  });
+  const ids = targets.map((u) => u.id);
+  const reason = input.reason.trim();
+  const expires = new Date(Date.now() + env.tempPasswordHours * 3600_000);
+  let credentials: { id: string; email: string | null; loginId: string; fullName: string; tempPassword: string }[] = [];
+
+  if (input.action === "temp" && ids.length) {
+    // Băm song song có giới hạn trước transaction để transaction ngắn
+    const temps: { id: string; temp: string; hash: string }[] = [];
+    for (let i = 0; i < targets.length; i += 8) {
+      temps.push(...(await Promise.all(targets.slice(i, i + 8).map(async (u) => { const temp = generateTempPassword(); return { id: u.id, temp, hash: await hashPassword(temp) }; }))));
+    }
+    await prisma.$transaction(async (tx) => {
+      for (const t of temps) {
+        await tx.user.update({ where: { id: t.id }, data: { passwordHash: t.hash, isTempPassword: true, tempPasswordExpires: expires, credentialIssuedAt: new Date(), lockedUntil: null } });
+      }
+      await tx.session.updateMany({ where: { userId: { in: ids }, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.loginThrottle.deleteMany({ where: { key: { in: targets.flatMap((u) => [`acc:${u.code}`, ...(u.email ? [`acc:${u.email}`] : [])]) } } });
+      await audit({ actorId: admin.id, action: "account.bulk_temp_issued", entityType: "User", entityId: null, after: { count: ids.length, expires, emails: targets.slice(0, 500).map((u) => u.email ?? u.code) }, reason }, tx);
+    }, { timeout: 120_000 });
+    const byId = new Map(temps.map((t) => [t.id, t.temp]));
+    credentials = targets.map((u) => ({ id: u.id, email: u.email, loginId: u.email ? loginId(u.email) : u.code, fullName: u.fullName, tempPassword: byId.get(u.id)! }));
+  }
+  if ((input.action === "lock" || input.action === "unlock") && ids.length) {
+    const active = input.action === "unlock";
+    await prisma.$transaction(async (tx) => {
+      await tx.user.updateMany({ where: { id: { in: ids } }, data: { active } });
+      if (!active) await tx.session.updateMany({ where: { userId: { in: ids }, revokedAt: null }, data: { revokedAt: new Date() } });
+      await audit({ actorId: admin.id, action: active ? "account.bulk_activated" : "account.bulk_deactivated", entityType: "User", entityId: null, after: { count: ids.length, emails: targets.slice(0, 500).map((u) => u.email ?? u.code) }, reason }, tx);
+    });
+  }
+  return { action: input.action, done: ids.length, skipped, expires, credentials };
 }
 
 // ── MFA (TOTP) cho quản trị ──

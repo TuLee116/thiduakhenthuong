@@ -7,6 +7,7 @@ import { adminPage } from "@/lib/page";
 import { env } from "@/lib/env";
 import { listAccounts, ACCOUNT_STATUS_LABEL, type AccountStatus } from "@/server/services/accounts";
 import { ROLE_LABEL, fmtDateTime } from "@/lib/labels";
+import { BulkBar, BulkProvider, PageCheck, RowCheck } from "./bulk";
 import AccountActions from "./actions";
 import NewAccount from "./new-account";
 
@@ -23,8 +24,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   if (!a) return null;
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
+  const filter = { search: sp.q || undefined, departmentId: sp.departmentId || undefined, status: (sp.status || undefined) as AccountStatus | undefined, active: sp.active || undefined, login: sp.login || undefined };
   const [data, depts, positions, grades, locs, sites] = await Promise.all([
-    listAccounts(a, { search: sp.q, departmentId: sp.departmentId, status: sp.status as AccountStatus, active: sp.active, page }),
+    listAccounts(a, { ...filter, page }),
     prisma.department.findMany({ where: { active: true }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
     prisma.position.findMany({ where: { active: true }, include: { defaultGrade: true }, orderBy: { name: "asc" } }).then(sortByGrade),
     prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }] }),
@@ -49,23 +51,27 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         </div>
       </div>
       <p className="muted">Mật khẩu chỉ lưu dạng băm Argon2id — không ai (kể cả quản trị) xem hoặc xuất được. Khi CBNV quên mật khẩu: “Cấp lại mã tạm” (mọi phiên của người đó bị thu hồi).</p>
-      <form className="card grid gap-2 sm:grid-cols-5" method="get">
+      <BulkProvider>
+      <form className="card grid gap-2 sm:grid-cols-6" method="get">
         <input name="q" defaultValue={sp.q ?? ""} placeholder="Họ tên / ID đăng nhập" className="input sm:col-span-2" />
         <select name="departmentId" defaultValue={sp.departmentId ?? ""} className="input"><option value="">Tất cả phòng ban</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         <select name="status" defaultValue={sp.status ?? ""} className="input"><option value="">Mọi trạng thái mật khẩu</option>{Object.entries(ACCOUNT_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="active" defaultValue={sp.active ?? ""} className="input"><option value="">Hoạt động + khóa</option><option value="1">Đang hoạt động</option><option value="0">Đang khóa</option></select>
-        <div className="flex gap-2 sm:col-span-5"><button className="btn btn-primary">Lọc</button><Link className="btn" href="/quan-tri/tai-khoan">Xóa lọc</Link></div>
+        <select name="login" defaultValue={sp.login ?? ""} className="input"><option value="">Đã / chưa đăng nhập</option><option value="never">Chưa đăng nhập lần nào</option><option value="ever">Đã đăng nhập</option></select>
+        <div className="flex gap-2 sm:col-span-6"><button className="btn btn-primary">Lọc</button><Link className="btn" href="/quan-tri/tai-khoan">Xóa lọc</Link></div>
       </form>
+      <BulkBar total={data.total} filter={filter} />
       <div className="tbl-wrap">
         <table className="tbl">
           <thead>
             <tr>
-              <th className="w-10 text-right">STT</th><th>Họ tên</th><th>Chức vụ</th><th>Cấp bậc</th><th>Phòng ban</th><th>Vai trò</th><th>Mật khẩu</th><th>Lịch sử đăng nhập</th><th>Thao tác</th>
+              <th className="w-8"><PageCheck ids={data.rows.map((u) => u.id)} /></th><th className="w-10 text-right">STT</th><th>Họ tên</th><th>Chức vụ</th><th>Cấp bậc</th><th>Phòng ban</th><th>Vai trò</th><th>Mật khẩu</th><th>Lịch sử đăng nhập</th><th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
             {data.rows.map((u, i) => (
               <tr key={u.id} className={u.active ? "" : "opacity-60"}>
+                <td><RowCheck id={u.id} label={u.fullName} /></td>
                 <td className="text-right tabular-nums text-slate-500">{data.offset + i + 1}</td>
                 <td>
                   <div className="font-medium">{u.fullName}{!u.active && <span className="badge ml-1 bg-red-100 text-red-700">Khóa</span>}</div>
@@ -81,10 +87,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td><AccountActions user={JSON.parse(JSON.stringify(u))} depts={depts.map((d) => ({ id: d.id, name: d.name }))} /></td>
               </tr>
             ))}
-            {!data.rows.length && <tr><td colSpan={9} className="text-center text-slate-500">Không có tài khoản phù hợp.</td></tr>}
+            {!data.rows.length && <tr><td colSpan={10} className="text-center text-slate-500">Không có tài khoản phù hợp.</td></tr>}
           </tbody>
         </table>
       </div>
+      </BulkProvider>
       {data.pages > 1 && (
         <div className="flex items-center gap-2 text-sm">
           {page > 1 && <Link className="btn btn-sm" href={`?${qs({ page: String(page - 1) })}`}>← Trước</Link>}

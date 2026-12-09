@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api, ApiError, ErrorBox } from "@/components/client";
+import { downloadCsv } from "@/lib/csv";
 
 type Row = { row: number; data: Record<string, string>; errors: string[]; action?: "create" | "update" | "same"; changes?: string[] };
 type Preview = { batchId: string; total: number; errorCount: number; summary: { create: number; update: number; same: number }; rows: Row[] };
@@ -29,17 +30,9 @@ export default function ImportPage() {
     setBusy(true); setErr(null);
     try { setDone(await api<Done>("/api/admin/import/commit", { body: { batchId: p.batchId } })); setP(null); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
-  function downloadCsv() {
+  function downloadCredentials() {
     if (!done) return;
-    // Ô bắt đầu bằng = + - @ bị Excel hiểu là công thức → thêm dấu ' (chống chèn công thức)
-    const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
-    const lines = ["ID đăng nhập,Email,Họ và tên,Mật khẩu tạm,Hết hạn", ...done.credentials.map((c) => [c.loginId, c.email, c.fullName, c.tempPassword, new Date(done.expires).toLocaleString("vi-VN")].map(cell).join(","))];
-    const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "thong-tin-dang-nhap-tam.csv";
-    a.click();
-    URL.revokeObjectURL(a.href);
+    downloadCsv("thong-tin-dang-nhap-tam.csv", [["ID đăng nhập", "Email", "Họ và tên", "Mật khẩu tạm", "Hết hạn"], ...done.credentials.map((c) => [c.loginId, c.email, c.fullName, c.tempPassword, new Date(done.expires).toLocaleString("vi-VN")])]);
   }
   const rows = !p ? [] : p.rows.filter((r) => filter === "all" || (filter === "err" ? r.errors.length > 0 : !r.errors.length && r.action === filter));
 
@@ -92,7 +85,7 @@ export default function ImportPage() {
           <div className="ok">Đã tạo {done.created} tài khoản · cập nhật {done.updated} người · {done.unchanged} không đổi.{done.created > 0 && ` Mật khẩu tạm hết hạn lúc ${new Date(done.expires).toLocaleString("vi-VN")}.`}</div>
           {done.created > 0 && <>
           <div className="warn">Danh sách mật khẩu tạm CHỈ HIỂN THỊ LẦN NÀY. Tải về và giao an toàn cho từng CBNV, sau đó xóa file. Nếu mất, dùng “Cấp lại mã tạm”.</div>
-          <button className="btn btn-primary" onClick={downloadCsv}>⬇ Tải danh sách (CSV)</button>
+          <button className="btn btn-primary" onClick={downloadCredentials}>⬇ Tải danh sách (CSV)</button>
           <div className="tbl-wrap max-h-[50vh] overflow-auto">
             <table className="tbl"><thead><tr><th>ID đăng nhập</th><th>Họ tên</th><th>Mật khẩu tạm</th></tr></thead>
               <tbody>{done.credentials.map((c) => <tr key={c.id}><td className="font-mono">{c.loginId}</td><td>{c.fullName}</td><td className="font-mono">{c.tempPassword}</td></tr>)}</tbody>
