@@ -1,3 +1,5 @@
+import { SubmitButton } from "@/components/submit-button";
+import Form from "next/form";
 import { periodScope } from "@/lib/demo";
 import Link from "next/link";
 import { EvalKind, EvalStatus, PeriodStatus, Role } from "@prisma/client";
@@ -53,7 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       </div>
       {onlyAdmin && <div className="warn">Chủ quản trị xem tiến độ toàn công ty nhưng không xem/xuất điểm (tách quyền quản trị và quyền chấm).</div>}
 
-      <form className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-4" method="get">
+      <Form action="/bao-cao" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2"><label className="label">Đợt xét</label>{sel("periodId", periods.map((p) => ({ v: p.id, l: p.name })), "— Chọn đợt —")}</div>
         <div><label className="label">Loại</label>{sel("kind", [{ v: "INDIVIDUAL", l: "Cá nhân" }, { v: "DEPARTMENT", l: "Phòng ban" }], "Tất cả")}</div>
         <div><label className="label">Trạng thái</label>{sel("status", Object.entries(EVAL_STATUS).map(([v, x]) => ({ v, l: x.label })), "Tất cả")}</div>
@@ -62,8 +64,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         <div><label className="label">Văn phòng / Khu vực</label>{sel("locationId", locs.map((l) => ({ v: l.id, l: l.name })), "Tất cả")}</div>
         <div><label className="label">Cụm công trình</label>{sel("siteId", sites.map((s) => ({ v: s.id, l: s.name })), "Tất cả cụm")}</div>
         <div className="sm:col-span-2"><label className="label">Tìm họ tên</label><input name="q" defaultValue={sp.q ?? ""} className="input" /></div>
-        <div className="flex items-end gap-2 sm:col-span-2"><button className="btn btn-primary">Lọc</button><Link href="/bao-cao" className="btn">Xóa lọc</Link></div>
-      </form>
+        <div className="flex items-end gap-2 sm:col-span-2"><SubmitButton className="btn btn-primary">Lọc</SubmitButton><Link href="/bao-cao" className="btn">Xóa lọc</Link></div>
+      </Form>
 
       <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <div className="card"><div className="text-2xl font-semibold">{total}</div><div className="text-xs text-slate-500">Tổng hồ sơ/phiếu</div></div>

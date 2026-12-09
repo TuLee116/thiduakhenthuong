@@ -1,3 +1,5 @@
+import { SubmitButton } from "@/components/submit-button";
+import Form from "next/form";
 import { loginId, normalizeEmail } from "@/lib/email";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
@@ -26,15 +28,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     <>
       <h1>Nhật ký thao tác ({total})</h1>
       <p className="muted">Ghi người thao tác, thời gian, giá trị trước/sau và lý do. Thông tin xác thực luôn được che.</p>
-      <form className="card grid gap-2 sm:grid-cols-4" method="get">
+      <Form action="/quan-tri/nhat-ky" className="card grid gap-2 sm:grid-cols-4">
         <select name="action" defaultValue={sp.action ?? ""} className="input">
           <option value="">Mọi thao tác</option>
           {["auth", "account", "import", "period", "criteria", "evaluation", "evidence", "report", "org"].map((x) => <option key={x} value={x}>{x}.*</option>)}
         </select>
         <input name="actor" defaultValue={sp.actor ?? ""} placeholder="ID đăng nhập người thao tác" className="input" />
         <input name="entityId" defaultValue={sp.entityId ?? ""} placeholder="ID đối tượng (hồ sơ, đợt…)" className="input" />
-        <div className="flex gap-2"><button className="btn btn-primary">Lọc</button><Link href="/quan-tri/nhat-ky" className="btn">Xóa lọc</Link></div>
-      </form>
+        <div className="flex gap-2"><SubmitButton className="btn btn-primary">Lọc</SubmitButton><Link href="/quan-tri/nhat-ky" className="btn">Xóa lọc</Link></div>
+      </Form>
       <div className="tbl-wrap">
         <table className="tbl">
           <thead><tr><th>Thời gian</th><th>Người</th><th>Thao tác</th><th>Đối tượng</th><th>Lý do</th><th>Chi tiết</th></tr></thead>

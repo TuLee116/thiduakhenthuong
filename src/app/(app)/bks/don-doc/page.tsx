@@ -1,3 +1,5 @@
+import { SubmitButton } from "@/components/submit-button";
+import Form from "next/form";
 import Link from "next/link";
 import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
@@ -30,14 +32,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           <p className="muted text-sm">Ai chưa nộp hồ sơ, ai đang giữ hồ sơ chờ duyệt/chốt, phiếu KPI cụm chưa xong — xuất Excel để nhắc việc.</p>
         </div>
         {d.periods.length > 0 && (
-          <form className="flex items-end gap-2" method="get">
+          <Form action="/bks/don-doc" className="flex items-end gap-2">
             <input type="hidden" name="tab" value={tab} />
             <label className="text-sm"><span className="label">Đợt xét</span>
               <select name="dot" className="input" defaultValue={d.period?.id}>{d.periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
             </label>
-            <button className="btn">Xem</button>
+            <SubmitButton className="btn">Xem</SubmitButton>
             {d.period && <a className="btn btn-primary no-underline" href={`/api/don-doc/export?dot=${d.period.id}`}>⬇ Xuất Excel</a>}
-          </form>
+          </Form>
         )}
       </div>
 
@@ -61,11 +63,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
             {([["chua-nop", `Chưa nộp (${d.totals.notSubmitted})`], ["ton-dong", `Tồn đọng duyệt/chốt (${d.totals.approvers})`], ["kpi", `KPI cụm (${d.totals.kpi})`]] as [Tab, string][]).map(([k, l]) => (
               <Link key={k} href={href(k)} className={`btn btn-sm no-underline ${tab === k ? "btn-primary" : ""}`}>{l}</Link>
             ))}
-            <form method="get" className="ml-auto flex gap-2">
+            <Form action="/bks/don-doc" className="ml-auto flex gap-2">
               <input type="hidden" name="dot" value={d.period.id} /><input type="hidden" name="tab" value={tab} />
               <input name="q" defaultValue={sp.q ?? ""} className="input" placeholder="Tìm tên, ID, phòng ban…" />
-              <button className="btn">Lọc</button>
-            </form>
+              <SubmitButton className="btn">Lọc</SubmitButton>
+            </Form>
           </div>
 
           {tab === "chua-nop" && (() => {

@@ -1,3 +1,5 @@
+import { SubmitButton } from "@/components/submit-button";
+import Form from "next/form";
 import Link from "next/link";
 import type { EvalStatus } from "@prisma/client";
 import { requireActor } from "@/lib/auth";
@@ -80,16 +82,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
           <p className="muted">Số liệu toàn công ty, chỉ xem. Cập nhật theo thời gian thực.</p>
         </div>
         {d.periods.length > 0 && (
-          <form className="flex items-end gap-2" method="get">
+          <Form action="/bks" className="flex items-end gap-2">
             <label className="text-sm">
               <span className="label">Đợt xét</span>
               <select name="dot" className="input" defaultValue={d.period?.id}>
                 {d.periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </label>
-            <button className="btn">Xem</button>
+            <SubmitButton className="btn">Xem</SubmitButton>
             <Link href={`/bks/don-doc${d.period ? `?dot=${d.period.id}` : ""}`} className="btn btn-primary no-underline">Đôn đốc →</Link>
-          </form>
+          </Form>
         )}
       </div>
 
