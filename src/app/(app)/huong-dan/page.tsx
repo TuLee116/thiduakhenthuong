@@ -1,0 +1,145 @@
+import Link from "next/link";
+import { Role } from "@prisma/client";
+import { canAdmin, requireActor } from "@/lib/auth";
+import { guard } from "@/lib/page";
+import { env } from "@/lib/env";
+import { PASSWORD_MIN } from "@/lib/password";
+import { ALLOWED_TYPES } from "@/lib/storage";
+import { canOpen, POLICY_KEYS } from "@/server/services/access";
+import { hasSiteKpiAccess } from "@/server/services/site-kpi-sheets";
+
+export const dynamic = "force-dynamic";
+
+/** Hướng dẫn sử dụng chung — hiện phần theo vai trò của người đang xem; con số lấy từ cấu hình hệ thống */
+export default async function Page() {
+  const a = await guard(requireActor());
+  const admin = canAdmin(a, "any");
+  // Quản trị thấy mọi phần (để hướng dẫn lại người dùng); người khác thấy phần đúng vai trò
+  const has = (r: Role) => admin || (r === Role.BOARD ? false : a.roles.has(r));
+  const board = a.roles.has(Role.BOARD) && !admin;
+  const [bks0, kpi0] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), hasSiteKpiAccess(a)]);
+  const bks = bks0 || admin, kpi = kpi0 || admin;
+  const exts = Object.values(ALLOWED_TYPES).flat().map((x) => x.slice(1).toUpperCase()).join(", ");
+  const toc = [
+    ["bat-dau", "Bắt đầu: đăng nhập, mật khẩu", true],
+    ["tu-danh-gia", "Tự đánh giá & nộp hồ sơ", !board],
+    ["duyet", "Duyệt hồ sơ (CBQL/BCH)", has(Role.MANAGER)],
+    ["chot", "Chốt kết quả", has(Role.FINALIZER)],
+    ["phong-ban", "Phiếu phòng ban & bình chọn (BĐH)", has(Role.FUNCTIONAL_BOARD)],
+    ["kpi-cum", "KPI cụm công trình", kpi],
+    ["theo-doi", "Theo dõi, đôn đốc, báo cáo", bks || board || has(Role.REPORT_VIEWER)],
+    ["quan-tri", "Quản trị: triển khai đợt xét", admin],
+  ].filter(([, , show]) => show) as [string, string, boolean][];
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <div>
+        <h1 className="!mb-1">Hướng dẫn sử dụng</h1>
+        <p className="muted text-sm">{admin ? "Bạn là quản trị nên thấy đủ mọi phần; người dùng khác chỉ thấy phần đúng vai trò của họ." : "Hiện các phần đúng với vai trò của bạn."} Cần hỗ trợ: liên hệ Ban Kiểm soát.</p>
+      </div>
+      <nav className="card flex flex-wrap gap-2 text-sm" aria-label="Mục lục">
+        {toc.map(([id, t], i) => <a key={id} href={`#${id}`} className="btn btn-sm no-underline">{i + 1}. {t}</a>)}
+      </nav>
+
+      <Sec id="bat-dau" title="Bắt đầu: đăng nhập, mật khẩu">
+        <ol className="list-decimal space-y-1.5 pl-5">
+          <li><b>ID đăng nhập</b> là phần trước dấu @ của email công ty (vd <code>nguyenvana</code>). Email khác thì nhập đầy đủ.</li>
+          <li>Lần đầu dùng <b>mật khẩu tạm</b> do quản trị cấp — hiệu lực <b>{env.tempPasswordHours} giờ</b>. Hệ thống yêu cầu đổi ngay: tối thiểu <b>{PASSWORD_MIN} ký tự</b>, có chữ thường, chữ hoa, số và ký tự đặc biệt, không chứa ID.</li>
+          <li>Sai mật khẩu 5 lần → tạm khóa 15 phút. Quên mật khẩu hoặc mật khẩu tạm hết hạn: nhờ quản trị <b>cấp lại mã tạm</b>.</li>
+          <li>Đăng nhập xong vào <b>Tổng quan</b>: khung <b>Việc của tôi</b> và chuông 🔔 ở góc trên liệt kê việc đang chờ bạn, kèm hạn nộp (tô vàng khi còn ≤ 3 ngày hoặc đã quá hạn).</li>
+          <li>Nút ☀/☾ góc trên đổi giao diện sáng/tối. Dùng được trên điện thoại.</li>
+        </ol>
+      </Sec>
+
+      {!board && (
+        <Sec id="tu-danh-gia" title="Tự đánh giá & nộp hồ sơ">
+          <ol className="list-decimal space-y-1.5 pl-5">
+            <li>Mở hồ sơ từ <b>Việc của tôi</b> hoặc menu <Link href="/tu-danh-gia">Tự đánh giá</Link>.</li>
+            <li>Nhập cột <b>Tự chấm</b> cho từng tiêu chí. Có 3 kiểu nhập:
+              <ul className="mt-1 list-[circle] space-y-1 pl-5">
+                <li><b>Nhập điểm</b> trực tiếp, từ 0 đến điểm tối đa.</li>
+                <li><b>Tỷ lệ</b>: nhập tử số và mẫu số (vd 18/20) — hệ thống tự quy đổi điểm.</li>
+                <li><b>Theo mốc</b>: nhập giá trị đạt được — hệ thống tra mốc ra điểm.</li>
+              </ul>
+              Tiêu chí có ô <b>N/A</b> được bỏ qua khi không áp dụng với bạn.
+            </li>
+            <li><b>Minh chứng</b>: tải tệp {exts}, tối đa {env.evidenceMaxMb} MB/tệp, 30 tệp/hồ sơ. Tiêu chí ghi <i>Bắt buộc minh chứng</i> phải có tệp mới gửi được.</li>
+            <li>Bấm <b>Lưu nháp</b> để lưu giữa chừng; xong thì <b>Gửi duyệt</b>. Sau khi gửi bạn không sửa được nữa.</li>
+            <li>Chỉ nộp được <b>trước hạn nộp</b> của đợt. Bị <b>trả bổ sung</b>: đọc lý do, sửa rồi gửi lại — hồ sơ đi lại từ cấp duyệt đầu tiên.</li>
+            <li>Kết quả chính thức xem được sau khi đợt xét được <b>công bố</b>.</li>
+          </ol>
+        </Sec>
+      )}
+
+      {has(Role.MANAGER) && (
+        <Sec id="duyet" title="Duyệt hồ sơ (CBQL/BCH)">
+          <ol className="list-decimal space-y-1.5 pl-5">
+            <li>Menu <Link href="/danh-gia-nhan-su">Đánh giá nhân sự</Link> liệt kê hồ sơ đang chờ bạn (số đếm trên menu).</li>
+            <li>Mở hồ sơ, xem điểm tự chấm và minh chứng, nhập điểm ở <b>cột cấp của bạn</b>.</li>
+            <li><b>Xác nhận & chuyển tiếp</b> (ý kiến không bắt buộc) — hồ sơ sang cấp tiếp theo hoặc người chốt; hoặc <b>Trả bổ sung</b> (bắt buộc lý do) — hồ sơ về lại người lập.</li>
+            <li>Hồ sơ chờ quá lâu sẽ hiện tên bạn trong danh sách đôn đốc của Ban Kiểm soát.</li>
+          </ol>
+        </Sec>
+      )}
+
+      {has(Role.FINALIZER) && (
+        <Sec id="chot" title="Chốt kết quả">
+          <ol className="list-decimal space-y-1.5 pl-5">
+            <li>Menu <Link href="/cho-chot">Hồ sơ chờ chốt</Link>: hồ sơ cá nhân và phiếu phòng ban đã qua các cấp duyệt.</li>
+            <li>Xem điểm các cấp, bấm <b>Chốt kết quả</b> — hồ sơ khóa lại; hoặc <b>Trả bổ sung</b> kèm lý do.</li>
+            <li>Chốt nhầm: mở hồ sơ, bấm <b>Mở lại</b> (bắt buộc lý do, ghi nhật ký) — chỉ người đã chốt làm được và chỉ trước khi đợt xét được công bố.</li>
+          </ol>
+        </Sec>
+      )}
+
+      {has(Role.FUNCTIONAL_BOARD) && (
+        <Sec id="phong-ban" title="Phiếu phòng ban & bình chọn (BĐH)">
+          <ol className="list-decimal space-y-1.5 pl-5">
+            <li>Menu <Link href="/danh-gia-phong-ban">Đánh giá phòng ban</Link>: chấm phiếu tập thể các phòng ban được phân công, rồi gửi người chốt.</li>
+            <li><b>Bình chọn phòng/ban/khối</b> (nếu đợt có): mở từ <b>Việc của tôi</b>, chấm theo thể lệ hiển thị trên phiếu, bấm gửi. Mỗi người chỉ bình chọn một lần, phiếu đã gửi không sửa được.</li>
+          </ol>
+        </Sec>
+      )}
+
+      {kpi && (
+        <Sec id="kpi-cum" title="KPI cụm công trình">
+          <p>Mỗi cụm 1 phiếu: BCH tự đánh giá → BKS kiểm tra → BLĐ chốt; nhập tay hoặc nhập file Excel mẫu V8. Chi tiết cách nhập và cách tính điểm: <Link href="/kpi-cum/huong-dan">Hướng dẫn chấm KPI cụm</Link>.</p>
+        </Sec>
+      )}
+
+      {(bks || board || has(Role.REPORT_VIEWER)) && (
+        <Sec id="theo-doi" title="Theo dõi, đôn đốc, báo cáo">
+          <ul className="list-disc space-y-1.5 pl-5">
+            <li><Link href="/tong-quan">Tổng quan</Link>: tiến độ theo khối, xếp hạng phòng ban và cá nhân (điểm đã chốt).</li>
+            {bks && <li><Link href="/bks">Màn hình tổng</Link>: số liệu toàn công ty theo Văn phòng / Công trình, theo khối, phân bố xếp loại.</li>}
+            {bks && <li><Link href="/bks/don-doc">Đôn đốc</Link>: ai chưa nộp, ai đang giữ hồ sơ chờ duyệt/chốt và đã chờ bao lâu, phiếu KPI cụm chưa xong — <b>Xuất Excel</b> để gửi nhắc.</li>}
+            <li><Link href="/bao-cao">Báo cáo</Link>: tra cứu, lọc và xuất kết quả theo phạm vi được cấp.</li>
+          </ul>
+        </Sec>
+      )}
+
+      {admin && (
+        <Sec id="quan-tri" title="Quản trị: triển khai đợt xét">
+          <ol className="list-decimal space-y-1.5 pl-5">
+            <li><Link href="/quan-tri/to-chuc">Tổ chức</Link>: Khối/Ban, Phòng ban, Văn phòng/Khu vực, Cụm công trình, Chức vụ (kèm <b>cấp bậc</b> và <b>vai trò tự cấp</b> mặc định), Cấp bậc.</li>
+            <li><Link href="/quan-tri/nhap-excel">Nhập Excel</Link>: khai danh sách CBNV lần đầu; các lần sau tải <b>Danh sách hiện có</b>, sửa rồi nhập lại — email là khóa, đã có thì cập nhật.</li>
+            <li><Link href="/quan-tri/tai-khoan">Tài khoản</Link>: lọc <i>Chưa đăng nhập lần nào</i> → <b>Cấp mật khẩu tạm</b> hàng loạt, tải CSV giao từng người (chỉ hiện một lần).</li>
+            <li><Link href="/quan-tri/tieu-chi">Hệ quy chiếu</Link>: soạn và phát hành bộ tiêu chí.</li>
+            <li><Link href="/quan-tri/dot-xet">Đợt xét</Link>: 5 bước Thông tin → Đối tượng → Tiêu chí &amp; xếp loại (kèm KPI cụm) → Tuyến duyệt → Kiểm tra &amp; mở đợt.</li>
+            <li>Trong đợt: theo dõi ở <b>Đôn đốc</b>; hết hạn → đóng nộp; mọi hồ sơ và phiếu KPI cụm đã chốt → <b>Công bố</b>.</li>
+            <li>Mọi thao tác quan trọng được ghi tại <Link href="/quan-tri/nhat-ky">Nhật ký</Link>.</li>
+          </ol>
+        </Sec>
+      )}
+    </div>
+  );
+}
+
+function Sec({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section id={id} className="card scroll-mt-20 space-y-2 text-sm text-slate-700">
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+}

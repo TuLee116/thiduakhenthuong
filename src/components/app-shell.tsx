@@ -7,6 +7,7 @@ import { ThemeSwitch } from "@/components/theme-switch";
 
 // Icon nét mảnh theo bộ lucide (ISC) — vẽ trực tiếp, không thêm thư viện
 const ICON = {
+  help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
   home: "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
   chart: "M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3",
   office: "M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18zM6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M10 6h4M10 10h4M10 14h4M10 18h4",
@@ -162,7 +163,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
       </nav>
       <div className="mx-3 mb-4 rounded-xl border border-[var(--shell-line)] p-3 shell-card-soft">
         <div className="text-xs font-semibold">Cần hỗ trợ?</div>
-        <div className="mt-0.5 text-xs opacity-75">Liên hệ Ban Kiểm soát để được cấp quyền hoặc cấp lại mật khẩu.</div>
+        <div className="mt-0.5 text-xs opacity-75">Xem <Link href="/huong-dan" className="underline">Hướng dẫn sử dụng</Link>, hoặc liên hệ Ban Kiểm soát để được cấp quyền / cấp lại mật khẩu.</div>
       </div>
     </aside>
   );
