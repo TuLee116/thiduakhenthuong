@@ -7,11 +7,13 @@ import { EVAL_STATUS, PERIOD_STATUS, fmtDate, fmtDateTime } from "@/lib/labels";
 import { Icon, type IconName } from "@/components/app-shell";
 import { Role } from "@prisma/client";
 import { getUiSettings } from "@/server/services/ui-settings";
+import { canViewAllSiteKpi, periodSummary } from "@/server/services/site-kpi-sheets";
 
 export const dynamic = "force-dynamic";
 
 // Thứ tự trạng thái trên biểu đồ (màu đã kiểm tra mù màu — xem globals.css --st-*)
 const ORDER: EvalStatus[] = ["FINALIZED", "PENDING_FINAL", "IN_REVIEW", "RETURNED", "DRAFT"];
+const vn1 = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 const pct = (n: number, t: number) => (t ? Math.round((n / t) * 100) : 0);
 
 function Kpi({ icon, tone, label, value, sub, pill }: { icon: IconName; tone: string; label: string; value: string; sub: string; pill?: string }) {
@@ -124,6 +126,10 @@ export default async function Home() {
   const processing = ind.IN_REVIEW + ind.PENDING_FINAL;
   const pending = d.tasks.review + d.tasks.final + d.tasks.dept + d.tasks.votes + d.tasks.self + d.tasks.kpi;
   const done = pct(ind.FINALIZED, ind.total);
+  // KPI cụm công trình — chỉ người xem toàn công ty (HĐQT, BKS/quản trị, người xem báo cáo)
+  const kpi = canViewAllSiteKpi(a) ? await periodSummary(a, period.id).catch(() => null) : null;
+  const kpiTop = kpi ? [...kpi.rows].sort((x, y) => (x.overallRank ?? 1e9) - (y.overallRank ?? 1e9)).slice(0, 5) : [];
+  const kpiDone = kpi ? kpi.rows.filter((r) => r.status === "FINALIZED").length : 0;
   const deadline = period.status !== "OPEN" ? "Đã đóng nộp" : period.daysLeft < 0 ? "Đã quá hạn nộp" : period.daysLeft === 0 ? "Hạn nộp hôm nay" : `Còn ${period.daysLeft} ngày`;
 
   return (
@@ -210,6 +216,27 @@ export default async function Home() {
             </div>
           ) : (
             <section className="card text-sm text-slate-600">Bảng xếp hạng điểm chỉ hiển thị cho Ban điều hành, người được cấp quyền xem báo cáo và HĐQT.</section>
+          )}
+          {/* 4. KPI cụm công trình */}
+          {kpi && (
+            <section className="card">
+              <div className="dash-head">
+                <div><h2>KPI cụm công trình</h2><p className="muted text-xs">{kpiDone}/{kpi.rows.length} phiếu đã chốt{!kpi.official && " · số liệu tạm tính"}</p></div>
+                <div className="text-right"><div className="text-2xl font-bold tabular-nums text-slate-900">{vn1(kpi.average)}</div><div className="text-xs text-slate-500">bình quân điểm A</div></div>
+              </div>
+              <table className="tbl dash-rank">
+                <thead><tr><th className="w-12">Hạng</th><th>Cụm công trình</th><th className="hidden sm:table-cell">Điểm A</th><th>Xếp loại</th></tr></thead>
+                <tbody>{kpiTop.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.overallRank && r.a !== null ? <span className={`dash-rk dash-rk-${Math.min(r.overallRank, 4)}`}>{r.overallRank}</span> : "—"}</td>
+                    <td><div className="font-medium text-slate-800">{r.snapshot.code} · {r.snapshot.name}</div><div className="text-xs text-slate-500">{r.snapshot.location}{r.flag ? <span className="font-semibold text-red-600"> · cờ: {r.flag}</span> : null}</div></td>
+                    <td className="hidden sm:table-cell"><div className="flex items-center gap-2"><div className="kpi-bar" aria-hidden><span style={{ width: `${Math.max(0, Math.min(100, r.a ?? 0))}%` }} /></div><b className="w-10 text-right tabular-nums">{vn1(r.a)}</b></div></td>
+                    <td>{r.classification ?? <span className="muted">Chưa đủ số liệu</span>}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              <p className="mt-3 text-sm"><Link href={`/kpi-cum/tong-hop?periodId=${period.id}`}>Xem bảng tổng hợp đầy đủ{kpi.rows.length > kpiTop.length ? ` (${kpi.rows.length} cụm)` : ""} →</Link></p>
+            </section>
           )}
         </div>
 
