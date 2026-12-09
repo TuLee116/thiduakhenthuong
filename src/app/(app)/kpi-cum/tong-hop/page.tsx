@@ -46,8 +46,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
               ["Số cụm", `${s.rows.length}`, `${done} phiếu đã chốt`],
               ["Bình quân điểm A", f1(s.average), "/100"],
               [`${[...s.config.grading].sort((x, y) => y.min - x.min)[1]?.label ?? "Tốt"} trở lên`, `${s.goodOrBetter}`, "cụm"],
-              ["Có cờ lỗi nghiêm trọng", `${s.flagged}`, "cụm — BLĐ xem xét"],
-              ["Đủ điều kiện xét xuất sắc", `${s.eligible}`, `A ≥ ${s.config.excellentGate}, không cờ, đủ số liệu`],
+              ["Có lỗi nghiêm trọng", `${s.flagged}`, "cụm — BLĐ xem xét"],
+              ["Phiếu đã nhập đủ", `${s.complete}/${s.rows.length}`, "ô để trống tính 0 điểm"],
             ] as const).map(([t, v, sub]) => (
               <div key={t} className="card !p-4"><div className="text-xs text-slate-500">{t}</div><div className="text-2xl font-bold tabular-nums">{v}</div><div className="text-xs text-slate-500">{sub}</div></div>
             ))}
@@ -55,7 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
 
           <section className="card space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="!mb-0">Mục 1. Kết quả xếp loại và xếp hạng xuất sắc</h2>
+              <h2 className="!mb-0">Mục 1. Kết quả xếp loại và hạng xếp loại</h2>
               <a href={`/api/kpi-cum/tong-hop/export?periodId=${periodId}`} className="btn btn-sm ml-auto no-underline">⬇ Xuất Excel</a>
             </div>
             <div className="tbl-wrap">
@@ -63,10 +63,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                 <thead>
                   <tr><th>STT</th><th>Cụm công trình</th><th>Quy mô (K)</th><th className="text-right">KH (tỷ)</th><th className="text-right">TH (tỷ)</th>
                     <th className="text-right">TC1 (/{s.config.weights.tc1})</th><th className="text-right">TC2 (/{s.config.weights.tc2})</th><th className="text-right">TC3 (/{s.config.weights.tc3})</th>
-                    <th className="w-56">Điểm A (/100)</th><th>Xếp loại</th><th>Cờ lỗi</th><th>Xét cụm xuất sắc</th><th className="text-right">Hạng XS</th><th>Phiếu</th></tr>
+                    <th className="w-56">Điểm A (/100)</th><th>Xếp loại</th><th>Lỗi nghiêm trọng<div className="font-normal normal-case">(BLĐ xem xét)</div></th><th className="text-right">Hạng xếp loại</th><th>Phiếu</th></tr>
                 </thead>
                 <tbody>
-                  {s.rows.map((r, k) => (
+                  {[...s.rows].sort((x, y) => (x.order ?? 1e9) - (y.order ?? 1e9)).map((r, k) => (
                     <tr key={r.id}>
                       <td>{k + 1}</td>
                       <td><Link href={`/kpi-cum/${r.id}`} className="font-medium">{r.snapshot.code} · {r.snapshot.name}</Link><div className="text-xs text-slate-500">{r.snapshot.location}</div></td>
@@ -81,12 +81,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                       </td>
                       <td>{r.classification ?? "—"}</td>
                       <td className={r.flag ? "text-sm font-semibold text-red-600" : "text-slate-400"}>{r.flag || "—"}</td>
-                      <td className={`text-sm ${r.eligible ? "text-emerald-700" : "text-slate-600"}`}>{r.gate}</td>
-                      <td className="text-right font-bold tabular-nums">{r.excellentRank ?? "—"}</td>
+                      <td className="text-right font-bold tabular-nums">{r.overallRank ?? "—"}{r.missingCount > 0 && <div className="text-[11px] font-normal text-amber-700">thiếu {r.missingCount} mục</div>}</td>
                       <td><span className={`badge ${EVAL_STATUS[r.status].cls}`}>{EVAL_STATUS[r.status].label}</span></td>
                     </tr>
                   ))}
-                  <tr className="kpi-sum"><td></td><td colSpan={7}>BÌNH QUÂN CÁC CỤM</td><td className="text-right">{f1(s.average)}</td><td colSpan={5}></td></tr>
+                  <tr className="kpi-sum"><td></td><td colSpan={7}>BÌNH QUÂN CÁC CỤM</td><td className="text-right">{f1(s.average)}</td><td colSpan={4}></td></tr>
                 </tbody>
               </table>
             </div>

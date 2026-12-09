@@ -31,7 +31,7 @@ export default async function Page() {
             </div>
             <div className="tbl-wrap">
               <table className="tbl">
-                <thead><tr><th>Cụm công trình</th><th>Bước hiện tại</th><th>Trạng thái</th><th className="text-right">Điểm A tạm</th><th>Xếp loại tạm</th><th>Cờ lỗi</th><th></th></tr></thead>
+                <thead><tr><th>Cụm công trình</th><th>Bước hiện tại</th><th>Trạng thái</th><th className="text-right">Điểm A tạm</th><th>Xếp loại tạm</th><th>Lỗi nghiêm trọng</th><th></th></tr></thead>
                 <tbody>
                   {list.map((r) => (
                     <tr key={r.id} className={r.myTurn ? "bg-amber-50/60" : ""}>

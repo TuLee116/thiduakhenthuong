@@ -231,7 +231,7 @@ export default async function Home() {
                 <tbody>{kpiTop.map((r) => (
                   <tr key={r.id}>
                     <td>{r.overallRank && r.a !== null ? <span className={`dash-rk dash-rk-${Math.min(r.overallRank, 4)}`}>{r.overallRank}</span> : "—"}</td>
-                    <td><div className="font-medium text-slate-800">{r.snapshot.code} · {r.snapshot.name}</div><div className="text-xs text-slate-500">{r.snapshot.location}{r.flag ? <span className="font-semibold text-red-600"> · cờ: {r.flag}</span> : null}</div></td>
+                    <td><div className="font-medium text-slate-800">{r.snapshot.code} · {r.snapshot.name}</div><div className="text-xs text-slate-500">{r.snapshot.location}{r.flag ? <span className="font-semibold text-red-600"> · lỗi: {r.flag}</span> : null}</div></td>
                     <td className="hidden sm:table-cell"><div className="flex items-center gap-2"><div className="kpi-bar" aria-hidden><span style={{ width: `${Math.max(0, Math.min(100, r.a ?? 0))}%` }} /></div><b className="w-10 text-right tabular-nums">{vn1(r.a)}</b></div></td>
                     <td>{r.classification ?? <span className="muted">Chưa đủ số liệu</span>}</td>
                   </tr>

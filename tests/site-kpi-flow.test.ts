@@ -8,7 +8,7 @@ import { approveSheet, finalizeSheet, getSheetView, listSheets, myKpiSheetTasks,
 import type { SiteKpiInput } from "@/server/kpi/site-kpi";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
-const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/kpi-cum-v8.json"), "utf8"));
+const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/kpi-cum-v8-v02.json"), "utf8"));
 const inputOf = (k: number, st: "BCH" | "BKS" | "BLD"): SiteKpiInput => {
   const c = fx.clusters[k], s = c.stages[st];
   return { contractCount: c.info.contractCount, contractValue: c.info.contractValue, plan: c.info.plan, actualSL: s.actualSL, slCum: s.slCum, penalty: s.penalty, unresolved: s.unresolved, iv1a: s.iv1a,

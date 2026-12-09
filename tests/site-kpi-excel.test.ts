@@ -10,7 +10,7 @@ import { exportSiteKpiSummary, importV8ForSheet, parseV8Workbook } from "@/serve
 import { SITE_KPI_V8 } from "@/server/kpi/site-kpi-v8";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
-const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/kpi-cum-v8.json"), "utf8"));
+const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/kpi-cum-v8-v02.json"), "utf8"));
 
 /** Dựng file theo bố cục mẫu V8 (sheet "3. Bảng chấm chi tiết": cột B mã, E mục tiêu, G/I/K thực tế BCH/BKS/BLĐ) */
 async function v8File(codes: string[]) {
@@ -38,11 +38,34 @@ describe("KPI cụm — Excel", () => {
     expect([a.foundCode, a.matched, a.sheets, a.warnings]).toEqual(["CT02", true, 2, []]);
     expect(a.input.plan).toBe(fx.clusters[1].info.plan);
     expect(a.input.values["I.3"]).toBe(fx.clusters[1].stages.BCH.tc3["I.3"]);
-    const b = await parseV8Workbook(buf, SITE_KPI_V8, "CT01", "I");
+    const b = await parseV8Workbook(buf, SITE_KPI_V8, "CT01", 1);
     expect(b.input.values["I.4"]).toBe(fx.clusters[0].stages.BKS.tc3["I.4"]);
     const c = await parseV8Workbook(buf, SITE_KPI_V8, "KHONG-CO");
     expect([c.foundCode, c.matched]).toEqual(["CT01", false]);
     await expectCode(parseV8Workbook(Buffer.from("không phải excel"), SITE_KPI_V8, "CT01"), "VALIDATION");
+  });
+
+  it("bố cục v02: BCH G + Diễn giải I, BKS J, BLĐ L — tự nhận theo dòng tiêu đề", async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("3. Bảng chấm chi tiết");
+    const c = fx.clusters[0];
+    let r = 9;
+    const put = (b: string, cols: Record<string, unknown>) => { ws.getCell(`B${r}`).value = b; for (const [col, v] of Object.entries(cols)) ws.getCell(`${col}${r}`).value = v as ExcelJS.CellValue; r++; };
+    put("1.1", { C: "Mã cụm", G: "CT01" }); put("1.4", { G: c.info.contractCount }); put("1.5", { G: c.info.contractValue });
+    ws.getCell(`G${r}`).value = "Thực tế"; ws.getCell(`H${r}`).value = "Điểm"; ws.getCell(`I${r}`).value = "Diễn giải / Mô tả";
+    ws.getCell(`J${r}`).value = "Thực tế"; ws.getCell(`K${r}`).value = "Điểm"; ws.getCell(`L${r}`).value = "Thực tế"; ws.getCell(`M${r}`).value = "Điểm"; r++;
+    put("2.1", { E: c.info.plan });
+    put("2.2", { G: c.stages.BCH.actualSL, I: "Theo báo cáo tháng 12", J: c.stages.BKS.actualSL, L: 999 });
+    for (const crit of SITE_KPI_V8.criteria) put(crit.code, { G: c.stages.BCH.tc3[crit.code], J: c.stages.BKS.tc3[crit.code], L: c.stages.BLD.tc3[crit.code] });
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const bch = await parseV8Workbook(buf, SITE_KPI_V8, "CT01", 0);
+    expect(bch.layout).toBe("v02");
+    expect(bch.input.notes).toEqual({ "2.2": "Theo báo cáo tháng 12" });
+    expect(bch.input.values["I.4"]).toBe(c.stages.BCH.tc3["I.4"]);
+    const bks = await parseV8Workbook(buf, SITE_KPI_V8, "CT01", 1);
+    expect(bks.input.values["I.4"]).toBe(c.stages.BKS.tc3["I.4"]);
+    expect(bks.input.notes).toBeUndefined();
+    expect((await parseV8Workbook(buf, SITE_KPI_V8, "CT01", 2)).input.actualSL).toBe(999);
   });
 
   it("cột I/K là công thức chép cột trước chưa có kết quả → lấy giá trị cột trước; bỏ dòng 1.1 checklist", async () => {
@@ -54,7 +77,7 @@ describe("KPI cụm — Excel", () => {
     ws.getCell("K6").value = { formula: 'IF(I6="","",I6)' } as ExcelJS.CellValue;
     ws.getCell("B9").value = "1.1"; ws.getCell("G9").value = { formula: 'IF($G$5="","✗","✓")', result: "✓" } as ExcelJS.CellValue;
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
-    const k = await parseV8Workbook(buf, SITE_KPI_V8, "CT09", "K");
+    const k = await parseV8Workbook(buf, SITE_KPI_V8, "CT09", 2);
     expect([k.sheets, k.foundCode, k.input.actualSL]).toEqual([1, "CT09", 1180]);
   });
 

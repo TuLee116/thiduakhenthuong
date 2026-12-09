@@ -49,12 +49,12 @@ export default async function Page() {
           <li><b>Thông tin cụm</b>: số HĐ đang thi công (1.4) và tổng giá trị HĐ chưa VAT (1.5, tỷ đồng) → hệ thống tự xác định quy mô và hệ số K.</li>
           <li><b>TC1 Sản lượng</b>: kế hoạch năm (2.1) và sản lượng thực hiện (2.2), tỷ đồng.</li>
           <li><b>TC2 Phạt</b>: sản lượng hoàn thành lũy kế (3.1, tỷ đồng), tổng tiền phạt (3.2, triệu đồng), phần chưa khắc phục được (3.3, triệu đồng).</li>
-          <li><b>TC3 Quản lý thi công</b>: {cfg.criteria.length} tiêu chí thuộc {cfg.groups.length} nhóm ({cfg.groups.map((g) => `${g.name.toLowerCase()} ${g.max}đ`).join(", ")}). Bấm biểu tượng ⓘ để xem cách đếm và nguồn số liệu.</li>
+          <li><b>TC3 Quản lý thi công</b>: {cfg.criteria.length} tiêu chí thuộc {cfg.groups.length} nhóm ({cfg.groups.map((g) => `${g.name.toLowerCase()} ${g.max}đ`).join(", ")}). Bấm biểu tượng ⓘ để xem cách đếm.</li>
           <li><b>Quy đổi điểm</b>: hệ thống tự tính, không cần nhập.</li>
-          <li><b>Kiểm tra</b>: danh sách mục còn thiếu và cờ lỗi nghiêm trọng.</li>
+          <li><b>Kiểm tra</b>: danh sách mục còn thiếu và lỗi nghiêm trọng. Nhập đủ mới gửi được bên sau.</li>
         </ol>
         <div className="warn">
-          <b>Quy ước nhập:</b> tỷ lệ nhập theo <b>%</b> (ví dụ 2,5 nghĩa là 2,5%); tiêu chí đếm số lần/số vụ không phát sinh nhập <b>0</b>, không để trống.
+          <b>Quy ước nhập:</b> tỷ lệ nhập theo <b>%</b> (ví dụ 2,5 nghĩa là 2,5%); tiêu chí đếm số lần/số vụ không phát sinh nhập <b>0</b>; <b>ô để trống thì tiêu chí đó 0 điểm</b> (vẫn bị báo là mục còn thiếu, chưa gửi được).
           {naList && <> Tiêu chí được phép tích <b>N/A</b> khi không áp dụng: {naList} — tiêu chí N/A không tính vào mẫu số của nhóm.</>}
         </div>
         <p className="text-sm text-slate-700">Phiếu tự tính lại ngay khi nhập. Nhớ bấm <b>Lưu</b> trước khi rời trang (thanh dưới cùng báo &quot;Có thay đổi chưa lưu&quot;).</p>
@@ -84,8 +84,8 @@ export default async function Page() {
           <li><b>TC3 Quản lý thi công</b> = tổng điểm các nhóm quy về 100, nhân hệ số K (tối đa 100). Cách chấm tiêu chí:
             <ul className="mt-1 list-[circle] space-y-1 pl-5">
               {count("TL") > 0 && <li><b>Tỷ lệ</b> ({count("TL")} tiêu chí): điểm = tối đa × min(thực tế ÷ mục tiêu, 1).</li>}
-              {count("HM") > 0 && <li><b>Hạn mức</b> ({count("HM")} tiêu chí): càng ít càng tốt; vượt hạn mức = 0 điểm, vượt quá {cfg.hmFlagMultiplier} lần hạn mức gắn cờ lỗi.</li>}
-              {count("CL") > 0 && <li><b>Có/không</b> ({count("CL")} tiêu chí): phát sinh từ 1 vụ = 0 điểm và gắn <b>cờ lỗi nghiêm trọng</b>.</li>}
+              {count("HM") > 0 && <li><b>Hạn mức</b> ({count("HM")} tiêu chí): càng ít càng tốt; vượt hạn mức = 0 điểm, vượt quá {cfg.hmFlagMultiplier} lần hạn mức là <b>lỗi nghiêm trọng</b>.</li>}
+              {count("CL") > 0 && <li><b>Có/không</b> ({count("CL")} tiêu chí): phát sinh từ 1 vụ = 0 điểm, là <b>lỗi nghiêm trọng</b>.</li>}
               {count("LZ") > 0 && <li><b>DT–CP so với kế hoạch</b> ({count("LZ")} tiêu chí): ≤ 100% đạt tối đa, vượt 100% giảm tuyến tính, đến 110% còn 0 điểm; phải đủ số liệu mọi HĐ trong cụm (IV.1a ≥ số HĐ ở 1.4), thiếu → 0 điểm.</li>}
             </ul>
           </li>
@@ -113,11 +113,11 @@ export default async function Page() {
       </section>
 
       <section className="card space-y-3">
-        <h2>5. Bảng tổng hợp và xét cụm xuất sắc</h2>
+        <h2>5. Bảng tổng hợp và hạng xếp loại</h2>
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-700">
           <li>HĐQT, BKS/Quản trị và người được cấp quyền xem báo cáo toàn công ty xem <Link href="/kpi-cum/tong-hop">Bảng tổng hợp</Link> (và khung KPI cụm trên Tổng quan); xuất được Excel.</li>
           <li>Mỗi phiếu lấy cột mới nhất đã nhập; khi chưa chốt hết, bảng ghi <b>Tạm tính</b>.</li>
-          <li>Đủ điều kiện xét <b>cụm xuất sắc</b>: điểm A ≥ {vn(cfg.excellentGate)}, không có cờ lỗi nghiêm trọng và đủ số liệu. Cụm đủ điều kiện xếp trước, sau đó theo điểm A.</li>
+          <li><b>Hạng xếp loại</b>: theo điểm A từ cao xuống thấp; bằng điểm thì cùng hạng. Cụm có <b>lỗi nghiêm trọng</b> vẫn xếp hạng theo điểm và ghi rõ lỗi để <b>BLĐ xem xét</b>.</li>
         </ul>
       </section>
     </div>

@@ -1,0 +1,2827 @@
+{
+ "source": "Mẫu KPI_15_cum_CT_BCH_V8_v02 (đã ẩn danh: chỉ giữ số liệu để đối chiếu tính điểm)",
+ "clusters": [
+  {
+   "info": {
+    "code": "CT01",
+    "name": "Cụm CT số 1",
+    "manager": "Người phụ trách 1",
+    "contractCount": 4,
+    "contractValue": 2800,
+    "plan": 1200
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 1180,
+     "slCum": 1150,
+     "penalty": 120,
+     "unresolved": 30,
+     "iv1a": 4,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.98,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.95,
+      "II.5": 1,
+      "III.1": 0.95,
+      "III.2": 0.95,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.99,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.92
+     }
+    },
+    "BKS": {
+     "actualSL": 1180,
+     "slCum": 1150,
+     "penalty": 120,
+     "unresolved": 30,
+     "iv1a": 4,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.98,
+      "I.4": 2,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.95,
+      "II.5": 1,
+      "III.1": 0.95,
+      "III.2": 0.95,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.99,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.92
+     }
+    },
+    "BLD": {
+     "actualSL": 1180,
+     "slCum": 1150,
+     "penalty": 120,
+     "unresolved": 30,
+     "iv1a": 4,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.98,
+      "I.4": 2,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.95,
+      "II.5": 1,
+      "III.1": 0.95,
+      "III.2": 0.95,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.99,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.92
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "3.3": "Diễn giải mẫu 3.3",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "IV.1": "Diễn giải mẫu IV.1"
+   },
+   "expectedTemp": {
+    "tc1": [
+     34.4,
+     34.4,
+     34.4
+    ],
+    "tc2tmp": [
+     3,
+     3,
+     3
+    ],
+    "tc3": [
+     51.4,
+     50.5,
+     50.5
+    ],
+    "aTmp": [
+     88.8,
+     87.9,
+     87.9
+    ],
+    "classTmp": [
+     "Tốt",
+     "Tốt",
+     "Tốt"
+    ],
+    "flag": [
+     "Không",
+     "Không",
+     "Không"
+    ],
+    "changed": [
+     "—",
+     1,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     25.65,
+     24.15,
+     24.15
+    ],
+    "II": [
+     22.08,
+     22.08,
+     22.08
+    ],
+    "III": [
+     22.05,
+     22.05,
+     22.05
+    ],
+    "IV": [
+     19.2,
+     19.2,
+     19.2
+    ]
+   },
+   "expectedTc3Sum": [
+    88.98,
+    87.48,
+    87.48
+   ]
+  },
+  {
+   "info": {
+    "code": "CT02",
+    "name": "Cụm CT số 2",
+    "manager": "Người phụ trách 2",
+    "contractCount": 6,
+    "contractValue": 4200,
+    "plan": 1800
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 1850,
+     "slCum": 1760,
+     "penalty": 0,
+     "unresolved": 0,
+     "iv1a": 6,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.97,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.93,
+      "II.5": 2,
+      "III.1": 0.92,
+      "III.2": 0.96,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.98,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.9
+     }
+    },
+    "BKS": {
+     "actualSL": 1850,
+     "slCum": 1760,
+     "penalty": 0,
+     "unresolved": 0,
+     "iv1a": 6,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.97,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.93,
+      "II.5": 2,
+      "III.1": 0.92,
+      "III.2": 0.96,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.98,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.9
+     }
+    },
+    "BLD": {
+     "actualSL": 1850,
+     "slCum": 1760,
+     "penalty": 0,
+     "unresolved": 0,
+     "iv1a": 6,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.97,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.93,
+      "II.5": 2,
+      "III.1": 0.92,
+      "III.2": 0.96,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.98,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.9
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "II.5": "Diễn giải mẫu II.5",
+    "IV.1": "Diễn giải mẫu IV.1"
+   },
+   "expectedTemp": {
+    "tc1": [
+     35,
+     35,
+     35
+    ],
+    "tc2tmp": [
+     10,
+     10,
+     10
+    ],
+    "tc3": [
+     53.2,
+     53.2,
+     53.2
+    ],
+    "aTmp": [
+     98.2,
+     98.2,
+     98.2
+    ],
+    "classTmp": [
+     "Xuất sắc",
+     "Xuất sắc",
+     "Xuất sắc"
+    ],
+    "flag": [
+     "Không",
+     "Không",
+     "Không"
+    ],
+    "changed": [
+     "—",
+     0,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     25.6,
+     25.6,
+     25.6
+    ],
+    "II": [
+     21.42,
+     21.42,
+     21.42
+    ],
+    "III": [
+     21.78,
+     21.78,
+     21.78
+    ],
+    "IV": [
+     19.2,
+     19.2,
+     19.2
+    ]
+   },
+   "expectedTc3Sum": [
+    88,
+    88,
+    88
+   ]
+  },
+  {
+   "info": {
+    "code": "CT03",
+    "name": "Cụm CT số 3",
+    "manager": "Người phụ trách 3",
+    "contractCount": 3,
+    "contractValue": 1900,
+    "plan": 900
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 880,
+     "slCum": 850,
+     "penalty": 40,
+     "unresolved": 10,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 0,
+      "I.3": 1,
+      "I.4": 0,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 0,
+      "II.3": 1,
+      "II.4": 0.96,
+      "II.5": 1,
+      "III.1": 1,
+      "III.2": 0.98,
+      "III.3": 0,
+      "III.4": 1,
+      "IV.1": 0.97,
+      "IV.3": 0,
+      "IV.4": 0,
+      "IV.5": 0,
+      "IV.6": 0.95
+     }
+    },
+    "BKS": {
+     "actualSL": 880,
+     "slCum": 850,
+     "penalty": 40,
+     "unresolved": 10,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 0,
+      "I.3": 1,
+      "I.4": 0,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 0,
+      "II.3": 1,
+      "II.4": 0.96,
+      "II.5": 1,
+      "III.1": 1,
+      "III.2": 0.98,
+      "III.3": 0,
+      "III.4": 1,
+      "IV.1": 0.97,
+      "IV.3": 0,
+      "IV.4": 0,
+      "IV.5": 0,
+      "IV.6": 0.95
+     }
+    },
+    "BLD": {
+     "actualSL": 880,
+     "slCum": 850,
+     "penalty": 40,
+     "unresolved": 10,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 0,
+      "I.3": 1,
+      "I.4": 0,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 0,
+      "II.3": 1,
+      "II.4": 0.96,
+      "II.5": 1,
+      "III.1": 1,
+      "III.2": 0.98,
+      "III.3": 0,
+      "III.4": 1,
+      "IV.1": 0.97,
+      "IV.3": 0,
+      "IV.4": 0,
+      "IV.5": 0,
+      "IV.6": 0.95
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "3.3": "Diễn giải mẫu 3.3",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "IV.1": "Diễn giải mẫu IV.1"
+   },
+   "expectedTemp": {
+    "tc1": [
+     34.2,
+     34.2,
+     34.2
+    ],
+    "tc2tmp": [
+     3,
+     3,
+     3
+    ],
+    "tc3": [
+     55,
+     55,
+     55
+    ],
+    "aTmp": [
+     92.2,
+     92.2,
+     92.2
+    ],
+    "classTmp": [
+     "Tốt",
+     "Tốt",
+     "Tốt"
+    ],
+    "flag": [
+     "Không",
+     "Không",
+     "Không"
+    ],
+    "changed": [
+     "—",
+     0,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     28.75,
+     28.75,
+     28.75
+    ],
+    "II": [
+     23.33,
+     23.33,
+     23.33
+    ],
+    "III": [
+     24,
+     24,
+     24
+    ],
+    "IV": [
+     20,
+     20,
+     20
+    ]
+   },
+   "expectedTc3Sum": [
+    96.08,
+    96.08,
+    96.08
+   ]
+  },
+  {
+   "info": {
+    "code": "CT04",
+    "name": "Cụm CT số 4",
+    "manager": "Người phụ trách 4",
+    "contractCount": 2,
+    "contractValue": 1200,
+    "plan": 600
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 480,
+     "slCum": 470,
+     "penalty": 90,
+     "unresolved": 90,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.9,
+      "I.4": 3,
+      "I.5": 2,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.85,
+      "II.5": 3,
+      "III.1": 0.8,
+      "III.2": 0.7,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.04,
+      "IV.3": 0,
+      "IV.4": 3,
+      "IV.5": 0,
+      "IV.6": 0.85
+     }
+    },
+    "BKS": {
+     "actualSL": 480,
+     "slCum": 470,
+     "penalty": 90,
+     "unresolved": 80,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.9,
+      "I.4": 3,
+      "I.5": 2,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.85,
+      "II.5": 3,
+      "III.1": 0.8,
+      "III.2": 0.7,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.04,
+      "IV.3": 0,
+      "IV.4": 3,
+      "IV.5": 0,
+      "IV.6": 0.85
+     }
+    },
+    "BLD": {
+     "actualSL": 480,
+     "slCum": 470,
+     "penalty": 90,
+     "unresolved": 80,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.9,
+      "I.4": 3,
+      "I.5": 2,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.85,
+      "II.5": 3,
+      "III.1": 0.8,
+      "III.2": 0.7,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.04,
+      "IV.3": 0,
+      "IV.4": 3,
+      "IV.5": 0,
+      "IV.6": 0.85
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "3.3": "Diễn giải mẫu 3.3",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "I.2": "Diễn giải mẫu I.2",
+    "I.4": "Diễn giải mẫu I.4",
+    "I.5": "Diễn giải mẫu I.5",
+    "II.2": "Diễn giải mẫu II.2",
+    "II.3": "Diễn giải mẫu II.3",
+    "II.5": "Diễn giải mẫu II.5",
+    "III.3": "Diễn giải mẫu III.3",
+    "III.4": "Diễn giải mẫu III.4",
+    "IV.1": "Diễn giải mẫu IV.1",
+    "IV.4": "Diễn giải mẫu IV.4"
+   },
+   "expectedTemp": {
+    "tc1": [
+     28,
+     28,
+     28
+    ],
+    "tc2tmp": [
+     0,
+     0.4,
+     0.4
+    ],
+    "tc3": [
+     37.9,
+     37.9,
+     37.9
+    ],
+    "aTmp": [
+     65.9,
+     66.3,
+     66.3
+    ],
+    "classTmp": [
+     "Cần cải thiện",
+     "Cần cải thiện",
+     "Cần cải thiện"
+    ],
+    "flag": [
+     "Không",
+     "Không",
+     "Không"
+    ],
+    "changed": [
+     "—",
+     1,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     19.5,
+     19.5,
+     19.5
+    ],
+    "II": [
+     18.22,
+     18.22,
+     18.22
+    ],
+    "III": [
+     16.62,
+     16.62,
+     16.62
+    ],
+    "IV": [
+     14.63,
+     14.63,
+     14.63
+    ]
+   },
+   "expectedTc3Sum": [
+    68.97,
+    68.97,
+    68.97
+   ]
+  },
+  {
+   "info": {
+    "code": "CT05",
+    "name": "Cụm CT số 5",
+    "manager": "Người phụ trách 5",
+    "contractCount": 4,
+    "contractValue": 2200,
+    "plan": 1000
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 820,
+     "slCum": 800,
+     "penalty": 300,
+     "unresolved": 200,
+     "iv1a": 4,
+     "tc3": {
+      "I.1": 1,
+      "I.2": 2,
+      "I.3": 0.92,
+      "I.4": 2,
+      "I.5": 2,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.88,
+      "II.5": 3,
+      "III.1": 0.85,
+      "III.2": 0.75,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.03,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.88
+     }
+    },
+    "BKS": {
+     "actualSL": 820,
+     "slCum": 800,
+     "penalty": 300,
+     "unresolved": 200,
+     "iv1a": 4,
+     "tc3": {
+      "I.1": 1,
+      "I.2": 2,
+      "I.3": 0.92,
+      "I.4": 2,
+      "I.5": 2,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.88,
+      "II.5": 3,
+      "III.1": 0.85,
+      "III.2": 0.75,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.03,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.88
+     }
+    },
+    "BLD": {
+     "actualSL": 820,
+     "slCum": 800,
+     "penalty": 300,
+     "unresolved": 200,
+     "iv1a": 4,
+     "tc3": {
+      "I.1": 1,
+      "I.2": 2,
+      "I.3": 0.92,
+      "I.4": 2,
+      "I.5": 2,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.88,
+      "II.5": 3,
+      "III.1": 0.85,
+      "III.2": 0.75,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.03,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.88
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "3.3": "Diễn giải mẫu 3.3",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "I.1": "Diễn giải mẫu I.1",
+    "I.2": "Diễn giải mẫu I.2",
+    "I.4": "Diễn giải mẫu I.4",
+    "I.5": "Diễn giải mẫu I.5",
+    "II.2": "Diễn giải mẫu II.2",
+    "II.3": "Diễn giải mẫu II.3",
+    "II.5": "Diễn giải mẫu II.5",
+    "III.3": "Diễn giải mẫu III.3",
+    "III.4": "Diễn giải mẫu III.4",
+    "IV.1": "Diễn giải mẫu IV.1",
+    "IV.4": "Diễn giải mẫu IV.4"
+   },
+   "expectedTemp": {
+    "tc1": [
+     28.7,
+     28.7,
+     28.7
+    ],
+    "tc2tmp": [
+     1.3,
+     1.3,
+     1.3
+    ],
+    "tc3": [
+     35.8,
+     35.8,
+     35.8
+    ],
+    "aTmp": [
+     65.8,
+     65.8,
+     65.8
+    ],
+    "classTmp": [
+     "Cần cải thiện",
+     "Cần cải thiện",
+     "Cần cải thiện"
+    ],
+    "flag": [
+     "I.1",
+     "I.1",
+     "I.1"
+    ],
+    "changed": [
+     "—",
+     0,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     13.1,
+     13.1,
+     13.1
+    ],
+    "II": [
+     18.39,
+     18.39,
+     18.39
+    ],
+    "III": [
+     17.39,
+     17.39,
+     17.39
+    ],
+    "IV": [
+     16.23,
+     16.23,
+     16.23
+    ]
+   },
+   "expectedTc3Sum": [
+    65.11,
+    65.11,
+    65.11
+   ]
+  },
+  {
+   "info": {
+    "code": "CT06",
+    "name": "Cụm CT số 6",
+    "manager": "Người phụ trách 6",
+    "contractCount": 2,
+    "contractValue": 900,
+    "plan": 500
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 505,
+     "slCum": 495,
+     "penalty": 0,
+     "unresolved": 0,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.95,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.9,
+      "II.5": 2,
+      "III.1": "N/A",
+      "III.2": 0.9,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.99,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.9
+     }
+    },
+    "BKS": {
+     "actualSL": 505,
+     "slCum": 495,
+     "penalty": 0,
+     "unresolved": 0,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.95,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.9,
+      "II.5": 2,
+      "III.1": "N/A",
+      "III.2": 0.9,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.99,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.9
+     }
+    },
+    "BLD": {
+     "actualSL": 505,
+     "slCum": 495,
+     "penalty": 0,
+     "unresolved": 0,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.95,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.9,
+      "II.5": 2,
+      "III.1": "N/A",
+      "III.2": 0.9,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.99,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.9
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "II.5": "Diễn giải mẫu II.5",
+    "III.1": "Diễn giải mẫu III.1",
+    "IV.1": "Diễn giải mẫu IV.1"
+   },
+   "expectedTemp": {
+    "tc1": [
+     35,
+     35,
+     35
+    ],
+    "tc2tmp": [
+     10,
+     10,
+     10
+    ],
+    "tc3": [
+     47.7,
+     47.7,
+     47.7
+    ],
+    "aTmp": [
+     92.7,
+     92.7,
+     92.7
+    ],
+    "classTmp": [
+     "Tốt",
+     "Tốt",
+     "Tốt"
+    ],
+    "flag": [
+     "Không",
+     "Không",
+     "Không"
+    ],
+    "changed": [
+     "—",
+     0,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     25.5,
+     25.5,
+     25.5
+    ],
+    "II": [
+     21.42,
+     21.42,
+     21.42
+    ],
+    "III": [
+     20.59,
+     20.59,
+     20.59
+    ],
+    "IV": [
+     19.2,
+     19.2,
+     19.2
+    ]
+   },
+   "expectedTc3Sum": [
+    86.71,
+    86.71,
+    86.71
+   ]
+  },
+  {
+   "info": {
+    "code": "CT07",
+    "name": "Cụm CT số 7",
+    "manager": "Người phụ trách 7",
+    "contractCount": 5,
+    "contractValue": 3800,
+    "plan": 1500
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 1560,
+     "slCum": 1500,
+     "penalty": 20,
+     "unresolved": 0,
+     "iv1a": 5,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 0,
+      "I.3": 1,
+      "I.4": 1,
+      "I.5": 0,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 0,
+      "II.4": 0.97,
+      "II.5": 1,
+      "III.1": 0.95,
+      "III.2": 0.97,
+      "III.3": 1,
+      "III.4": 0,
+      "IV.1": 0.98,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.93
+     }
+    },
+    "BKS": {
+     "actualSL": 1560,
+     "slCum": 1500,
+     "penalty": 20,
+     "unresolved": 0,
+     "iv1a": 5,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 0,
+      "I.3": 1,
+      "I.4": 1,
+      "I.5": 0,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 0,
+      "II.4": 0.97,
+      "II.5": 1,
+      "III.1": 0.95,
+      "III.2": 0.97,
+      "III.3": 1,
+      "III.4": 0,
+      "IV.1": 0.98,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.93
+     }
+    },
+    "BLD": {
+     "actualSL": 1560,
+     "slCum": 1500,
+     "penalty": 20,
+     "unresolved": 0,
+     "iv1a": 5,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 0,
+      "I.3": 1,
+      "I.4": 1,
+      "I.5": 0,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 0,
+      "II.4": 0.97,
+      "II.5": 1,
+      "III.1": 0.95,
+      "III.2": 0.97,
+      "III.3": 1,
+      "III.4": 0,
+      "IV.1": 0.98,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.93
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "IV.1": "Diễn giải mẫu IV.1"
+   },
+   "expectedTemp": {
+    "tc1": [
+     35,
+     35,
+     35
+    ],
+    "tc2tmp": [
+     4,
+     4,
+     4
+    ],
+    "tc3": [
+     55,
+     55,
+     55
+    ],
+    "aTmp": [
+     94,
+     94,
+     94
+    ],
+    "classTmp": [
+     "Tốt",
+     "Tốt",
+     "Tốt"
+    ],
+    "flag": [
+     "Không",
+     "Không",
+     "Không"
+    ],
+    "changed": [
+     "—",
+     0,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     28.5,
+     28.5,
+     28.5
+    ],
+    "II": [
+     23.08,
+     23.08,
+     23.08
+    ],
+    "III": [
+     23.05,
+     23.05,
+     23.05
+    ],
+    "IV": [
+     19.2,
+     19.2,
+     19.2
+    ]
+   },
+   "expectedTc3Sum": [
+    93.83,
+    93.83,
+    93.83
+   ]
+  },
+  {
+   "info": {
+    "code": "CT08",
+    "name": "Cụm CT số 8",
+    "manager": "Người phụ trách 8",
+    "contractCount": 2,
+    "contractValue": 800,
+    "plan": 400
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 300,
+     "slCum": 290,
+     "penalty": 120,
+     "unresolved": 110,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 3,
+      "I.3": 0.85,
+      "I.4": 3,
+      "I.5": 3,
+      "II.1": 0,
+      "II.2": 3,
+      "II.3": 3,
+      "II.4": 0.8,
+      "II.5": 4,
+      "III.1": 0.7,
+      "III.2": 0.6,
+      "III.3": 5,
+      "III.4": 3,
+      "IV.1": 1.06,
+      "IV.3": 0,
+      "IV.4": 4,
+      "IV.5": 0,
+      "IV.6": 0.8
+     }
+    },
+    "BKS": {
+     "actualSL": 300,
+     "slCum": 290,
+     "penalty": 120,
+     "unresolved": 110,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 3,
+      "I.3": 0.85,
+      "I.4": 3,
+      "I.5": 3,
+      "II.1": 0,
+      "II.2": 3,
+      "II.3": 3,
+      "II.4": 0.8,
+      "II.5": 4,
+      "III.1": 0.7,
+      "III.2": 0.6,
+      "III.3": 7,
+      "III.4": 3,
+      "IV.1": 1.06,
+      "IV.3": 0,
+      "IV.4": 4,
+      "IV.5": 0,
+      "IV.6": 0.8
+     }
+    },
+    "BLD": {
+     "actualSL": 300,
+     "slCum": 290,
+     "penalty": 120,
+     "unresolved": 110,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 3,
+      "I.3": 0.85,
+      "I.4": 3,
+      "I.5": 3,
+      "II.1": 0,
+      "II.2": 3,
+      "II.3": 3,
+      "II.4": 0.8,
+      "II.5": 4,
+      "III.1": 0.7,
+      "III.2": 0.6,
+      "III.3": 7,
+      "III.4": 3,
+      "IV.1": 1.06,
+      "IV.3": 0,
+      "IV.4": 4,
+      "IV.5": 0,
+      "IV.6": 0.8
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "3.3": "Diễn giải mẫu 3.3",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "I.2": "Diễn giải mẫu I.2",
+    "I.4": "Diễn giải mẫu I.4",
+    "I.5": "Diễn giải mẫu I.5",
+    "II.2": "Diễn giải mẫu II.2",
+    "II.3": "Diễn giải mẫu II.3",
+    "II.5": "Diễn giải mẫu II.5",
+    "III.3": "Diễn giải mẫu III.3",
+    "III.4": "Diễn giải mẫu III.4",
+    "IV.1": "Diễn giải mẫu IV.1",
+    "IV.4": "Diễn giải mẫu IV.4"
+   },
+   "expectedTemp": {
+    "tc1": [
+     26.3,
+     26.3,
+     26.3
+    ],
+    "tc2tmp": [
+     0.3,
+     0.3,
+     0.3
+    ],
+    "tc3": [
+     30.2,
+     30.2,
+     30.2
+    ],
+    "aTmp": [
+     56.8,
+     56.8,
+     56.8
+    ],
+    "classTmp": [
+     "Cần cải thiện",
+     "Cần cải thiện",
+     "Cần cải thiện"
+    ],
+    "flag": [
+     "Không",
+     "III.3 (vượt 2×HM)",
+     "III.3 (vượt 2×HM)"
+    ],
+    "changed": [
+     "—",
+     1,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     16.5,
+     16.5,
+     16.5
+    ],
+    "II": [
+     15.02,
+     15.02,
+     15.02
+    ],
+    "III": [
+     11.09,
+     11.09,
+     11.09
+    ],
+    "IV": [
+     12.27,
+     12.27,
+     12.27
+    ]
+   },
+   "expectedTc3Sum": [
+    54.88,
+    54.88,
+    54.88
+   ]
+  },
+  {
+   "info": {
+    "code": "CT09",
+    "name": "Cụm CT số 9",
+    "manager": "Người phụ trách 9",
+    "contractCount": 3,
+    "contractValue": 1300,
+    "plan": 650
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 640,
+     "slCum": 630,
+     "penalty": 0,
+     "unresolved": 0,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.95,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": "N/A",
+      "II.5": 1,
+      "III.1": 0.9,
+      "III.2": 0.9,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 1,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.9
+     }
+    },
+    "BKS": {
+     "actualSL": 640,
+     "slCum": 630,
+     "penalty": 0,
+     "unresolved": 0,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.95,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": "N/A",
+      "II.5": 1,
+      "III.1": 0.9,
+      "III.2": 0.9,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 1,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.9
+     }
+    },
+    "BLD": {
+     "actualSL": 640,
+     "slCum": 630,
+     "penalty": 0,
+     "unresolved": 0,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.95,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": "N/A",
+      "II.5": 1,
+      "III.1": 0.9,
+      "III.2": 0.9,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 1,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.9
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "II.4": "Diễn giải mẫu II.4",
+    "IV.1": "Diễn giải mẫu IV.1"
+   },
+   "expectedTemp": {
+    "tc1": [
+     34.5,
+     34.5,
+     34.5
+    ],
+    "tc2tmp": [
+     10,
+     10,
+     10
+    ],
+    "tc3": [
+     48,
+     48,
+     48
+    ],
+    "aTmp": [
+     92.5,
+     92.5,
+     92.5
+    ],
+    "classTmp": [
+     "Tốt",
+     "Tốt",
+     "Tốt"
+    ],
+    "flag": [
+     "Không",
+     "Không",
+     "Không"
+    ],
+    "changed": [
+     "—",
+     0,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     25.5,
+     25.5,
+     25.5
+    ],
+    "II": [
+     21.35,
+     21.35,
+     21.35
+    ],
+    "III": [
+     21.28,
+     21.28,
+     21.28
+    ],
+    "IV": [
+     19.2,
+     19.2,
+     19.2
+    ]
+   },
+   "expectedTc3Sum": [
+    87.33,
+    87.33,
+    87.33
+   ]
+  },
+  {
+   "info": {
+    "code": "CT10",
+    "name": "Cụm CT số 10",
+    "manager": "Người phụ trách 10",
+    "contractCount": 3,
+    "contractValue": 1600,
+    "plan": 800
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 700,
+     "slCum": 690,
+     "penalty": 80,
+     "unresolved": 20,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.93,
+      "I.4": 2,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 1,
+      "II.4": 0.88,
+      "II.5": 2,
+      "III.1": 0.85,
+      "III.2": 0.85,
+      "III.3": 2,
+      "III.4": null,
+      "IV.1": 1.02,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.86
+     }
+    },
+    "BKS": {
+     "actualSL": 700,
+     "slCum": 690,
+     "penalty": 80,
+     "unresolved": 20,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.93,
+      "I.4": 2,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 1,
+      "II.4": 0.88,
+      "II.5": 2,
+      "III.1": 0.85,
+      "III.2": 0.8,
+      "III.3": 2,
+      "III.4": null,
+      "IV.1": 1.02,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.86
+     }
+    },
+    "BLD": {
+     "actualSL": 700,
+     "slCum": 690,
+     "penalty": 80,
+     "unresolved": 20,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.93,
+      "I.4": 2,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 1,
+      "II.4": 0.88,
+      "II.5": 2,
+      "III.1": 0.85,
+      "III.2": 0.8,
+      "III.3": 2,
+      "III.4": null,
+      "IV.1": 1.02,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.86
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "3.3": "Diễn giải mẫu 3.3",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "I.2": "Diễn giải mẫu I.2",
+    "I.4": "Diễn giải mẫu I.4",
+    "II.2": "Diễn giải mẫu II.2",
+    "II.5": "Diễn giải mẫu II.5",
+    "III.3": "Diễn giải mẫu III.3",
+    "IV.1": "Diễn giải mẫu IV.1",
+    "IV.4": "Diễn giải mẫu IV.4"
+   },
+   "expectedTemp": {
+    "tc1": [
+     30.6,
+     30.6,
+     30.6
+    ],
+    "tc2tmp": [
+     3,
+     3,
+     3
+    ],
+    "tc3": [
+     43.5,
+     43.3,
+     43.3
+    ],
+    "aTmp": [
+     77.1,
+     76.9,
+     76.9
+    ],
+    "classTmp": [
+     "Đạt",
+     "Đạt",
+     "Đạt"
+    ],
+    "flag": [
+     "Không",
+     "Không",
+     "Không"
+    ],
+    "changed": [
+     "—",
+     1,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     22.4,
+     22.4,
+     22.4
+    ],
+    "II": [
+     20.06,
+     20.06,
+     20.06
+    ],
+    "III": [
+     16.02,
+     15.7,
+     15.7
+    ],
+    "IV": [
+     16.87,
+     16.87,
+     16.87
+    ]
+   },
+   "expectedTc3Sum": [
+    75.35,
+    75.03,
+    75.03
+   ]
+  },
+  {
+   "info": {
+    "code": "CT11",
+    "name": "Cụm CT số 11",
+    "manager": "Người phụ trách 11",
+    "contractCount": 4,
+    "contractValue": 2600,
+    "plan": 1100
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 1120,
+     "slCum": 1080,
+     "penalty": 30,
+     "unresolved": 0,
+     "iv1a": 4,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.97,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.93,
+      "II.5": 1,
+      "III.1": 0.95,
+      "III.2": 0.93,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.99,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 1,
+      "IV.6": 0.92
+     }
+    },
+    "BKS": {
+     "actualSL": 1120,
+     "slCum": 1080,
+     "penalty": 30,
+     "unresolved": 0,
+     "iv1a": 4,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.97,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.93,
+      "II.5": 1,
+      "III.1": 0.95,
+      "III.2": 0.93,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.99,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 1,
+      "IV.6": 0.92
+     }
+    },
+    "BLD": {
+     "actualSL": 1120,
+     "slCum": 1080,
+     "penalty": 30,
+     "unresolved": 0,
+     "iv1a": 4,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.97,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.93,
+      "II.5": 1,
+      "III.1": 0.95,
+      "III.2": 0.93,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.99,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 1,
+      "IV.6": 0.92
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "IV.1": "Diễn giải mẫu IV.1",
+    "IV.4": "Diễn giải mẫu IV.4",
+    "IV.5": "Diễn giải mẫu IV.5"
+   },
+   "expectedTemp": {
+    "tc1": [
+     35,
+     35,
+     35
+    ],
+    "tc2tmp": [
+     4,
+     4,
+     4
+    ],
+    "tc3": [
+     49.7,
+     49.7,
+     50.1
+    ],
+    "aTmp": [
+     88.7,
+     88.7,
+     89.1
+    ],
+    "classTmp": [
+     "Tốt",
+     "Tốt",
+     "Tốt"
+    ],
+    "flag": [
+     "IV.5",
+     "IV.5",
+     "IV.5"
+    ],
+    "changed": [
+     "—",
+     0,
+     1
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     25.6,
+     25.6,
+     25.6
+    ],
+    "II": [
+     22.08,
+     22.08,
+     22.08
+    ],
+    "III": [
+     21.92,
+     21.92,
+     21.92
+    ],
+    "IV": [
+     16.4,
+     16.4,
+     17.2
+    ]
+   },
+   "expectedTc3Sum": [
+    86,
+    86,
+    86.8
+   ]
+  },
+  {
+   "info": {
+    "code": "CT12",
+    "name": "Cụm CT số 12",
+    "manager": "Người phụ trách 12",
+    "contractCount": 3,
+    "contractValue": 2000,
+    "plan": 950
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 900,
+     "slCum": 880,
+     "penalty": 200,
+     "unresolved": 150,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.9,
+      "I.4": 2,
+      "I.5": 2,
+      "II.1": 1,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.85,
+      "II.5": 3,
+      "III.1": 0.85,
+      "III.2": 0.8,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.02,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.88
+     }
+    },
+    "BKS": {
+     "actualSL": 900,
+     "slCum": 880,
+     "penalty": 200,
+     "unresolved": 150,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.9,
+      "I.4": 2,
+      "I.5": 2,
+      "II.1": 1,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.85,
+      "II.5": 3,
+      "III.1": 0.85,
+      "III.2": 0.8,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.02,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.88
+     }
+    },
+    "BLD": {
+     "actualSL": 900,
+     "slCum": 880,
+     "penalty": 200,
+     "unresolved": 150,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.9,
+      "I.4": 2,
+      "I.5": 2,
+      "II.1": 1,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.85,
+      "II.5": 3,
+      "III.1": 0.85,
+      "III.2": 0.8,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.02,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.88
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "3.3": "Diễn giải mẫu 3.3",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "I.2": "Diễn giải mẫu I.2",
+    "I.4": "Diễn giải mẫu I.4",
+    "I.5": "Diễn giải mẫu I.5",
+    "II.1": "Diễn giải mẫu II.1",
+    "II.2": "Diễn giải mẫu II.2",
+    "II.3": "Diễn giải mẫu II.3",
+    "II.5": "Diễn giải mẫu II.5",
+    "III.3": "Diễn giải mẫu III.3",
+    "III.4": "Diễn giải mẫu III.4",
+    "IV.1": "Diễn giải mẫu IV.1",
+    "IV.4": "Diễn giải mẫu IV.4"
+   },
+   "expectedTemp": {
+    "tc1": [
+     33.2,
+     33.2,
+     33.2
+    ],
+    "tc2tmp": [
+     1,
+     1,
+     1
+    ],
+    "tc3": [
+     36.8,
+     36.8,
+     36.8
+    ],
+    "aTmp": [
+     71,
+     71,
+     71
+    ],
+    "classTmp": [
+     "Cần cải thiện",
+     "Cần cải thiện",
+     "Cần cải thiện"
+    ],
+    "flag": [
+     "II.1",
+     "II.1",
+     "II.1"
+    ],
+    "changed": [
+     "—",
+     0,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     21,
+     21,
+     21
+    ],
+    "II": [
+     11.22,
+     11.22,
+     11.22
+    ],
+    "III": [
+     17.7,
+     17.7,
+     17.7
+    ],
+    "IV": [
+     16.93,
+     16.93,
+     16.93
+    ]
+   },
+   "expectedTc3Sum": [
+    66.85,
+    66.85,
+    66.85
+   ]
+  },
+  {
+   "info": {
+    "code": "CT13",
+    "name": "Cụm CT số 13",
+    "manager": "Người phụ trách 13",
+    "contractCount": 2,
+    "contractValue": 700,
+    "plan": 350
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 300,
+     "slCum": 295,
+     "penalty": 50,
+     "unresolved": 20,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.95,
+      "I.4": 2,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 1,
+      "II.4": 0.9,
+      "II.5": 2,
+      "III.1": 0.9,
+      "III.2": 0.85,
+      "III.3": 2,
+      "III.4": 1,
+      "IV.1": 1,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": "N/A"
+     }
+    },
+    "BKS": {
+     "actualSL": 300,
+     "slCum": 295,
+     "penalty": 50,
+     "unresolved": 20,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.95,
+      "I.4": 2,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 1,
+      "II.4": 0.9,
+      "II.5": 2,
+      "III.1": 0.9,
+      "III.2": 0.85,
+      "III.3": 2,
+      "III.4": 1,
+      "IV.1": 1,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": "N/A"
+     }
+    },
+    "BLD": {
+     "actualSL": 300,
+     "slCum": 295,
+     "penalty": 50,
+     "unresolved": 20,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.95,
+      "I.4": 2,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 1,
+      "II.4": 0.9,
+      "II.5": 2,
+      "III.1": 0.9,
+      "III.2": 0.85,
+      "III.3": 2,
+      "III.4": 1,
+      "IV.1": 1,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": "N/A"
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "3.3": "Diễn giải mẫu 3.3",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "I.4": "Diễn giải mẫu I.4",
+    "II.2": "Diễn giải mẫu II.2",
+    "II.5": "Diễn giải mẫu II.5",
+    "III.3": "Diễn giải mẫu III.3",
+    "IV.1": "Diễn giải mẫu IV.1",
+    "IV.4": "Diễn giải mẫu IV.4",
+    "IV.6": "Diễn giải mẫu IV.6"
+   },
+   "expectedTemp": {
+    "tc1": [
+     30,
+     30,
+     30
+    ],
+    "tc2tmp": [
+     2.4,
+     2.4,
+     2.4
+    ],
+    "tc3": [
+     45,
+     45,
+     45
+    ],
+    "aTmp": [
+     77.4,
+     77.4,
+     77.4
+    ],
+    "classTmp": [
+     "Đạt",
+     "Đạt",
+     "Đạt"
+    ],
+    "flag": [
+     "Không",
+     "Không",
+     "Không"
+    ],
+    "changed": [
+     "—",
+     0,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     24,
+     24,
+     24
+    ],
+    "II": [
+     20.17,
+     20.17,
+     20.17
+    ],
+    "III": [
+     19.47,
+     19.47,
+     19.47
+    ],
+    "IV": [
+     18.12,
+     18.12,
+     18.12
+    ]
+   },
+   "expectedTc3Sum": [
+    81.76,
+    81.76,
+    81.76
+   ]
+  },
+  {
+   "info": {
+    "code": "CT14",
+    "name": "Cụm CT số 14",
+    "manager": "Người phụ trách 14",
+    "contractCount": 3,
+    "contractValue": 1500,
+    "plan": 700
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 690,
+     "slCum": 680,
+     "penalty": 20,
+     "unresolved": 0,
+     "iv1a": 3,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.97,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.92,
+      "II.5": 1,
+      "III.1": 0.92,
+      "III.2": 0.92,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.98,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.92
+     }
+    },
+    "BKS": {
+     "actualSL": 690,
+     "slCum": 680,
+     "penalty": 20,
+     "unresolved": 0,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.97,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.92,
+      "II.5": 1,
+      "III.1": 0.92,
+      "III.2": 0.92,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.98,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.92
+     }
+    },
+    "BLD": {
+     "actualSL": 690,
+     "slCum": 680,
+     "penalty": 20,
+     "unresolved": 0,
+     "iv1a": 2,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 1,
+      "I.3": 0.97,
+      "I.4": 1,
+      "I.5": 1,
+      "II.1": 0,
+      "II.2": 1,
+      "II.3": 1,
+      "II.4": 0.92,
+      "II.5": 1,
+      "III.1": 0.92,
+      "III.2": 0.92,
+      "III.3": 1,
+      "III.4": 1,
+      "IV.1": 0.98,
+      "IV.3": 0,
+      "IV.4": 1,
+      "IV.5": 0,
+      "IV.6": 0.92
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "IV.1": "Diễn giải mẫu IV.1"
+   },
+   "expectedTemp": {
+    "tc1": [
+     34.5,
+     34.5,
+     34.5
+    ],
+    "tc2tmp": [
+     4,
+     4,
+     4
+    ],
+    "tc3": [
+     51.1,
+     47,
+     47
+    ],
+    "aTmp": [
+     89.6,
+     85.5,
+     85.5
+    ],
+    "classTmp": [
+     "Tốt",
+     "Tốt",
+     "Tốt"
+    ],
+    "flag": [
+     "Không",
+     "Không",
+     "Không"
+    ],
+    "changed": [
+     "—",
+     1,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     25.6,
+     25.6,
+     25.6
+    ],
+    "II": [
+     22.08,
+     22.08,
+     22.08
+    ],
+    "III": [
+     21.59,
+     21.59,
+     21.59
+    ],
+    "IV": [
+     19.2,
+     12.2,
+     12.2
+    ]
+   },
+   "expectedTc3Sum": [
+    88.47,
+    81.47,
+    81.47
+   ]
+  },
+  {
+   "info": {
+    "code": "CT15",
+    "name": "Cụm CT số 15",
+    "manager": "Người phụ trách 15",
+    "contractCount": 5,
+    "contractValue": 3000,
+    "plan": 1300
+   },
+   "stages": {
+    "BCH": {
+     "actualSL": 1150,
+     "slCum": 1080,
+     "penalty": 250,
+     "unresolved": 100,
+     "iv1a": 5,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.93,
+      "I.4": 2,
+      "I.5": 2,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.88,
+      "II.5": 2,
+      "III.1": 0.88,
+      "III.2": 0.82,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.01,
+      "IV.3": 0,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.87
+     }
+    },
+    "BKS": {
+     "actualSL": 1100,
+     "slCum": 1080,
+     "penalty": 250,
+     "unresolved": 100,
+     "iv1a": 5,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.93,
+      "I.4": 2,
+      "I.5": 2,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.88,
+      "II.5": 2,
+      "III.1": 0.88,
+      "III.2": 0.82,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.01,
+      "IV.3": 1,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.87
+     }
+    },
+    "BLD": {
+     "actualSL": 1100,
+     "slCum": 1080,
+     "penalty": 250,
+     "unresolved": 100,
+     "iv1a": 5,
+     "tc3": {
+      "I.1": 0,
+      "I.2": 2,
+      "I.3": 0.93,
+      "I.4": 2,
+      "I.5": 2,
+      "II.1": 0,
+      "II.2": 2,
+      "II.3": 2,
+      "II.4": 0.88,
+      "II.5": 2,
+      "III.1": 0.88,
+      "III.2": 0.82,
+      "III.3": 2,
+      "III.4": 2,
+      "IV.1": 1.01,
+      "IV.3": 1,
+      "IV.4": 2,
+      "IV.5": 0,
+      "IV.6": 0.87
+     }
+    }
+   },
+   "notes": {
+    "2.2": "Diễn giải mẫu 2.2",
+    "3.2": "Diễn giải mẫu 3.2",
+    "3.3": "Diễn giải mẫu 3.3",
+    "IV.1a": "Diễn giải mẫu IV.1a",
+    "I.2": "Diễn giải mẫu I.2",
+    "I.4": "Diễn giải mẫu I.4",
+    "I.5": "Diễn giải mẫu I.5",
+    "II.2": "Diễn giải mẫu II.2",
+    "II.3": "Diễn giải mẫu II.3",
+    "II.5": "Diễn giải mẫu II.5",
+    "III.3": "Diễn giải mẫu III.3",
+    "III.4": "Diễn giải mẫu III.4",
+    "IV.1": "Diễn giải mẫu IV.1",
+    "IV.4": "Diễn giải mẫu IV.4"
+   },
+   "expectedTemp": {
+    "tc1": [
+     31,
+     29.6,
+     29.6
+    ],
+    "tc2tmp": [
+     2.4,
+     2.4,
+     2.4
+    ],
+    "tc3": [
+     43.8,
+     39.6,
+     39.6
+    ],
+    "aTmp": [
+     77.2,
+     71.6,
+     71.6
+    ],
+    "classTmp": [
+     "Đạt",
+     "Cần cải thiện",
+     "Cần cải thiện"
+    ],
+    "flag": [
+     "Không",
+     "IV.3",
+     "IV.3"
+    ],
+    "changed": [
+     "—",
+     2,
+     0
+    ]
+   },
+   "expectedGroups": {
+    "I": [
+     21.15,
+     21.15,
+     21.15
+    ],
+    "II": [
+     19.06,
+     19.06,
+     19.06
+    ],
+    "III": [
+     18.1,
+     18.1,
+     18.1
+    ],
+    "IV": [
+     17.6,
+     13.6,
+     13.6
+    ]
+   },
+   "expectedTc3Sum": [
+    75.91,
+    71.91,
+    71.91
+   ]
+  }
+ ],
+ "summary": [
+  {
+   "C": "CT01",
+   "D": "Cụm CT số 1",
+   "E": "Lớn · K 1,05",
+   "H": 34.4,
+   "I": 6.6,
+   "J": 50.5,
+   "K": 91.5,
+   "L": "Tốt",
+   "M": null,
+   "rank": 7,
+   "order": 7,
+   "tc2_41": 35.88,
+   "tc2_42": 30,
+   "tc2": 65.9,
+   "penaltyRank": 8
+  },
+  {
+   "C": "CT02",
+   "D": "Cụm CT số 2",
+   "E": "Đặc biệt · K 1,10",
+   "H": 35,
+   "I": 10,
+   "J": 53.2,
+   "K": 98.2,
+   "L": "Xuất sắc",
+   "M": null,
+   "rank": 2,
+   "order": 2,
+   "tc2_41": 60,
+   "tc2_42": "N/A",
+   "tc2": 100,
+   "penaltyRank": 1
+  },
+  {
+   "C": "CT03",
+   "D": "Cụm CT số 3",
+   "E": "Lớn · K 1,05",
+   "H": 34.2,
+   "I": 7.9,
+   "J": 55,
+   "K": 97.1,
+   "L": "Xuất sắc",
+   "M": null,
+   "rank": 3,
+   "order": 3,
+   "tc2_41": 49.12,
+   "tc2_42": 30,
+   "tc2": 79.1,
+   "penaltyRank": 7
+  },
+  {
+   "C": "CT04",
+   "D": "Cụm CT số 4",
+   "E": "Chuẩn · K 1,00",
+   "H": 28,
+   "I": 2,
+   "J": 37.9,
+   "K": 67.9,
+   "L": "Cần cải thiện",
+   "M": null,
+   "rank": 13,
+   "order": 13,
+   "tc2_41": 15.73,
+   "tc2_42": 4.44,
+   "tc2": 20.2,
+   "penaltyRank": 11
+  },
+  {
+   "C": "CT05",
+   "D": "Cụm CT số 5",
+   "E": "Lớn · K 1,00",
+   "H": 28.7,
+   "I": 1.3,
+   "J": 35.8,
+   "K": 65.8,
+   "L": "Cần cải thiện",
+   "M": "I.1",
+   "rank": 14,
+   "order": 14,
+   "tc2_41": 0,
+   "tc2_42": 13.33,
+   "tc2": 13.3,
+   "penaltyRank": 14
+  },
+  {
+   "C": "CT06",
+   "D": "Cụm CT số 6",
+   "E": "Chuẩn · K 1,00",
+   "H": 35,
+   "I": 10,
+   "J": 47.7,
+   "K": 92.7,
+   "L": "Tốt",
+   "M": null,
+   "rank": 5,
+   "order": 5,
+   "tc2_41": 60,
+   "tc2_42": "N/A",
+   "tc2": 100,
+   "penaltyRank": 1
+  },
+  {
+   "C": "CT07",
+   "D": "Cụm CT số 7",
+   "E": "Đặc biệt · K 1,10",
+   "H": 35,
+   "I": 9.7,
+   "J": 55,
+   "K": 99.7,
+   "L": "Xuất sắc",
+   "M": null,
+   "rank": 1,
+   "order": 1,
+   "tc2_41": 56.92,
+   "tc2_42": 40,
+   "tc2": 96.9,
+   "penaltyRank": 4
+  },
+  {
+   "C": "CT08",
+   "D": "Cụm CT số 8",
+   "E": "Chuẩn · K 1,00",
+   "H": 26.3,
+   "I": 0.3,
+   "J": 30.2,
+   "K": 56.8,
+   "L": "Cần cải thiện",
+   "M": "III.3 (vượt 2×HM)",
+   "rank": 15,
+   "order": 15,
+   "tc2_41": 0,
+   "tc2_42": 3.33,
+   "tc2": 3.3,
+   "penaltyRank": 15
+  },
+  {
+   "C": "CT09",
+   "D": "Cụm CT số 9",
+   "E": "Chuẩn · K 1,00",
+   "H": 34.5,
+   "I": 10,
+   "J": 48,
+   "K": 92.5,
+   "L": "Tốt",
+   "M": null,
+   "rank": 6,
+   "order": 6,
+   "tc2_41": 60,
+   "tc2_42": "N/A",
+   "tc2": 100,
+   "penaltyRank": 1
+  },
+  {
+   "C": "CT10",
+   "D": "Cụm CT số 10",
+   "E": "Lớn · K 1,05",
+   "H": 30.6,
+   "I": 6.3,
+   "J": 43.3,
+   "K": 80.2,
+   "L": "Đạt",
+   "M": null,
+   "rank": 9,
+   "order": 9,
+   "tc2_41": 33.19,
+   "tc2_42": 30,
+   "tc2": 63.2,
+   "penaltyRank": 9
+  },
+  {
+   "C": "CT11",
+   "D": "Cụm CT số 11",
+   "E": "Lớn · K 1,05",
+   "H": 35,
+   "I": 9.4,
+   "J": 50.1,
+   "K": 94.5,
+   "L": "Tốt",
+   "M": "IV.5",
+   "rank": 4,
+   "order": 4,
+   "tc2_41": 53.58,
+   "tc2_42": 40,
+   "tc2": 93.6,
+   "penaltyRank": 5
+  },
+  {
+   "C": "CT12",
+   "D": "Cụm CT số 12",
+   "E": "Lớn · K 1,00",
+   "H": 33.2,
+   "I": 1.8,
+   "J": 36.8,
+   "K": 71.8,
+   "L": "Cần cải thiện",
+   "M": "II.1",
+   "rank": 12,
+   "order": 12,
+   "tc2_41": 7.46,
+   "tc2_42": 10,
+   "tc2": 17.5,
+   "penaltyRank": 12
+  },
+  {
+   "C": "CT13",
+   "D": "Cụm CT số 13",
+   "E": "Chuẩn · K 1,00",
+   "H": 30,
+   "I": 4.5,
+   "J": 45,
+   "K": 79.5,
+   "L": "Đạt",
+   "M": null,
+   "rank": 10,
+   "order": 10,
+   "tc2_41": 20.81,
+   "tc2_42": 24,
+   "tc2": 44.8,
+   "penaltyRank": 10
+  },
+  {
+   "C": "CT14",
+   "D": "Cụm CT số 14",
+   "E": "Lớn · K 1,05",
+   "H": 34.5,
+   "I": 9.3,
+   "J": 47,
+   "K": 90.8,
+   "L": "Tốt",
+   "M": null,
+   "rank": 8,
+   "order": 8,
+   "tc2_41": 53.2,
+   "tc2_42": 40,
+   "tc2": 93.2,
+   "penaltyRank": 6
+  },
+  {
+   "C": "CT15",
+   "D": "Cụm CT số 15",
+   "E": "Lớn · K 1,00",
+   "H": 29.6,
+   "I": 3.1,
+   "J": 39.6,
+   "K": 72.3,
+   "L": "Cần cải thiện",
+   "M": "IV.3",
+   "rank": 11,
+   "order": 11,
+   "tc2_41": 6.48,
+   "tc2_42": 24,
+   "tc2": 30.5,
+   "penaltyRank": 13
+  }
+ ],
+ "average": 83.4,
+ "averageNote": "Tốt trở lên: 8 cụm  ·  Có lỗi nghiêm trọng: 5 cụm",
+ "avgPenaltyRate": 0.00012975998358314735,
+ "threshold": 0.0002595199671662947
+}

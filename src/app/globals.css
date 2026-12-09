@@ -612,3 +612,8 @@
 .nav-progress { position: fixed; left: 0; top: 0; z-index: 60; height: 3px; width: 100%; background: var(--grad-btn); transform-origin: left; animation: navp 1.6s cubic-bezier(.16,1,.3,1) forwards; }
 @keyframes navp { from { transform: scaleX(0); } to { transform: scaleX(.85); } }
 @media (prefers-reduced-motion: reduce) { .skel, .nav-progress { animation: none; } }
+
+/* Phiếu KPI cụm: cột "Diễn giải / Mô tả" của BCH (V8 v02) */
+.kpi-note-col { min-width: 11rem; max-width: 18rem; text-align: left; }
+.kpi-note-in { width: 100%; min-width: 10rem; border: 1px solid var(--shell-line); border-radius: .5rem; padding: .3rem .5rem; font-size: 12px; background: var(--shell-panel); color: inherit; }
+.kpi-note-in:focus { outline: 2px solid var(--c-teal, #0fa3a3); outline-offset: 0; }
