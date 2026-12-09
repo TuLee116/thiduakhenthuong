@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -126,9 +126,16 @@ export default function BchSheet({ view }: { view: View }) {
     }
     if (es === 1 && draft) return <input className="kpi-note-in" value={draft.bksNotes?.[key] ?? ""} maxLength={1000} placeholder="Căn cứ điều chỉnh…" aria-label={`Căn cứ BKS ${c.no}`} onChange={(e) => setNote(c.no, e.target.value, true)} />;
     const n = cols[1].input?.bksNotes?.[key];
-    return n ? <span className="text-xs text-slate-600">{n}</span> : <span className="text-slate-300">—</span>;
+    return n ? <span className="text-xs text-slate-600">{n}</span> : null;
   };
   const span = 3;
+  const sc = (k: number, first = false) => `${k === es ? "kpi-col-on" : ""} kpi-s${k}${first ? " kpi-stage-start" : ""}`;
+  const nc = (k: number) => `kpi-note-col ${k === es && draft ? "" : "kpi-note-col--ro"} ${sc(k)}`;
+  const score = (v: number | "NA" | undefined, max: number) => (
+    <span className={typeof v === "number" && max ? (v <= 0 ? "kpi-score-zero" : v < max - 1e-9 ? "kpi-score-lost" : "") : ""}>{fmt(v)}</span>
+  );
+  /** Ô tổng 1 bước: số nằm đúng cột Điểm */
+  const total = (k: number, text: ReactNode) => <Fragment key={k}><td className={sc(k, true)} /><td className={`text-right font-semibold tabular-nums ${sc(k)}`}>{text}</td><td className={sc(k)} /></Fragment>;
   const res = (k: number) => cols[k].result;
   const st = EVAL_STATUS[view.status];
   const gw = (g: string) => t.criteria.filter((c) => c.group === g).reduce((a, c) => a + c.weight, 0);
@@ -188,34 +195,34 @@ export default function BchSheet({ view }: { view: View }) {
         <div className="tbl-wrap"><table className="tbl kpi-tbl">
           <thead>
             <tr><th rowSpan={2} className="w-10">STT</th><th rowSpan={2}>Tiêu chí đánh giá</th>{!mobile && <><th rowSpan={2} className="w-14">ĐVT</th><th rowSpan={2} className="w-24 text-right">Định mức / Mục tiêu</th><th rowSpan={2} className="w-16 text-right">Trọng số (%)</th></>}
-              {ks.map((k) => <th key={k} colSpan={span} className={`text-center ${k === es ? "kpi-col-on" : ""}`}>{COLS[k]}</th>)}</tr>
-            <tr>{ks.map((k) => <Fragment key={k}><th className={`text-right ${k === es ? "kpi-col-on" : ""}`}>Thực tế</th><th className={`text-right ${k === es ? "kpi-col-on" : ""}`}>Điểm</th><th className={`kpi-note-col ${k === es ? "kpi-col-on" : ""}`}>{k === 0 ? "Diễn giải / Mô tả" : "Căn cứ điều chỉnh"}</th></Fragment>)}</tr>
+              {ks.map((k) => <th key={k} colSpan={span} className={`kpi-stage-head text-center ${sc(k, true)}`}>{COLS[k]}</th>)}</tr>
+            <tr>{ks.map((k) => <Fragment key={k}><th className={`text-right ${sc(k, true)}`}>Thực tế</th><th className={`text-right ${sc(k)}`}>Điểm</th><th className={nc(k)}>{k === 0 ? "Diễn giải / Mô tả" : "Căn cứ điều chỉnh"}</th></Fragment>)}</tr>
           </thead>
           <tbody>
             {t.groups.map((g) => (
               <Fragment key={g.code}>
                 <tr className="kpi-group">
                   <td className="font-mono">{g.code}</td><td colSpan={mobile ? 1 : 3}>{GROUP_NAME[g.code] ?? g.name}{dk[g.code as keyof BchDkkc] && <span className="ml-2 text-xs font-bold text-red-600">ĐKKC: nhóm = 0</span>}</td>{!mobile && <td className="text-right">{gw(g.code)}</td>}
-                  {ks.map((k) => <td key={k} colSpan={span} className={`text-right ${k === es ? "kpi-col-on" : ""}`}>{fmt(res(k)?.groups[g.code])}</td>)}
+                  {ks.map((k) => total(k, fmt(res(k)?.groups[g.code])))}
                 </tr>
                 {t.criteria.filter((c) => c.group === g.code).map((c) => (
                   <Fragment key={c.no}>
                     <tr>
                       <td className="tabular-nums">{c.no}</td>
                       <td title={c.hint}>{c.name}{c.hint && <span className="kpi-hint" aria-hidden> ⓘ</span>}{mobile && <div className="text-xs text-slate-500">{c.unit} · định mức {showNorm(c, projects)} · {c.weight}%</div>}</td>
-                      {!mobile && <><td className="text-xs">{c.unit}</td><td className="text-right">{showNorm(c, projects)}</td><td className="text-right">{c.weight}</td></>}
+                      {!mobile && <><td className="kpi-meta text-xs">{c.unit}</td><td className="kpi-meta text-right">{showNorm(c, projects)}</td><td className="kpi-meta text-right">{c.weight}</td></>}
                       {ks.map((k) => (
                         <Fragment key={k}>
-                          <td className={`text-right ${k === es ? "kpi-col-on" : ""}`}>{cell(k, c)}</td>
-                          <td className={`text-right tabular-nums ${k === es ? "kpi-col-on" : ""}`}>{fmt(res(k)?.items[String(c.no)])}</td>
-                          <td className={`kpi-note-col ${k === es ? "kpi-col-on" : ""}`}>{noteCell(k, c)}</td>
+                          <td className={`text-right ${sc(k, true)}`}>{cell(k, c)}</td>
+                          <td className={`text-right tabular-nums ${sc(k)}`}>{score(res(k)?.items[String(c.no)], c.weight)}</td>
+                          <td className={nc(k)}>{noteCell(k, c)}</td>
                         </Fragment>
                       ))}
                     </tr>
                     {c.sub && (
                       <tr className="kpi-sub">
                         <td className="text-xs">{c.sub.code}</td><td colSpan={mobile ? 1 : 4} className="text-sm">{c.sub.name}</td>
-                        {ks.map((k) => <td key={k} colSpan={span} className={`text-right ${k === es ? "kpi-col-on" : ""}`}>
+                        {ks.map((k) => <td key={k} colSpan={span} className={`text-right ${sc(k, true)}`}>
                           {k === es && draft ? <input className="kpi-in w-24" inputMode="numeric" value={draft.subs?.[c.no] ?? ""} onChange={(e) => setSub(c.no, toNum(e.target.value))} /> : (cols[k].input?.subs?.[String(c.no)] ?? "—")}
                         </td>)}
                       </tr>
@@ -224,7 +231,7 @@ export default function BchSheet({ view }: { view: View }) {
                 ))}
               </Fragment>
             ))}
-            <tr className="kpi-sum"><td></td><td colSpan={mobile ? 1 : 4} className="font-semibold">TỔNG ĐIỂM (quy đổi N/A, chưa áp ĐKKC)</td>{ks.map((k) => <td key={k} colSpan={span} className={`text-right font-semibold ${k === es ? "kpi-col-on" : ""}`}>{fmt(res(k)?.total)}</td>)}</tr>
+            <tr className="kpi-sum"><td></td><td colSpan={mobile ? 1 : 4} className="font-semibold">TỔNG ĐIỂM (quy đổi N/A, chưa áp ĐKKC)</td>{ks.map((k) => total(k, fmt(res(k)?.total)))}</tr>
           </tbody>
         </table></div>
       </section>
@@ -253,7 +260,7 @@ export default function BchSheet({ view }: { view: View }) {
       <section className="card space-y-2">
         <h2>Bước 3 – Kết luận</h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl">
-          <thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`text-right ${k === es ? "kpi-col-on" : ""}`}>{COLS[k]}</th>)}</tr></thead>
+          <thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`kpi-stage-head text-right ${sc(k, true)}`}>{COLS[k]}</th>)}</tr></thead>
           <tbody>
             <tr><td>3.1 Dữ liệu đã nhập</td>{ks.map((k) => <td key={k} className="text-right text-sm">{res(k) ? (res(k)!.missing.length ? <span className="text-amber-700">Còn {res(k)!.missing.length} ô: {res(k)!.missing.join(", ")}</span> : "✓ Đã nhập đủ") : "—"}</td>)}</tr>
             <tr><td>3.2 Tiêu chí thiếu diễn giải (50% điểm)</td>{ks.map((k) => <td key={k} className="text-right text-sm">{res(k) ? (res(k)!.noNote.length ? <span className="text-amber-700">{res(k)!.noNote.join(", ")}</span> : "Không có") : "—"}</td>)}</tr>

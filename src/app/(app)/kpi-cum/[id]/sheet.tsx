@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -27,6 +27,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   const router = useRouter();
   const cfg = view.config;
   const es = view.access.editStage;
+  const ro = es !== 0; // cột Diễn giải chỉ nhập ở bước BCH → các bước khác thu hẹp
   const initial = es !== null ? view.stages[es].input ?? (es > 0 ? view.stages[es - 1].input : null) ?? emptySiteKpiInput() : null;
   const [draft, setDraft] = useState<SiteKpiInput | null>(initial);
   const [version, setVersion] = useState(view.version);
@@ -100,7 +101,12 @@ export default function SiteKpiSheet({ view }: { view: View }) {
     }
     return <span className={changed ? "font-bold text-red-600" : ""}>{v === "NA" ? "N/A" : opts.pct ? fmtPct(v as number | null) : fmt(v as number | null)}</span>;
   };
-  const scoreCell = (k: number, v: NumOrNa | undefined) => <span className="tabular-nums">{fmt(v)}</span>;
+  /** Lớp cột theo bước: tô nền nhạt từng bước, vạch ngăn đầu mỗi bước, cột đang nhập */
+  const sc = (k: number, first = false) => `${k === es ? "kpi-col-on" : ""} kpi-s${k}${first ? " kpi-stage-start" : ""}`;
+  /** Điểm: mất điểm → cam, 0 điểm → đỏ (khi biết điểm chuẩn) */
+  const scoreCell = (k: number, v: NumOrNa | undefined, max?: number) => (
+    <span className={`tabular-nums ${typeof v === "number" && max ? (v <= 0 ? "kpi-score-zero" : v < max - 1e-9 ? "kpi-score-lost" : "") : ""}`}>{fmt(v)}</span>
+  );
   /** Cột BCH có thêm "Diễn giải / Mô tả" (V8 v02) */
   const span = (k: number) => (k === 0 ? 3 : 2);
   const setNote = (code: string, v: string) => setDraft((d) => {
@@ -112,13 +118,13 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   const noteCell = (code: string) => {
     const v = cols[0].input?.notes?.[code] ?? "";
     if (es === 0 && draft) return <input className="kpi-note-in" value={draft.notes?.[code] ?? ""} maxLength={500} placeholder="Diễn giải…" aria-label={`Diễn giải ${code}`} onChange={(e) => setNote(code, e.target.value)} />;
-    return v ? <span className="text-xs text-slate-600">{v}</span> : <span className="text-slate-300">—</span>;
+    return v ? <span className="text-xs text-slate-600">{v}</span> : null;
   };
   const stageHead = (
     <>
       <tr>{meta && <th rowSpan={2} className="w-16">Mã</th>}<th rowSpan={2}>Nội dung</th>{meta && <><th rowSpan={2} className="w-16">ĐVT</th><th rowSpan={2} className="w-24 text-right">Hạn mức / Mục tiêu</th><th rowSpan={2} className="w-16 text-right">Điểm chuẩn</th></>}
-        {ks.map((k) => <th key={k} colSpan={span(k)} className={`text-center ${k === es ? "kpi-col-on" : ""}`}>{COLS[k]}</th>)}</tr>
-      <tr>{ks.map((k) => COLS[k]).map((c) => { const k = COLS.indexOf(c); return <Fragment key={c}><th className={`text-right ${k === es ? "kpi-col-on" : ""}`}>Thực tế</th><th className={`text-right ${k === es ? "kpi-col-on" : ""}`}>Điểm</th>{k === 0 && <th className={`kpi-note-col ${k === es ? "kpi-col-on" : ""}`}>Diễn giải / Mô tả</th>}</Fragment>; })}</tr>
+        {ks.map((k) => <th key={k} colSpan={span(k)} className={`kpi-stage-head text-center ${sc(k, true)}`}>{COLS[k]}</th>)}</tr>
+      <tr>{ks.map((k) => <Fragment key={k}><th className={`text-right ${sc(k, true)}`}>Thực tế</th><th className={`text-right ${sc(k)}`}>Điểm</th>{k === 0 && <th className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>Diễn giải / Mô tả</th>}</Fragment>)}</tr>
     </>
   );
   const fieldRow = (code: string, name: string, unit: string, f: Field, o: { int?: boolean; target?: string; score?: (r: StageResult | null) => NumOrNa | undefined; hint?: string } = {}) => (
@@ -128,17 +134,21 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       {meta && <><td className="text-xs">{unit}</td><td className="text-right">{o.target ?? "—"}</td><td className="text-right">{o.score ? "100" : "—"}</td></>}
       {ks.map((k) => (
         <Fragment key={k}>
-          <td className={`text-right ${k === es ? "kpi-col-on" : ""}`}>{cell(k, (i) => i[f], { int: o.int, set: (v) => setField(f, v as number | null), label: code })}</td>
-          <td className={`text-right ${k === es ? "kpi-col-on" : ""}`}>{o.score ? scoreCell(k, o.score(cols[k].result)) : "—"}</td>
-          {k === 0 && <td className={`kpi-note-col ${k === es ? "kpi-col-on" : ""}`}>{noteCell(code)}</td>}
+          <td className={`text-right ${sc(k, true)}`}>{cell(k, (i) => i[f], { int: o.int, set: (v) => setField(f, v as number | null), label: code })}</td>
+          <td className={`text-right ${sc(k)}`}>{o.score ? scoreCell(k, o.score(cols[k].result), 100) : ""}</td>
+          {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(code)}</td>}
         </Fragment>
       ))}
     </tr>
   );
+  /** Ô tổng của 1 bước: số nằm đúng cột Điểm; chữ dài thì trải cả bước */
+  const stageTotal = (k: number, text: ReactNode, wide = false) => wide
+    ? <td key={k} colSpan={span(k)} className={`text-right font-semibold ${sc(k, true)}`}>{text}</td>
+    : <Fragment key={k}><td className={sc(k, true)} /><td className={`text-right font-semibold tabular-nums ${sc(k)}`}>{text}</td>{k === 0 && <td className={sc(k)} />}</Fragment>;
   const sumRow = (label: string, get: (r: StageResult | null) => NumOrNa | string | undefined, strong = false) => (
     <tr className={strong ? "kpi-sum" : "kpi-sub"}>
       {meta ? <><td></td><td colSpan={4} className="font-semibold">{label}</td></> : <td className="font-semibold">{label}</td>}
-      {ks.map((k) => { const v = get(cols[k].result); return <td key={k} colSpan={span(k)} className={`text-right font-semibold ${k === es ? "kpi-col-on" : ""}`}>{typeof v === "string" && v !== "NA" ? v : fmt(v as NumOrNa)}</td>; })}
+      {ks.map((k) => { const v = get(cols[k].result); return stageTotal(k, typeof v === "string" && v !== "NA" ? v : fmt(v as NumOrNa), typeof v === "string" && v !== "NA"); })}
     </tr>
   );
   const missing = es !== null ? cols[es].result?.missing ?? [] : [];
@@ -226,19 +236,19 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {cfg.groups.map((g) => (
             <Fragment key={g.code}>
               <tr className="kpi-group">{meta ? <><td className="font-mono">{g.code}</td><td colSpan={3}>{g.name}</td><td className="text-right">{g.max}</td></> : <td>{g.code}. {g.name} <span className="font-normal">({g.max}đ)</span></td>}
-                {ks.map((k) => <td key={k} colSpan={span(k)} className={`text-right ${k === es ? "kpi-col-on" : ""}`}>{fmt(cols[k].result?.groups[g.code])}</td>)}</tr>
+                {ks.map((k) => stageTotal(k, fmt(cols[k].result?.groups[g.code])))}</tr>
               {cfg.criteria.filter((c) => c.group === g.code).map((c) => (
                 <Fragment key={c.code}>
                   <tr>
                     {meta && <td className="font-mono text-xs">{c.code}</td>}
                     <td title={[c.hint, c.naWhen && `Được nhập N/A khi: ${c.naWhen}`].filter(Boolean).join("\n")}>{c.name}<span className="kpi-hint" aria-hidden> ⓘ</span>
                       {!meta && <div className="text-xs text-slate-500">{c.code} · {c.unit} · mục tiêu {isPct(c) ? fmtPct(c.target) : c.target} · {c.maxScore}đ</div>}</td>
-                    {meta && <><td className="text-xs">{c.unit}</td><td className="text-right">{isPct(c) ? fmtPct(c.target) : c.target}</td><td className="text-right">{c.maxScore}</td></>}
+                    {meta && <><td className="kpi-meta text-xs">{c.unit}</td><td className="kpi-meta text-right">{isPct(c) ? fmtPct(c.target) : c.target}</td><td className="kpi-meta text-right">{c.maxScore}</td></>}
                     {ks.map((k) => (
                       <Fragment key={k}>
-                        <td className={`text-right ${k === es ? "kpi-col-on" : ""}`}>{cell(k, (i) => i.values[c.code], { pct: isPct(c), int: !isPct(c), allowNa: c.allowNa, set: (v) => setValue(c.code, v), label: c.code })}</td>
-                        <td className={`text-right ${k === es ? "kpi-col-on" : ""}`}>{scoreCell(k, cols[k].result?.items[c.code])}</td>
-                        {k === 0 && <td className={`kpi-note-col ${k === es ? "kpi-col-on" : ""}`}>{noteCell(c.code)}</td>}
+                        <td className={`text-right ${sc(k, true)}`}>{cell(k, (i) => i.values[c.code], { pct: isPct(c), int: !isPct(c), allowNa: c.allowNa, set: (v) => setValue(c.code, v), label: c.code })}</td>
+                        <td className={`text-right ${sc(k)}`}>{scoreCell(k, cols[k].result?.items[c.code], c.maxScore)}</td>
+                        {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(c.code)}</td>}
                       </Fragment>
                     ))}
                   </tr>
@@ -255,7 +265,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
 
       <section className="card space-y-2">
         <h2>Bước 5 – Kết quả của cụm <span className="muted text-sm font-normal">(tạm tính; TC2 chưa gồm mục 4.1 — điểm chính thức xem bảng tổng hợp)</span></h2>
-        <div className="tbl-wrap"><table className="tbl kpi-tbl"><thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`text-right ${k === es ? "kpi-col-on" : ""}`}>{COLS[k]}</th>)}</tr></thead><tbody>
+        <div className="tbl-wrap"><table className="tbl kpi-tbl"><thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`kpi-stage-head text-right ${sc(k, true)}`}>{COLS[k]}</th>)}</tr></thead><tbody>
           {([
             [`TC1 quy đổi (tối đa ${cfg.weights.tc1})`, (r: StageResult | null) => fmt(r?.tc1w, 1)],
             ["TC2 quy đổi tạm (chưa gồm mục 4.1)", (r: StageResult | null) => fmt(r?.tc2wTemp, 1)],
@@ -264,10 +274,10 @@ export default function SiteKpiSheet({ view }: { view: View }) {
             ["Xếp loại tạm", (r: StageResult | null) => r?.classTemp ?? "—"],
             ["Lỗi nghiêm trọng (BLĐ xem xét)", (r: StageResult | null) => (r ? r.flags.join("; ") || "Không" : "")],
           ] as const).map(([label, f]) => (
-            <tr key={label} className={label === "ĐIỂM A TẠM TÍNH" ? "kpi-sum" : ""}><td className="font-semibold">{label}</td>{ks.map((k) => <td key={k} className={`text-right ${k === es ? "kpi-col-on" : ""} ${label.startsWith("Lỗi") && cols[k].result?.flags.length ? "font-bold text-red-600" : ""}`}>{f(cols[k].result)}</td>)}</tr>
+            <tr key={label} className={label === "ĐIỂM A TẠM TÍNH" ? "kpi-sum" : ""}><td className="font-semibold">{label}</td>{ks.map((k) => <td key={k} className={`text-right ${sc(k, true)} ${label.startsWith("Lỗi") && cols[k].result?.flags.length ? "font-bold text-red-600" : ""}`}>{f(cols[k].result)}</td>)}</tr>
           ))}
           <tr><td className="font-semibold">Số ô đã điều chỉnh so với bên trước</td>
-            {ks.map((k) => { if (k === 0) return <td key={k} className={`text-right ${es === 0 ? "kpi-col-on" : ""}`}>—</td>; const p = cols[k - 1].input, n = cols[k].input; const ch = p && n ? changedCells(cfg, p, n) : null; return <td key={k} className={`text-right ${k === es ? "kpi-col-on" : ""}`} title={ch?.cells.join(", ")}>{ch ? ch.count : ""}</td>; })}</tr>
+            {ks.map((k) => { if (k === 0) return <td key={k} className={`text-right ${sc(k, true)}`}>—</td>; const p = cols[k - 1].input, n = cols[k].input; const ch = p && n ? changedCells(cfg, p, n) : null; return <td key={k} className={`text-right ${sc(k, true)}`} title={ch?.cells.join(", ")}>{ch ? ch.count : ""}</td>; })}</tr>
         </tbody></table></div>
       </section>
 
