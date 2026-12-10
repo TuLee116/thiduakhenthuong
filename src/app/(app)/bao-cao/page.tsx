@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { SubmitButton } from "@/components/submit-button";
 import Form from "next/form";
 import { isSimPeriod, periodScope } from "@/lib/demo";
@@ -10,11 +11,14 @@ import { classificationBreakdown, progress, reportUnits, results, type ReportFil
 import { EVAL_STATUS, fmtNum } from "@/lib/labels";
 import { Empty, StatusBadge } from "@/components/ui";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
+import { canSeeOverview, homeFor } from "@/server/services/access";
 
 type SP = Record<string, string | undefined>;
 
 export default async function Page({ searchParams }: { searchParams: Promise<SP> }) {
   const a = await guard(requireActor());
+  // Chỉ BKS, HĐQT (và chủ hệ thống) xem Tổng quan / Báo cáo; người khác về đúng phần việc của mình
+  if (!(await canSeeOverview(a))) redirect(await homeFor(a));
   const sp = await searchParams;
   const periods = await prisma.period.findMany({ where: { status: { not: PeriodStatus.DRAFT }, ...periodScope(a) }, orderBy: { startDate: "desc" } });
   if (!periods.length) return <Empty>Chưa có đợt xét nào được mở.</Empty>;

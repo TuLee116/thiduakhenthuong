@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import type { EvalStatus } from "@prisma/client";
 import { canAdmin, isPersonalOnly, requireActor } from "@/lib/auth";
@@ -11,6 +12,7 @@ import { Icon, type IconName } from "@/components/app-shell";
 import { Role } from "@prisma/client";
 import { getUiSettings } from "@/server/services/ui-settings";
 import { canViewAllSiteKpi, periodSummary } from "@/server/services/site-kpi-sheets";
+import { canSeeOverview, homeFor } from "@/server/services/access";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +48,8 @@ function Bar({ c }: { c: Counts }) {
 
 export default async function Home() {
   const a = await guard(requireActor());
+  // Chỉ BKS, HĐQT (và chủ hệ thống) xem Tổng quan / Báo cáo; người khác về đúng phần việc của mình
+  if (!(await canSeeOverview(a))) redirect(await homeFor(a));
   const d = await dashboard(a);
   const tasks = d.tasks.items;
   const home = (await getUiSettings()).home;

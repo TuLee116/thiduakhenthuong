@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { canSeeOverview, homeFor } from "@/server/services/access";
 import type { Actor } from "@/lib/auth";
 import { placeAccess, type Place } from "@/server/services/evaluations";
 import { getUiSettings } from "@/server/services/ui-settings";
@@ -6,6 +8,8 @@ import PlaceView from "./place-view";
 
 /** Vào đúng khối → màn hình đánh giá; sai khối → màn hình lưu ý, nút về Tổng quan */
 export default async function PlaceGuard({ actor, place, all }: { actor: Actor; place: Place; all: boolean }) {
+  // Quy trình mới: màn đánh giá theo khối (luồng cũ) chỉ cho BKS / HĐQT; người khác về đúng phần việc
+  if (!(await canSeeOverview(actor))) redirect(await homeFor(actor));
   const [acc, ui] = await Promise.all([placeAccess(actor, place), getUiSettings()]);
   if (acc.allowed) return <PlaceView actor={actor} place={place} all={all} />;
   const name = (p: Place) => (p === "OFFICE" ? ui.welcome.office : ui.welcome.site);

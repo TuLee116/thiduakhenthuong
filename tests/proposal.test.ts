@@ -6,6 +6,7 @@ import { finalizeBch, forwardBch, getBchView, myBchTasks, returnBch, saveBchShee
 import { proposalBoard, proposeBch, withdrawBch } from "@/server/services/proposals";
 import { saveUnitReps } from "@/server/services/org";
 import { setEvaluator } from "@/server/services/accounts";
+import { canSeeOverview, homeFor } from "@/server/services/access";
 import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
@@ -80,5 +81,19 @@ describe("Đại diện cụm đề xuất & đánh giá — 3 cấp", () => {
     await setEvaluator(f.adminA, f.tpA.id, { evaluator: true, titleText: "Đại diện cụm A", rankText: "2B" });
     expect(await prisma.user.findUniqueOrThrow({ where: { id: f.tpA.id } })).toMatchObject({ evaluator: true, titleText: "Đại diện cụm A", rankText: "2B" });
     await expectCode(setEvaluator(f.adminA, f.admin.id, { evaluator: false }), "VALIDATION");
+  });
+
+  it("chỉ BKS / HĐQT / chủ hệ thống xem Tổng quan; đại diện về Đề xuất & đánh giá, chỉ thấy cụm của mình", async () => {
+    const { f, rep, other } = await setup();
+    expect(await canSeeOverview(f.adminA)).toBe(true); // chủ hệ thống
+    expect(await canSeeOverview(rep)).toBe(false);
+    expect(await homeFor(rep)).toBe("/de-xuat");
+    expect(await homeFor(other)).toBe("/huong-dan");
+    const board = await prisma.user.findFirst({ where: { roles: { some: { role: "BOARD" } } } });
+    if (board) expect(await canSeeOverview(await actorOf(board))).toBe(true);
+    await openPeriod(f.adminA, f.period.id);
+    const b = await proposalBoard(rep);
+    expect(b.periods[0].sites.map((s) => s.site.id)).toEqual([f.site.id]); // chỉ cụm của mình
+    expect((await proposalBoard(other)).periods.every((p) => p.sites.length === 0)).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
@@ -5,9 +6,12 @@ import { myEvaluations } from "@/server/services/evaluations";
 import { Empty, StatusBadge } from "@/components/ui";
 import { EVAL_STATUS, fmtDate, fmtNum } from "@/lib/labels";
 import { mySubjectBchSheets } from "@/server/services/bch-kpi-sheets";
+import { canSeeOverview, homeFor } from "@/server/services/access";
 
 export default async function Page() {
   const a = await guard(requireActor());
+  // Quy trình mới: luồng hồ sơ cũ chỉ dành cho BKS / HĐQT; người khác về đúng phần việc
+  if (!(await canSeeOverview(a))) redirect(await homeFor(a));
   const [rows, bch] = await Promise.all([myEvaluations(a), mySubjectBchSheets(a)]);
   return (
     <>

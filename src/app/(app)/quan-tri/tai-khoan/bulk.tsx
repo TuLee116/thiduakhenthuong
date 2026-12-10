@@ -41,6 +41,19 @@ export function BulkBar({ total, filter }: { total: number; filter: Filter }) {
   const [res, setRes] = useState<Result | null>(null);
   const n = scope === "sel" ? b.sel.size : total;
 
+  /** Xoá nhanh những người đã tích (nút đỏ riêng) */
+  async function quickDelete() {
+    const k = b.sel.size;
+    if (!k) return;
+    const why = window.prompt(`XOÁ SẠCH ${k} tài khoản đã chọn?\n\nXoá tài khoản + hồ sơ, điểm, minh chứng, KPI, bình chọn của từng người. Hồ sơ người khác họ từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”. Bỏ qua tài khoản quản trị và chính bạn. Chỉ giữ Nhật ký + bản sao trong kho GitHub riêng.\n\nLý do xoá:`);
+    if (!why?.trim()) return;
+    setBusy(true); setErr(null); setRes(null);
+    try {
+      const r = await api<Result>("/api/admin/accounts/bulk", { body: { action: "delete", reason: why, ids: [...b.sel] } });
+      setRes(r); b.setMany([...b.sel], false); router.refresh();
+    } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  }
+
   async function run() {
     if (!n) return;
     if (!window.confirm(`${ACTION[action]} cho ${n} tài khoản${scope === "filter" ? " (toàn bộ kết quả lọc)" : ""}?${action === "delete" ? "\n\nXOÁ SẠCH: tài khoản + hồ sơ, điểm, minh chứng, KPI, bình chọn của từng người. Hồ sơ người khác họ từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”. Chỉ giữ Nhật ký + bản sao trong kho GitHub riêng." : ""}`)) return;
@@ -69,7 +82,9 @@ export function BulkBar({ total, filter }: { total: number; filter: Filter }) {
           <input className="input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="vd: Cấp mật khẩu đợt triển khai T12/2026" />
         </label>
         <button className="btn btn-primary" disabled={busy || !n || !reason.trim()} onClick={run}>{busy ? "Đang xử lý…" : `Thực hiện (${n})`}</button>
+        {b.sel.size > 0 && <button className="btn border-red-300 bg-red-50 text-red-700 hover:bg-red-100" disabled={busy} onClick={quickDelete}>🗑 Xoá {b.sel.size} tài khoản đã chọn</button>}
       </div>
+      <p className="text-xs text-slate-500">Xoá nhiều người: tích ô đầu dòng (hoặc ô tiêu đề để chọn cả trang) → bấm <b>“Xoá … tài khoản đã chọn”</b>. Xoá cả kết quả lọc: chọn thao tác “Xoá sạch” + “Toàn bộ kết quả lọc”.</p>
       {action === "temp" && (
         <label className="flex items-center gap-1 text-xs text-slate-600">
           <input type="checkbox" checked={includeChanged} onChange={(e) => setIncludeChanged(e.target.checked)} /> Cấp lại cả cho người đã tự đổi mật khẩu (mặc định bỏ qua)

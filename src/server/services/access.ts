@@ -70,3 +70,17 @@ export async function savePolicy(admin: Actor, key: PolicyKey, input: z.infer<ty
     reason: input.reason ?? null,
   });
 }
+
+/** Quy trình mới: chỉ BKS (theo phân quyền xem BKS), HĐQT và chủ hệ thống được xem Tổng quan / Báo cáo / màn hình tổng */
+export async function canSeeOverview(actor: Pick<Actor, "id" | "isOwner">) {
+  return actor.isOwner || canOpen(actor, POLICY_KEYS.BKS);
+}
+
+/** Trang mặc định của người không xem tổng quan: đại diện → Đề xuất & đánh giá; người có phiếu KPI → danh sách phiếu */
+export async function homeFor(actor: Pick<Actor, "id" | "isOwner">) {
+  if (await canSeeOverview(actor)) return "/tong-quan";
+  if (await prisma.unitRep.count({ where: { userId: actor.id } })) return "/de-xuat";
+  if (await prisma.bchKpiSheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }] } })) return "/kpi-bch";
+  if (await prisma.siteKpiSheet.count({ where: { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }] } })) return "/kpi-cum";
+  return "/huong-dan";
+}

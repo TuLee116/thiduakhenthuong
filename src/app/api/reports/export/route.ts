@@ -1,12 +1,14 @@
 import { EvalKind, EvalStatus } from "@prisma/client";
 import { route } from "@/lib/http";
 import { requireActor } from "@/lib/auth";
-import { invalid } from "@/lib/errors";
+import { forbidden, invalid } from "@/lib/errors";
+import { canSeeOverview } from "@/server/services/access";
 import { audit } from "@/lib/audit";
 import { exportResults } from "@/server/services/reports";
 
 export const GET = route(async (req) => {
   const a = await requireActor();
+  if (!(await canSeeOverview(a))) throw forbidden("Chỉ Ban Kiểm soát / HĐQT xem báo cáo");
   const q = new URL(req.url).searchParams;
   const periodId = q.get("periodId");
   if (!periodId) throw invalid("Chưa chọn đợt");

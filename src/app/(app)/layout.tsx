@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Role } from "@prisma/client";
 import { canAdmin, getActor } from "@/lib/auth";
-import { canOpen, POLICY_KEYS } from "@/server/services/access";
+import { canOpen, canSeeOverview, POLICY_KEYS } from "@/server/services/access";
 import { placeAccess } from "@/server/services/evaluations";
 import { myTasks } from "@/server/services/dashboard";
 import { hasSiteKpiAccess } from "@/server/services/site-kpi-sheets";
@@ -27,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // HĐQT chỉ xem kết quả: ẩn các màn đánh giá (vẫn giữ hàng chờ nếu kiêm vai trò duyệt/chốt)
   const board = has(Role.BOARD);
   const logo = themeImage("logo");
-  const [bks, vp, ct, tasks, kpiCum, kpiBch, rep, paused] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER"), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a),
+  const [bks, vp, ct, tasks, kpiCum, kpiBch, rep, overview, paused] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER"), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a), canSeeOverview(a),
     prisma.period.findFirst({ where: { paused: true, status: { in: ["OPEN", "CLOSED"] }, ...periodScope(a) }, select: { name: true } })]);
   const adminNav = [
     ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
@@ -37,9 +37,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     {
       title: "Chính",
       items: [
-        { href: "/tong-quan", label: "Tổng quan", icon: "home" },
+        // Chỉ BKS, HĐQT (và chủ hệ thống) xem Tổng quan / Báo cáo / Màn hình tổng
+        ...(overview ? [{ href: "/tong-quan", label: "Tổng quan", icon: "home" as const }] : []),
         ...(bks ? [{ href: "/bks", label: "Màn hình tổng", icon: "chart" as const, exact: true }, { href: "/bks/don-doc", label: "Đôn đốc", icon: "bell" as const }] : []),
-        { href: "/bao-cao", label: "Báo cáo", icon: "report" },
+        ...(overview ? [{ href: "/bao-cao", label: "Báo cáo", icon: "report" as const }] : []),
         { href: "/huong-dan", label: "Hướng dẫn", icon: "help" },
       ],
     },
@@ -47,15 +48,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       title: "Đánh giá",
       items: [
         ...(rep ? [{ href: "/de-xuat", label: "Đề xuất & đánh giá", icon: "people" as const }] : []),
-        ...(vp.allowed && !board ? [{ href: "/danhgia/vp", label: "Đánh giá Văn phòng", icon: "office" as const }] : []),
-        ...(ct.allowed && !board ? [{ href: "/danhgia/ct", label: "Đánh giá Công trình", icon: "site" as const }] : []),
+        ...(overview && vp.allowed && !board ? [{ href: "/danhgia/vp", label: "Đánh giá Văn phòng", icon: "office" as const }] : []),
+        ...(overview && ct.allowed && !board ? [{ href: "/danhgia/ct", label: "Đánh giá Công trình", icon: "site" as const }] : []),
         // Quy trình mới: không tự đánh giá — chỉ hiện khi còn hồ sơ tự đánh giá cũ cần xử lý
-        ...(!board && tasks.self ? [{ href: "/tu-danh-gia", label: "Tự đánh giá", icon: "self" as const, badge: tasks.self }] : []),
-        ...(has(Role.MANAGER) ? [{ href: "/danh-gia-nhan-su", label: "Đánh giá nhân sự", icon: "people" as const, badge: tasks.review }] : []),
-        ...(has(Role.FUNCTIONAL_BOARD) ? [{ href: "/danh-gia-phong-ban", label: "Đánh giá phòng ban", icon: "dept" as const, badge: tasks.dept }] : []),
+        ...(overview && !board && tasks.self ? [{ href: "/tu-danh-gia", label: "Tự đánh giá", icon: "self" as const, badge: tasks.self }] : []),
+        ...(has(Role.MANAGER) && overview ? [{ href: "/danh-gia-nhan-su", label: "Đánh giá nhân sự", icon: "people" as const, badge: tasks.review }] : []),
+        ...(has(Role.FUNCTIONAL_BOARD) && overview ? [{ href: "/danh-gia-phong-ban", label: "Đánh giá phòng ban", icon: "dept" as const, badge: tasks.dept }] : []),
         ...(kpiCum ? [{ href: "/kpi-cum", label: "KPI cụm công trình", icon: "site" as const, badge: tasks.kpi }] : []),
         ...(kpiBch ? [{ href: "/kpi-bch", label: "Phiếu KPI cá nhân", icon: "people" as const, badge: tasks.bch }] : []),
-        ...(has(Role.FINALIZER) ? [{ href: "/cho-chot", label: "Hồ sơ chờ chốt", icon: "check" as const, badge: tasks.final }] : []),
+        ...(has(Role.FINALIZER) && overview ? [{ href: "/cho-chot", label: "Hồ sơ chờ chốt", icon: "check" as const, badge: tasks.final }] : []),
       ],
     },
     ...(adminNav.length ? [{ title: "Hệ thống", items: [{ href: "/quan-tri", label: "Quản trị", icon: "admin" as const, children: adminNav }] }] : []),
