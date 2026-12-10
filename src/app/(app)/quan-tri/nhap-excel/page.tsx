@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { api, ApiError, ErrorBox } from "@/components/client";
-import { downloadCsv } from "@/lib/csv";
 
 type Row = { row: number; data: Record<string, string>; errors: string[]; action?: "create" | "update" | "same"; changes?: string[] };
 type Preview = { batchId: string; total: number; errorCount: number; summary: { create: number; update: number; same: number }; rows: Row[] };
@@ -29,10 +28,6 @@ export default function ImportPage() {
     if (!window.confirm(`Ghi dữ liệu: ${parts.join(" và ")}?`)) return;
     setBusy(true); setErr(null);
     try { setDone(await api<Done>("/api/admin/import/commit", { body: { batchId: p.batchId } })); setP(null); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
-  }
-  function downloadCredentials() {
-    if (!done) return;
-    downloadCsv("thong-tin-dang-nhap-tam.csv", [["ID đăng nhập", "Email", "Họ và tên", "Mật khẩu tạm", "Hết hạn"], ...done.credentials.map((c) => [c.loginId, c.email, c.fullName, c.tempPassword, new Date(done.expires).toLocaleString("vi-VN")])]);
   }
   const rows = !p ? [] : p.rows.filter((r) => filter === "all" || (filter === "err" ? r.errors.length > 0 : !r.errors.length && r.action === filter));
 

@@ -109,7 +109,7 @@ async function build(buf: Buffer): Promise<SiteImportPreview & { _clusters: Clus
           const a = s.projects.map((p) => `${p.code}|${p.name}|${p.parts ?? ""}`).join("\n"), b = c.projects.map((p) => `${p.code}|${p.name}|${p.parts.join("; ")}`).join("\n");
           if (a !== b) changes.push(`công trình: ${s.projects.length} → ${c.projects.length}`);
         }
-        const { areaNo: _n, areaName: _a, ...rest } = c;
+        const rest = { code: c.code, name: c.name, declared: c.declared, row: c.row, projects: c.projects };
         return { ...rest, action: !s ? "create" : changes.length ? "update" : "same", changes };
       }),
     };
@@ -119,8 +119,8 @@ async function build(buf: Buffer): Promise<SiteImportPreview & { _clusters: Clus
 
 export async function previewSiteImport(admin: Actor, buf: Buffer): Promise<SiteImportPreview> {
   assertAdmin(admin);
-  const { _clusters, ...p } = await build(buf);
-  return p;
+  const p = await build(buf);
+  return { areas: p.areas, errors: p.errors, warnings: p.warnings, totals: p.totals };
 }
 
 export async function commitSiteImport(admin: Actor, buf: Buffer, fileName: string) {
@@ -133,7 +133,7 @@ export async function commitSiteImport(admin: Actor, buf: Buffer, fileName: stri
     for (const a of p.areas) for (const c of a.clusters) {
       if (c.action === "same") { stats.same++; continue; }
       const site = await tx.site.upsert({ where: { code: c.code }, create: { code: c.code, name: c.name, locationId: loc.get(a.no)!, active: true }, update: { name: c.name, locationId: loc.get(a.no)!, active: true } });
-      c.action === "create" ? stats.created++ : stats.updated++;
+      if (c.action === "create") stats.created++; else stats.updated++;
       await tx.user.updateMany({ where: { siteId: site.id, locationId: { not: site.locationId } }, data: { locationId: site.locationId } });
       await syncSiteProjects(tx, site, c.projects.map((x) => ({ code: x.code, name: x.name, parts: x.parts.length ? x.parts.join("; ") : null })), p._clusters.flatMap((k) => k.projects.map((x) => x.code)));
     }

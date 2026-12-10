@@ -26,7 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   if (!a) return null;
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
-  const filter = { search: sp.q || undefined, departmentId: sp.departmentId || undefined, status: (sp.status || undefined) as AccountStatus | undefined, active: sp.active || undefined, login: sp.login || undefined, demo: sp.demo || undefined };
+  const filter = { search: sp.q || undefined, departmentId: sp.departmentId || undefined, status: (sp.status || undefined) as AccountStatus | undefined, active: sp.active || undefined, login: sp.login || undefined, demo: sp.demo || undefined, evaluator: sp.evaluator || undefined };
   const [data, depts, positions, grades, locs, sites] = await Promise.all([
     listAccounts(a, { ...filter, page }),
     prisma.department.findMany({ where: { active: true }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
@@ -58,14 +58,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       </div>
       <p className="muted">Mật khẩu chỉ lưu dạng băm Argon2id — không ai (kể cả quản trị) xem hoặc xuất được. <b>Tài khoản mới: lần đầu đăng nhập chỉ nhập ID, để trống mật khẩu, rồi tự đặt mật khẩu</b> (không cần mã tạm). Mã tạm chỉ dùng khi CBNV <b>quên mật khẩu</b>: “Cấp mã tạm (quên MK)” (mọi phiên của người đó bị thu hồi).</p>
       <BulkProvider>
-      <Form action="/quan-tri/tai-khoan" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_repeat(5,minmax(0,1fr))]">
+      <Form action="/quan-tri/tai-khoan" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_repeat(6,minmax(0,1fr))]">
         <input name="q" defaultValue={sp.q ?? ""} placeholder="Họ tên / ID đăng nhập" className="input" />
         <select name="departmentId" defaultValue={sp.departmentId ?? ""} className="input"><option value="">Tất cả phòng ban</option>{depts.filter((d) => d.isDemo === (sp.demo === "1")).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         <select name="status" defaultValue={sp.status ?? ""} className="input"><option value="">Mật khẩu: tất cả</option>{Object.entries(ACCOUNT_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="active" defaultValue={sp.active ?? ""} className="input"><option value="">Hoạt động & khóa</option><option value="1">Đang hoạt động</option><option value="0">Đang khóa</option></select>
         <select name="login" defaultValue={sp.login ?? ""} className="input"><option value="">Đăng nhập: tất cả</option><option value="never">Chưa đăng nhập lần nào</option><option value="ever">Đã đăng nhập</option></select>
+        <select name="evaluator" defaultValue={sp.evaluator ?? ""} className="input"><option value="">Đánh giá & CBNV</option><option value="1">Tài khoản đánh giá (đăng nhập được)</option><option value="0">CBNV (chỉ danh sách)</option></select>
         <select name="demo" defaultValue={sp.demo ?? ""} className="input"><option value="">Tài khoản thật</option><option value="1">Tài khoản mô phỏng</option></select>
-        <div className="flex gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-6"><SubmitButton className="btn btn-primary">Lọc</SubmitButton><Link className="btn" href="/quan-tri/tai-khoan">Xóa lọc</Link></div>
+        <div className="flex gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-7"><SubmitButton className="btn btn-primary">Lọc</SubmitButton><Link className="btn" href="/quan-tri/tai-khoan">Xóa lọc</Link></div>
       </Form>
       <BulkBar total={data.total} filter={filter} />
       <div className="tbl-wrap">
@@ -81,7 +82,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td><RowCheck id={u.id} label={u.fullName} /></td>
                 <td className="text-right tabular-nums text-slate-500">{data.offset + i + 1}</td>
                 <td>
-                  <div className="font-medium">{u.fullName}{!u.active && <span className="badge ml-1 bg-red-100 text-red-700">Khóa</span>}</div>
+                  <div className="font-medium">{u.fullName}{!u.active && <span className="badge ml-1 bg-red-100 text-red-700">Khóa</span>}{u.evaluator && <span className="badge ml-1 bg-emerald-100 text-emerald-800" title="Được đăng nhập">Đánh giá</span>}</div>
                   <div className="text-xs text-slate-500">ID: {u.loginId}</div>
                   {u.note && <div className="mt-0.5 max-w-56 text-xs italic text-slate-500">{u.note}</div>}
                 </td>
@@ -89,7 +90,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td className="text-sm">{u.grade}</td>
                 <td className="text-sm">{u.department}<div className="text-xs text-slate-500">{u.location}</div></td>
                 <td className="text-xs">{u.roles.map((r) => ROLE_LABEL[r]).join(", ") || "CBNV"}</td>
-                <td><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span>{u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
+                <td>{!u.evaluator ? <span className="text-xs text-slate-400">Không đăng nhập</span> : <><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span></>}{u.evaluator && u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
                 <td className="text-xs">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : <span className="text-slate-400">Chưa đăng nhập</span>}</td>
                 <td><AccountActions user={JSON.parse(JSON.stringify(u))} depts={scopeDepts} /></td>
               </tr>

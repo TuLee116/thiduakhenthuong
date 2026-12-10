@@ -32,7 +32,7 @@ const TEN = ["An", "Bình", "Cường", "Dũng", "Hà", "Hải", "Hạnh", "Hi�
 const fullName = () => `${pick(HO)} ${pick(DEM)} ${pick(TEN)}`;
 
 async function reset() {
-  const tables = ["AdminGrant", "SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "SiteKpiEntry", "SiteKpiSheet", "SiteKpiAssignment", "BchKpiEntry", "BchKpiSheet", "BchKpiAssignment", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "PasswordReset", "Session", "UserScope", "UserRole", "_UserProjects", "User", "SiteProject", "Site", "Location", "Position", "Grade", "Department", "Block"];
+  const tables = ["AdminGrant", "SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "SiteKpiEntry", "SiteKpiSheet", "SiteKpiAssignment", "BchKpiEntry", "BchKpiSheet", "BchKpiAssignment", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "PasswordReset", "Session", "UserScope", "UserRole", "UnitRep", "_UserProjects", "User", "SiteProject", "Site", "Location", "Position", "Grade", "Department", "Block"];
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t}"`).join(",")} CASCADE`);
 }
 
@@ -90,6 +90,7 @@ async function main() {
     const u = await prisma.user.create({
       data: {
         code,
+        evaluator: pw, // tài khoản demo đăng nhập được = tài khoản đánh giá
         email: `${code.toLowerCase()}@demo.vn`,
         fullName: data.name ?? fullName(),
         positionId: P[data.pos],

@@ -63,6 +63,10 @@ export type NewUser = {
   siteId: string | null;
   /** Công trình (thuộc cụm siteId): 1 công trình hoặc nhiều công trình kiêm nhiệm cùng cụm */
   projectIds?: string[];
+  /** Tài khoản đánh giá (được đăng nhập); CBNV nhập Excel = false */
+  evaluator?: boolean;
+  titleText?: string | null;
+  rankText?: string | null;
   roles: Role[];
   note: string | null;
 };
@@ -99,7 +103,7 @@ export async function createUsers(adminId: string, users: NewUser[], log: { acti
         const created = await tx.user.create({
           data: {
             code: codes[i], fullName: u.fullName, email: u.email, note: u.note || null,
-            positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId, siteId: u.siteId, ...(u.projectIds?.length ? { projects: { connect: u.projectIds.map((id) => ({ id })) } } : {}),
+            positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId, siteId: u.siteId, evaluator: u.evaluator ?? false, titleText: u.titleText || null, rankText: u.rankText || null, ...(u.projectIds?.length ? { projects: { connect: u.projectIds.map((id) => ({ id })) } } : {}),
             passwordHash: temps[i].hash, isTempPassword: true, tempPasswordExpires: expires, credentialIssuedAt: new Date(),
           },
         });
@@ -131,6 +135,10 @@ export const manualAccountSchema = z.object({
   /** Bỏ trống cả hai = Văn phòng mặc định */
   locationId: z.string().nullable().optional(),
   siteId: z.string().nullable().optional(),
+  /** Tài khoản đánh giá (được đăng nhập) — thêm thủ công mặc định là tài khoản đánh giá */
+  evaluator: z.boolean().optional(),
+  titleText: z.string().trim().max(120).nullable().optional(),
+  rankText: z.string().trim().max(60).nullable().optional(),
   /** Công trình: 1 hoặc nhiều (kiêm nhiệm) trong CÙNG cụm; cụm/khu vực theo công trình */
   projectIds: z.array(z.string()).max(100).optional(),
   roles: z.array(z.enum(CREATABLE_ROLES)).default([]),
@@ -167,7 +175,7 @@ export async function createAccount(admin: Actor, input: z.infer<typeof manualAc
   }
   const r = await createUsers(
     admin.id,
-    [{ fullName: input.fullName, email, positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId: site?.id ?? null, projectIds: pids, roles: input.roles, note: input.note ?? null }],
+    [{ fullName: input.fullName, email, positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId: site?.id ?? null, projectIds: pids, evaluator: input.evaluator ?? true, titleText: input.titleText ?? null, rankText: input.rankText ?? null, roles: input.roles, note: input.note ?? null }],
     { action: "account.created_manual", entityType: "User" },
   );
   return { ...r.credentials[0], expires: r.expires };

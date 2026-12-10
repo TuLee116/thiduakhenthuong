@@ -67,11 +67,13 @@ export async function purgeUsers(admin: Actor, ids: string[], reason: string) {
     await tx.deptAssignment.updateMany({ where: { evaluatorId: IN }, data: { evaluatorId: ph.id } });
     await tx.deptAssignment.updateMany({ where: { finalizerId: IN }, data: { finalizerId: ph.id } });
     await tx.period.updateMany({ where: { deptFinalizerId: IN }, data: { deptFinalizerId: ph.id } });
+    await tx.period.updateMany({ where: { bchReviewerId: IN }, data: { bchReviewerId: null } });
+    await tx.period.updateMany({ where: { bchApproverId: IN }, data: { bchApproverId: null } });
     for (const f of ["preparerId", "checkerId", "finalizerId"] as const) {
       await tx.siteKpiAssignment.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
       await tx.siteKpiSheet.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
     }
-    for (const f of ["assessorId", "reviewerId"] as const) {
+    for (const f of ["assessorId", "reviewerId", "approverId"] as const) {
       await tx.bchKpiAssignment.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
       await tx.bchKpiSheet.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
     }

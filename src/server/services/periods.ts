@@ -263,8 +263,8 @@ export async function validatePeriod(periodId: string) {
 
   const bchSet = await bchUserIds(p);
   const bchCount = bchSet.size;
-  if (p.bchKpiTemplateId) {
-    // Người thuộc đối tượng, giữ chức vụ đã gắn chức danh KPI, nhưng chưa phân công người đánh giá → không có phiếu nào
+  if (p.bchKpiTemplateId && !p.bchReviewerId) {
+    // Phân công trước (không có chế độ đại diện đề xuất): người thuộc đối tượng, giữ chức vụ đã gắn chức danh KPI, nhưng chưa phân công người đánh giá → không có phiếu nào
     const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
     const lost = await prisma.user.findMany({ where: { ...audienceWhere(a, isSimPeriod(p)), position: { bchTitleNo: { not: null } }, id: { notIn: [...bchSet] } }, select: { fullName: true, code: true }, take: 500 });
     if (lost.length) issues.push({ severity: "error", message: `KPI cá nhân theo chức danh: ${lost.length} người chưa phân công người đánh giá (vd ${lost.slice(0, 3).map((u) => u.fullName).join(", ")}) — Bước 3 → KPI cá nhân theo chức danh → “Gợi ý phân công” rồi Lưu` });

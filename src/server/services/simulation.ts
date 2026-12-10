@@ -146,7 +146,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
   await progress("Tạo tài khoản mô phỏng", 5);
   const hash = await hashPassword(password);
   const now = new Date();
-  const base = { isDemo: true, passwordHash: hash, isTempPassword: false, passwordChangedAt: now };
+  const base = { isDemo: true, evaluator: true, passwordHash: hash, isTempPassword: false, passwordChangedAt: now };
   const email = (code: string) => `mp.${code.toLowerCase()}@${env.companyDomain}`;
   const users: User[] = [];
   const mk = async (code: string, d: { name: string; pos: string; grade: string; dept: number; loc: string; site?: string | null }, roles: Role[] = []) => {

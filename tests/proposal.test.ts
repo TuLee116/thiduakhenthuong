@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db";
+import { openPeriod, validatePeriod } from "@/server/services/periods";
+import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
+import { finalizeBch, forwardBch, getBchView, myBchTasks, returnBch, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
+import { proposalBoard, proposeBch, withdrawBch } from "@/server/services/proposals";
+import { saveUnitReps } from "@/server/services/org";
+import { setEvaluator } from "@/server/services/accounts";
+import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
+import { actorOf, buildFixture, expectCode } from "./helpers";
+
+const t4 = BCH_KPI_B4.titles.find((t) => t.no === 4)!;
+const fullInput = () => ({
+  values: Object.fromEntries(t4.criteria.map((c) => [String(c.no), c.method === "PASS" ? "Đạt" : c.method === "RATIO" || c.method === "DOWN" ? (c.norm as number) : 0])),
+  notes: Object.fromEntries(t4.criteria.map((c) => [String(c.no), "Có văn bản"])),
+});
+
+/** Đại diện cụm CT-A = TP A; BKS (cấp 2) = viewer; Lãnh đạo (cấp 3) = GĐ; người được đề xuất = EMP (chức vụ gắn chức danh 4) */
+async function setup() {
+  const f = await buildFixture({ open: false });
+  const tpl = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B4" } });
+  const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng (hiện trường)" } });
+  await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id, evaluator: false } });
+  await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
+  await saveUnitReps(f.adminA, "SITE", f.site.id, [f.tpA.id]);
+  await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id, reviewerId: f.viewer.id, approverId: f.gd.id, assignments: [] });
+  return { f, rep: await actorOf(f.tpA), bks: await actorOf(f.viewer), lead: await actorOf(f.gd), other: await actorOf(f.tpB) };
+}
+
+describe("Đại diện cụm đề xuất & đánh giá — 3 cấp", () => {
+  it("không cần phân công trước; đại diện đề xuất → cấp 1 chấm → BKS (= cấp 1, điều chỉnh) → Lãnh đạo xác nhận = cấp 2", async () => {
+    const { f, rep, bks, lead, other } = await setup();
+    const v = await validatePeriod(f.period.id);
+    expect(v.issues.filter((i) => i.severity === "error" && /KPI/.test(i.message))).toEqual([]);
+    await openPeriod(f.adminA, f.period.id);
+    expect(await prisma.bchKpiSheet.count({ where: { periodId: f.period.id } })).toBe(0);
+
+    const board = await proposalBoard(rep);
+    const row = board.periods[0].sites[0].members.find((m) => m.id === f.emp.id)!;
+    expect(row).toMatchObject({ titleNo: 4, sheet: null });
+    await expectCode(proposeBch(other, f.period.id, f.emp.id), "FORBIDDEN"); // không phải đại diện cụm
+    const { id } = await proposeBch(rep, f.period.id, f.emp.id);
+    await expectCode(proposeBch(rep, f.period.id, f.emp.id), "CONFLICT");
+    // Bỏ đề xuất khi chưa nhập → đề xuất lại
+    await withdrawBch(rep, id);
+    const { id: sid } = await proposeBch(rep, f.period.id, f.emp.id);
+    const s0 = await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sid } });
+    expect(s0).toMatchObject({ assessorId: f.tpA.id, reviewerId: f.viewer.id, approverId: f.gd.id, titleNo: 4 });
+
+    let ver = (await saveBchSheet(rep, sid, s0.version, fullInput())).version;
+    await submitBch(rep, sid, ver);
+    // Cấp 2 nhận sẵn = cấp 1; điều chỉnh 1 tiêu chí
+    let view = await getBchView(bks, sid);
+    expect(view.stages[1].input?.values).toEqual(fullInput().values);
+    expect(view.access.canForward).toBe(true);
+    expect(view.access.canFinalize).toBe(false); // có cấp 3 → BKS không tự chốt
+    const c = t4.criteria.find((x) => x.method === "COUNT")!;
+    ver = (await saveBchSheet(bks, sid, view.version, { ...fullInput(), values: { ...fullInput().values, [c.no]: 1 }, bksNotes: { [c.no]: "Theo biên bản" } })).version;
+    await forwardBch(bks, sid, ver);
+    // Cấp 3: không sửa số liệu, trả lại BKS được, xác nhận = cấp 2
+    view = await getBchView(lead, sid);
+    expect(view.access).toMatchObject({ edit: false, canFinalize: true, canReturn: true });
+    expect((await myBchTasks(lead)).map((t) => t.id)).toContain(sid);
+    await expectCode(saveBchSheet(lead, sid, view.version, fullInput()), "FORBIDDEN");
+    await returnBch(lead, sid, view.version, "Xem lại TC");
+    expect((await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sid } })).status).toBe("IN_REVIEW");
+    await forwardBch(bks, sid, (await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sid } })).version);
+    await finalizeBch(lead, sid, (await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sid } })).version, "Đồng ý");
+    view = await getBchView(lead, sid);
+    expect(view.status).toBe("FINALIZED");
+    expect(view.stages[1].input?.values[String(c.no)]).toBe(1); // kết quả chính thức = cấp 2
+    await expectCode(withdrawBch(rep, sid), "VALIDATION");
+  });
+
+  it("đại diện / người duyệt tự thành tài khoản đánh giá; tắt đăng nhập → gỡ khỏi đại diện", async () => {
+    const { f } = await setup();
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: f.tpA.id } })).evaluator).toBe(true);
+    await setEvaluator(f.adminA, f.tpA.id, { evaluator: false });
+    expect(await prisma.unitRep.count({ where: { userId: f.tpA.id } })).toBe(0);
+    await setEvaluator(f.adminA, f.tpA.id, { evaluator: true, titleText: "Đại diện cụm A", rankText: "2B" });
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: f.tpA.id } })).toMatchObject({ evaluator: true, titleText: "Đại diện cụm A", rankText: "2B" });
+    await expectCode(setEvaluator(f.adminA, f.admin.id, { evaluator: false }), "VALIDATION");
+  });
+});

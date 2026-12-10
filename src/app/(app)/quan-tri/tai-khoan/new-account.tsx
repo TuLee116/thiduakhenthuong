@@ -13,7 +13,7 @@ const ROLES = [
   ["REPORT_VIEWER", "Xem báo cáo"],
 ] as const;
 
-const empty = { fullName: "", email: "", positionId: "", gradeId: "", departmentId: "", locationId: "", siteId: "", projectIds: [] as string[], roles: [] as string[], note: "" };
+const empty = { fullName: "", email: "", positionId: "", gradeId: "", departmentId: "", locationId: "", siteId: "", projectIds: [] as string[], evaluator: true, titleText: "", rankText: "", roles: [] as string[], note: "" };
 
 function Select({ value, onChange, opts, placeholder }: { value: string; onChange: (v: string) => void; opts: Opt[]; placeholder: string }) {
   const groups = [...new Set(opts.map((o) => o.group ?? ""))];
@@ -43,7 +43,7 @@ export default function NewAccount(props: { domain: string; positions: Opt[]; gr
     setBusy(true); setErr(null);
     try {
       const r = await api<Cred>("/api/admin/accounts", {
-        body: { ...f, locationId: f.locationId || null, siteId: f.siteId || null, projectIds: f.projectIds, note: f.note || null },
+        body: { ...f, locationId: f.locationId || null, siteId: f.siteId || null, projectIds: f.projectIds, titleText: f.titleText || null, rankText: f.rankText || null, note: f.note || null },
       });
       setOpen(false); setF(empty); setCred(r); router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
@@ -69,6 +69,13 @@ export default function NewAccount(props: { domain: string; positions: Opt[]; gr
               <label className="block"><span className="label">Chức vụ *</span><Select value={f.positionId} onChange={(v) => { const p = props.positions.find((x) => x.id === v); set({ positionId: v, gradeId: p?.parent ?? f.gradeId, roles: [...new Set([...f.roles, ...((p?.roles ?? []) as typeof f.roles)])] }); }} opts={props.positions} placeholder="— Chọn —" /></label>
               <label className="block"><span className="label">Cấp bậc *</span><Select value={f.gradeId} onChange={(v) => set({ gradeId: v })} opts={props.grades} placeholder="— Chọn —" /></label>
             </div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.evaluator} onChange={(e) => set({ evaluator: e.target.checked })} /> <b>Tài khoản đánh giá</b> (được đăng nhập: đại diện cụm/phòng ban, BKS, lãnh đạo, HĐQT) — bỏ tích = CBNV chỉ có trong danh sách</label>
+            {f.evaluator && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block"><span className="label">Chức danh hiển thị (tự nhập)</span><input className="input" maxLength={120} placeholder="vd: Đại diện Cụm Bà Nà" value={f.titleText} onChange={(e) => set({ titleText: e.target.value })} /></label>
+                <label className="block"><span className="label">Cấp bậc hiển thị (tự nhập)</span><input className="input" maxLength={60} placeholder="vd: 2B" value={f.rankText} onChange={(e) => set({ rankText: e.target.value })} /></label>
+              </div>
+            )}
             <label className="block"><span className="label">Phòng ban *</span><Select value={f.departmentId} onChange={(v) => set({ departmentId: v })} opts={props.depts} placeholder="— Chọn —" /></label>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block"><span className="label">Nơi làm việc</span><Select value={f.locationId} onChange={(v) => set({ locationId: v, siteId: "", projectIds: [] })} opts={props.locs} placeholder="Văn phòng (mặc định)" /></label>

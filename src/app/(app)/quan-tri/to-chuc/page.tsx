@@ -14,6 +14,11 @@ export default async function Page() {
     prisma.grade.findMany({ where: { isDemo: false }, orderBy: { level: "desc" } }),
     prisma.user.groupBy({ by: ["departmentId"], _count: true, where: { active: true, isDemo: false } }),
   ]);
+  const [reps, people] = await Promise.all([
+    prisma.unitRep.findMany({ include: { user: { select: { id: true, fullName: true, email: true, code: true } } } }),
+    prisma.user.findMany({ where: { active: true, isDemo: false, deletedAt: null }, select: { id: true, fullName: true, email: true, code: true, evaluator: true, titleText: true, position: { select: { name: true } } }, orderBy: { fullName: "asc" } }),
+  ]);
+  const repOf = (unit: string, id: string) => reps.filter((r) => r.unit === unit && r.unitId === id).map((r) => ({ id: r.user.id, name: r.user.fullName }));
   const [byLoc, bySite, projCounts] = await Promise.all([
     prisma.user.groupBy({ by: ["locationId"], _count: true, where: { active: true, isDemo: false } }),
     prisma.user.groupBy({ by: ["siteId"], _count: true, where: { active: true, isDemo: false, siteId: { not: null } } }),
@@ -28,10 +33,10 @@ export default async function Page() {
   const deptCount = new Map<string, number>();
   depts.filter((d) => !d.isDirect).forEach((d) => deptCount.set(d.blockId, (deptCount.get(d.blockId) ?? 0) + 1));
   const data = {
-    block: blocks.map((b) => ({ id: b.id, code: b.code, name: b.name, active: b.active, extra: `${deptCount.get(b.id) ?? 0} phòng ban · ${cnt.get(directOf.get(b.id) ?? "") ?? 0} CBNV trực thuộc` })),
+    block: blocks.map((b) => ({ id: b.id, code: b.code, name: b.name, active: b.active, reps: repOf("BLOCK", b.id), extra: `${deptCount.get(b.id) ?? 0} phòng ban · ${cnt.get(directOf.get(b.id) ?? "") ?? 0} CBNV trực thuộc` })),
     department: depts.filter((d) => !d.isDirect).map((d) => ({ id: d.id, code: d.code, name: d.name, active: d.active, parentId: d.blockId, parent: d.block.name, extra: `${cnt.get(d.id) ?? 0} CBNV` })),
     location: locs.map((l) => ({ id: l.id, code: l.code, name: l.name, active: l.active, locationType: l.type, extra: l.type === "OFFICE" ? "Văn phòng" : "Khu vực công trình" })),
-    site: sites.map((s) => ({ id: s.id, code: s.code, name: s.name, active: s.active, parentId: s.locationId, parent: s.location.name, projects: s.projects.map((p) => ({ code: p.code, name: p.name, parts: p.parts ?? "" })) })),
+    site: sites.map((s) => ({ id: s.id, code: s.code, name: s.name, active: s.active, parentId: s.locationId, parent: s.location.name, reps: repOf("SITE", s.id), projects: s.projects.map((p) => ({ code: p.code, name: p.name, parts: p.parts ?? "" })) })),
     position: positions.map((p) => ({ id: p.id, code: p.code, name: p.name, active: p.active, defaultGradeId: p.defaultGradeId ?? undefined, defaultRoles: p.defaultRoles, holders: p._count.users,
       extra: [p.defaultGrade ? `Cấp ${p.defaultGrade.code}` : "Chưa gắn cấp", ...p.defaultRoles.map((r) => ROLE_LABEL[r])].join(" · ") })),
     grade: grades.map((g) => ({ id: g.id, code: g.code, name: g.name, active: g.active, level: g.level })),
@@ -116,7 +121,7 @@ export default async function Page() {
 
       <h2 className="!mb-0 pt-2">Chỉnh sửa danh mục</h2>
       <p className="muted -mt-1 text-xs">Người không thuộc phòng ban nào (HĐQT, Ban Kiểm soát, Giám đốc Khối) chọn đơn vị “Trực thuộc &lt;Khối/Ban&gt;” — có sẵn khi tạo Khối/Ban. Xoá = xoá sạch (chỉ giữ Nhật ký + bản sao trong kho GitHub riêng); mục còn người đang thuộc thì chuyển người đi trước.</p>
-      <OrgForm data={data} />
+      <OrgForm data={data} people={people.map((u) => ({ id: u.id, name: u.fullName, sub: `${u.email ? u.email.split("@")[0] : u.code} · ${u.titleText || u.position.name}`, evaluator: u.evaluator }))} />
     </>
   );
 }

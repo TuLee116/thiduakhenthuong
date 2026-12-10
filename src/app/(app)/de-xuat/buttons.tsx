@@ -1,0 +1,26 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { api } from "@/components/client";
+
+export function ProposeButton({ periodId, userId }: { periodId: string; userId: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button className="btn btn-sm btn-primary" disabled={busy} onClick={async () => {
+      setBusy(true);
+      try { const r = await api<{ id: string }>("/api/de-xuat", { body: { periodId, userId } }); router.push(`/kpi-bch/${r.id}`); }
+      catch (e) { window.alert((e as Error).message); setBusy(false); }
+    }}>{busy ? "Đang tạo…" : "+ Đề xuất & chấm"}</button>
+  );
+}
+
+export function WithdrawButton({ sheetId, name }: { sheetId: string; name: string }) {
+  const router = useRouter();
+  return (
+    <button className="btn btn-sm ml-1 text-red-700" onClick={async () => {
+      if (!window.confirm(`Bỏ đề xuất ${name}? (phiếu chưa nhập gì sẽ bị xoá)`)) return;
+      try { await api("/api/de-xuat", { method: "DELETE", body: { sheetId } }); router.refresh(); } catch (e) { window.alert((e as Error).message); }
+    }}>Bỏ đề xuất</button>
+  );
+}

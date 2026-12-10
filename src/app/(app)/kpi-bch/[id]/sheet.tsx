@@ -15,8 +15,8 @@ type View = {
   config: Cfg; dkkc: BchDkkc; stages: { stage: number; label: string; input: Input | null; result: BchResult | null }[];
   award: { eligible: boolean; text: string } | null; changed: string[];
   cluster: { code: string; name: string; a: number | null; classification: string | null; flag: string; official: boolean } | null;
-  access: { view: boolean; edit: boolean; editStage: number | null; canSubmit: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
-  people: { assessor: string; reviewer: string };
+  access: { view: boolean; edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
+  people: { assessor: string; reviewer: string; approver: string | null };
 };
 const COLS = ["NGƯỜI ĐÁNH GIÁ CẤP 1", "BKS DUYỆT (chính thức)"];
 const GROUP_NAME: Record<string, string> = { I: "AN TOÀN", II: "CHẤT LƯỢNG", III: "TIẾN ĐỘ", IV: "HIỆU QUẢ" };
@@ -149,7 +149,7 @@ export default function BchSheet({ view }: { view: View }) {
       </div>
       <p className="muted text-sm">{view.snapshot.title.no}. {view.snapshot.title.name} (cấp {view.snapshot.title.grade}) · {view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"}{view.snapshot.projects?.length ? (view.snapshot.projects.length > 1 ? ` · kiêm nhiệm ${view.snapshot.projects.length} công trình (cụm đánh giá): ${view.snapshot.projects.map((x) => x.code).join(", ")}` : ` · ${view.snapshot.projects[0].name}`) : ""} · {view.period.name} · {view.snapshot.template.name}</p>
       <div className="kpi-flow">
-        {[["Người đánh giá cấp 1", view.people.assessor], ["BKS duyệt", view.people.reviewer]].map(([lbl, p], k) => (
+        {[["Cấp 1 – Đại diện đánh giá", view.people.assessor], [view.people.approver ? "Cấp 2 – BKS (điều chỉnh nếu có)" : "Cấp 2 – BKS duyệt (chốt)", view.people.reviewer], ...(view.people.approver ? [["Cấp 3 – Lãnh đạo xác nhận", view.people.approver]] : [])].map(([lbl, p], k) => (
           <div key={lbl} className={`kpi-flow-step ${view.status === "FINALIZED" || view.stage > k ? "kpi-flow-step--done" : view.stage === k ? "kpi-flow-step--on" : ""}`}>
             <span className="kpi-flow-num">{view.status === "FINALIZED" || view.stage > k ? "✓" : k + 1}</span>
             <span className="min-w-0"><span className="block text-sm font-semibold">{lbl}</span><span className="block truncate text-xs opacity-70">{p}</span></span>
@@ -275,15 +275,16 @@ export default function BchSheet({ view }: { view: View }) {
         </table></div>
       </section>
 
-      {(es !== null || view.access.canReopen) && (
+      {(es !== null || view.access.canReopen || view.access.canFinalize || view.access.canReturn) && (
         <div className="shell-actionbar sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-2">
           {err ? <span className="text-sm font-semibold text-red-600" role="alert">⚠ {err.message}</span>
             : <span className={`text-sm ${dirty ? "font-semibold text-amber-700" : "text-slate-500"}`}>{dirty ? "● Có thay đổi chưa lưu" : "Đã lưu"}</span>}
           <div className="flex flex-wrap gap-2">
             {es !== null && <button className="btn" disabled={busy || !dirty} onClick={() => run(() => save(), "Đã lưu")}>Lưu</button>}
             {view.access.canSubmit && <button className="btn btn-primary" disabled={busy} onClick={() => act("submit", "Gửi phiếu cho BKS duyệt? Sau khi gửi không sửa được trừ khi BKS trả lại.")}>Gửi BKS duyệt</button>}
-            {view.access.canReturn && <button className="btn" disabled={busy} onClick={() => act("return", "", "Lý do trả lại cho người đánh giá cấp 1:", true)}>Trả lại</button>}
-            {view.access.canFinalize && <button className="btn btn-primary" disabled={busy} onClick={() => act("finalize", "", "Ý kiến BKS (không bắt buộc):")}>Duyệt (chính thức)</button>}
+            {view.access.canReturn && <button className="btn" disabled={busy} onClick={() => act("return", "", view.stage === 2 ? "Lý do trả lại cho BKS:" : "Lý do trả lại cho người đánh giá cấp 1:", true)}>{view.stage === 2 ? "Trả lại BKS" : "Trả lại"}</button>}
+            {view.access.canForward && <button className="btn btn-primary" disabled={busy} onClick={() => act("forward", "", "Ý kiến BKS gửi Lãnh đạo (không bắt buộc):")}>Gửi Lãnh đạo xác nhận</button>}
+            {view.access.canFinalize && <button className="btn btn-primary" disabled={busy} onClick={() => act("finalize", "", view.stage === 2 ? "Ý kiến Lãnh đạo (không bắt buộc):" : "Ý kiến BKS (không bắt buộc):")}>{view.stage === 2 ? "Xác nhận & chốt (= cấp 2)" : "Duyệt (chính thức)"}</button>}
             {view.access.canReopen && <button className="btn btn-danger" disabled={busy} onClick={() => act("reopen", "", "Lý do mở lại phiếu đã duyệt:", true)}>Mở lại</button>}
           </div>
         </div>

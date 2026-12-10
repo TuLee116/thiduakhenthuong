@@ -52,6 +52,10 @@ describe("Nhập Excel – mẫu mới (7 trường + Ghi chú)", () => {
     expect(u1.code).toMatch(/^NV\d{5}$/); // mã nội bộ tự sinh
     const u2 = await prisma.user.findUniqueOrThrow({ where: { email: "levanhai@tanminhnhan.com.vn" } });
     expect(u2).toMatchObject({ departmentId: f.dB.id, locationId: f.mt.id, siteId: f.site.id }); // công trình → cụm của nó
+    // CBNV nhập từ Excel chỉ là danh sách được đánh giá → không đăng nhập được; bật "tài khoản đánh giá" thì được
+    await expectCode(login("levanmot", c.credentials[0].tempPassword, "9.9.9.9"), "UNAUTHENTICATED");
+    expect(u1.evaluator).toBe(false);
+    await prisma.user.update({ where: { id: u1.id }, data: { evaluator: true } });
     expect((await login("levanmot", c.credentials[0].tempPassword, "9.9.9.9")).mustChangePassword).toBe(true);
     // Lô nhập không lưu mật khẩu; không ghi lại lần 2; chỉ quản trị
     const batch = await prisma.importBatch.findUniqueOrThrow({ where: { id: r.batchId } });

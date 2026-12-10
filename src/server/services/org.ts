@@ -134,6 +134,7 @@ export async function deleteOrgItem(admin: Actor, type: OrgType, id: string) {
       await tx.$executeRawUnsafe(`UPDATE "CriteriaVersion" SET "appliesTo" = jsonb_set("appliesTo"::jsonb, '{${key}}', COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text("appliesTo"::jsonb->'${key}') x WHERE x <> $1), '[]'::jsonb)) WHERE "appliesTo"::text LIKE $2`, id, like);
       if (type === "position") await tx.$executeRaw`UPDATE "Period" SET "audience" = jsonb_set("audience"::jsonb, '{positionIds}', COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text("audience"::jsonb->'positionIds') x WHERE x <> ${id}), '[]'::jsonb)) WHERE "audience"::text LIKE ${like}`;
     }
+    await tx.unitRep.deleteMany({ where: { unitId: { in: [id, ...siteIds] } } }); // đại diện của đơn vị bị xoá
     switch (type) {
       case "block": await tx.department.deleteMany({ where: { blockId: id } }); await tx.block.delete({ where: { id } }); break;
       case "department": await tx.department.delete({ where: { id } }); break;
@@ -163,3 +164,21 @@ export async function saveBlock(id: string | undefined, base: { code: string; na
 
 /** Nhãn đơn vị trong ô chọn: đơn vị trực thuộc hiện "Trực thuộc <Khối/Ban>" */
 export const deptLabel = (d: { name: string; isDirect: boolean; block: { name: string } }) => (d.isDirect ? `Trực thuộc ${d.block.name}` : d.name);
+
+/** Đại diện đánh giá của đơn vị (Cụm công trình / Khối-Ban). Người được chọn tự thành TÀI KHOẢN ĐÁNH GIÁ (được đăng nhập). */
+export async function saveUnitReps(admin: Actor, unit: "SITE" | "BLOCK", unitId: string, userIds: string[]) {
+  assertAdmin(admin);
+  const ok = unit === "SITE" ? await prisma.site.findUnique({ where: { id: unitId } }) : await prisma.block.findUnique({ where: { id: unitId } });
+  if (!ok) throw notFound();
+  const ids = [...new Set(userIds)];
+  if (ids.length > 10) throw invalid("Tối đa 10 đại diện cho 1 đơn vị");
+  const users = await prisma.user.findMany({ where: { id: { in: ids }, active: true, deletedAt: null }, select: { id: true } });
+  if (users.length !== ids.length) throw invalid("Có người không tồn tại hoặc đang khóa");
+  const before = (await prisma.unitRep.findMany({ where: { unit, unitId }, select: { userId: true } })).map((x) => x.userId);
+  await prisma.$transaction([
+    prisma.unitRep.deleteMany({ where: { unit, unitId } }),
+    prisma.unitRep.createMany({ data: ids.map((userId) => ({ unit, unitId, userId })) }),
+    prisma.user.updateMany({ where: { id: { in: ids } }, data: { evaluator: true } }),
+  ]);
+  await audit({ actorId: admin.id, action: "org.reps_saved", entityType: unit === "SITE" ? "Site" : "Block", entityId: unitId, before: { userIds: before }, after: { userIds: ids } });
+}

@@ -53,7 +53,7 @@ export async function ensureAdminUser(
   cred: { passwordHash: string; isTempPassword: boolean; tempPasswordExpires: Date | null },
 ) {
   const now = new Date();
-  const data = { ...cred, credentialIssuedAt: now, passwordChangedAt: cred.isTempPassword ? null : now, active: true };
+  const data = { ...cred, credentialIssuedAt: now, passwordChangedAt: cred.isTempPassword ? null : now, active: true, evaluator: true };
   const email = normalizeEmail(who.email) || null;
   const fullName = who.fullName;
   let user = email ? await tx.user.findUnique({ where: { email } }) : null;

@@ -5,7 +5,7 @@ import { hashPassword } from "@/lib/password";
 import { createPeriod, openPeriod, publishCriteriaVersion, saveCriteriaVersion, saveDeptAssignments, saveRouteRules } from "@/server/services/periods";
 
 export async function resetDb() {
-  const tables = ["AdminGrant", "SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "SiteKpiEntry", "SiteKpiSheet", "SiteKpiAssignment", "BchKpiEntry", "BchKpiSheet", "BchKpiAssignment", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "PasswordReset", "Session", "UserScope", "UserRole", "_UserProjects", "User", "SiteProject", "Site", "Location", "Position", "Grade", "Department", "Block"];
+  const tables = ["AdminGrant", "SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "SiteKpiEntry", "SiteKpiSheet", "SiteKpiAssignment", "BchKpiEntry", "BchKpiSheet", "BchKpiAssignment", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "PasswordReset", "Session", "UserScope", "UserRole", "UnitRep", "_UserProjects", "User", "SiteProject", "Site", "Location", "Position", "Grade", "Department", "Block"];
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t}"`).join(",")} CASCADE`);
 }
 
@@ -47,7 +47,7 @@ export async function buildFixture(opts: { open?: boolean; reviewersForSite?: "s
   const pw = await hashPassword("Matkhau12345");
   const mk = (code: string, dept: string, loc: string, siteId: string | null, roles: Role[] = []) =>
     prisma.user.create({
-      data: { code, fullName: code, positionId: pos.id, gradeId: grade.id, departmentId: dept, locationId: loc, siteId, passwordHash: pw, isTempPassword: false, roles: { createMany: { data: roles.map((role) => ({ role })) } } },
+      data: { code, fullName: code, positionId: pos.id, gradeId: grade.id, departmentId: dept, locationId: loc, siteId, passwordHash: pw, isTempPassword: false, evaluator: true, roles: { createMany: { data: roles.map((role) => ({ role })) } } },
     });
   const admin = await mk("ADMIN", dA.id, vp.id, null, [Role.ADMIN]);
   await prisma.user.update({ where: { id: admin.id }, data: { isOwner: true } });

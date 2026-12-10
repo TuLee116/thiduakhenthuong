@@ -6,7 +6,7 @@ import { ROLE_LABEL, fmtDateTime } from "@/lib/labels";
 import { CredentialModal, type Cred } from "./credential";
 
 type Role = keyof typeof ROLE_LABEL;
-type U = { id: string; loginId: string; fullName: string; active: boolean; roles: Role[]; scopes: { role: Role; allDepartments: boolean; departmentId: string | null }[]; status: string };
+type U = { id: string; loginId: string; fullName: string; active: boolean; roles: Role[]; scopes: { role: Role; allDepartments: boolean; departmentId: string | null }[]; status: string; evaluator?: boolean; titleText?: string | null; rankText?: string | null };
 const SCOPED: Role[] = ["FUNCTIONAL_BOARD", "REPORT_VIEWER"];
 /** Mô tả từng vai trò — nhóm theo việc người đó làm */
 const ROLE_GROUPS: { title: string; items: { r: Role; name: string; desc: string }[] }[] = [
@@ -56,6 +56,18 @@ export default function AccountActions({ user, depts }: { user: U; depts: Dept[]
     if (!reason?.trim()) return;
     try { await api(`/api/admin/accounts/${user.id}/active`, { body: { active: !user.active, reason } }); router.refresh(); } catch (e) { setErr(e as Error); }
   }
+  async function evaluator() {
+    if (user.evaluator) {
+      if (!window.confirm(`Tắt quyền đăng nhập của ${user.fullName}? (thu hồi phiên, gỡ khỏi đại diện đơn vị — vẫn được đánh giá như CBNV)`)) return;
+      try { await api(`/api/admin/accounts/${user.id}/evaluator`, { body: { evaluator: false } }); router.refresh(); } catch (e) { setErr(e as Error); }
+      return;
+    }
+    const titleText = window.prompt(`Cho ${user.fullName} làm TÀI KHOẢN ĐÁNH GIÁ (được đăng nhập).\n\nChức danh hiển thị (tự nhập, bỏ trống = theo danh mục):`, user.titleText ?? "");
+    if (titleText === null) return;
+    const rankText = window.prompt("Cấp bậc hiển thị (tự nhập, bỏ trống = theo danh mục):", user.rankText ?? "");
+    if (rankText === null) return;
+    try { await api(`/api/admin/accounts/${user.id}/evaluator`, { body: { evaluator: true, titleText, rankText } }); router.refresh(); } catch (e) { setErr(e as Error); }
+  }
   async function remove() {
     const reason = window.prompt(`XOÁ SẠCH tài khoản ${user.fullName} (${user.loginId})?\n\nXoá tài khoản cùng hồ sơ, điểm, minh chứng, phiếu KPI, bình chọn của người này. Ở hồ sơ người khác mà người này từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”.\nChỉ giữ: Nhật ký + bản sao trong kho GitHub riêng. Không khôi phục trên hệ thống.\n\nLý do xoá:`);
     if (!reason?.trim()) return;
@@ -80,7 +92,8 @@ export default function AccountActions({ user, depts }: { user: U; depts: Dept[]
 
   return (
     <div className="flex flex-wrap gap-1">
-      <button className="btn btn-sm" onClick={issue}>Cấp mã tạm (quên MK)</button>
+      <button className={`btn btn-sm ${user.evaluator ? "" : "btn-primary"}`} onClick={evaluator} title="Chỉ tài khoản đánh giá được đăng nhập">{user.evaluator ? "Tắt đăng nhập" : "Cho đăng nhập"}</button>
+      {user.evaluator && <button className="btn btn-sm" onClick={issue}>Cấp mã tạm (quên MK)</button>}
       <button className="btn btn-sm" onClick={history}>Lịch sử</button>
       <button className="btn btn-sm" onClick={toggle}>{user.active ? "Khóa" : "Mở khóa"}</button>
       <button className="btn btn-sm" onClick={() => setEdit(true)}>Vai trò</button>

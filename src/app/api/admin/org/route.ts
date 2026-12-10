@@ -5,7 +5,7 @@ import { canAdmin, requireAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { forbidden, invalid } from "@/lib/errors";
-import { deleteOrgItem, saveBlock } from "@/server/services/org";
+import { deleteOrgItem, saveBlock, saveUnitReps } from "@/server/services/org";
 import { syncSiteProjects } from "@/server/services/site-projects";
 import { applyPositionDefaults, POSITION_DEFAULT_ROLES } from "@/server/services/userCreate";
 
@@ -97,4 +97,11 @@ export const DELETE = route(async (req) => {
   const a = await requireAdmin();
   const b = await jsonBody(req, z.object({ type: z.enum(["block", "department", "location", "site", "position", "grade"]), id: z.string().min(1) }));
   return deleteOrgItem(a, b.type, b.id);
+});
+
+/** Đại diện đánh giá của Cụm công trình / Khối-Ban */
+export const PUT = route(async (req) => {
+  const a = await requireAdmin();
+  const b = await jsonBody(req, z.object({ unit: z.enum(["SITE", "BLOCK"]), unitId: z.string().min(1), userIds: z.array(z.string()).max(10) }));
+  await saveUnitReps(a, b.unit, b.unitId, b.userIds);
 });

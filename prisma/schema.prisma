@@ -152,6 +152,12 @@ model User {
   /// Công trình (thuộc cụm siteId): 1 công trình, hoặc nhiều công trình KIÊM NHIỆM trong cùng cụm (cụm đánh giá)
   projects     SiteProject[] @relation("UserProjects")
   active       Boolean       @default(true)
+  /// Tài khoản đánh giá (~20 người: đại diện đơn vị, BKS, HĐQT, quản trị) — CHỈ những tài khoản này được đăng nhập; CBNV còn lại chỉ là danh sách được đánh giá
+  evaluator    Boolean       @default(false)
+  /// Chức danh / cấp bậc tự nhập của tài khoản đánh giá (hiển thị thay cho danh mục)
+  titleText    String?
+  rankText     String?
+  unitReps     UnitRep[]
 
   // Xác thực — chỉ lưu băm Argon2id
   passwordHash        String?
@@ -371,6 +377,10 @@ model Period {
   evaluations          Evaluation[]
   voteCampaign         VoteCampaign?
   /// KPI cá nhân Ban chỉ huy công trường (33 chức danh): người được giao phiếu KPI BCH không làm hồ sơ cá nhân thường
+  /// BKS duyệt (chốt) mặc định cho phiếu KPI chức danh do đại diện cụm đề xuất trong đợt
+  bchReviewerId        String?
+  /// Lãnh đạo xác nhận (cấp 3) mặc định cho phiếu do đại diện đề xuất
+  bchApproverId        String?
   bchKpiTemplateId     String?
   bchKpiTemplate       BchKpiTemplate?     @relation(fields: [bchKpiTemplateId], references: [id])
   bchKpiAssignments    BchKpiAssignment[]
@@ -760,6 +770,8 @@ model BchKpiAssignment {
   siteId     String?
   assessorId String
   reviewerId String
+  /// Cấp 3 – Lãnh đạo xác nhận/chốt (kết quả = BKS); trống = BKS duyệt là chốt
+  approverId String?
 
   @@unique([periodId, userId])
 }
@@ -781,6 +793,8 @@ model BchKpiSheet {
   stage        Int           @default(0)
   assessorId   String
   reviewerId   String
+  /// Cấp 3 – Lãnh đạo xác nhận/chốt (kết quả = cấp 2 BKS); trống = BKS duyệt là chốt
+  approverId   String?
   /// ĐKKC & lỗi KPI công trình do BKS ghi nhận: { I, II, III, IV, LT }
   dkkc         Json          @default("{}")
   returnReason String?
@@ -806,4 +820,16 @@ model BchKpiEntry {
   updatedAt DateTime    @updatedAt
 
   @@unique([sheetId, stage])
+}
+
+/// Đại diện đánh giá của đơn vị: Cụm công trình (SITE) hoặc Khối/Ban – phòng ban văn phòng (BLOCK)
+model UnitRep {
+  id     String @id @default(cuid())
+  unit   String // "SITE" | "BLOCK"
+  unitId String
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([unit, unitId, userId])
+  @@index([userId])
 }

@@ -27,7 +27,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, select: { id: true, code: true, name: true, bchTitleNo: true, defaultGrade: { select: { level: true } } } }).then(sortByGrade),
   ]);
   const bchCfg = bchTpls[0] ? parseBchConfig(bchTpls[0].config) : null;
-  const bchLabels = await userLabels(p.bchKpiAssignments.flatMap((a) => [a.userId, a.assessorId, a.reviewerId]));
+  const bchLabels = await userLabels([...p.bchKpiAssignments.flatMap((a) => [a.userId, a.assessorId, a.reviewerId, a.approverId ?? ""]), p.bchReviewerId ?? "", p.bchApproverId ?? ""].filter(Boolean));
   const userIds = new Set<string>();
   p.routeRules.forEach((r) => { r.reviewerIds.forEach((x) => userIds.add(x)); userIds.add(r.finalizerId); if (r.employeeId) userIds.add(r.employeeId); });
   p.deptAssignments.forEach((a) => { userIds.add(a.evaluatorId); userIds.add(a.finalizerId); });
@@ -47,9 +47,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       siteKpi={{ templateId: p.siteKpiTemplateId, assignments: p.siteKpiAssignments.map(({ siteId, preparerId, checkerId, finalizerId }) => ({ siteId, preparerId, checkerId, finalizerId })), templates: templates.map((t) => ({ id: t.id, label: t.name })), sheetCount }}
       positions={positions.map((x) => ({ id: x.id, label: `${x.code} – ${x.name}` }))}
       bch={{
-        templateId: p.bchKpiTemplateId, sheetCount: bchSheetCount, labels: bchLabels,
+        templateId: p.bchKpiTemplateId, sheetCount: bchSheetCount, labels: bchLabels, reviewerId: p.bchReviewerId, approverId: p.bchApproverId,
         templates: bchTpls.map((t) => ({ id: t.id, label: t.name, titles: parseBchConfig(t.config).titles.map((x) => ({ no: x.no, name: x.name, section: x.section, assessor: x.assessor })) })),
-        assignments: p.bchKpiAssignments.map(({ userId, titleNo, siteId, assessorId, reviewerId }) => ({ userId, titleNo, siteId, assessorId, reviewerId })),
+        assignments: p.bchKpiAssignments.map(({ userId, titleNo, siteId, assessorId, reviewerId, approverId }) => ({ userId, titleNo, siteId, assessorId, reviewerId, approverId })),
         positions: allPositions.map((x) => ({ id: x.id, label: `${x.code} – ${x.name}`, name: x.name, titleNo: x.bchTitleNo, suggest: bchCfg ? suggestTitleNo(bchCfg, x.name) : null })),
         sites: sites.map((s) => ({ id: s.id, label: s.code ? `${s.code} – ${s.name}` : s.name })),
       }}

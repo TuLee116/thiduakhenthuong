@@ -18,12 +18,16 @@ import type { Issue } from "@/server/services/periods";
 
 export const bchSetupSchema = z.object({
   templateId: z.string().nullable(),
+  /** Mặc định của đợt: BKS (cấp 2) và Lãnh đạo xác nhận (cấp 3) — dùng cho phiếu đại diện cụm tự đề xuất */
+  reviewerId: z.string().nullable().optional(),
+  approverId: z.string().nullable().optional(),
   assignments: z.array(z.object({
     userId: z.string().min(1),
     titleNo: z.number().int().min(1),
     siteId: z.string().nullable(),
     assessorId: z.string().min(1, "Chọn người đánh giá cấp 1"),
     reviewerId: z.string().min(1, "Chọn người BKS duyệt"),
+    approverId: z.string().nullable().optional(),
   })).max(3000),
 });
 export type BchSetup = z.infer<typeof bchSetupSchema>;
@@ -109,9 +113,14 @@ export async function saveBchSetup(admin: Actor, periodId: string, input: BchSet
   if (data.templateId && !(await prisma.bchKpiTemplate.findUnique({ where: { id: data.templateId } }))) throw invalid("Mẫu KPI BCH không tồn tại");
   const ids = data.assignments.map((a) => a.userId);
   if (new Set(ids).size !== ids.length) throw invalid("Một người được phân công 2 lần");
-  const rows = data.templateId ? data.assignments : [];
+  const rows = (data.templateId ? data.assignments : []).map((r) => ({ ...r, approverId: r.approverId ?? data.approverId ?? null }));
+  for (const uid of [data.reviewerId, data.approverId].filter((x): x is string => !!x))
+    if (!(await prisma.user.findFirst({ where: { id: uid, active: true } }))) throw invalid("Người duyệt (BKS / Lãnh đạo) không tồn tại hoặc đang khóa");
+  if (data.reviewerId && data.reviewerId === data.approverId) throw invalid("BKS (cấp 2) và Lãnh đạo (cấp 3) phải là 2 người khác nhau");
   await prisma.$transaction([
-    prisma.period.update({ where: { id: periodId }, data: { bchKpiTemplateId: data.templateId, version: { increment: 1 } } }),
+    prisma.period.update({ where: { id: periodId }, data: { bchKpiTemplateId: data.templateId, ...(data.reviewerId !== undefined ? { bchReviewerId: data.reviewerId } : {}), ...(data.approverId !== undefined ? { bchApproverId: data.approverId } : {}), version: { increment: 1 } } }),
+    // người duyệt mặc định được đăng nhập
+    prisma.user.updateMany({ where: { id: { in: [data.reviewerId, data.approverId, ...rows.flatMap((r) => [r.assessorId, r.reviewerId, r.approverId])].filter((x): x is string => !!x) } }, data: { evaluator: true } }),
     prisma.bchKpiAssignment.deleteMany({ where: { periodId } }),
     prisma.bchKpiAssignment.createMany({ data: rows.map((r) => ({ ...r, periodId })) }),
   ]);
@@ -124,7 +133,7 @@ export async function bchUserIds(p: { id: string; bchKpiTemplateId: string | nul
   return new Set((await prisma.bchKpiAssignment.findMany({ where: { periodId: p.id }, select: { userId: true } })).map((a) => a.userId));
 }
 
-export async function validateBch(p: { id: string; bchKpiTemplateId: string | null; isDemo: boolean; code: string }): Promise<Issue[]> {
+export async function validateBch(p: { id: string; bchKpiTemplateId: string | null; bchReviewerId?: string | null; isDemo: boolean; code: string }): Promise<Issue[]> {
   if (!p.bchKpiTemplateId) return [];
   const issues: Issue[] = [];
   const tpl = await prisma.bchKpiTemplate.findUnique({ where: { id: p.bchKpiTemplateId } });
@@ -132,7 +141,8 @@ export async function validateBch(p: { id: string; bchKpiTemplateId: string | nu
   const cfg = bchConfigSchema.safeParse(tpl.config);
   if (!cfg.success) return [{ severity: "error", message: `Mẫu KPI BCH chưa hợp lệ: ${cfg.error.issues[0]?.message}` }];
   const asg = await prisma.bchKpiAssignment.findMany({ where: { periodId: p.id } });
-  if (!asg.length) issues.push({ severity: "error", message: "KPI BCH: chưa phân công người nào" });
+  // Đại diện cụm tự đề xuất trong đợt: không cần phân công trước, nhưng phải có BKS (cấp 2) mặc định
+  if (!asg.length && !p.bchReviewerId) issues.push({ severity: "error", message: "KPI cá nhân theo chức danh: chọn BKS (cấp 2) mặc định để đại diện cụm đề xuất trong đợt, hoặc phân công trước" });
   const ids = [...new Set(asg.flatMap((a) => [a.userId, a.assessorId, a.reviewerId]))];
   const users = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, fullName: true, active: true, isDemo: true } })).map((u) => [u.id, u]));
   const sim = isSimPeriod(p);
@@ -154,11 +164,11 @@ export async function validateBch(p: { id: string; bchKpiTemplateId: string | nu
 }
 
 /** Tạo phiếu KPI BCH khi mở đợt (trong giao dịch mở đợt); chụp cấu hình chức danh + thông tin người */
-export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId: string | null }) {
+export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId: string | null }, onlyUserIds?: string[]) {
   if (!p.bchKpiTemplateId) return 0;
   const tpl = await tx.bchKpiTemplate.findUniqueOrThrow({ where: { id: p.bchKpiTemplateId } });
   const cfg = parseBchConfig(tpl.config);
-  const asg = await tx.bchKpiAssignment.findMany({ where: { periodId: p.id } });
+  const asg = await tx.bchKpiAssignment.findMany({ where: { periodId: p.id, ...(onlyUserIds ? { userId: { in: onlyUserIds } } : {}) } });
   const users = await tx.user.findMany({ where: { id: { in: asg.map((a) => a.userId) } }, include: { department: true, position: true, grade: true, location: true, site: true, projects: { orderBy: { order: "asc" } } } });
   const sites = await tx.site.findMany({ where: { id: { in: asg.map((a) => a.siteId).filter((x): x is string => !!x) } }, include: { location: true } });
   const rows: Prisma.BchKpiSheetCreateManyInput[] = asg.map((a) => {
@@ -166,7 +176,7 @@ export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId:
     const t = cfg.titles.find((x) => x.no === a.titleNo)!;
     const s = a.siteId ? sites.find((x) => x.id === a.siteId) : null;
     return {
-      id: randomUUID(), periodId: p.id, userId: a.userId, titleNo: a.titleNo, siteId: a.siteId, assessorId: a.assessorId, reviewerId: a.reviewerId,
+      id: randomUUID(), periodId: p.id, userId: a.userId, titleNo: a.titleNo, siteId: a.siteId, assessorId: a.assessorId, reviewerId: a.reviewerId, approverId: a.approverId,
       config: { grading: cfg.grading, fallback: cfg.fallback, dkkcCap: cfg.dkkcCap, dkkc: cfg.dkkc, title: t } as unknown as Prisma.InputJsonValue,
       snapshot: {
         code: u.code, fullName: u.fullName, position: u.position.name, grade: u.grade.code, department: u.department.name, location: u.location.name,

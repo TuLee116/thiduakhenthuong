@@ -58,6 +58,8 @@ export async function login(code: string, password: string, ip: string | null): 
       return fail("Mật khẩu tạm đã hết hạn. Liên hệ quản trị để cấp lại.");
   }
   if (!user) return fail();
+  // Quy trình mới: chỉ tài khoản đánh giá được đăng nhập (CBNV chỉ là danh sách được đánh giá)
+  if (!user.evaluator && !user.isOwner) return fail("Tài khoản này không có quyền đăng nhập — CBNV được đại diện đơn vị đánh giá, không cần đăng nhập. Liên hệ quản trị nếu bạn là người đánh giá.");
   if (firstTime) await audit({ actorId: user.id, action: "auth.first_login", entityType: "User", entityId: user.id, ip });
 
   await clearThrottle(accKey);
@@ -135,6 +137,22 @@ export async function setActive(admin: Actor, userId: string, active: boolean, r
   await audit({ actorId: admin.id, action: active ? "account.activated" : "account.deactivated", entityType: "User", entityId: userId, before, after: { active }, reason });
 }
 
+/** Bật/tắt TÀI KHOẢN ĐÁNH GIÁ (được đăng nhập). Tắt → thu hồi mọi phiên. Chức danh / cấp bậc tự nhập (hiển thị). */
+export async function setEvaluator(admin: Actor, userId: string, input: { evaluator: boolean; titleText?: string | null; rankText?: string | null }) {
+  assertAdmin(admin);
+  const before = await prisma.user.findUnique({ where: { id: userId }, select: { evaluator: true, titleText: true, rankText: true, isOwner: true } });
+  if (!before) throw notFound();
+  if (before.isOwner && !input.evaluator) throw invalid("Không tắt quyền đăng nhập của chủ hệ thống");
+  if (userId === admin.id && !input.evaluator) throw invalid("Không thể tự tắt quyền đăng nhập của mình");
+  const after = { evaluator: input.evaluator, ...(input.titleText !== undefined ? { titleText: input.titleText?.trim() || null } : {}), ...(input.rankText !== undefined ? { rankText: input.rankText?.trim() || null } : {}) };
+  await prisma.user.update({ where: { id: userId }, data: after });
+  if (!input.evaluator) {
+    await revokeUserSessions(userId);
+    await prisma.unitRep.deleteMany({ where: { userId } }); // không còn là đại diện đơn vị
+  }
+  await audit({ actorId: admin.id, action: input.evaluator ? "account.evaluator_on" : "account.evaluator_off", entityType: "User", entityId: userId, before, after });
+}
+
 export type RoleScopeInput = { roles: Role[]; scopes: { role: Role; allDepartments: boolean; departmentIds: string[] }[] };
 
 export async function setRoles(admin: Actor, userId: string, input: RoleScopeInput, reason: string) {
@@ -185,7 +203,7 @@ export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
   CHANGED: "Đã đổi mật khẩu",
 };
 
-export type AccountFilter = { search?: string; departmentId?: string; status?: AccountStatus; active?: string; login?: string; demo?: string };
+export type AccountFilter = { search?: string; departmentId?: string; status?: AccountStatus; active?: string; login?: string; demo?: string; evaluator?: string };
 
 /** Điều kiện lọc dùng chung cho danh sách và thao tác hàng loạt "theo bộ lọc" */
 export function accountWhere(q: AccountFilter): Prisma.UserWhereInput {
@@ -199,6 +217,8 @@ export function accountWhere(q: AccountFilter): Prisma.UserWhereInput {
   if (q.departmentId) where.departmentId = q.departmentId;
   if (q.active === "1") where.active = true;
   if (q.active === "0") where.active = false;
+  if (q.evaluator === "1") where.evaluator = true;
+  if (q.evaluator === "0") where.evaluator = false;
   if (q.login === "never") where.lastLoginAt = null;
   if (q.login === "ever") where.lastLoginAt = { not: null };
   const now = new Date();
@@ -237,8 +257,11 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       loginId: u.email ? loginId(u.email) : u.code,
       note: u.note,
       department: u.department.name,
-      position: u.position.name,
-      grade: u.grade.code,
+      position: u.titleText || u.position.name,
+      grade: u.rankText || u.grade.code,
+      evaluator: u.evaluator,
+      titleText: u.titleText,
+      rankText: u.rankText,
       location: [u.location.name, u.site?.name, u.projects.length === 1 ? `${u.projects[0].name} (${u.projects[0].code})` : u.projects.length > 1 ? `kiêm nhiệm ${u.projects.length} công trình: ${u.projects.map((x) => x.code).join(", ")}` : null].filter(Boolean).join(" → "),
       active: u.active,
       roles: u.roles.map((r) => r.role),

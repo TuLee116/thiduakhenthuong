@@ -16,8 +16,9 @@ import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 import { awardBch, bchChanged, computeBch, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
 import { siteKpiResultsBySite } from "./site-kpi-sheets";
 
-export const BCH_STAGE = ["Người đánh giá cấp 1", "BKS duyệt"] as const;
-const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1 };
+export const BCH_STAGE = ["Cấp 1 – Đại diện đánh giá", "Cấp 2 – BKS"] as const;
+/** Cấp 3 (Lãnh đạo) chỉ xác nhận: kết quả = cấp 2, không nhập số liệu riêng */
+const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1, PENDING_FINAL: 2 };
 
 type SheetCfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc"> & { title: BchTitle };
 type Snap = { code: string; fullName: string; position: string; grade: string; department: string; location: string; site: { code: string; name: string; location: string } | null; title: { no: number; name: string; section: string; grade: string }; template: { code: string; name: string } };
@@ -51,18 +52,24 @@ export function canViewAllBch(a: Actor) {
   return !!a.seesAllResults || a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
 }
 
-export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "reviewerId" | "userId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string; paused?: boolean } }) {
-  const involved = a.id === s.assessorId || a.id === s.reviewerId;
+export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "reviewerId" | "userId" | "approverId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string; paused?: boolean } }) {
+  const involved = a.id === s.assessorId || a.id === s.reviewerId || (!!s.approverId && a.id === s.approverId);
   // Người được đánh giá xem phiếu khi BKS đã duyệt VÀ đợt đã công bố (cùng quy tắc với hồ sơ thường)
   const self = a.id === s.userId && s.status === EvalStatus.FINALIZED && s.period.status === PeriodStatus.PUBLISHED;
   const view = involved || self || (canViewAllBch(a) && canSeePeriod(a, s.period));
   const stage = STAGE_OF[s.status] ?? null;
-  const owner = stage === 0 ? s.assessorId : stage === 1 ? s.reviewerId : null;
+  const owner = stage === 0 ? s.assessorId : stage === 1 ? s.reviewerId : stage === 2 ? s.approverId : null;
   const live = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused; // tạm dừng: chặn mọi thao tác
-  const edit = stage !== null && owner === a.id && live && a.id !== s.userId;
+  const turn = stage !== null && owner === a.id && live && a.id !== s.userId;
+  const edit = turn && stage !== 2; // cấp 3 không sửa số liệu
   return {
-    view, edit, editStage: edit ? stage : null,
-    canSubmit: edit && stage === 0, canFinalize: edit && stage === 1, canReturn: edit && stage === 1,
+    view, edit, editStage: edit ? stage : null, myTurn: turn,
+    canSubmit: turn && stage === 0,
+    /** BKS gửi Lãnh đạo xác nhận (khi phiếu có cấp 3) */
+    canForward: turn && stage === 1 && !!s.approverId,
+    /** Chốt: Lãnh đạo (cấp 3) xác nhận; phiếu không có cấp 3 thì BKS duyệt là chốt */
+    canFinalize: turn && ((stage === 1 && !s.approverId) || stage === 2),
+    canReturn: turn && (stage === 1 || stage === 2),
     canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet"),
   };
 }
@@ -88,12 +95,12 @@ export async function getBchView(actor: Actor, id: string) {
   const clusters = s.siteId ? await siteKpiResultsBySite(s.periodId) : new Map();
   const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
   const r = results(s, cluster);
-  const people = await prisma.user.findMany({ where: { id: { in: [s.assessorId, s.reviewerId] } }, select: { id: true, fullName: true, email: true, code: true } });
+  const people = await prisma.user.findMany({ where: { id: { in: [s.assessorId, s.reviewerId, ...(s.approverId ? [s.approverId] : [])] } }, select: { id: true, fullName: true, email: true, code: true } });
   const who = (uid: string) => { const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period,
     snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, stages: [0, 1].map((k) => ({ stage: k, label: BCH_STAGE[k], input: r.inputs[k], result: r.res[k] })),
-    award: r.award, changed: r.changed, cluster, access: acc, people: { assessor: who(s.assessorId), reviewer: who(s.reviewerId) },
+    award: r.award, changed: r.changed, cluster, access: acc, people: { assessor: who(s.assessorId), reviewer: who(s.reviewerId), approver: s.approverId ? who(s.approverId) : null },
   };
 }
 
@@ -151,13 +158,20 @@ export const submitBch = (actor: Actor, id: string, version: number) => move(act
   // Phiếu gửi lại sau khi bị trả: BKS nhận lại số liệu mới của cấp 1
   return { to: EvalStatus.IN_REVIEW, copy: true, data: { stage: 1, submittedAt: new Date(), returnReason: null }, action: "bch.submitted" };
 });
+/** BKS (cấp 2) gửi Lãnh đạo (cấp 3) xác nhận — kết quả giữ nguyên số liệu cấp 2 */
+export const forwardBch = (actor: Actor, id: string, version: number, comment?: string) => move(actor, id, version, (_s, acc) => {
+  if (!acc.canForward) throw forbidden();
+  return { to: EvalStatus.PENDING_FINAL, data: { stage: 2 }, action: "bch.forwarded", reason: comment };
+});
 export const finalizeBch = (actor: Actor, id: string, version: number, comment?: string) => move(actor, id, version, (_s, acc) => {
   if (!acc.canFinalize) throw forbidden();
   return { to: EvalStatus.FINALIZED, data: { finalizedAt: new Date() }, action: "bch.finalized", reason: comment };
 });
-export const returnBch = (actor: Actor, id: string, version: number, reason: string) => move(actor, id, version, (_s, acc) => {
+/** Trả lại: BKS → về cấp 1; Lãnh đạo → về BKS */
+export const returnBch = (actor: Actor, id: string, version: number, reason: string) => move(actor, id, version, (s, acc) => {
   if (!acc.canReturn) throw forbidden();
   if (!reason?.trim()) throw invalid("Cần nhập lý do trả lại");
+  if (s.status === EvalStatus.PENDING_FINAL) return { to: EvalStatus.IN_REVIEW, data: { stage: 1, returnReason: reason.trim() }, action: "bch.returned_to_bks", reason };
   return { to: EvalStatus.RETURNED, data: { stage: 0, returnReason: reason.trim() }, action: "bch.returned", reason };
 });
 export const reopenBch = (actor: Actor, id: string, version: number, reason: string) => move(actor, id, version, (_s, acc) => {
@@ -170,7 +184,7 @@ export const reopenBch = (actor: Actor, id: string, version: number, reason: str
 export async function listBchSheets(actor: Actor, periodId?: string) {
   const all = canViewAllBch(actor);
   const sheets = await prisma.bchKpiSheet.findMany({
-    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] }) },
+    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] }) },
     include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
     orderBy: [{ period: { startDate: "desc" } }, { titleNo: "asc" }, { createdAt: "asc" }],
   });
@@ -179,7 +193,7 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
     const r = results(s, null);
     const snap = s.snapshot as unknown as Snap;
     return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, a: r.latest?.a ?? null, classification: r.latest?.classification ?? null,
-      myTurn: acc.edit, role: s.assessorId === actor.id ? "Cấp 1" : s.reviewerId === actor.id ? "BKS duyệt" : s.userId === actor.id ? "Phiếu của bạn" : null };
+      myTurn: acc.myTurn, role: s.assessorId === actor.id ? "Cấp 1" : s.reviewerId === actor.id ? "Cấp 2 – BKS" : s.approverId === actor.id ? "Cấp 3 – Lãnh đạo" : s.userId === actor.id ? "Phiếu của bạn" : null };
   });
 }
 
@@ -208,7 +222,7 @@ export async function mySubjectBchSheets(actor: Actor) {
 
 export async function myBchTasks(actor: Actor) {
   const rows = await prisma.bchKpiSheet.findMany({
-    where: { OR: [{ assessorId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }], period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
+    where: { OR: [{ assessorId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }, { approverId: actor.id, status: EvalStatus.PENDING_FINAL }], period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
     select: { id: true, status: true, snapshot: true },
   });
   return rows.map((r) => ({ id: r.id, status: r.status, name: (r.snapshot as unknown as Snap).fullName, title: (r.snapshot as unknown as Snap).title.name }));
@@ -216,7 +230,7 @@ export async function myBchTasks(actor: Actor) {
 
 export async function hasBchAccess(actor: Actor) {
   if (canViewAllBch(actor)) return (await prisma.bchKpiSheet.count({ where: { period: periodScope(actor) } })) > 0;
-  return (await prisma.bchKpiSheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] } })) > 0;
+  return (await prisma.bchKpiSheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] } })) > 0;
 }
 
 /**

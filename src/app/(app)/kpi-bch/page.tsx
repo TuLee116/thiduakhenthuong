@@ -5,7 +5,7 @@ import { EVAL_STATUS } from "@/lib/labels";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
 
 export const dynamic = "force-dynamic";
-const STEP = ["Người đánh giá cấp 1", "BKS duyệt"];
+const STEP = ["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"];
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ q?: string; turn?: string }> }) {
   const a = await guard(requireActor());
@@ -19,7 +19,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
       <div className="flex flex-wrap items-center gap-2">
         <div>
           <h1 className="!mb-1">KPI cá nhân Ban chỉ huy công trường</h1>
-          <p className="muted text-sm">Mỗi người 1 phiếu theo chức danh: người đánh giá cấp 1 nhập → BKS duyệt (điểm chính thức).{all ? " Bạn xem được toàn bộ phiếu." : " Danh sách phiếu bạn được giao."}</p>
+          <p className="muted text-sm">Mỗi người 1 phiếu theo chức danh: Đại diện (cấp 1) chấm → BKS (cấp 2) điều chỉnh nếu có → Lãnh đạo (cấp 3) xác nhận, kết quả = cấp 2.{all ? " Bạn xem được toàn bộ phiếu." : " Danh sách phiếu bạn được giao."}</p>
         </div>
         <Link href="/huong-dan#kpi-bch" className="btn btn-sm ml-auto no-underline">? Hướng dẫn</Link>
       </div>
@@ -50,7 +50,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
                   <td><span className={`badge ${EVAL_STATUS[r.status].cls}`}>{EVAL_STATUS[r.status].label}</span></td>
                   <td className="text-right tabular-nums">{r.a?.toLocaleString("vi-VN", { maximumFractionDigits: 2 }) ?? "—"}</td>
                   <td>{r.classification ?? "—"}</td>
-                  <td><Link href={`/kpi-bch/${r.id}`} className={`btn btn-sm no-underline ${r.myTurn ? "btn-primary" : ""}`}>{r.myTurn ? (r.stage === 1 ? "Duyệt" : "Chấm") : "Xem"}</Link></td>
+                  <td><Link href={`/kpi-bch/${r.id}`} className={`btn btn-sm no-underline ${r.myTurn ? "btn-primary" : ""}`}>{r.myTurn ? (r.stage === 2 ? "Xác nhận" : r.stage === 1 ? "Duyệt" : "Chấm") : "Xem"}</Link></td>
                 </tr>
               ))}</tbody>
             </table></div>

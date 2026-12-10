@@ -394,6 +394,9 @@
 
 /* Khối chọn làm việc: dùng đường phân tách mảnh + khoảng trắng thay cho khung bọc lồng nhau */
 .tw-select-panel { border-top: 1px solid var(--c-line); padding-top: 22px; }
+.tw-parts { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) { .tw-parts { grid-template-columns: 1fr; } }
+.tw-parts-hint { margin-top: 10px; font-size: 12px; opacity: .7; text-align: center; }
 .tw-choice {
   display: flex; align-items: center; gap: 15px; min-height: 82px; padding: 16px 18px;
   border: 1px solid var(--c-line); border-radius: var(--tw-radius);
