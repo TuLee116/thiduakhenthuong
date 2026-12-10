@@ -191,6 +191,7 @@ export async function bindTitlesToPositions(admin: Actor, templateId: string, mo
   const cfg = parseBchConfig(tpl.config);
   const positions = await prisma.position.findMany({ where: { isDemo: false } });
   let auto = 0, created = 0;
+  const skipped: string[] = [];
   await prisma.$transaction(async (tx) => {
     for (const p of positions) {
       if (p.bchTitleNo || !p.active) continue;
@@ -202,6 +203,13 @@ export async function bindTitlesToPositions(admin: Actor, templateId: string, mo
       const codes = new Set((await tx.position.findMany({ select: { code: true } })).map((x) => x.code));
       for (const t of cfg.titles) {
         if (positions.some((p) => p.active && p.bchTitleNo === t.no)) continue;
+        // Đã có chức vụ cùng tên (kể cả khác hoa/thường, dấu) → KHÔNG tạo trùng: gắn nếu đang trống, không thì bỏ qua
+        const same = positions.find((p) => fold(p.name) === fold(t.name));
+        if (same) {
+          if (!same.bchTitleNo) { await tx.position.update({ where: { id: same.id }, data: { bchTitleNo: t.no, active: true } }); same.bchTitleNo = t.no; auto++; }
+          else skipped.push(`${t.no}. ${t.name} (chức vụ “${same.name}” đang gắn chức danh ${same.bchTitleNo})`);
+          continue;
+        }
         let code = `CD${String(t.no).padStart(2, "0")}`;
         for (let i = 2; codes.has(code); i++) code = `CD${String(t.no).padStart(2, "0")}-${i}`;
         codes.add(code);
@@ -210,6 +218,6 @@ export async function bindTitlesToPositions(admin: Actor, templateId: string, mo
       }
     }
   });
-  await audit({ actorId: admin.id, action: "bch.titles_bound", entityType: "BchKpiTemplate", entityId: templateId, after: { mode, auto, created } });
-  return { auto, created };
+  await audit({ actorId: admin.id, action: "bch.titles_bound", entityType: "BchKpiTemplate", entityId: templateId, after: { mode, auto, created, skipped } });
+  return { auto, created, skipped };
 }

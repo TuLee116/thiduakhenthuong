@@ -51,15 +51,19 @@ describe("Nơi làm việc chi tiết tới Công trình", () => {
     const tpl = await prisma.bchKpiTemplate.findFirstOrThrow({ where: { code: "B4" } });
     await prisma.grade.create({ data: { code: "2A", name: "Cấp 2A", level: 90 } });
     const gs = await prisma.position.create({ data: { code: "GS", name: "Giám sát" } });
+    // Đã có chức vụ cùng tên khác hoa/thường nhưng đang gắn chức danh khác → không tạo trùng
+    await prisma.position.create({ data: { code: "GDDA", name: "GIÁM ĐỐC DỰ ÁN", bchTitleNo: 3 } });
     const a = await bindTitlesToPositions(f.adminA, tpl.id, "auto");
     expect(a.auto).toBe(1);
     expect((await prisma.position.findUniqueOrThrow({ where: { id: gs.id } })).bchTitleNo).toBe(8);
     const c = await bindTitlesToPositions(f.adminA, tpl.id, "create");
-    expect(c.created).toBe(32);
+    expect(c.created).toBe(30); // 33 − Giám sát (gắn theo tên) − Quản lý dự án (GDDA đang giữ) − Giám đốc dự án (trùng tên, bỏ qua)
+    expect(c.skipped.join()).toContain("2. Giám đốc dự án");
+    expect(await prisma.position.count({ where: { name: { equals: "Giám đốc dự án", mode: "insensitive" } } })).toBe(1);
     const gddh = await prisma.position.findFirstOrThrow({ where: { bchTitleNo: 1 }, include: { defaultGrade: true } });
     expect(gddh).toMatchObject({ code: "CD01", name: "Giám đốc điều hành" });
     expect(gddh.defaultGrade?.code).toBe("2A");
     expect((await bindTitlesToPositions(f.adminA, tpl.id, "create")).created).toBe(0); // chạy lại không tạo trùng
-    expect(await prisma.position.count({ where: { bchTitleNo: { not: null } } })).toBe(33);
+    expect(await prisma.position.count({ where: { bchTitleNo: { not: null } } })).toBe(32); // chức danh 2 chờ gắn tay
   });
 });

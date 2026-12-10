@@ -162,7 +162,7 @@ function resolver<T extends { id: string; code: string; name: string }>(xs: T[],
     if (c) return { item: c };
     const n = byName.get(fold(v)) ?? [];
     if (n.length === 1) return { item: n[0] };
-    if (n.length > 1) return { error: `${label} "${v}" trùng tên trong danh mục — hãy ghi mã` };
+    if (n.length > 1) return { error: `${label} "${v}" trùng tên trong danh mục (mã ${n.map((x) => x.code).join(", ")}) — ghi mã, hoặc xoá/đổi tên mục trùng ở Tổ chức` };
     return { error: `${label} "${v}" không có trong danh mục` };
   };
 }

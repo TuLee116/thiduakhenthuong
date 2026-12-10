@@ -45,11 +45,11 @@ export function BindAll({ templateId, missing, unmappedSuggest }: { templateId: 
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const go = async (action: "auto" | "create") => {
-    if (action === "create" && !window.confirm(`Tạo chức vụ mới cho ${missing} chức danh chưa có chức vụ (tên = tên chức danh, cấp mặc định = cấp của chức danh) và gắn bộ KPI tương ứng?\n\nChức vụ trùng tên có sẵn sẽ được gắn trước, không tạo trùng.`)) return;
+    if (action === "create" && !window.confirm(`Tạo chức vụ mới cho ${missing} chức danh chưa có chức vụ (tên = tên chức danh, cấp mặc định = cấp của chức danh) và gắn bộ KPI tương ứng?\n\nChức vụ đã có cùng tên (không phân biệt hoa/thường, dấu) sẽ được gắn, KHÔNG tạo trùng.`)) return;
     setBusy(true); setErr(null); setMsg(null);
     try {
-      const r = await api<{ auto: number; created: number }>("/api/admin/bch-titles", { body: { action, templateId } });
-      setMsg(`Đã gắn ${r.auto} chức vụ theo tên${action === "create" ? ` · tạo mới ${r.created} chức vụ` : ""}.`); router.refresh();
+      const r = await api<{ auto: number; created: number; skipped: string[] }>("/api/admin/bch-titles", { body: { action, templateId } });
+      setMsg(`Đã gắn ${r.auto} chức vụ theo tên${action === "create" ? ` · tạo mới ${r.created} chức vụ` : ""}.${r.skipped.length ? ` Không tạo trùng tên: ${r.skipped.join("; ")} — gắn tay nếu cần.` : ""}`); router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };
   return (
