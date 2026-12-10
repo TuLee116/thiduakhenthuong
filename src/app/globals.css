@@ -705,3 +705,7 @@
 :root[data-theme="dark"] .app-shell .bg-sky-100, :root[data-theme="dark"] .app-shell .bg-blue-100 { background-color: rgb(56 189 248 / 16%); }
 :root[data-theme="dark"] .app-shell .bg-indigo-100, :root[data-theme="dark"] .app-shell .bg-violet-100 { background-color: rgb(129 140 248 / 18%); }
 :root[data-theme="dark"] .app-shell .text-indigo-800, :root[data-theme="dark"] .app-shell .text-violet-800 { color: #c7d2fe; }
+
+/* Hộp vai trò: mỗi vai trò là 1 thẻ chọn */
+.role-opt { border: 1px solid var(--shell-line); border-radius: 12px; padding: .65rem .8rem; transition: border-color .15s, background .15s; }
+.role-opt--on { border-color: color-mix(in srgb, var(--c-teal) 55%, transparent); background: color-mix(in srgb, var(--c-teal) 6%, transparent); }
