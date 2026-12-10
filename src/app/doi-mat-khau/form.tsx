@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { api, ErrorBox } from "@/components/client";
+import { api, ErrorBox, useHydrated } from "@/components/client";
 import { PasswordInput } from "@/components/password-input";
 
 export default function ChangePasswordForm({ forced, nextUrl = "/" }: { forced: boolean; nextUrl?: string }) {
+  const ready = useHydrated();
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
@@ -38,7 +39,7 @@ export default function ChangePasswordForm({ forced, nextUrl = "/" }: { forced: 
         <label className="label">Nhập lại mật khẩu mới</label>
         <PasswordInput autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} required />
       </div>
-      <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Đang lưu…" : "Lưu mật khẩu"}</button>
+      <button className="btn btn-primary w-full" disabled={busy || !ready}>{busy ? "Đang lưu…" : "Lưu mật khẩu"}</button>
       {!forced && <Link href={nextUrl} className="block text-center text-sm font-medium">Quay lại</Link>}
     </form>
   );

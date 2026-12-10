@@ -50,7 +50,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
                   <td><span className={`badge ${EVAL_STATUS[r.status].cls}`}>{EVAL_STATUS[r.status].label}</span></td>
                   <td className="text-right tabular-nums">{r.a?.toLocaleString("vi-VN", { maximumFractionDigits: 2 }) ?? "—"}</td>
                   <td>{r.classification ?? "—"}</td>
-                  <td><Link href={`/kpi-bch/${r.id}`} className="btn btn-sm no-underline">{r.myTurn ? "Chấm" : "Xem"}</Link></td>
+                  <td><Link href={`/kpi-bch/${r.id}`} className={`btn btn-sm no-underline ${r.myTurn ? "btn-primary" : ""}`}>{r.myTurn ? (r.stage === 1 ? "Duyệt" : "Chấm") : "Xem"}</Link></td>
                 </tr>
               ))}</tbody>
             </table></div>

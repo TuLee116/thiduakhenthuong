@@ -1,6 +1,6 @@
 import { SubmitButton } from "@/components/submit-button";
 import Form from "next/form";
-import { periodScope } from "@/lib/demo";
+import { isSimPeriod, periodScope } from "@/lib/demo";
 import Link from "next/link";
 import { EvalKind, EvalStatus, PeriodStatus, Role } from "@prisma/client";
 import { deptScope, isPersonalOnly, requireActor } from "@/lib/auth";
@@ -22,7 +22,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   // Danh sách lọc chỉ gồm đơn vị trong phạm vi người xem (người xem toàn công ty: tất cả)
   const wide = deptScope(a, Role.FUNCTIONAL_BOARD, Role.REPORT_VIEWER) === "ALL";
   const units = wide ? null : await reportUnits(a, periodId);
-  const inSet = (ids?: string[]) => (ids ? { id: { in: ids } } : {});
+  // Đợt thật chỉ liệt kê đơn vị thật; đợt mô phỏng chỉ liệt kê đơn vị [MP]
+  const cur = periods.find((p) => p.id === periodId);
+  const demo = !!cur && isSimPeriod(cur);
+  const inSet = (ids?: string[]) => ({ isDemo: demo, ...(ids ? { id: { in: ids } } : {}) });
   const [blocks, depts, locs, sites] = await Promise.all([
     prisma.block.findMany({ orderBy: { name: "asc" }, where: inSet(units?.blocks) }),
     prisma.department.findMany({ orderBy: { name: "asc" }, where: { ...(sp.blockId ? { blockId: sp.blockId } : {}), ...inSet(units?.departments) } }),

@@ -61,9 +61,9 @@ describe("Xoá danh mục tổ chức", () => {
     const owner = f.adminA;
     const b = await prisma.block.create({ data: { code: "TAM", name: "Khối tạm" } });
     const d = await prisma.department.create({ data: { code: "TAM", name: "Phòng tạm", blockId: b.id } });
-    await expectCode(deleteOrgItem(owner, "department", d.id), "VALIDATION"); // đang dùng
-    await prisma.department.update({ where: { id: d.id }, data: { active: false } });
-    await prisma.block.update({ where: { id: b.id }, data: { active: false } });
+    // Mục chưa từng dùng: xoá được ngay, không cần chuyển "Ngừng dùng" trước
+    const d0 = await prisma.department.create({ data: { code: "TAM0", name: "Phòng tạm 0", blockId: b.id } });
+    await deleteOrgItem(owner, "department", d0.id);
     const e = await expectCode(deleteOrgItem(owner, "block", b.id), "VALIDATION"); // còn phòng ban
     expect((e as Error).message).toMatch(/1 phòng ban/);
     await deleteOrgItem(owner, "department", d.id);
@@ -74,6 +74,6 @@ describe("Xoá danh mục tổ chức", () => {
     const e2 = await expectCode(deleteOrgItem(owner, "department", f.dB.id), "VALIDATION");
     expect((e2 as Error).message).toMatch(/tài khoản/);
     await expectCode(deleteOrgItem(await actorOf(f.tpA), "department", f.dB.id), "FORBIDDEN");
-    expect(await prisma.auditLog.count({ where: { action: "org.deleted" } })).toBe(2);
+    expect(await prisma.auditLog.count({ where: { action: "org.deleted" } })).toBe(3);
   });
 });

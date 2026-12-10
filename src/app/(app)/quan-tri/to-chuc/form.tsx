@@ -9,6 +9,8 @@ const TITLE: Record<Kind, string> = { block: "Khối / Ban", department: "Phòng
 /** Vai trò mặc định theo chức vụ (khớp POSITION_DEFAULT_ROLES ở máy chủ) */
 const DEFAULT_ROLES: [string, string][] = [["MANAGER", "CBQL/BCH"], ["FINALIZER", "Người chốt"], ["BOARD", "HĐQT"]];
 const PARENT: Partial<Record<Kind, Kind>> = { department: "block", site: "location" };
+/** Tên cột mã theo loại: cấp bậc dùng chính mã cấp (1A, 2B…) */
+const CODE_LABEL: Record<Kind, string> = { block: "Mã", department: "Mã", location: "Mã", site: "Mã", position: "Mã", grade: "Cấp" };
 
 export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
   const router = useRouter();
@@ -29,13 +31,14 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
     } catch (e) { setErr(e as Error); }
   }
   async function remove(x: Item) {
-    if (!window.confirm(`Xoá hẳn “${x.name}” (${x.code})? Không khôi phục được.`)) return;
+    if (!window.confirm(`Xoá hẳn “${x.name}” (${x.code})?\n\nChỉ xoá được khi chưa từng được dùng (tài khoản, hồ sơ, tuyến duyệt, đợt xét…). Đã dùng thì hệ thống báo và giữ lại — khi đó chuyển sang “Ngừng dùng”. Không khôi phục được.`)) return;
     setErr(null);
     try {
       await api("/api/admin/org", { method: "DELETE", body: { type: kind, id: x.id } });
       if (form.id === x.id) setForm({});
+      setMsg(`Đã xoá “${x.name}”.`);
       router.refresh();
-    } catch (e) { setErr(e as Error); }
+    } catch (e) { setErr(e as Error); window.alert((e as Error).message); }
   }
   return (
     <div className="space-y-3">
@@ -45,7 +48,7 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
         ))}
       </div>
       <form onSubmit={save} className="card grid gap-2 sm:grid-cols-6">
-        <div><label className="label">Mã</label><input className="input uppercase" value={form.code ?? ""} onChange={(e) => setForm({ ...form, code: e.target.value })} required /></div>
+        <div><label className="label">{CODE_LABEL[kind]}</label><input className="input uppercase" placeholder={kind === "grade" ? "vd: 2A" : undefined} value={form.code ?? ""} onChange={(e) => setForm({ ...form, code: e.target.value })} required /></div>
         <div className="sm:col-span-2"><label className="label">Tên {TITLE[kind].toLowerCase()}</label><input className="input" value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
         {parentKind && (
           <div className="sm:col-span-2"><label className="label">Thuộc {TITLE[parentKind]}</label>
@@ -78,17 +81,18 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
             <p className="muted mt-1 text-xs">Tự cấp khi nhập Excel và khi lưu tại đây{form.id && form.holders ? ` (cấp bổ sung cho ${form.holders} người đang giữ chức vụ)` : ""}. Bỏ tích không gỡ vai trò đã cấp — gỡ ở Tài khoản.</p>
           </div>
         )}
-        {kind === "grade" && <div><label className="label">Thứ bậc (lớn = cao)</label><input className="input" type="number" value={form.level ?? 0} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} /></div>}
+        {kind === "grade" && <div><label className="label">Thứ tự sắp xếp (lớn = cấp cao hơn)</label><input className="input" type="number" value={form.level ?? 0} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} /></div>}
         <label className="flex items-end gap-1 pb-2 text-sm"><input type="checkbox" checked={form.active ?? true} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Đang dùng</label>
         <div className="flex items-end gap-2 sm:col-span-6">
           <button className="btn btn-primary">{form.id ? "Cập nhật" : "Thêm mới"}</button>
           {form.id && <button type="button" className="btn" onClick={() => setForm({})}>Hủy sửa</button>}
         </div>
-        <div className="sm:col-span-6"><ErrorBox error={err} />{msg && <div className="ok">{msg}</div>}</div>
+        <div className="sm:col-span-6">{msg && <div className="ok">{msg}</div>}</div>
       </form>
+      <ErrorBox error={err} />
       <div className="tbl-wrap">
         <table className="tbl">
-          <thead><tr><th>Mã</th><th>Tên</th>{parentKind && <th>Thuộc</th>}<th>Ghi chú</th><th>Trạng thái</th><th></th></tr></thead>
+          <thead><tr><th>{CODE_LABEL[kind]}</th><th>Tên</th>{parentKind && <th>Thuộc</th>}<th>Ghi chú</th><th>Trạng thái</th><th></th></tr></thead>
           <tbody>
             {data[kind].length === 0 && (
               <tr><td colSpan={parentKind ? 6 : 5} className="py-6 text-center text-sm text-slate-500">
@@ -97,11 +101,11 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
             )}
             {data[kind].map((x) => (
               <tr key={x.id} className={x.active ? "" : "opacity-50"}>
-                <td className="font-mono text-xs">{x.code}</td><td>{x.name}</td>{parentKind && <td>{x.parent}</td>}<td className="text-xs">{x.extra ?? (x.level !== undefined ? `Thứ bậc ${x.level}` : "")}</td>
+                <td className={kind === "grade" ? "font-semibold" : "font-mono text-xs"}>{x.code}</td><td>{x.name}</td>{parentKind && <td>{x.parent}</td>}<td className="text-xs">{x.extra ?? (x.level !== undefined ? `Thứ tự ${x.level}` : "")}</td>
                 <td>{x.active ? "Đang dùng" : "Ngừng dùng"}</td>
                 <td className="whitespace-nowrap">
                   <button className="btn btn-sm" onClick={() => setForm(x)}>Sửa</button>
-                  {!x.active && <button className="btn btn-sm ml-1 border-red-200 text-red-700 hover:bg-red-50" onClick={() => remove(x)}>Xoá</button>}
+                  <button className="btn btn-sm ml-1 border-red-200 text-red-700 hover:bg-red-50" onClick={() => remove(x)}>Xoá</button>
                 </td>
               </tr>
             ))}

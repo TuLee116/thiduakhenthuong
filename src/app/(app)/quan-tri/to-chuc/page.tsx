@@ -5,14 +5,20 @@ import OrgForm from "./form";
 
 export default async function Page() {
   const [blocks, depts, locs, sites, positions, grades, counts] = await Promise.all([
-    prisma.block.findMany({ orderBy: { code: "asc" } }),
-    prisma.department.findMany({ orderBy: { code: "asc" }, include: { block: true } }),
-    prisma.location.findMany({ orderBy: { code: "asc" } }),
-    prisma.site.findMany({ orderBy: { code: "asc" }, include: { location: true } }),
-    prisma.position.findMany({ include: { defaultGrade: true, _count: { select: { users: true } } }, orderBy: { name: "asc" } }).then(sortByGrade),
-    prisma.grade.findMany({ orderBy: { level: "desc" } }),
-    prisma.user.groupBy({ by: ["departmentId"], _count: true, where: { active: true } }),
+    prisma.block.findMany({ where: { isDemo: false }, orderBy: { code: "asc" } }),
+    prisma.department.findMany({ where: { isDemo: false }, orderBy: { code: "asc" }, include: { block: true } }),
+    prisma.location.findMany({ where: { isDemo: false }, orderBy: { code: "asc" } }),
+    prisma.site.findMany({ where: { isDemo: false }, orderBy: { code: "asc" }, include: { location: true } }),
+    prisma.position.findMany({ where: { isDemo: false }, include: { defaultGrade: true, _count: { select: { users: true } } }, orderBy: { name: "asc" } }).then(sortByGrade),
+    prisma.grade.findMany({ where: { isDemo: false }, orderBy: { level: "desc" } }),
+    prisma.user.groupBy({ by: ["departmentId"], _count: true, where: { active: true, isDemo: false } }),
   ]);
+  const [byLoc, bySite] = await Promise.all([
+    prisma.user.groupBy({ by: ["locationId"], _count: true, where: { active: true, isDemo: false } }),
+    prisma.user.groupBy({ by: ["siteId"], _count: true, where: { active: true, isDemo: false, siteId: { not: null } } }),
+  ]);
+  const locN = new Map(byLoc.map((x) => [x.locationId, x._count]));
+  const siteN = new Map(bySite.map((x) => [x.siteId, x._count]));
   const cnt = new Map(counts.map((c) => [c.departmentId, c._count]));
   // Đơn vị trực thuộc (ẩn) không hiện như phòng ban; số CBNV thuộc thẳng Khối/Ban hiện ở mục Khối / Ban
   const directOf = new Map(depts.filter((d) => d.isDirect).map((d) => [d.blockId, d.id]));
@@ -27,10 +33,75 @@ export default async function Page() {
       extra: [p.defaultGrade ? `Cấp ${p.defaultGrade.code}` : "Chưa gắn cấp", ...p.defaultRoles.map((r) => ROLE_LABEL[r])].join(" · ") })),
     grade: grades.map((g) => ({ id: g.id, code: g.code, name: g.name, active: g.active, level: g.level })),
   };
+  // ── Sơ đồ & rà soát: trùng tên, khu vực chưa có cụm, mục không ai dùng ──
+  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const dupes = (list: { name: string; code: string; active: boolean }[], label: string) => {
+    const m = new Map<string, string[]>();
+    list.filter((x) => x.active).forEach((x) => m.set(norm(x.name), [...(m.get(norm(x.name)) ?? []), `${x.name} (${x.code})`]));
+    return [...m.values()].filter((v) => v.length > 1).map((v) => `${label} trùng tên: ${v.join(" · ")}`);
+  };
+  const activeBlocks = blocks.filter((b) => b.active);
+  const realDepts = depts.filter((d) => !d.isDirect && d.active);
+  const offices = locs.filter((l) => l.active && l.type === "OFFICE");
+  const areas = locs.filter((l) => l.active && l.type === "CLUSTER");
+  const blockUsers = (bid: string) => (cnt.get(directOf.get(bid) ?? "") ?? 0) + realDepts.filter((d) => d.blockId === bid).reduce((a, d) => a + (cnt.get(d.id) ?? 0), 0);
+  const warns = [
+    ...dupes(blocks, "Khối/Ban"), ...dupes(depts.filter((d) => !d.isDirect), "Phòng ban"), ...dupes(locs, "Văn phòng/Khu vực"), ...dupes(sites, "Cụm công trình"), ...dupes(positions, "Chức vụ"),
+    ...areas.filter((a) => !sites.some((x) => x.active && x.locationId === a.id)).map((a) => `Khu vực “${a.name}” chưa có cụm công trình nào`),
+  ];
+  const unused = [
+    ...activeBlocks.filter((b) => blockUsers(b.id) === 0 && !realDepts.some((d) => d.blockId === b.id)).map((b) => `Khối/Ban ${b.name} (${b.code})`),
+    ...areas.filter((a) => !locN.get(a.id) && !sites.some((x) => x.locationId === a.id)).map((a) => `Khu vực ${a.name} (${a.code})`),
+  ];
+
   return (
     <>
-      <h1>Cơ cấu tổ chức</h1>
-      <p className="muted">Mỗi CBNV có hai thông tin độc lập: <b>Đơn vị</b> (Khối / Ban → Phòng ban) và <b>Nơi làm việc</b> (Văn phòng, hoặc Khu vực công trình → Cụm công trình). Người không thuộc phòng ban nào (vd HĐQT, Ban Kiểm soát, Giám đốc Khối) chọn đơn vị <b>“Trực thuộc &lt;Khối/Ban&gt;”</b> — tự có khi tạo Khối/Ban, không cần thêm phòng ban trùng tên. Người ở <b>Văn phòng</b> vào màn hình Đánh giá Văn phòng; người ở <b>Khu vực / Cụm</b> vào Đánh giá Công trình. Không xóa danh mục đã dùng — chuyển sang “ngừng dùng” để giữ lịch sử.</p>
+      <h1 className="!mb-1">Cơ cấu tổ chức</h1>
+      <p className="muted text-sm">Mỗi CBNV có 2 thông tin độc lập: <b>Đơn vị</b> (Khối/Ban → Phòng ban) và <b>Nơi làm việc</b> (Văn phòng, hoặc Khu vực → Cụm công trình). Người ở Văn phòng vào Đánh giá Văn phòng; người ở Khu vực/Cụm vào Đánh giá Công trình. Đơn vị mô phỏng <b>[MP]</b> không hiện ở đây — xoá tại <a href="/quan-tri/mo-phong">Mô phỏng đợt xét</a>.</p>
+
+      {(warns.length > 0 || unused.length > 0) && (
+        <section className="card space-y-1.5 text-sm">
+          <h2 className="!mb-1">Cần rà soát</h2>
+          {warns.map((w) => <div key={w} className="warn !py-1.5">{w}</div>)}
+          {unused.length > 0 && <div className="muted text-xs">Chưa có ai / chưa có mục con (xoá được nếu thừa): {unused.join(" · ")}</div>}
+        </section>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="card space-y-2">
+          <div className="flex items-baseline justify-between"><h2 className="!mb-0">Đơn vị</h2><span className="muted text-xs">{activeBlocks.length} Khối/Ban · {realDepts.length} phòng ban</span></div>
+          <ul className="org-tree">
+            {activeBlocks.map((b) => {
+              const ds = realDepts.filter((d) => d.blockId === b.id);
+              return (
+                <li key={b.id}>
+                  <div className="org-node"><span className="font-semibold">{b.name}</span><span className="org-code">{b.code}</span><span className="org-n">{blockUsers(b.id)} người</span></div>
+                  {ds.length > 0 && <ul>{ds.map((d) => <li key={d.id}><div className="org-node"><span>{d.name}</span><span className="org-code">{d.code}</span><span className="org-n">{cnt.get(d.id) ?? 0}</span></div></li>)}</ul>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        <section className="card space-y-2">
+          <div className="flex items-baseline justify-between"><h2 className="!mb-0">Nơi làm việc</h2><span className="muted text-xs">{offices.length} văn phòng · {areas.length} khu vực · {sites.filter((x) => x.active).length} cụm công trình</span></div>
+          <ul className="org-tree">
+            {offices.map((o) => <li key={o.id}><div className="org-node"><span className="font-semibold">🏢 {o.name}</span><span className="org-code">{o.code}</span><span className="org-n">{locN.get(o.id) ?? 0} người</span></div></li>)}
+            {areas.map((a) => {
+              const ss = sites.filter((x) => x.active && x.locationId === a.id);
+              return (
+                <li key={a.id}>
+                  <div className="org-node"><span className="font-semibold">🏗 {a.name}</span><span className="org-code">{a.code}</span><span className="org-n">{locN.get(a.id) ?? 0} người</span></div>
+                  {ss.length > 0 ? <ul>{ss.map((x) => <li key={x.id}><div className="org-node"><span>{x.name}</span><span className="org-code">{x.code}</span><span className="org-n">{siteN.get(x.id) ?? 0}</span></div></li>)}</ul>
+                    : <div className="ml-5 text-xs text-amber-700">Chưa có cụm công trình — thêm ở thẻ “Cụm công trình” bên dưới</div>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+
+      <h2 className="!mb-0 pt-2">Chỉnh sửa danh mục</h2>
+      <p className="muted -mt-1 text-xs">Người không thuộc phòng ban nào (HĐQT, Ban Kiểm soát, Giám đốc Khối) chọn đơn vị “Trực thuộc &lt;Khối/Ban&gt;” — có sẵn khi tạo Khối/Ban. Mục đã dùng không xoá được — chuyển “Ngừng dùng” để giữ lịch sử.</p>
       <OrgForm data={data} />
     </>
   );

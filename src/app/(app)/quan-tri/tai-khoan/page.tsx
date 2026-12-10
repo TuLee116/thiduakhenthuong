@@ -59,7 +59,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       <BulkProvider>
       <Form action="/quan-tri/tai-khoan" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_repeat(5,minmax(0,1fr))]">
         <input name="q" defaultValue={sp.q ?? ""} placeholder="Họ tên / ID đăng nhập" className="input" />
-        <select name="departmentId" defaultValue={sp.departmentId ?? ""} className="input"><option value="">Tất cả phòng ban</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        <select name="departmentId" defaultValue={sp.departmentId ?? ""} className="input"><option value="">Tất cả phòng ban</option>{depts.filter((d) => d.isDemo === (sp.demo === "1")).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         <select name="status" defaultValue={sp.status ?? ""} className="input"><option value="">Mật khẩu: tất cả</option>{Object.entries(ACCOUNT_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select name="active" defaultValue={sp.active ?? ""} className="input"><option value="">Hoạt động & khóa</option><option value="1">Đang hoạt động</option><option value="0">Đang khóa</option></select>
         <select name="login" defaultValue={sp.login ?? ""} className="input"><option value="">Đăng nhập: tất cả</option><option value="never">Chưa đăng nhập lần nào</option><option value="ever">Đã đăng nhập</option></select>

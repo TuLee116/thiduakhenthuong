@@ -1,6 +1,16 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+/**
+ * true khi trang đã sẵn sàng xử lý (JS đã chạy). Dùng để khoá nút gửi form trước lúc đó:
+ * mạng chậm mà bấm Enter sớm, trình duyệt sẽ gửi form kiểu thường → tải lại trang, mất dữ liệu vừa nhập.
+ */
+export function useHydrated() {
+  const [ok, setOk] = useState(false);
+  useEffect(() => setOk(true), []);
+  return ok;
+}
 
 export class ApiError extends Error {
   constructor(message: string, public code?: string, public details?: unknown) {

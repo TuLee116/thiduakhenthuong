@@ -44,6 +44,8 @@ async function usage(type: OrgType, id: string): Promise<string[]> {
       add(await prisma.user.count({ where: { siteId: id } }), "tài khoản");
       add(await prisma.evaluation.count({ where: { snapSiteId: id } }), "hồ sơ đánh giá");
       add(await prisma.routeRule.count({ where: { siteId: id } }), "tuyến duyệt");
+      add(await prisma.siteKpiSheet.count({ where: { siteId: id } }), "phiếu KPI cụm");
+      add(await prisma.bchKpiSheet.count({ where: { siteId: id } }), "phiếu KPI cá nhân BCH");
       break;
     case "position":
       add(await prisma.user.count({ where: { positionId: id } }), "tài khoản");
@@ -75,12 +77,11 @@ const MODEL = {
   grade: (id: string) => prisma.grade.findUnique({ where: { id } }),
 };
 
-/** Xoá hẳn danh mục: chỉ khi đang "Ngừng dùng" và chưa từng được dùng ở đâu */
+/** Xoá hẳn danh mục: chỉ khi chưa từng được dùng ở đâu (tài khoản, hồ sơ, tuyến duyệt, đợt xét…); đã dùng thì giữ “Ngừng dùng” */
 export async function deleteOrgItem(admin: Actor, type: OrgType, id: string) {
   assertAdmin(admin);
   const item = await MODEL[type](id);
   if (!item) throw notFound("Không tìm thấy danh mục");
-  if (item.active) throw invalid("Chỉ xoá được mục đang “Ngừng dùng”. Hãy chuyển sang ngừng dùng trước.");
   const used = await usage(type, id);
   if (used.length) throw invalid(`Không xoá được vì đang được dùng: ${used.join(", ")}. Giữ ở trạng thái “Ngừng dùng” để bảo toàn lịch sử.`);
   switch (type) {

@@ -21,6 +21,8 @@ import { saveSiteKpiSetup } from "./site-kpi";
 import { approveSheet, finalizeSheet, saveSheet, submitSheet } from "./site-kpi-sheets";
 import { campaignAction, campaignTargets, createCampaign, submitBallot, updateCampaign } from "./votes";
 import type { SiteKpiConfig, SiteKpiInput } from "@/server/kpi/site-kpi";
+import { saveBchSetup, savePositionTitles, parseBchConfig } from "./bch-kpi";
+import { finalizeBch, saveBchSheet, submitBch } from "./bch-kpi-sheets";
 
 const KEY = "simulation";
 export const SIM_CODE = SIM_PREFIX;
@@ -36,6 +38,8 @@ export type SimStatus = {
   error?: string;
   periodId?: string;
   summary?: Record<string, number | string>;
+  /** Chế độ "đợt đang chạy dở": dừng ở nhiều bước để đăng nhập từng vai trò tự thao tác */
+  live?: boolean;
   accounts?: SimAccount[];
 };
 
@@ -66,7 +70,7 @@ const DEM = ["Văn", "Thị", "Hữu", "Đức", "Minh", "Thanh", "Ngọc", "Qua
 const TEN = ["An", "Bình", "Cường", "Dũng", "Hà", "Hải", "Hạnh", "Hiếu", "Hòa", "Hùng", "Khánh", "Lan", "Linh", "Long", "Mai", "Nam", "Ngân", "Phong", "Phúc", "Quân", "Sơn", "Tâm", "Thảo", "Thắng", "Trang", "Trung", "Tuấn", "Vân", "Việt", "Yến"];
 
 /** Bắt đầu mô phỏng (chạy nền). Trả ngay trạng thái. */
-export async function startSimulation(admin: Actor, input: { total: number; password: string }) {
+export async function startSimulation(admin: Actor, input: { total: number; password: string; live?: boolean }) {
   assertOwner(admin);
   const total = Math.round(input.total);
   if (!(total >= 60 && total <= 1500)) throw invalid("Số CBNV mô phỏng từ 60 đến 1.500");
@@ -76,9 +80,9 @@ export async function startSimulation(admin: Actor, input: { total: number; pass
   if ((await prisma.period.count({ where: { isDemo: true, code: { startsWith: SIM_CODE } } })) || (await prisma.user.count({ where: { isDemo: true } })))
     throw invalid("Đã có dữ liệu mô phỏng — bấm “Xóa dữ liệu mô phỏng” trước khi chạy lại");
   const startedAt = new Date().toISOString();
-  await setStatus({ state: "running", step: "Chuẩn bị", pct: 0, startedAt });
+  await setStatus({ state: "running", step: "Chuẩn bị", pct: 0, startedAt, live: !!input.live });
   await audit({ actorId: admin.id, action: "simulation.started", entityType: "System", entityId: null, after: { total } });
-  void run(admin, total, input.password, startedAt).catch(async (e) => {
+  void run(admin, total, input.password, startedAt, !!input.live).catch(async (e) => {
     await setStatus({ state: "error", step: "Lỗi", pct: 0, startedAt, finishedAt: new Date().toISOString(), error: errText(e) });
   });
   return simStatus();
@@ -92,13 +96,13 @@ function errText(e: unknown) {
   return `${e.message}${det ? ` — ${det}` : ""}`.slice(0, 1500);
 }
 
-async function run(admin: Actor, TOTAL: number, password: string, startedAt: string) {
+async function run(admin: Actor, TOTAL: number, password: string, startedAt: string, LIVE = false) {
   const rnd = prng(20261212);
   const pick = <T,>(xs: T[]) => xs[Math.floor(rnd() * xs.length)];
   const int = (a: number, b: number) => a + Math.floor(rnd() * (b - a + 1));
   const name = () => `${pick(HO)} ${pick(DEM)} ${pick(TEN)}`;
   const t0 = Date.now();
-  const progress = (step: string, pct: number) => setStatus({ state: "running", step, pct: Math.round(pct), startedAt });
+  const progress = (step: string, pct: number) => setStatus({ state: "running", step, pct: Math.round(pct), startedAt, live: LIVE });
 
   // ── 1. Danh mục mô phỏng ──
   await progress("Tạo cơ cấu tổ chức mô phỏng", 2);
@@ -251,6 +255,14 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     voterGradeIds: [], voterPositionIds: [P.GD, P.PGD, P.TP],
   });
   await campaignAction(admin, camp.id, "open");
+  // KPI cá nhân BCH: Chỉ huy trưởng chấm theo phiếu B4 (chức danh 4) — TP Quản lý thi công đánh giá cấp 1, BKS duyệt
+  const bchTpl = await prisma.bchKpiTemplate.findFirst({ where: { code: "B4" } });
+  const bchCfg = bchTpl ? parseBchConfig(bchTpl.config) : null;
+  const bchTitle = bchCfg?.titles.find((t) => t.no === 4) ?? null;
+  if (bchTpl && bchTitle) {
+    await savePositionTitles(admin, [{ positionId: P.CHT, titleNo: bchTitle.no }]);
+    await saveBchSetup(admin, period.id, { templateId: bchTpl.id, assignments: cht.map((u, si) => ({ userId: u.id, titleNo: bchTitle.no, siteId: sites[si].id, assessorId: tp[1].id, reviewerId: bks.id })) });
+  }
   await progress("Mở đợt xét", 12);
   const opened = await openPeriod(admin, period.id);
 
@@ -264,14 +276,32 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     return { value: Math.max(0, Math.min(max, Math.round(max * q * 2) / 2)) };
   };
   let returned = 0, finalized = 0, approvals = 0;
+  // Chế độ đang chạy dở: mỗi hồ sơ dừng ở 1 bước (nháp / chờ duyệt / đã qua cấp 1 / đã chốt); 2 CBNV mẫu luôn để nháp
+  type Target = "draft" | "saved" | "submitted" | "reviewed" | "final";
+  const keepDraft = new Set<string>();
+  if (LIVE) {
+    const nvs = all.filter((u) => u.code.startsWith(`${SIM_CODE}NV`)).sort((a, b) => a.code.localeCompare(b.code));
+    const s1 = nvs.find((u) => u.siteId), o1 = nvs.find((u) => !u.siteId);
+    if (s1) keepDraft.add(s1.id); if (o1) keepDraft.add(o1.id);
+  }
+  const targetOf = (i: number, uid: string): Target => {
+    if (!LIVE) return "final";
+    if (keepDraft.has(uid)) return "draft";
+    return (["draft", "saved", "submitted", "submitted", "reviewed", "final", "final", "final", "submitted", "reviewed"] as Target[])[i % 10];
+  };
   for (const [i, ev] of evals.entries()) {
     if (i % 25 === 0) await progress(`Hồ sơ cá nhân ${i}/${evals.length}`, 12 + (i / evals.length) * 63);
     const me = actorOf(ev.subjectUserId!);
+    const target = targetOf(i, ev.subjectUserId!);
+    if (target === "draft") continue;
     // Chất lượng trải rộng → đủ các mức xếp loại
     const q = Math.max(0.35, Math.min(0.97, 0.5 + rnd() * 0.47 + (rnd() < 0.05 ? 0.03 : 0)));
     let v = (await saveScores(me, ev.id, ev.version, 0, ev.items.map((it) => ({ criterionId: it.criterionId, input: inputFor(it.criterion, q) })))).version;
+    if (target === "saved") continue;
     await submit(me, ev.id, v);
+    if (target === "submitted") continue;
     let returnedOnce = i % 16 !== 5; // ~6% hồ sơ bị trả bổ sung 1 lần (cố định, luôn có)
+    let reviewedOnce = false;
     for (;;) {
       const cur = await prisma.evaluation.findUniqueOrThrow({ where: { id: ev.id }, include: { steps: true } });
       if (cur.status === "FINALIZED") { finalized++; break; }
@@ -289,6 +319,8 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
         }
         await approve(ap, ev.id, cur.version, rnd() < 0.3 ? "Thống nhất" : undefined);
         approvals++;
+        if (target === "reviewed" && !reviewedOnce) break; // dừng sau cấp duyệt đầu tiên
+        reviewedOnce = true;
         continue;
       }
       if (cur.status === "PENDING_FINAL") { await finalize(ap, ev.id, cur.version, "Đồng ý"); continue; }
@@ -299,10 +331,12 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
   // ── 6. Phiếu phòng ban: BĐH chấm → Giám đốc chốt ──
   await progress("Phiếu phòng ban", 76);
   const deptEvals = await prisma.evaluation.findMany({ where: { periodId: period.id, kind: EvalKind.DEPARTMENT }, include: { items: { include: { criterion: true } }, steps: true } });
-  for (const ev of deptEvals) {
+  for (const [di, ev] of deptEvals.entries()) {
+    if (LIVE && di % 2 === 1) continue; // để BĐH tự chấm
     const a = actorOf(ev.steps.find((s) => s.level === 0)!.approverId);
     const v = (await saveScores(a, ev.id, ev.version, 0, ev.items.map((it) => ({ criterionId: it.criterionId, input: inputFor(it.criterion, 0.65 + rnd() * 0.35) })))).version;
     await submit(a, ev.id, v);
+    if (LIVE) continue; // chờ Giám đốc chốt
     const cur = await prisma.evaluation.findUniqueOrThrow({ where: { id: ev.id } });
     await finalize(actorOf(gd.id), ev.id, cur.version, "Đồng ý");
   }
@@ -312,15 +346,17 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
   const voters = all.filter((u) => [P.GD, P.PGD, P.TP].includes(u.positionId));
   const targets = await campaignTargets({ ...camp, periodId: period.id });
   const own = (t: (typeof targets)[number], u: User) => t.targetId === u.departmentId || t.targetId === depts.find((d) => d.id === u.departmentId)?.blockId;
-  for (const u of voters) {
+  for (const [vi, u] of voters.entries()) {
+    if (LIVE && vi % 2 === 0) continue; // để một nửa người bình chọn tự làm
     await submitBallot(actorOf(u.id), camp.id, { entries: targets.filter((t) => !own(t, u)).map((t) => ({ targetType: t.targetType, targetId: t.targetId, score: int(60, 98) })) });
   }
-  await campaignAction(admin, camp.id, "close");
+  if (!LIVE) await campaignAction(admin, camp.id, "close");
 
   // ── 8. KPI cụm công trình: BCH lập → BKS kiểm tra (sửa vài ô) → BLĐ chốt ──
   await progress("KPI cụm công trình", 85);
   const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId: period.id } });
-  for (const sh of sheets) {
+  for (const [ki, sh] of sheets.entries()) {
+    if (LIVE && ki % 3 === 0) continue; // để BCH tự lập phiếu
     const cfg = sh.config as unknown as SiteKpiConfig;
     const cc = int(3, 8);
     const plan = int(300, 1500);
@@ -337,6 +373,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     const input: SiteKpiInput = { contractCount: cc, contractValue: int(800, 4200), plan, actualSL: actual, slCum: Math.round(actual * (1.5 + rnd() * 1.5)), penalty, unresolved: Math.round(penalty * rnd() * 0.5), iv1a: rnd() < 0.9 ? cc : cc - 1, values };
     let v = (await saveSheet(actorOf(sh.preparerId), sh.id, sh.version, input)).version;
     await submitSheet(actorOf(sh.preparerId), sh.id, v);
+    if (LIVE && ki % 3 === 1) continue; // chờ BKS kiểm tra
     let cur = await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sh.id } });
     if (rnd() < 0.5) { // BKS điều chỉnh 1 ô
       const c = cfg.criteria.find((x) => x.method === "HM")!;
@@ -348,10 +385,34 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     await finalizeSheet(actorOf(sh.finalizerId), sh.id, cur.version, "BLĐ chốt (mô phỏng)");
   }
 
-  // ── 9. Đóng & công bố ──
-  await progress("Đóng và công bố đợt", 95);
-  await closePeriod(admin, period.id);
-  await publishPeriod(admin, period.id);
+  // ── 9. KPI cá nhân BCH: cấp 1 chấm → BKS duyệt ──
+  await progress("KPI cá nhân BCH", 92);
+  const bchSheets = await prisma.bchKpiSheet.findMany({ where: { periodId: period.id }, orderBy: { createdAt: "asc" } });
+  if (bchTitle) for (const [bi, sh] of bchSheets.entries()) {
+    if (LIVE && bi % 3 === 0) continue; // để người đánh giá cấp 1 tự chấm
+    const values: Record<string, number | "Đạt" | "Không đạt" | "N/A" | null> = {}, notes: Record<string, string> = {};
+    for (const c of bchTitle.criteria) {
+      const k = String(c.no);
+      values[k] = c.method === "PASS" ? (rnd() < 0.9 ? "Đạt" : "Không đạt")
+        : c.method === "RATIO" || c.method === "DOWN" ? Math.round((typeof c.norm === "number" ? c.norm : 1) * (0.85 + rnd() * 0.2) * 1000) / 1000
+        : rnd() < 0.7 ? 0 : int(1, 2);
+      if (rnd() < 0.9) notes[k] = "Theo báo cáo tháng (mô phỏng)";
+    }
+    const subs = Object.fromEntries(bchTitle.criteria.filter((c) => c.sub).map((c) => [String(c.no), 0]));
+    const input = { values, notes, subs, projects: bchTitle.projects ? int(1, 3) : null };
+    const v = (await saveBchSheet(actorOf(sh.assessorId), sh.id, sh.version, input)).version;
+    await submitBch(actorOf(sh.assessorId), sh.id, v);
+    if (LIVE && bi % 3 === 1) continue; // chờ BKS duyệt
+    const cur = await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sh.id } });
+    await finalizeBch(actorOf(sh.reviewerId), sh.id, cur.version);
+  }
+
+  // ── 10. Đóng & công bố (chế độ đang chạy dở: giữ đợt mở để tự thao tác) ──
+  if (!LIVE) {
+    await progress("Đóng và công bố đợt", 95);
+    await closePeriod(admin, period.id);
+    await publishPeriod(admin, period.id);
+  }
 
   const byClass = await prisma.evaluation.groupBy({ by: ["classification"], where: { periodId: period.id, kind: EvalKind.INDIVIDUAL }, _count: true });
   const usedGrades = await prisma.user.groupBy({ by: ["gradeId"], where: { isDemo: true }, _count: true });
@@ -360,10 +421,10 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
   const siteStaff = nv.find((u) => u.siteId);
   const officeStaff = nv.find((u) => !u.siteId);
   await setStatus({
-    state: "done", step: "Hoàn tất", pct: 100, startedAt, finishedAt: new Date().toISOString(), periodId: period.id,
+    state: "done", step: "Hoàn tất", pct: 100, startedAt, finishedAt: new Date().toISOString(), periodId: period.id, live: LIVE,
     summary: {
       "Tài khoản": all.length, "Cấp bậc có người": `${usedGrades.length}/${grades.length}`, "Hồ sơ cá nhân": evals.length, "Phiếu phòng ban": deptEvals.length,
-      "Lượt duyệt": approvals, "Lượt trả bổ sung": returned, "Hồ sơ đã chốt": finalized, "Phiếu bình chọn": voters.length, "Phiếu KPI cụm": sheets.length,
+      "Lượt duyệt": approvals, "Lượt trả bổ sung": returned, "Hồ sơ đã chốt": finalized, "Phiếu bình chọn": voters.length, "Phiếu KPI cụm": sheets.length, "Phiếu KPI BCH": bchSheets.length,
       ...Object.fromEntries(byClass.map((c) => [`Xếp loại: ${c.classification ?? "—"}`, c._count])),
       "Hồ sơ/phiếu khi mở đợt": opened.evaluations, "Thời gian (giây)": Math.round((Date.now() - t0) / 1000),
     },
@@ -373,6 +434,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
       { role: "BKS — kiểm tra KPI cụm, xem báo cáo", loginId: loginId(bks), fullName: bks.fullName },
       { role: "BĐH Khối Thi công — chấm phòng ban, chốt hồ sơ", loginId: loginId(bdh[0]), fullName: bdh[0].fullName },
       { role: "Trưởng phòng Kỹ thuật — duyệt", loginId: loginId(tp[0]), fullName: tp[0].fullName },
+      { role: "TP Quản lý thi công — duyệt, chấm KPI cá nhân BCH cấp 1", loginId: loginId(tp[1]), fullName: tp[1].fullName },
       { role: "Chỉ huy trưởng — duyệt, lập KPI cụm", loginId: loginId(cht[4]), fullName: cht[4].fullName },
       ...(siteStaff ? [{ role: "CBNV công trường", loginId: loginId(siteStaff), fullName: siteStaff.fullName }] : []),
       ...(officeStaff ? [{ role: "CBNV văn phòng", loginId: loginId(officeStaff), fullName: officeStaff.fullName }] : []),

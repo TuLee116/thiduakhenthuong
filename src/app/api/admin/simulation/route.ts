@@ -11,13 +11,13 @@ export const GET = route(async () => {
 });
 
 const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("run"), total: z.number().int().min(60).max(1500), password: z.string().min(1).max(128) }),
+  z.object({ action: z.literal("run"), total: z.number().int().min(60).max(1500), password: z.string().min(1).max(128), live: z.boolean().optional() }),
   z.object({ action: z.literal("clean") }),
 ]);
 
 export const POST = route(async (req) => {
   const a = await requireAdmin("owner");
   const b = await jsonBody(req, schema);
-  if (b.action === "run") return startSimulation(a, { total: b.total, password: b.password });
+  if (b.action === "run") return startSimulation(a, { total: b.total, password: b.password, live: b.live });
   return { cleaned: await cleanSimulation(a), status: await simStatus() };
 });

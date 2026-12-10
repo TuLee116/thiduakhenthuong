@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
-import { api, ErrorBox } from "@/components/client";
+import { api, ErrorBox, useHydrated } from "@/components/client";
 import { PasswordInput } from "@/components/password-input";
 
 export default function SetupForm({ domain }: { domain: string }) {
+  const ready = useHydrated();
   const [f, setF] = useState({ token: "", email: "bankiemsoat", fullName: "", password: "", confirm: "" });
   const [err, setErr] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +38,7 @@ export default function SetupForm({ domain }: { domain: string }) {
         <PasswordInput autoComplete="new-password" value={f.password} onChange={set("password")} required /></label>
       <label className="block"><span className="label">Nhập lại mật khẩu</span>
         <PasswordInput autoComplete="new-password" value={f.confirm} onChange={set("confirm")} required /></label>
-      <button className="btn btn-primary w-full" disabled={busy}>{busy ? "Đang khởi tạo…" : "Khởi tạo và đăng nhập"}</button>
+      <button className="btn btn-primary w-full" disabled={busy || !ready}>{busy ? "Đang khởi tạo…" : "Khởi tạo và đăng nhập"}</button>
       <p className="auth-help !mt-2">Nếu email đã có trong hệ thống (đã nhập Excel), tài khoản đó được gán quyền chủ quản trị. Chỉ thực hiện được một lần.</p>
     </form>
   );

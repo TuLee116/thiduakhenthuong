@@ -6,7 +6,7 @@ import { PasswordInput } from "@/components/password-input";
 
 type Status = {
   state: "idle" | "running" | "done" | "error" | "cleaning"; step: string; pct: number; startedAt?: string; finishedAt?: string; error?: string;
-  periodId?: string; summary?: Record<string, number | string>; accounts?: { role: string; loginId: string; fullName: string }[]; stale: boolean;
+  periodId?: string; summary?: Record<string, number | string>; accounts?: { role: string; loginId: string; fullName: string }[]; stale: boolean; live?: boolean;
 };
 
 /** Sơ đồ liên kết dữ liệu: từ danh mục → đợt xét → hồ sơ/phiếu → kết quả → báo cáo */
@@ -24,6 +24,7 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
   const [total, setTotal] = useState(1000);
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
+  const [liveMode, setLiveMode] = useState(true);
   const [err, setErr] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const live = (st.state === "running" || st.state === "cleaning") && !st.stale;
@@ -36,9 +37,9 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
 
   async function run() {
     if (pw !== pw2) { setErr(new ApiError("Hai lần nhập mật khẩu không khớp", "VALIDATION")); return; }
-    if (!window.confirm(`Tạo ${total} tài khoản mô phỏng và chạy trọn 1 đợt xét trên hệ thống này?`)) return;
+    if (!window.confirm(`Tạo ${total} tài khoản mô phỏng và ${liveMode ? "1 đợt xét ĐANG CHẠY DỞ để tự đăng nhập thao tác" : "chạy trọn 1 đợt xét đến công bố"}?`)) return;
     setBusy(true); setErr(null);
-    try { setSt(await api<Status>("/api/admin/simulation", { body: { action: "run", total, password: pw } })); setPw(""); setPw2(""); }
+    try { setSt(await api<Status>("/api/admin/simulation", { body: { action: "run", total, password: pw, live: liveMode } })); setPw(""); setPw2(""); }
     catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
   async function clean() {
@@ -68,6 +69,15 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
             <label className="text-sm"><span className="label">Mật khẩu chung cho tài khoản mô phỏng</span><PasswordInput value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></label>
             <label className="text-sm"><span className="label">Nhập lại mật khẩu</span><PasswordInput value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></label>
           </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {([[true, "Đợt đang chạy dở (để tự thử từng vai trò)", "Hồ sơ dừng ở mọi bước: nháp, chờ duyệt, chờ chốt, đã chốt; KPI cụm, KPI BCH, phiếu phòng ban, bình chọn còn việc chờ. Đợt vẫn mở — đăng nhập tài khoản mp.* để duyệt, chốt, chấm."],
+               [false, "Chạy trọn đến công bố", "Mọi bước tự động đến khi công bố — để xem kết quả, báo cáo, xếp hạng cuối cùng."]] as const).map(([v, t, d]) => (
+              <label key={String(v)} className={`role-opt cursor-pointer ${liveMode === v ? "role-opt--on" : ""}`}>
+                <span className="flex items-start gap-2"><input type="radio" className="mt-1" checked={liveMode === v} onChange={() => setLiveMode(v)} />
+                  <span><span className="block text-sm font-semibold">{t}</span><span className="block text-xs text-slate-500">{d}</span></span></span>
+              </label>
+            ))}
+          </div>
           <p className="muted text-xs">Mật khẩu tối thiểu 8 ký tự, có chữ thường, chữ hoa, số, ký tự đặc biệt. Đăng nhập tài khoản mô phỏng bằng ID dạng <code>mp.gd01</code> (email <code>mp.gd01@{domain}</code>). ~1.000 người chạy khoảng vài phút, có thể rời trang và quay lại xem.</p>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary" disabled={busy || !pw} onClick={run}>{busy ? "Đang bắt đầu…" : "▶ Tạo & chạy mô phỏng"}</button>
@@ -92,7 +102,7 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
               <h2 className="!mb-0">Kết quả mô phỏng</h2>
               <button className="btn btn-sm" disabled={busy} onClick={clean}>Xóa dữ liệu mô phỏng</button>
             </div>
-            <div className="ok">Hoàn tất lúc {st.finishedAt ? new Date(st.finishedAt).toLocaleString("vi-VN") : ""}. Đợt <b>[MÔ PHỎNG]</b> đã được công bố.</div>
+            <div className="ok">Hoàn tất lúc {st.finishedAt ? new Date(st.finishedAt).toLocaleString("vi-VN") : ""}. {st.live ? <>Đợt <b>[MÔ PHỎNG]</b> đang <b>mở</b>, còn việc chờ ở mọi vai trò — đăng nhập các tài khoản bên dưới để tự thao tác.</> : <>Đợt <b>[MÔ PHỎNG]</b> đã được công bố.</>}</div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {Object.entries(st.summary ?? {}).map(([k, v]) => (
                 <div key={k} className="rounded-lg border border-slate-200 px-3 py-2"><div className="text-xs text-slate-500">{k}</div><div className="text-lg font-bold tabular-nums">{typeof v === "number" ? v.toLocaleString("vi-VN") : v}</div></div>

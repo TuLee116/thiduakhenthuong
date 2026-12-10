@@ -41,7 +41,7 @@ export default async function Page() {
                       <td className="text-right font-semibold tabular-nums">{r.aTemp ?? (r.missing ? <span className="text-xs font-normal text-slate-500">thiếu {r.missing} mục</span> : "—")}</td>
                       <td>{r.classTemp ?? "—"}</td>
                       <td className={r.flags.length ? "text-sm font-semibold text-red-600" : "text-sm text-slate-400"}>{r.flags.join("; ") || "—"}</td>
-                      <td className="text-right"><Link href={`/kpi-cum/${r.id}`} className="btn btn-sm no-underline">{r.myTurn ? "Nhập phiếu" : "Xem"}</Link></td>
+                      <td className="text-right"><Link href={`/kpi-cum/${r.id}`} className={`btn btn-sm no-underline ${r.myTurn ? "btn-primary" : ""}`}>{r.myTurn ? ["Nhập phiếu", "Kiểm tra", "Chốt"][r.stage] ?? "Mở" : "Xem"}</Link></td>
                     </tr>
                   ))}
                 </tbody>
