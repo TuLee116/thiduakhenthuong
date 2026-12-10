@@ -293,10 +293,10 @@ export default function PeriodConfig(props: Props) {
           <StepHead n={3} title="Tiêu chí & xếp loại" desc="Bộ tiêu chí bị khoá khi mở đợt. Ngưỡng xếp loại và danh hiệu vẫn sửa được sau khi mở." />
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-1">
-              <div className="label">Bộ tiêu chí cá nhân <span className="text-red-600">*</span></div>
-              <p className="text-xs text-slate-500">Mỗi CBNV phải khớp đúng 1 bộ (theo chức danh/cấp bậc khai báo trong bộ tiêu chí).</p>
+              <div className="label">Bộ tiêu chí cá nhân (CBNV thường)</div>
+              <p className="text-xs text-slate-500">Mỗi CBNV làm hồ sơ cá nhân thường phải khớp đúng 1 bộ (theo chức danh/cấp bậc khai báo trong bộ tiêu chí). <b>Ban chỉ huy công trường</b> chấm theo mẫu <b>KPI cá nhân BCH (B4)</b> — chọn ở <button type="button" className="underline" onClick={() => go("route")}>Bước 4 · Tuyến duyệt → KPI cá nhân BCH</button>, không cần bộ này.</p>
               {indivVersions.length === 0
-                ? <EmptyNote>Chưa có bộ tiêu chí cá nhân nào được ban hành. <Link href="/quan-tri/tieu-chi">Tạo / ban hành ở Hệ quy chiếu →</Link></EmptyNote>
+                ? <EmptyNote>Chưa có bộ tiêu chí cá nhân (CBNV thường) nào được ban hành — chỉ cần nếu đợt có CBNV ngoài Ban chỉ huy. <Link href="/quan-tri/tieu-chi">Tạo / ban hành ở Hệ quy chiếu →</Link></EmptyNote>
                 : <PickList opts={indivVersions} val={iv} set={setIv} disabled={!draft} allLabel="Chưa chọn" />}
             </div>
             <div className="space-y-1">

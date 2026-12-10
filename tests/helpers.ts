@@ -5,7 +5,7 @@ import { hashPassword } from "@/lib/password";
 import { createPeriod, openPeriod, publishCriteriaVersion, saveCriteriaVersion, saveDeptAssignments, saveRouteRules } from "@/server/services/periods";
 
 export async function resetDb() {
-  const tables = ["AdminGrant", "SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "SiteKpiEntry", "SiteKpiSheet", "SiteKpiAssignment", "BchKpiEntry", "BchKpiSheet", "BchKpiAssignment", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "PasswordReset", "Session", "UserScope", "UserRole", "User", "Site", "Location", "Position", "Grade", "Department", "Block"];
+  const tables = ["AdminGrant", "SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "SiteKpiEntry", "SiteKpiSheet", "SiteKpiAssignment", "BchKpiEntry", "BchKpiSheet", "BchKpiAssignment", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "PasswordReset", "Session", "UserScope", "UserRole", "User", "SiteProject", "Site", "Location", "Position", "Grade", "Department", "Block"];
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t}"`).join(",")} CASCADE`);
 }
 

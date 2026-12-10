@@ -2,13 +2,14 @@ import { ROLE_LABEL } from "@/lib/labels";
 import { sortByGrade } from "@/lib/text";
 import { prisma } from "@/lib/db";
 import OrgForm from "./form";
+import SiteImport from "./site-import";
 
 export default async function Page() {
   const [blocks, depts, locs, sites, positions, grades, counts] = await Promise.all([
     prisma.block.findMany({ where: { isDemo: false }, orderBy: { code: "asc" } }),
     prisma.department.findMany({ where: { isDemo: false }, orderBy: { code: "asc" }, include: { block: true } }),
     prisma.location.findMany({ where: { isDemo: false }, orderBy: { code: "asc" } }),
-    prisma.site.findMany({ where: { isDemo: false }, orderBy: { code: "asc" }, include: { location: true } }),
+    prisma.site.findMany({ where: { isDemo: false }, orderBy: { code: "asc" }, include: { location: true, projects: { orderBy: { order: "asc" } } } }),
     prisma.position.findMany({ where: { isDemo: false }, include: { defaultGrade: true, _count: { select: { users: true } } }, orderBy: { name: "asc" } }).then(sortByGrade),
     prisma.grade.findMany({ where: { isDemo: false }, orderBy: { level: "desc" } }),
     prisma.user.groupBy({ by: ["departmentId"], _count: true, where: { active: true, isDemo: false } }),
@@ -28,7 +29,7 @@ export default async function Page() {
     block: blocks.map((b) => ({ id: b.id, code: b.code, name: b.name, active: b.active, extra: `${deptCount.get(b.id) ?? 0} phòng ban · ${cnt.get(directOf.get(b.id) ?? "") ?? 0} CBNV trực thuộc` })),
     department: depts.filter((d) => !d.isDirect).map((d) => ({ id: d.id, code: d.code, name: d.name, active: d.active, parentId: d.blockId, parent: d.block.name, extra: `${cnt.get(d.id) ?? 0} CBNV` })),
     location: locs.map((l) => ({ id: l.id, code: l.code, name: l.name, active: l.active, locationType: l.type, extra: l.type === "OFFICE" ? "Văn phòng" : "Khu vực công trình" })),
-    site: sites.map((s) => ({ id: s.id, code: s.code, name: s.name, active: s.active, parentId: s.locationId, parent: s.location.name })),
+    site: sites.map((s) => ({ id: s.id, code: s.code, name: s.name, active: s.active, parentId: s.locationId, parent: s.location.name, extra: s.projects.length ? `${s.projects.length} công trình: ${s.projects.map((p) => p.code).join(", ")}` : undefined })),
     position: positions.map((p) => ({ id: p.id, code: p.code, name: p.name, active: p.active, defaultGradeId: p.defaultGradeId ?? undefined, defaultRoles: p.defaultRoles, holders: p._count.users,
       extra: [p.defaultGrade ? `Cấp ${p.defaultGrade.code}` : "Chưa gắn cấp", ...p.defaultRoles.map((r) => ROLE_LABEL[r])].join(" · ") })),
     grade: grades.map((g) => ({ id: g.id, code: g.code, name: g.name, active: g.active, level: g.level })),
@@ -83,7 +84,7 @@ export default async function Page() {
           </ul>
         </section>
         <section className="card space-y-2">
-          <div className="flex items-baseline justify-between"><h2 className="!mb-0">Nơi làm việc</h2><span className="muted text-xs">{offices.length} văn phòng · {areas.length} khu vực · {sites.filter((x) => x.active).length} cụm công trình</span></div>
+          <div className="flex items-baseline justify-between"><h2 className="!mb-0">Nơi làm việc</h2><span className="muted text-xs">{offices.length} văn phòng · {areas.length} khu vực · {sites.filter((x) => x.active).length} cụm · {sites.filter((x) => x.active).reduce((n, x) => n + x.projects.length, 0)} công trình</span></div>
           <ul className="org-tree">
             {offices.map((o) => <li key={o.id}><div className="org-node"><span className="font-semibold">🏢 {o.name}</span><span className="org-code">{o.code}</span><span className="org-n">{locN.get(o.id) ?? 0} người</span></div></li>)}
             {areas.map((a) => {
@@ -91,14 +92,25 @@ export default async function Page() {
               return (
                 <li key={a.id}>
                   <div className="org-node"><span className="font-semibold">🏗 {a.name}</span><span className="org-code">{a.code}</span><span className="org-n">{locN.get(a.id) ?? 0} người</span></div>
-                  {ss.length > 0 ? <ul>{ss.map((x) => <li key={x.id}><div className="org-node"><span>{x.name}</span><span className="org-code">{x.code}</span><span className="org-n">{siteN.get(x.id) ?? 0}</span></div></li>)}</ul>
-                    : <div className="ml-5 text-xs text-amber-700">Chưa có cụm công trình — thêm ở thẻ “Cụm công trình” bên dưới</div>}
+                  {ss.length > 0 ? <ul>{ss.map((x) => (
+                    <li key={x.id}>
+                      {x.projects.length ? (
+                        <details>
+                          <summary className="org-node cursor-pointer"><span>{x.name}</span><span className="org-code">{x.code}</span><span className="text-xs text-slate-500">· {x.projects.length} công trình</span><span className="org-n">{siteN.get(x.id) ?? 0}</span></summary>
+                          <ul>{x.projects.map((pj) => <li key={pj.id}><div className="org-node text-xs"><span>{pj.name}{pj.parts && <span className="text-slate-500"> — {pj.parts}</span>}</span><span className="org-code">{pj.code}</span></div></li>)}</ul>
+                        </details>
+                      ) : <div className="org-node"><span>{x.name}</span><span className="org-code">{x.code}</span><span className="org-n">{siteN.get(x.id) ?? 0}</span></div>}
+                    </li>
+                  ))}</ul>
+                    : <div className="ml-5 text-xs text-amber-700">Chưa có cụm công trình — nhập từ file Excel hoặc thêm ở thẻ “Cụm công trình” bên dưới</div>}
                 </li>
               );
             })}
           </ul>
         </section>
       </div>
+
+      <SiteImport />
 
       <h2 className="!mb-0 pt-2">Chỉnh sửa danh mục</h2>
       <p className="muted -mt-1 text-xs">Người không thuộc phòng ban nào (HĐQT, Ban Kiểm soát, Giám đốc Khối) chọn đơn vị “Trực thuộc &lt;Khối/Ban&gt;” — có sẵn khi tạo Khối/Ban. Xoá = xoá sạch (chỉ giữ Nhật ký + bản sao trong kho GitHub riêng); mục còn người đang thuộc thì chuyển người đi trước.</p>

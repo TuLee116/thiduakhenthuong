@@ -70,6 +70,21 @@ model Site {
   users         User[]
   siteKpiSheets SiteKpiSheet[]
   bchKpiSheets  BchKpiSheet[]
+  projects      SiteProject[]
+}
+
+/// Công trình (BCH) thuộc cụm — nhập từ file "Thông tin cụm công trình" (Mã CT)
+model SiteProject {
+  id     String  @id @default(cuid())
+  siteId String
+  site   Site    @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  code   String  @unique
+  name   String
+  /// Hạng mục con (vd Tòa CC04; Tòa CC01 - CC02) — cách nhau "; "
+  parts  String?
+  order  Int     @default(0)
+
+  @@index([siteId])
 }
 
 model Position {

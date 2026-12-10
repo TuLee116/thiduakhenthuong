@@ -269,7 +269,8 @@ export async function validatePeriod(periodId: string) {
   if (mixUsers) issues.push({ severity: "error", message: `Tuyến duyệt / phân công có ${mixUsers} người không thuộc dữ liệu ${kind} của đợt` });
   const mixDepts = await prisma.department.count({ where: { isDemo: !sim, id: { in: p.deptAssignments.map((d) => d.departmentId) } } });
   if (mixDepts) issues.push({ severity: "error", message: `Phiếu phòng ban có ${mixDepts} phòng không thuộc dữ liệu ${kind} của đợt` });
-  if (!p.individualVersionIds.length) issues.push({ severity: "error", message: "Chưa chọn bộ tiêu chí cá nhân" });
+  // Bộ tiêu chí cá nhân chỉ cần khi đợt còn CBNV làm hồ sơ cá nhân thường (người có phiếu KPI BCH dùng mẫu BCH)
+  if (!p.individualVersionIds.length && emps.length) issues.push({ severity: "error", message: `Chưa chọn bộ tiêu chí cá nhân (${emps.length} CBNV thuộc đối tượng làm hồ sơ cá nhân thường${bchCount ? "; người có phiếu KPI BCH không cần" : ""}) — hoặc thu hẹp Đối tượng nếu đợt chỉ chấm KPI BCH / KPI cụm` });
   for (const v of versions) if (v.status === VersionStatus.DRAFT) issues.push({ severity: "error", message: `Bộ tiêu chí phiên bản ${v.version} chưa ban hành` });
   if (!(p.gradingRules as unknown[]).length) issues.push({ severity: "warning", message: "Chưa thiết lập ngưỡng xếp loại" });
   if (p.submitDeadline > p.endDate) issues.push({ severity: "warning", message: "Hạn nộp sau ngày kết thúc đợt" });
