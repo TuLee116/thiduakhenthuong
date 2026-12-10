@@ -61,8 +61,8 @@ export type NewUser = {
   departmentId: string;
   locationId: string;
   siteId: string | null;
-  /** Công trình cụ thể (thuộc cụm siteId) — tuỳ chọn */
-  projectId?: string | null;
+  /** Công trình (thuộc cụm siteId): 1 công trình hoặc nhiều công trình kiêm nhiệm cùng cụm */
+  projectIds?: string[];
   roles: Role[];
   note: string | null;
 };
@@ -99,7 +99,7 @@ export async function createUsers(adminId: string, users: NewUser[], log: { acti
         const created = await tx.user.create({
           data: {
             code: codes[i], fullName: u.fullName, email: u.email, note: u.note || null,
-            positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId, siteId: u.siteId, projectId: u.projectId ?? null,
+            positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId, siteId: u.siteId, ...(u.projectIds?.length ? { projects: { connect: u.projectIds.map((id) => ({ id })) } } : {}),
             passwordHash: temps[i].hash, isTempPassword: true, tempPasswordExpires: expires, credentialIssuedAt: new Date(),
           },
         });
@@ -131,8 +131,8 @@ export const manualAccountSchema = z.object({
   /** Bỏ trống cả hai = Văn phòng mặc định */
   locationId: z.string().nullable().optional(),
   siteId: z.string().nullable().optional(),
-  /** Công trình: chọn công trình thì cụm/khu vực theo công trình */
-  projectId: z.string().nullable().optional(),
+  /** Công trình: 1 hoặc nhiều (kiêm nhiệm) trong CÙNG cụm; cụm/khu vực theo công trình */
+  projectIds: z.array(z.string()).max(100).optional(),
   roles: z.array(z.enum(CREATABLE_ROLES)).default([]),
   note: z.string().trim().max(1000).nullable().optional(),
 });
@@ -142,10 +142,12 @@ export async function createAccount(admin: Actor, input: z.infer<typeof manualAc
   const email = normalizeEmail(input.email);
   if (!EMAIL_RE.test(email)) throw invalid("ID đăng nhập / email không hợp lệ");
   if (await prisma.user.findUnique({ where: { email } })) throw invalid(`Email ${email} đã có tài khoản`);
-  const project = input.projectId ? await prisma.siteProject.findUnique({ where: { id: input.projectId } }) : null;
-  if (input.projectId && !project) throw invalid("Công trình không hợp lệ");
-  if (project && input.siteId && project.siteId !== input.siteId) throw invalid("Công trình không thuộc cụm đã chọn");
-  const siteId = project?.siteId ?? input.siteId ?? null;
+  const pids = [...new Set(input.projectIds ?? [])];
+  const projects = pids.length ? await prisma.siteProject.findMany({ where: { id: { in: pids } } }) : [];
+  if (projects.length !== pids.length) throw invalid("Công trình không hợp lệ");
+  if (new Set(projects.map((x) => x.siteId)).size > 1) throw invalid("Kiêm nhiệm chỉ trong CÙNG một cụm công trình");
+  if (projects[0] && input.siteId && projects[0].siteId !== input.siteId) throw invalid("Công trình không thuộc cụm đã chọn");
+  const siteId = projects[0]?.siteId ?? input.siteId ?? null;
   const [pos, grade, dept, site, locs] = await Promise.all([
     prisma.position.findFirst({ where: { id: input.positionId, active: true } }),
     prisma.grade.findFirst({ where: { id: input.gradeId, active: true } }),
@@ -165,7 +167,7 @@ export async function createAccount(admin: Actor, input: z.infer<typeof manualAc
   }
   const r = await createUsers(
     admin.id,
-    [{ fullName: input.fullName, email, positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId: site?.id ?? null, projectId: project?.id ?? null, roles: input.roles, note: input.note ?? null }],
+    [{ fullName: input.fullName, email, positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId: site?.id ?? null, projectIds: pids, roles: input.roles, note: input.note ?? null }],
     { action: "account.created_manual", entityType: "User" },
   );
   return { ...r.credentials[0], expires: r.expires };

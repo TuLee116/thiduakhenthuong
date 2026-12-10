@@ -61,7 +61,8 @@ export default function LoginForm({ domain, next, logo, texts, credit, canReset 
         </div>
         <div>
           <label className="label" htmlFor="pw">Mật khẩu</label>
-          <PasswordInput id="pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput id="pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <p className="mt-1 text-xs text-slate-500">Lần đầu đăng nhập: chỉ nhập ID, <b>để trống mật khẩu</b>, rồi tự đặt mật khẩu.</p>
         </div>
         <button className="btn btn-primary w-full" disabled={busy || !ready}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
         {canReset && <p className="!mt-3 text-center text-sm"><a href="/quen-mat-khau" className="font-semibold">Quên mật khẩu? Đặt lại qua email</a></p>}

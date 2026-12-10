@@ -41,7 +41,7 @@ export default function AccountActions({ user, depts }: { user: U; depts: Dept[]
   });
 
   async function issue() {
-    const reason = window.prompt(user.status === "NOT_ISSUED" ? "Ghi chú cấp mã tạm (không bắt buộc):" : "Lý do cấp lại mã tạm (VD: quên mật khẩu):");
+    const reason = window.prompt("Lý do cấp mã tạm (VD: quên mật khẩu):");
     if (reason === null) return;
     try {
       setCred(await api(`/api/admin/accounts/${user.id}/temp`, { body: { reason } }));
@@ -80,7 +80,7 @@ export default function AccountActions({ user, depts }: { user: U; depts: Dept[]
 
   return (
     <div className="flex flex-wrap gap-1">
-      <button className="btn btn-sm" onClick={issue}>{user.status === "NOT_ISSUED" ? "Cấp mã tạm" : "Cấp lại mã tạm"}</button>
+      <button className="btn btn-sm" onClick={issue}>Cấp mã tạm (quên MK)</button>
       <button className="btn btn-sm" onClick={history}>Lịch sử</button>
       <button className="btn btn-sm" onClick={toggle}>{user.active ? "Khóa" : "Mở khóa"}</button>
       <button className="btn btn-sm" onClick={() => setEdit(true)}>Vai trò</button>

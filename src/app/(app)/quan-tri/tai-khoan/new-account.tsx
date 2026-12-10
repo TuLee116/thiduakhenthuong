@@ -13,7 +13,7 @@ const ROLES = [
   ["REPORT_VIEWER", "Xem báo cáo"],
 ] as const;
 
-const empty = { fullName: "", email: "", positionId: "", gradeId: "", departmentId: "", locationId: "", siteId: "", projectId: "", roles: [] as string[], note: "" };
+const empty = { fullName: "", email: "", positionId: "", gradeId: "", departmentId: "", locationId: "", siteId: "", projectIds: [] as string[], roles: [] as string[], note: "" };
 
 function Select({ value, onChange, opts, placeholder }: { value: string; onChange: (v: string) => void; opts: Opt[]; placeholder: string }) {
   const groups = [...new Set(opts.map((o) => o.group ?? ""))];
@@ -43,7 +43,7 @@ export default function NewAccount(props: { domain: string; positions: Opt[]; gr
     setBusy(true); setErr(null);
     try {
       const r = await api<Cred>("/api/admin/accounts", {
-        body: { ...f, locationId: f.locationId || null, siteId: f.siteId || null, projectId: f.projectId || null, note: f.note || null },
+        body: { ...f, locationId: f.locationId || null, siteId: f.siteId || null, projectIds: f.projectIds, note: f.note || null },
       });
       setOpen(false); setF(empty); setCred(r); router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
@@ -71,19 +71,27 @@ export default function NewAccount(props: { domain: string; positions: Opt[]; gr
             </div>
             <label className="block"><span className="label">Phòng ban *</span><Select value={f.departmentId} onChange={(v) => set({ departmentId: v })} opts={props.depts} placeholder="— Chọn —" /></label>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block"><span className="label">Nơi làm việc</span><Select value={f.locationId} onChange={(v) => set({ locationId: v, siteId: "", projectId: "" })} opts={props.locs} placeholder="Văn phòng (mặc định)" /></label>
+              <label className="block"><span className="label">Nơi làm việc</span><Select value={f.locationId} onChange={(v) => set({ locationId: v, siteId: "", projectIds: [] })} opts={props.locs} placeholder="Văn phòng (mặc định)" /></label>
               <label className="block"><span className="label">Cụm công trình</span>
-                <select className="input" value={f.siteId} disabled={!sites.length} onChange={(e) => set({ siteId: e.target.value, projectId: "" })}>
+                <select className="input" value={f.siteId} disabled={!sites.length} onChange={(e) => set({ siteId: e.target.value, projectIds: [] })}>
                   <option value="">{sites.length ? "— Không —" : "—"}</option>
                   {sites.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
                 </select>
               </label>
-              <label className="block sm:col-span-2"><span className="label">Công trình</span>
-                <select className="input" value={f.projectId} disabled={!projects.length} onChange={(e) => set({ projectId: e.target.value })}>
-                  <option value="">{projects.length ? "— Cả cụm / không gắn công trình —" : "—"}</option>
-                  {projects.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-                </select>
-              </label>
+              {projects.length > 0 && (
+                <div className="sm:col-span-2">
+                  <span className="label">Công trình <span className="font-normal text-slate-500">— chọn 1; chọn nhiều = kiêm nhiệm trong cụm (cụm đánh giá); bỏ trống = cả cụm</span></span>
+                  <div className="grid max-h-48 gap-1 overflow-auto rounded-md border border-slate-200 p-2 text-sm sm:grid-cols-2 dark:border-slate-700">
+                    {projects.map((x) => (
+                      <label key={x.id} className="flex items-start gap-1.5">
+                        <input type="checkbox" className="mt-1" checked={f.projectIds.includes(x.id)} onChange={(e) => set({ projectIds: e.target.checked ? [...f.projectIds, x.id] : f.projectIds.filter((y) => y !== x.id) })} />
+                        <span>{x.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {f.projectIds.length > 1 && <p className="mt-1 text-xs text-amber-700">Kiêm nhiệm {f.projectIds.length} công trình → gắn ở cấp Cụm, do Cụm/Khu vực đánh giá.</p>}
+                </div>
+              )}
             </div>
             <div>
               <span className="label">Vai trò (bỏ trống = CBNV)</span>

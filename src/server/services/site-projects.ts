@@ -32,7 +32,13 @@ export async function syncSiteProjects(tx: Tx, site: { id: string; locationId: s
     const data = { siteId: site.id, name: x.name, parts: x.parts || null, order: i + 1 };
     const cur = have.get(x.code);
     if (!cur) { await tx.siteProject.create({ data: { code: x.code, ...data } }); continue; }
+    if (cur.siteId !== site.id) {
+      // Chuyển cụm: người kiêm nhiệm công trình này cùng công trình khác của cụm cũ → chặn (sẽ thành kiêm nhiệm khác cụm)
+      const people = await tx.user.findMany({ where: { projects: { some: { id: cur.id } } }, select: { id: true, fullName: true, _count: { select: { projects: true } } } });
+      const multi = people.filter((u) => u._count.projects > 1);
+      if (multi.length) throw invalid(`Không chuyển được công trình ${cur.code} sang cụm khác: ${multi.map((u) => u.fullName).join(", ")} đang kiêm nhiệm nhiều công trình — sửa nơi làm việc của họ trước`);
+      if (people.length) await tx.user.updateMany({ where: { id: { in: people.map((u) => u.id) } }, data: { siteId: site.id, locationId: site.locationId } });
+    }
     await tx.siteProject.update({ where: { id: cur.id }, data });
-    if (cur.siteId !== site.id) await tx.user.updateMany({ where: { projectId: cur.id }, data: { siteId: site.id, locationId: site.locationId } });
   }
 }

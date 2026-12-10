@@ -11,7 +11,7 @@ type Input = BchInput & { bksNotes?: Record<string, string> };
 type View = {
   id: string; version: number; status: keyof typeof EVAL_STATUS; stage: number; returnReason: string | null;
   period: { name: string };
-  snapshot: { code: string; fullName: string; position: string; grade: string; department: string; site: { code: string; name: string; location: string } | null; title: { no: number; name: string; section: string; grade: string }; template: { name: string } };
+  snapshot: { code: string; fullName: string; position: string; grade: string; department: string; site: { code: string; name: string; location: string } | null; projects?: { code: string; name: string }[]; title: { no: number; name: string; section: string; grade: string }; template: { name: string } };
   config: Cfg; dkkc: BchDkkc; stages: { stage: number; label: string; input: Input | null; result: BchResult | null }[];
   award: { eligible: boolean; text: string } | null; changed: string[];
   cluster: { code: string; name: string; a: number | null; classification: string | null; flag: string; official: boolean } | null;
@@ -147,7 +147,7 @@ export default function BchSheet({ view }: { view: View }) {
         <h1 className="!mb-0">KPI cá nhân – {view.snapshot.fullName}</h1>
         <span className={`badge ${st.cls}`}>{st.label}</span>
       </div>
-      <p className="muted text-sm">{view.snapshot.title.no}. {view.snapshot.title.name} (cấp {view.snapshot.title.grade}) · {view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"} · {view.period.name} · {view.snapshot.template.name}</p>
+      <p className="muted text-sm">{view.snapshot.title.no}. {view.snapshot.title.name} (cấp {view.snapshot.title.grade}) · {view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"}{view.snapshot.projects?.length ? (view.snapshot.projects.length > 1 ? ` · kiêm nhiệm ${view.snapshot.projects.length} công trình (cụm đánh giá): ${view.snapshot.projects.map((x) => x.code).join(", ")}` : ` · ${view.snapshot.projects[0].name}`) : ""} · {view.period.name} · {view.snapshot.template.name}</p>
       <div className="kpi-flow">
         {[["Người đánh giá cấp 1", view.people.assessor], ["BKS duyệt", view.people.reviewer]].map(([lbl, p], k) => (
           <div key={lbl} className={`kpi-flow-step ${view.status === "FINALIZED" || view.stage > k ? "kpi-flow-step--done" : view.stage === k ? "kpi-flow-step--on" : ""}`}>

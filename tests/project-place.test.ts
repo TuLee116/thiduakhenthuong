@@ -23,27 +23,66 @@ describe("Nơi làm việc chi tiết tới Công trình", () => {
     const p1 = await prisma.siteProject.findUniqueOrThrow({ where: { code: "P-1" } });
 
     // Thêm tay: chọn công trình → cụm/khu vực tự theo
-    await createAccount(f.adminA, { fullName: "Người Một", email: "nguoimot", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, projectId: p1.id, roles: [] });
-    expect(await prisma.user.findFirstOrThrow({ where: { email: { startsWith: "nguoimot@" } } })).toMatchObject({ projectId: p1.id, siteId: f.site.id, locationId: f.mt.id });
-    await expectCode(createAccount(f.adminA, { fullName: "Sai", email: "sai", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, siteId: s2.id, projectId: p1.id, roles: [] }), "VALIDATION");
+    await createAccount(f.adminA, { fullName: "Người Một", email: "nguoimot", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, projectIds: [p1.id], roles: [] });
+    const one = await prisma.user.findFirstOrThrow({ where: { email: { startsWith: "nguoimot@" } }, include: { projects: true } });
+    expect(one).toMatchObject({ siteId: f.site.id, locationId: f.mt.id });
+    expect(one.projects.map((x) => x.id)).toEqual([p1.id]);
+    await expectCode(createAccount(f.adminA, { fullName: "Sai", email: "sai", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, siteId: s2.id, projectIds: [p1.id], roles: [] }), "VALIDATION");
 
     // Nhập Excel: cột Nơi làm việc ghi Mã CT; ghi lại lần 2 vẫn đúng (không rơi về Văn phòng)
     const r = await previewImport(f.adminA, "x.xlsx", await xlsx([[1, "Người Hai", "nguoihai", "KS", "B1", "KT", "", "", "p-2"]]));
     expect(r.rows[0].errors).toEqual([]);
     await commitImport(f.adminA, r.batchId);
     const p2 = await prisma.siteProject.findUniqueOrThrow({ where: { code: "P-2" } });
-    expect(await prisma.user.findFirstOrThrow({ where: { email: { startsWith: "nguoihai@" } } })).toMatchObject({ projectId: p2.id, siteId: f.site.id, locationId: f.mt.id });
+    const two = await prisma.user.findFirstOrThrow({ where: { email: { startsWith: "nguoihai@" } }, include: { projects: true } });
+    expect(two).toMatchObject({ siteId: f.site.id, locationId: f.mt.id });
+    expect(two.projects.map((x) => x.id)).toEqual([p2.id]);
     const same = await previewImport(f.adminA, "x.xlsx", await xlsx([[1, "Người Hai", "nguoihai", "KS", "B1", "KT", "", "", "P-2"]]));
     expect(same.rows[0].action).toBe("same");
 
     // Lưu lại danh sách (đổi tên) → người vẫn gắn công trình
     await prisma.$transaction((tx) => syncSiteProjects(tx, f.site, [{ code: "P-1", name: "Công trình 1 (đổi tên)" }, { code: "P-2", name: "Công trình 2" }]));
-    expect((await prisma.user.findFirstOrThrow({ where: { email: { startsWith: "nguoimot@" } } })).projectId).toBe(p1.id);
+    expect((await prisma.user.findFirstOrThrow({ where: { email: { startsWith: "nguoimot@" } }, include: { projects: true } })).projects.map((x) => x.id)).toEqual([p1.id]);
     // Bỏ công trình còn người → chặn
     await expectCode(prisma.$transaction((tx) => syncSiteProjects(tx, f.site, [{ code: "P-2", name: "Công trình 2" }])), "VALIDATION");
     // Chuyển công trình sang cụm khác → người đổi cụm theo
     await prisma.$transaction((tx) => syncSiteProjects(tx, s2, [{ code: "P-1", name: "Công trình 1" }]));
-    expect(await prisma.user.findFirstOrThrow({ where: { email: { startsWith: "nguoimot@" } } })).toMatchObject({ projectId: p1.id, siteId: s2.id });
+    expect(await prisma.user.findFirstOrThrow({ where: { email: { startsWith: "nguoimot@" } } })).toMatchObject({ siteId: s2.id });
+  });
+
+  it("kiêm nhiệm nhiều công trình trong cùng cụm: nhập Excel cột Kiêm nhiệm; khác cụm bị chặn; không chuyển được công trình của người kiêm nhiệm", async () => {
+    const f = await buildFixture({ open: false });
+    const s2 = await prisma.site.create({ data: { code: "CT-B", name: "Cụm B", locationId: f.mt.id } });
+    await prisma.$transaction(async (tx) => {
+      await syncSiteProjects(tx, f.site, [{ code: "A-1", name: "CT A1" }, { code: "A-2", name: "CT A2" }, { code: "A-3", name: "CT A3" }]);
+      await syncSiteProjects(tx, s2, [{ code: "B-1", name: "CT B1" }]);
+    });
+    // Nơi làm việc = cụm, kiêm nhiệm 2 công trình
+    const r = await previewImport(f.adminA, "x.xlsx", await xlsx([
+      [1, "Kiêm Một", "kiemmot", "KS", "B1", "KT", "", "", "CT-A", "A-1, a-2"],
+      [2, "Kiêm Hai", "kiemhai", "KS", "B1", "KT", "", "", "A-1", "A-3"],
+      [3, "Khác Cụm", "khaccum", "KS", "B1", "KT", "", "", "A-1", "B-1"],
+      [4, "Sai Cụm", "saicum", "KS", "B1", "KT", "", "", "CT-B", "A-2"],
+    ]));
+    expect(r.rows[0].errors).toEqual([]);
+    expect(r.rows[1].errors).toEqual([]);
+    expect(r.rows[2].errors.join()).toContain("Kiêm nhiệm khác cụm");
+    expect(r.rows[3].errors.join()).toContain("không thuộc cụm");
+    const ok = await previewImport(f.adminA, "x.xlsx", await xlsx([[1, "Kiêm Một", "kiemmot", "KS", "B1", "KT", "", "", "CT-A", "A-1, a-2"], [2, "Kiêm Hai", "kiemhai", "KS", "B1", "KT", "", "", "A-1", "A-3"]]));
+    await commitImport(f.adminA, ok.batchId);
+    const u = await prisma.user.findFirstOrThrow({ where: { email: { startsWith: "kiemmot@" } }, include: { projects: { orderBy: { code: "asc" } } } });
+    expect(u.siteId).toBe(f.site.id);
+    expect(u.projects.map((x) => x.code)).toEqual(["A-1", "A-2"]);
+    const u2 = await prisma.user.findFirstOrThrow({ where: { email: { startsWith: "kiemhai@" } }, include: { projects: { orderBy: { code: "asc" } } } });
+    expect(u2.projects.map((x) => x.code)).toEqual(["A-1", "A-3"]);
+    // Nhập lại y nguyên: không đổi; bỏ cột kiêm nhiệm → cập nhật về 1 công trình
+    const same = await previewImport(f.adminA, "x.xlsx", await xlsx([[1, "Kiêm Hai", "kiemhai", "KS", "B1", "KT", "", "", "A-3", "A-1"]]));
+    expect(same.rows[0].action).toBe("same");
+    // Thêm tay kiêm nhiệm khác cụm → chặn
+    const [a1, b1] = await Promise.all([prisma.siteProject.findUniqueOrThrow({ where: { code: "A-1" } }), prisma.siteProject.findUniqueOrThrow({ where: { code: "B-1" } })]);
+    await expectCode(createAccount(f.adminA, { fullName: "X", email: "xx", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, projectIds: [a1.id, b1.id], roles: [] }), "VALIDATION");
+    // Chuyển A-2 sang cụm B khi người kiêm nhiệm A-1 + A-2 → chặn
+    await expectCode(prisma.$transaction((tx) => syncSiteProjects(tx, s2, [{ code: "B-1", name: "CT B1" }, { code: "A-2", name: "CT A2" }])), "VALIDATION");
   });
 
   it("gắn chức vụ cho 33 chức danh KPI: tự gắn theo tên, tạo chức vụ còn thiếu (không trùng)", async () => {

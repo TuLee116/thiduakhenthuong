@@ -159,7 +159,7 @@ export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId:
   const tpl = await tx.bchKpiTemplate.findUniqueOrThrow({ where: { id: p.bchKpiTemplateId } });
   const cfg = parseBchConfig(tpl.config);
   const asg = await tx.bchKpiAssignment.findMany({ where: { periodId: p.id } });
-  const users = await tx.user.findMany({ where: { id: { in: asg.map((a) => a.userId) } }, include: { department: true, position: true, grade: true, location: true, site: true } });
+  const users = await tx.user.findMany({ where: { id: { in: asg.map((a) => a.userId) } }, include: { department: true, position: true, grade: true, location: true, site: true, projects: { orderBy: { order: "asc" } } } });
   const sites = await tx.site.findMany({ where: { id: { in: asg.map((a) => a.siteId).filter((x): x is string => !!x) } }, include: { location: true } });
   const rows: Prisma.BchKpiSheetCreateManyInput[] = asg.map((a) => {
     const u = users.find((x) => x.id === a.userId)!;
@@ -170,7 +170,8 @@ export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId:
       config: { grading: cfg.grading, fallback: cfg.fallback, dkkcCap: cfg.dkkcCap, dkkc: cfg.dkkc, title: t } as unknown as Prisma.InputJsonValue,
       snapshot: {
         code: u.code, fullName: u.fullName, position: u.position.name, grade: u.grade.code, department: u.department.name, location: u.location.name,
-        site: s ? { code: s.code, name: s.name, location: s.location.name } : null, title: { no: t.no, name: t.name, section: t.section, grade: t.grade },
+        site: s ? { code: s.code, name: s.name, location: s.location.name } : null,
+        projects: u.projects.filter((x) => !a.siteId || x.siteId === a.siteId).map((x) => ({ code: x.code, name: x.name })), title: { no: t.no, name: t.name, section: t.section, grade: t.grade },
         template: { code: tpl.code, name: tpl.name },
       },
     };

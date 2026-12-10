@@ -35,10 +35,26 @@ describe("Tài khoản và đăng nhập", () => {
     expect(JSON.stringify(logs)).not.toContain(r.tempPassword);
   });
 
-  it("Mật khẩu tạm hết hạn không đăng nhập được", async () => {
+  it("Mã tạm cấp khi QUÊN mật khẩu: hết hạn thì không đăng nhập được, và không được để trống mật khẩu", async () => {
     const r = await issueTempCredential(f.adminA, f.cht.id);
-    await prisma.user.update({ where: { id: f.cht.id }, data: { tempPasswordExpires: new Date(Date.now() - 1000) } });
+    await prisma.user.update({ where: { id: f.cht.id }, data: { passwordChangedAt: new Date(Date.now() - 86400_000), tempPasswordExpires: new Date(Date.now() - 1000) } });
     await expectCode(login("CHT", r.tempPassword, "2.2.2.2"), "UNAUTHENTICATED");
+    await expectCode(login("CHT", "", "2.2.2.2"), "UNAUTHENTICATED");
+  });
+
+  it("Lần đầu đăng nhập: chỉ ID, để trống mật khẩu → đặt mật khẩu (không hỏi mật khẩu cũ); sau đó bắt buộc mật khẩu; quản trị không áp dụng", async () => {
+    const u = await prisma.user.update({ where: { id: f.tpA.id }, data: { isTempPassword: true, passwordChangedAt: null, tempPasswordExpires: new Date(Date.now() - 1000) } });
+    const first = await login(u.code, "", "3.3.3.3");
+    expect(first.mustChangePassword).toBe(true);
+    await changePassword(await actorOf(u), "", "TuDat@Matkhau2026");
+    await expectCode(login(u.code, "", "3.3.3.3"), "UNAUTHENTICATED");
+    expect((await login(u.code, "TuDat@Matkhau2026", "3.3.3.3")).mustChangePassword).toBe(false);
+    // Đã đặt mật khẩu: đổi lại phải nhập đúng mật khẩu hiện tại
+    await expectCode(changePassword(await actorOf(await prisma.user.findUniqueOrThrow({ where: { id: u.id } })), "", "Khac@Matkhau2026"), "VALIDATION");
+    // Tài khoản quản trị chưa kích hoạt: không đăng nhập bằng ID trống
+    await prisma.user.update({ where: { id: f.admin.id }, data: { isTempPassword: true, passwordChangedAt: null } });
+    await expectCode(login(f.admin.email ?? f.admin.code, "", "3.3.3.3"), "UNAUTHENTICATED");
+    expect(await prisma.auditLog.count({ where: { action: "auth.first_login", entityId: u.id } })).toBe(1);
   });
 
   it("Cấp lại mã tạm thu hồi mọi phiên của người dùng", async () => {

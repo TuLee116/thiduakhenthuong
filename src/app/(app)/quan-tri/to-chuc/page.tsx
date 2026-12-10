@@ -14,12 +14,12 @@ export default async function Page() {
     prisma.grade.findMany({ where: { isDemo: false }, orderBy: { level: "desc" } }),
     prisma.user.groupBy({ by: ["departmentId"], _count: true, where: { active: true, isDemo: false } }),
   ]);
-  const [byLoc, bySite, byProj] = await Promise.all([
+  const [byLoc, bySite, projCounts] = await Promise.all([
     prisma.user.groupBy({ by: ["locationId"], _count: true, where: { active: true, isDemo: false } }),
     prisma.user.groupBy({ by: ["siteId"], _count: true, where: { active: true, isDemo: false, siteId: { not: null } } }),
-    prisma.user.groupBy({ by: ["projectId"], _count: true, where: { active: true, isDemo: false, projectId: { not: null } } }),
+    prisma.siteProject.findMany({ select: { id: true, _count: { select: { users: { where: { active: true, isDemo: false } } } } } }),
   ]);
-  const projN = new Map(byProj.map((x) => [x.projectId, x._count]));
+  const projN = new Map(projCounts.map((x) => [x.id, x._count.users]));
   const locN = new Map(byLoc.map((x) => [x.locationId, x._count]));
   const siteN = new Map(bySite.map((x) => [x.siteId, x._count]));
   const cnt = new Map(counts.map((c) => [c.departmentId, c._count]));

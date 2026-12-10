@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
           <Link href="/quan-tri/nhap-excel" className="btn">Nhập từ Excel</Link>
         </div>
       </div>
-      <p className="muted">Mật khẩu chỉ lưu dạng băm Argon2id — không ai (kể cả quản trị) xem hoặc xuất được. Khi CBNV quên mật khẩu: “Cấp lại mã tạm” (mọi phiên của người đó bị thu hồi).</p>
+      <p className="muted">Mật khẩu chỉ lưu dạng băm Argon2id — không ai (kể cả quản trị) xem hoặc xuất được. <b>Tài khoản mới: lần đầu đăng nhập chỉ nhập ID, để trống mật khẩu, rồi tự đặt mật khẩu</b> (không cần mã tạm). Mã tạm chỉ dùng khi CBNV <b>quên mật khẩu</b>: “Cấp mã tạm (quên MK)” (mọi phiên của người đó bị thu hồi).</p>
       <BulkProvider>
       <Form action="/quan-tri/tai-khoan" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_repeat(5,minmax(0,1fr))]">
         <input name="q" defaultValue={sp.q ?? ""} placeholder="Họ tên / ID đăng nhập" className="input" />

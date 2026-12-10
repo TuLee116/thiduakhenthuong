@@ -34,7 +34,7 @@ describe("Nhập Excel – mẫu mới (7 trường + Ghi chú)", () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await buildTemplate()) as unknown as ArrayBuffer);
     const head = (wb.worksheets[0].getRow(1).values as string[]).slice(1);
-    expect(head).toEqual(["STT", "Họ và tên *", "ID đăng nhập (email) *", "Chức vụ *", "Cấp bậc", "Phòng ban *", "Vai trò", "Ghi chú", "Nơi làm việc (bỏ trống = Văn phòng)"]);
+    expect(head).toEqual(["STT", "Họ và tên *", "ID đăng nhập (email) *", "Chức vụ *", "Cấp bậc", "Phòng ban *", "Vai trò", "Ghi chú", "Nơi làm việc (bỏ trống = Văn phòng)", "Công trình kiêm nhiệm"]);
     expect(wb.worksheets.map((w) => w.name)).toEqual(["Tài khoản", "Hướng dẫn", "DM Chức vụ", "DM Cấp bậc", "DM Phòng ban", "DM Nơi làm việc"]);
   });
 

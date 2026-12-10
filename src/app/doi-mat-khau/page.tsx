@@ -17,10 +17,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
       <AuthTopbar homeHref={a.mustChangePassword ? "/" : nextUrl} homeLabel={a.mustChangePassword ? "Trang chủ" : "Quay lại"} />
       <div className="auth-card space-y-4">
         <div className="space-y-1">
-          <h1>Đổi mật khẩu</h1>
+          <h1>{a.mustChangePassword ? "Đặt mật khẩu" : "Đổi mật khẩu"}</h1>
           <p className="auth-sub">{a.fullName} ({a.email ? loginId(a.email) : a.code})</p>
         </div>
-        {a.mustChangePassword && <div className="warn">Bạn đang dùng mật khẩu tạm. Vui lòng đổi mật khẩu trước khi sử dụng hệ thống.</div>}
+        {a.mustChangePassword && <div className="warn">Vui lòng đặt mật khẩu của bạn trước khi sử dụng hệ thống.</div>}
         <ChangePasswordForm forced={a.mustChangePassword} nextUrl={nextUrl} />
       </div>
       <p className="auth-credit"><Credit /></p>

@@ -82,16 +82,8 @@ export default function ImportPage() {
       )}
       {done && (
         <div className="card space-y-2">
-          <div className="ok">Đã tạo {done.created} tài khoản · cập nhật {done.updated} người · {done.unchanged} không đổi.{done.created > 0 && ` Mật khẩu tạm hết hạn lúc ${new Date(done.expires).toLocaleString("vi-VN")}.`}</div>
-          {done.created > 0 && <>
-          <div className="warn">Danh sách mật khẩu tạm CHỈ HIỂN THỊ LẦN NÀY. Tải về và giao an toàn cho từng CBNV, sau đó xóa file. Nếu mất, dùng “Cấp lại mã tạm”.</div>
-          <button className="btn btn-primary" onClick={downloadCredentials}>⬇ Tải danh sách (CSV)</button>
-          <div className="tbl-wrap max-h-[50vh] overflow-auto">
-            <table className="tbl"><thead><tr><th>ID đăng nhập</th><th>Họ tên</th><th>Mật khẩu tạm</th></tr></thead>
-              <tbody>{done.credentials.map((c) => <tr key={c.id}><td className="font-mono">{c.loginId}</td><td>{c.fullName}</td><td className="font-mono">{c.tempPassword}</td></tr>)}</tbody>
-            </table>
-          </div>
-          </>}
+          <div className="ok">Đã tạo {done.created} tài khoản · cập nhật {done.updated} người · {done.unchanged} không đổi.</div>
+          {done.created > 0 && <div className="text-sm">Tài khoản mới <b>không cần mã tạm</b>: lần đầu đăng nhập chỉ nhập <b>ID</b>, để trống mật khẩu, rồi tự đặt mật khẩu.</div>}
         </div>
       )}
     </div>

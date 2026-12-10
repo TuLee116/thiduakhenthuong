@@ -40,15 +40,25 @@ export async function login(code: string, password: string, ip: string | null): 
     throw new AppError("UNAUTHENTICATED", msg);
   };
 
-  if (!user || !user.passwordHash) {
-    await dummyVerify(password);
-    return fail();
+  // Lần đầu đăng nhập: chỉ nhập ID, để trống mật khẩu → vào đặt mật khẩu (tài khoản chưa tự đặt mật khẩu lần nào; không áp cho quản trị)
+  const firstTime = !password && user && isFirstLogin(user);
+  if (!firstTime) {
+    if (!password) {
+      if (user && !user.active) return fail("Tài khoản đang bị khóa. Liên hệ quản trị.");
+      return fail("Nhập mật khẩu. (Chỉ lần đầu đăng nhập mới được để trống mật khẩu — tài khoản này đã kích hoạt hoặc là tài khoản quản trị.)");
+    }
+    if (!user || !user.passwordHash) {
+      await dummyVerify(password);
+      return fail();
+    }
+    const ok = await verifyPassword(user.passwordHash, password);
+    if (!ok) return fail();
+    if (!user.active) return fail("Tài khoản đang bị khóa. Liên hệ quản trị.");
+    if (user.isTempPassword && user.passwordChangedAt && user.tempPasswordExpires && user.tempPasswordExpires < new Date())
+      return fail("Mật khẩu tạm đã hết hạn. Liên hệ quản trị để cấp lại.");
   }
-  const ok = await verifyPassword(user.passwordHash, password);
-  if (!ok) return fail();
-  if (!user.active) return fail("Tài khoản đang bị khóa. Liên hệ quản trị.");
-  if (user.isTempPassword && user.tempPasswordExpires && user.tempPasswordExpires < new Date())
-    return fail("Mật khẩu tạm đã hết hạn. Liên hệ quản trị để cấp lại.");
+  if (!user) return fail();
+  if (firstTime) await audit({ actorId: user.id, action: "auth.first_login", entityType: "User", entityId: user.id, ip });
 
   await clearThrottle(accKey);
   await clearThrottle(`acc:${user.code}`);
@@ -59,12 +69,18 @@ export async function login(code: string, password: string, ip: string | null): 
   return { userId: user.id, mustChangePassword: user.isTempPassword, needMfa: isAdmin && env.adminMfaRequired };
 }
 
+/** Chưa tự đặt mật khẩu lần nào (tài khoản mới) → lần đầu chỉ cần ID. Không áp cho chủ hệ thống / quản trị. */
+export function isFirstLogin(u: { active: boolean; isTempPassword: boolean; passwordChangedAt: Date | null; isOwner: boolean; roles: { role: Role }[] }) {
+  return u.active && u.isTempPassword && !u.passwordChangedAt && !u.isOwner && !u.roles.some((r) => r.role === Role.ADMIN);
+}
+
 export async function changePassword(actor: Actor, current: string, next: string) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: actor.id } });
-  if (!user.passwordHash || !(await verifyPassword(user.passwordHash, current)))
+  // Đang dùng mật khẩu tạm / lần đầu: phiên đăng nhập đã xác thực → không hỏi lại mật khẩu cũ
+  if (!user.isTempPassword && (!user.passwordHash || !(await verifyPassword(user.passwordHash, current))))
     throw invalid("Mật khẩu hiện tại không đúng");
   validateNewPassword(next, user.code);
-  if (current === next) throw invalid("Mật khẩu mới phải khác mật khẩu hiện tại");
+  if (!user.isTempPassword && current === next) throw invalid("Mật khẩu mới phải khác mật khẩu hiện tại");
   await prisma.user.update({
     where: { id: user.id },
     data: {
@@ -156,15 +172,16 @@ export async function setRoles(admin: Actor, userId: string, input: RoleScopeInp
 }
 
 export type AccountStatus = "NOT_ISSUED" | "TEMP_VALID" | "TEMP_EXPIRED" | "CHANGED";
-export function accountStatus(u: { passwordHash: string | null; isTempPassword: boolean; tempPasswordExpires: Date | null }): AccountStatus {
-  if (!u.passwordHash) return "NOT_ISSUED";
+/** NOT_ISSUED = chưa kích hoạt (chưa tự đặt mật khẩu: lần đầu chỉ cần ID); TEMP_* = mã tạm cấp lại khi quên */
+export function accountStatus(u: { passwordHash: string | null; isTempPassword: boolean; tempPasswordExpires: Date | null; passwordChangedAt: Date | null }): AccountStatus {
   if (!u.isTempPassword) return "CHANGED";
+  if (!u.passwordChangedAt) return "NOT_ISSUED";
   return u.tempPasswordExpires && u.tempPasswordExpires < new Date() ? "TEMP_EXPIRED" : "TEMP_VALID";
 }
 export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
-  NOT_ISSUED: "Chưa cấp",
-  TEMP_VALID: "Mã tạm còn hạn",
-  TEMP_EXPIRED: "Mã tạm hết hạn",
+  NOT_ISSUED: "Chưa kích hoạt",
+  TEMP_VALID: "Mã tạm (quên MK) còn hạn",
+  TEMP_EXPIRED: "Mã tạm (quên MK) hết hạn",
   CHANGED: "Đã đổi mật khẩu",
 };
 
@@ -185,10 +202,10 @@ export function accountWhere(q: AccountFilter): Prisma.UserWhereInput {
   if (q.login === "never") where.lastLoginAt = null;
   if (q.login === "ever") where.lastLoginAt = { not: null };
   const now = new Date();
-  if (q.status === "NOT_ISSUED") where.passwordHash = null;
+  if (q.status === "NOT_ISSUED") Object.assign(where, { isTempPassword: true, passwordChangedAt: null });
   if (q.status === "CHANGED") where.isTempPassword = false;
-  if (q.status === "TEMP_VALID") Object.assign(where, { passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { gte: now } });
-  if (q.status === "TEMP_EXPIRED") Object.assign(where, { passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { lt: now } });
+  if (q.status === "TEMP_VALID") Object.assign(where, { passwordHash: { not: null }, isTempPassword: true, passwordChangedAt: { not: null }, tempPasswordExpires: { gte: now } });
+  if (q.status === "TEMP_EXPIRED") Object.assign(where, { passwordHash: { not: null }, isTempPassword: true, passwordChangedAt: { not: null }, tempPasswordExpires: { lt: now } });
   return where;
 }
 
@@ -204,7 +221,7 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }, { id: "asc" }],
       skip: (page - 1) * take,
       take,
-      include: { department: true, position: true, grade: true, location: true, site: true, project: true, roles: true, scopes: true },
+      include: { department: true, position: true, grade: true, location: true, site: true, projects: { orderBy: { order: "asc" } }, roles: true, scopes: true },
     }),
   ]);
   return {
@@ -222,7 +239,7 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       department: u.department.name,
       position: u.position.name,
       grade: u.grade.code,
-      location: [u.location.name, u.site?.name, u.project ? `${u.project.name} (${u.project.code})` : null].filter(Boolean).join(" → "),
+      location: [u.location.name, u.site?.name, u.projects.length === 1 ? `${u.projects[0].name} (${u.projects[0].code})` : u.projects.length > 1 ? `kiêm nhiệm ${u.projects.length} công trình: ${u.projects.map((x) => x.code).join(", ")}` : null].filter(Boolean).join(" → "),
       active: u.active,
       roles: u.roles.map((r) => r.role),
       scopes: u.scopes.map((s) => ({ role: s.role, allDepartments: s.allDepartments, departmentId: s.departmentId })),

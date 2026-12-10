@@ -27,10 +27,12 @@ export default function ChangePasswordForm({ forced, nextUrl = "/" }: { forced: 
   return (
     <form onSubmit={submit} className="space-y-3.5">
       <ErrorBox error={err} />
-      <div>
-        <label className="label">{forced ? "Mật khẩu tạm" : "Mật khẩu hiện tại"}</label>
-        <PasswordInput autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required />
-      </div>
+      {!forced && (
+        <div>
+          <label className="label">Mật khẩu hiện tại</label>
+          <PasswordInput autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} required />
+        </div>
+      )}
       <div>
         <label className="label">Mật khẩu mới (tối thiểu 8 ký tự, gồm chữ thường, chữ hoa, số, ký tự đặc biệt)</label>
         <PasswordInput autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={8} />

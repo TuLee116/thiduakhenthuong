@@ -9,9 +9,9 @@ export default async function Page() {
   const now = new Date();
   const [total, notIssued, tempValid, tempExpired, changed, inactive, periods] = await Promise.all([
     prisma.user.count({ where: { deletedAt: null } }),
-    prisma.user.count({ where: { deletedAt: null, passwordHash: null } }),
-    prisma.user.count({ where: { deletedAt: null, passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { gte: now } } }),
-    prisma.user.count({ where: { deletedAt: null, passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { lt: now } } }),
+    prisma.user.count({ where: { deletedAt: null, isTempPassword: true, passwordChangedAt: null } }),
+    prisma.user.count({ where: { deletedAt: null, passwordHash: { not: null }, isTempPassword: true, passwordChangedAt: { not: null }, tempPasswordExpires: { gte: now } } }),
+    prisma.user.count({ where: { deletedAt: null, passwordHash: { not: null }, isTempPassword: true, passwordChangedAt: { not: null }, tempPasswordExpires: { lt: now } } }),
     prisma.user.count({ where: { deletedAt: null, isTempPassword: false } }),
     prisma.user.count({ where: { deletedAt: null, active: false } }),
     prisma.period.findMany({ orderBy: { startDate: "desc" }, take: 5 }),
@@ -28,9 +28,9 @@ export default async function Page() {
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {stat(total, "Tổng tài khoản", "/quan-tri/tai-khoan")}
         {stat(changed, "Đã đổi mật khẩu", "/quan-tri/tai-khoan?status=CHANGED")}
-        {stat(tempValid, "Mã tạm còn hạn", "/quan-tri/tai-khoan?status=TEMP_VALID")}
+        {stat(tempValid, "Mã tạm (quên MK) còn hạn", "/quan-tri/tai-khoan?status=TEMP_VALID")}
         {stat(tempExpired, "Mã tạm hết hạn", "/quan-tri/tai-khoan?status=TEMP_EXPIRED")}
-        {stat(notIssued, "Chưa cấp", "/quan-tri/tai-khoan?status=NOT_ISSUED")}
+        {stat(notIssued, "Chưa kích hoạt (lần đầu chỉ cần ID)", "/quan-tri/tai-khoan?status=NOT_ISSUED")}
         {stat(inactive, "Đang khóa", "/quan-tri/tai-khoan?active=0")}
       </div>
       <section className="card space-y-2">

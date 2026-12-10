@@ -21,6 +21,7 @@ export const IMPORT_COLUMNS = [
   { key: "roles", header: "Vai trò", required: false, width: 26, aliases: ["Vai trò bổ sung"] },
   { key: "note", header: "Ghi chú", required: false, width: 30, aliases: [] },
   { key: "place", header: "Nơi làm việc (bỏ trống = Văn phòng)", required: false, width: 26, aliases: ["Nơi làm việc", "Mã nơi bố trí", "Nơi bố trí"] },
+  { key: "concurrent", header: "Công trình kiêm nhiệm", required: false, width: 30, aliases: ["Kiêm nhiệm", "Mã CT kiêm nhiệm"] },
   // Chỉ để đọc file mẫu cũ — không có trong file mẫu mới
   { key: "site", header: "Mã công trình", required: false, width: 0, aliases: ["Công trình", "Cụm công trình"], legacy: true },
   { key: "code", header: "Mã CBNV", required: false, width: 0, aliases: [], legacy: true },
@@ -64,14 +65,16 @@ export async function buildTemplate(withUsers = false): Promise<Buffer> {
       xs.forEach((x) => n.set(fold(x.name), (n.get(fold(x.name)) ?? 0) + 1));
       return (id: string | null | undefined) => { const x = xs.find((y) => y.id === id); return !x ? "" : (n.get(fold(x.name)) ?? 0) > 1 ? x.code : x.name; };
     };
-    const allPos = await prisma.position.findMany(), allDept = await prisma.department.findMany(), allLoc = await prisma.location.findMany(), allSite = await prisma.site.findMany(), allProj = await prisma.siteProject.findMany();
+    const allPos = await prisma.position.findMany(), allDept = await prisma.department.findMany(), allLoc = await prisma.location.findMany(), allSite = await prisma.site.findMany();
     // Khu vực, cụm và công trình dùng chung một cột → kiểm tra trùng trên cả ba danh mục; công trình ghi Mã CT
     const placeLabel = label([...allLoc, ...allSite]);
     const P = label(allPos), D = label(allDept);
-    const users = await prisma.user.findMany({ where: { active: true, isDemo: false }, include: { grade: true, roles: true }, orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }] });
+    const users = await prisma.user.findMany({ where: { active: true, isDemo: false }, include: { grade: true, roles: true, projects: { orderBy: { order: "asc" } } }, orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }] });
     users.forEach((u, i) => ws.addRow({
       stt: i + 1, fullName: u.fullName, email: u.email ?? "", position: P(u.positionId), grade: u.grade.code, department: D(u.departmentId),
-      roles: u.roles.map((r) => ROLE_EXCEL[r.role]).filter(Boolean).join(", "), note: u.note ?? "", place: u.projectId ? allProj.find((x) => x.id === u.projectId)?.code ?? placeLabel(u.siteId ?? u.locationId) : placeLabel(u.siteId ?? u.locationId),
+      roles: u.roles.map((r) => ROLE_EXCEL[r.role]).filter(Boolean).join(", "), note: u.note ?? "", // 1 công trình: Nơi làm việc = Mã CT; nhiều công trình (kiêm nhiệm): Nơi làm việc = Cụm, cột Kiêm nhiệm = các Mã CT
+      place: u.projects.length === 1 ? u.projects[0].code : placeLabel(u.siteId ?? u.locationId),
+      concurrent: u.projects.length > 1 ? u.projects.map((x) => x.code).join(", ") : "",
     }));
   } else {
     const posName = (code: string, alt: string) => positions.find((x) => x.code === code)?.name ?? alt;
@@ -93,6 +96,7 @@ export async function buildTemplate(withUsers = false): Promise<Buffer> {
     ["Cập nhật hàng loạt", "Quản trị → Nhập CBNV từ Excel → tải 'Danh sách hiện có', sửa các cột (lọc, kéo thả trong Excel) rồi nhập lại. Hệ thống xem trước từng thay đổi trước khi ghi. Người không có trong file không bị ảnh hưởng."],
     ["Ghi chú", "Tự do, hiển thị trong danh sách tài khoản. Bỏ trống khi cập nhật = giữ ghi chú cũ."],
     ["Nơi làm việc", "Bỏ trống = Văn phòng. CBNV công trình: ghi MÃ CT của Công trình (vd KV1.1-14 — cụm, khu vực tự theo công trình), hoặc tên/mã Cụm công trình, hoặc Khu vực nếu chưa có cụm."],
+    ["Công trình kiêm nhiệm", "Người phụ trách NHIỀU công trình trong CÙNG 1 cụm: ghi các Mã CT cách nhau dấu phẩy (vd KV1.1-14, KV1.1-15). Người đó gắn ở cấp Cụm, do Cụm/Khu vực đánh giá. Không được kiêm nhiệm khác cụm. Bỏ trống khi cập nhật = bỏ kiêm nhiệm."],
   ].forEach((r) => help.addRow(r));
   help.getRow(1).font = { bold: true };
   const list = (name: string, head: string[], rows: string[][]) => {
@@ -148,7 +152,7 @@ async function parse(buf: Buffer): Promise<Record<Key, string>[]> {
   return out;
 }
 
-type Ref = { positionId: string; gradeId: string; departmentId: string; locationId: string; siteId: string | null; projectId: string | null; roles: Role[]; userId?: string };
+type Ref = { positionId: string; gradeId: string; departmentId: string; locationId: string; siteId: string | null; projectIds: string[]; roles: Role[]; userId?: string };
 const CREATABLE = CREATABLE_ROLES as readonly Role[];
 const DEFAULTABLE = POSITION_DEFAULT_ROLES as readonly Role[];
 
@@ -174,7 +178,7 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     prisma.department.findMany({ where: { active: true } }),
     prisma.location.findMany({ where: { active: true } }),
     prisma.site.findMany({ where: { active: true } }),
-    prisma.user.findMany({ select: { id: true, code: true, email: true, fullName: true, positionId: true, gradeId: true, departmentId: true, locationId: true, siteId: true, projectId: true, note: true, active: true, roles: { select: { role: true } } } }),
+    prisma.user.findMany({ select: { id: true, code: true, email: true, fullName: true, positionId: true, gradeId: true, departmentId: true, locationId: true, siteId: true, projects: { select: { id: true } }, note: true, active: true, roles: { select: { role: true } } } }),
   ]);
   const P = resolver(positions, "Chức vụ"), G = resolver(grades, "Cấp bậc"), Dp = resolver(depts, "Phòng ban");
   const projects = await prisma.siteProject.findMany({ where: { site: { active: true } }, include: { site: true } });
@@ -217,9 +221,17 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     // Nơi làm việc: Công trình (→ Cụm của nó) hoặc Văn phòng/Cụm; bỏ trống = Văn phòng mặc định
     let locationId: string | undefined;
     let siteId: string | null = null;
-    let projectId: string | null = null;
+    // Công trình: Mã CT ở cột Nơi làm việc và/hoặc cột Kiêm nhiệm — tất cả phải cùng 1 cụm
     const pj = data.place ? projByCode.get(data.place.trim().toUpperCase()) : undefined;
-    if (pj) { projectId = pj.id; siteId = pj.siteId; locationId = pj.site.locationId; }
+    const conc: typeof projects = [];
+    for (const c of data.concurrent.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean)) {
+      const x = projByCode.get(c.toUpperCase());
+      if (x) conc.push(x); else errors.push(`Công trình kiêm nhiệm "${c}" không có trong danh mục (ghi Mã CT)`);
+    }
+    const plist = [...new Map([...(pj ? [pj] : []), ...conc].map((x) => [x.id, x])).values()];
+    const projectIds = plist.map((x) => x.id);
+    if (new Set(plist.map((x) => x.siteId)).size > 1) errors.push(`Kiêm nhiệm khác cụm (${[...new Set(plist.map((x) => x.site.code))].join(", ")}) — chỉ kiêm nhiệm trong CÙNG 1 cụm`);
+    if (plist[0]) { siteId = plist[0].siteId; locationId = plist[0].site.locationId; }
     const place = pj ? "" : data.place; // Mã CT đã nhận ra → không tra tiếp ở Cụm/Khu vực
     if (data.site) {
       const st = pick(data.site, S);
@@ -227,7 +239,10 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     }
     if (place) {
       const st = S(place).item;
-      if (st && !data.site) { siteId = st.id; locationId = st.locationId; }
+      if (st && !data.site) {
+        if (plist[0] && plist[0].siteId !== st.id) errors.push(`Công trình kiêm nhiệm không thuộc cụm "${place}"`);
+        siteId = st.id; locationId = st.locationId;
+      }
       else {
         const lc = pick(place, L);
         if (lc) {
@@ -235,7 +250,7 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
           locationId = lc.id;
         }
       }
-    } else if (!locationId && !projectId) {
+    } else if (!locationId && !projectIds.length) {
       if (office) locationId = office.id;
       else errors.push("Chưa có Văn phòng trong danh mục — ghi Nơi làm việc hoặc tạo Văn phòng ở mục Tổ chức");
     }
@@ -245,7 +260,7 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     const curRoles = (cur?.roles ?? []).map((x) => x.role).filter((x) => CREATABLE.includes(x));
     const base = cur && !data.roles ? curRoles : pr.roles;
     const roles = [...new Set([...base, ...(pos?.defaultRoles ?? []).filter((x) => DEFAULTABLE.includes(x))])].filter((x) => CREATABLE.includes(x));
-    const ref = pos && grade && dept && locationId ? { positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId, projectId, roles, userId: cur?.id } : undefined;
+    const ref = pos && grade && dept && locationId ? { positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId, projectIds, roles, userId: cur?.id } : undefined;
     let action: ImportAction = "create";
     const changes: string[] = [];
     if (cur) {
@@ -254,7 +269,7 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
         if (cur.positionId !== ref.positionId) changes.push("Chức vụ");
         if (cur.gradeId !== ref.gradeId) changes.push("Cấp bậc");
         if (cur.departmentId !== ref.departmentId) changes.push("Phòng ban");
-        if (cur.locationId !== ref.locationId || cur.siteId !== ref.siteId || cur.projectId !== ref.projectId) changes.push("Nơi làm việc");
+        if (cur.locationId !== ref.locationId || cur.siteId !== ref.siteId || cur.projects.map((x) => x.id).sort().join() !== [...ref.projectIds].sort().join()) changes.push("Nơi làm việc");
         if ([...curRoles].sort().join() !== [...roles].sort().join()) changes.push("Vai trò");
         if (data.note && data.note !== (cur.note ?? "")) changes.push("Ghi chú");
       }
@@ -309,7 +324,7 @@ export async function commitImport(admin: Actor, batchId: string) {
         const ref = r.ref!, userId = ref.userId!;
         await tx.user.update({
           where: { id: userId },
-          data: { fullName: r.data.fullName, positionId: ref.positionId, gradeId: ref.gradeId, departmentId: ref.departmentId, locationId: ref.locationId, siteId: ref.siteId, projectId: ref.projectId, ...(r.data.note ? { note: r.data.note } : {}) },
+          data: { fullName: r.data.fullName, positionId: ref.positionId, gradeId: ref.gradeId, departmentId: ref.departmentId, locationId: ref.locationId, siteId: ref.siteId, projects: { set: ref.projectIds.map((id) => ({ id })) }, ...(r.data.note ? { note: r.data.note } : {}) },
         });
         const have = (await tx.userRole.findMany({ where: { userId }, select: { role: true } })).map((x) => x.role).filter((x) => CREATABLE.includes(x));
         const removed = have.filter((x) => !ref.roles.includes(x));
