@@ -10,7 +10,7 @@ export const ADMIN_MODULES = [
   { key: "tieu-chi", label: "Hệ quy chiếu", href: "/quan-tri/tieu-chi", paths: ["/api/admin/criteria", "/api/admin/criteria-sets"] },
   { key: "dot-xet", label: "Đợt xét", href: "/quan-tri/dot-xet", paths: ["/api/admin/periods", "/api/admin/evaluations"] },
   { key: "binh-chon", label: "Bình chọn", href: "/quan-tri/binh-chon", paths: ["/api/admin/votes"] },
-  { key: "bks", label: "Quyền màn hình tổng", href: "/quan-tri/bks", paths: ["/api/admin/access-policy"] },
+  { key: "bks", label: "Phân quyền xem", href: "/quan-tri/bks", paths: ["/api/admin/access-policy"] },
   { key: "giao-dien", label: "Giao diện", href: "/quan-tri/giao-dien", paths: ["/api/admin/ui-settings"] },
   { key: "nhat-ky", label: "Nhật ký", href: "/quan-tri/nhat-ky", paths: [] as string[] },
 ] as const;

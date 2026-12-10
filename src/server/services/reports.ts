@@ -42,6 +42,18 @@ export function reportScope(actor: Actor): { where: Prisma.EvaluationWhereInput;
   return { where: { OR: or }, progressOnlyAll: actor.roles.has(Role.ADMIN) };
 }
 
+/** Các đơn vị (khối, phòng ban, khu vực, cụm) có hồ sơ trong phạm vi người xem — dùng cho danh sách lọc */
+export async function reportUnits(actor: Actor, periodId: string) {
+  const sc = reportScope(actor);
+  const rows = await prisma.evaluation.findMany({
+    where: { AND: [sc.where, { periodId }] },
+    distinct: ["snapBlockId", "snapDepartmentId", "snapLocationId", "snapSiteId"],
+    select: { snapBlockId: true, snapDepartmentId: true, snapLocationId: true, snapSiteId: true },
+  });
+  const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))];
+  return { blocks: uniq(rows.map((r) => r.snapBlockId)), departments: uniq(rows.map((r) => r.snapDepartmentId)), locations: uniq(rows.map((r) => r.snapLocationId)), sites: uniq(rows.map((r) => r.snapSiteId)) };
+}
+
 function filterWhere(f: ReportFilter): Prisma.EvaluationWhereInput {
   return {
     periodId: f.periodId,

@@ -25,3 +25,30 @@ describe("Báo cáo: phân loại theo phòng ban / cụm và lọc theo xếp l
     expect(await classificationBreakdown(await actorOf(f.emp), { periodId: f.period.id }, "department")).toBeNull();
   });
 });
+
+describe("Phạm vi xem theo đơn vị", () => {
+  it("TP chỉ thấy đơn vị mình; vị trí đánh giá cao nhất (chính sách Xem toàn công ty) thấy toàn bộ, chỉ xem", async () => {
+    const f = await buildFixture();
+    const { savePolicy } = await import("@/server/services/access");
+    const { reportUnits } = await import("@/server/services/reports");
+    const total = await prisma.evaluation.count({ where: { periodId: f.period.id } });
+    // TP phòng B ngoài tuyến: không thấy gì, danh sách lọc không lộ đơn vị khác
+    const tpB0 = await actorOf(f.tpB);
+    expect((await results(tpB0, { periodId: f.period.id })).total).toBe(0);
+    expect(await reportUnits(tpB0, f.period.id)).toEqual({ blocks: [], departments: [], locations: [], sites: [] });
+    // TP phòng A: chỉ phòng / tuyến của mình
+    const unitsA = await reportUnits(await actorOf(f.tpA), f.period.id);
+    expect(unitsA.departments.every((d) => d === f.dA.id)).toBe(true);
+    // Gán chức vụ của TP B vào "Xem toàn công ty"
+    const tpBUser = await prisma.user.findUniqueOrThrow({ where: { id: f.tpB.id } });
+    await savePolicy(f.adminA, "TOAN_CONG_TY", { gradeIds: [], positionIds: [tpBUser.positionId] });
+    const tpB = await actorOf(tpBUser);
+    expect(tpB.seesAllResults).toBe(true);
+    const all = await results(tpB, { periodId: f.period.id });
+    expect(all.total).toBe(total);
+    expect(all.rows.every((r) => r.canOpen)).toBe(true);
+    const { getEvaluationView } = await import("@/server/services/evaluations");
+    const v = await getEvaluationView(tpB, (await f.evalOf(f.empVP)).id);
+    expect(v.access.editStage).toBeNull();
+  });
+});

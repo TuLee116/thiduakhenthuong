@@ -6,7 +6,7 @@ import { forbidden, invalid } from "@/lib/errors";
 import { assertAdmin, resetBksPolicyCache, type Actor } from "@/lib/auth";
 
 /** Các màn hình mở theo cấp bậc / chức vụ */
-export const POLICY_KEYS = { BKS: "BKS" } as const;
+export const POLICY_KEYS = { BKS: "BKS", TOAN_CONG_TY: "TOAN_CONG_TY" } as const;
 export type PolicyKey = (typeof POLICY_KEYS)[keyof typeof POLICY_KEYS];
 
 export const policyInputSchema = z.object({

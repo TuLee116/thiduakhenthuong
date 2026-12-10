@@ -6,7 +6,7 @@ import { EvalKind, EvalStatus, PeriodStatus, Role } from "@prisma/client";
 import { deptScope, isPersonalOnly, requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { prisma } from "@/lib/db";
-import { classificationBreakdown, progress, results, type ReportFilter } from "@/server/services/reports";
+import { classificationBreakdown, progress, reportUnits, results, type ReportFilter } from "@/server/services/reports";
 import { EVAL_STATUS, fmtNum } from "@/lib/labels";
 import { Empty, StatusBadge } from "@/components/ui";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
@@ -19,11 +19,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const periods = await prisma.period.findMany({ where: { status: { not: PeriodStatus.DRAFT }, ...periodScope(a) }, orderBy: { startDate: "desc" } });
   if (!periods.length) return <Empty>Chưa có đợt xét nào được mở.</Empty>;
   const periodId = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : periods[0].id;
+  // Danh sách lọc chỉ gồm đơn vị trong phạm vi người xem (người xem toàn công ty: tất cả)
+  const wide = deptScope(a, Role.FUNCTIONAL_BOARD, Role.REPORT_VIEWER) === "ALL";
+  const units = wide ? null : await reportUnits(a, periodId);
+  const inSet = (ids?: string[]) => (ids ? { id: { in: ids } } : {});
   const [blocks, depts, locs, sites] = await Promise.all([
-    prisma.block.findMany({ orderBy: { name: "asc" } }),
-    prisma.department.findMany({ orderBy: { name: "asc" }, where: sp.blockId ? { blockId: sp.blockId } : {} }),
-    prisma.location.findMany({ orderBy: { name: "asc" } }),
-    prisma.site.findMany({ orderBy: { name: "asc" }, where: sp.locationId ? { locationId: sp.locationId } : {} }),
+    prisma.block.findMany({ orderBy: { name: "asc" }, where: inSet(units?.blocks) }),
+    prisma.department.findMany({ orderBy: { name: "asc" }, where: { ...(sp.blockId ? { blockId: sp.blockId } : {}), ...inSet(units?.departments) } }),
+    prisma.location.findMany({ orderBy: { name: "asc" }, where: inSet(units?.locations) }),
+    prisma.site.findMany({ orderBy: { name: "asc" }, where: { ...(sp.locationId ? { locationId: sp.locationId } : {}), ...inSet(units?.sites) } }),
   ]);
   const f: ReportFilter = {
     periodId,

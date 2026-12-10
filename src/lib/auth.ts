@@ -31,23 +31,30 @@ export type Actor = {
 
 type UserWithAuth = Prisma.UserGetPayload<{ include: { roles: true; scopes: true; adminGrants: true } }>;
 
-/** Chính sách Màn hình tổng (BKS) — đọc mỗi request rất nhỏ nhưng lặp lại; giữ 30 giây */
-let bksCache: { at: number; v: { gradeIds: string[]; positionIds: string[] } | null } | null = null;
-async function bksPolicyCached() {
-  if (bksCache && Date.now() - bksCache.at < 30_000) return bksCache.v;
-  const v = await prisma.accessPolicy.findUnique({ where: { key: "BKS" }, select: { gradeIds: true, positionIds: true } });
-  bksCache = { at: Date.now(), v };
+/**
+ * Chính sách xem kết quả toàn công ty theo cấp bậc / chức vụ — đọc mỗi request rất nhỏ nhưng lặp lại; giữ 30 giây.
+ *  BKS: quyền Màn hình tổng (Ban Kiểm soát) · TOAN_CONG_TY: vị trí đánh giá cao nhất theo sơ đồ phân quyền.
+ */
+type Rule = { gradeIds: string[]; positionIds: string[] };
+let policyCache: { at: number; v: Rule[] } | null = null;
+async function wideViewPolicies() {
+  if (policyCache && Date.now() - policyCache.at < 30_000) return policyCache.v;
+  const v = await prisma.accessPolicy.findMany({ where: { key: { in: ["BKS", "TOAN_CONG_TY"] } }, select: { gradeIds: true, positionIds: true } });
+  policyCache = { at: Date.now(), v };
   return v;
 }
 /** Gọi sau khi lưu chính sách để áp dụng ngay */
-export function resetBksPolicyCache() { bksCache = null; }
+export function resetBksPolicyCache() { policyCache = null; }
 
-/** Xem điểm + chi tiết toàn công ty (chỉ xem): Quản trị, HĐQT, quyền Màn hình tổng (BKS), Xem báo cáo toàn công ty */
+/**
+ * Xem điểm + chi tiết TOÀN CÔNG TY (chỉ xem): Quản trị, HĐQT, Ban Kiểm soát (quyền Màn hình tổng),
+ * vị trí đánh giá cao nhất (chính sách "Xem toàn công ty"), người được cấp Xem báo cáo toàn công ty.
+ * Người khác chỉ thấy đơn vị mình (phòng ban / công trình theo phạm vi và tuyến duyệt).
+ */
 export async function computeSeesAllResults(u: { isOwner: boolean; gradeId: string; positionId: string }, roles: Set<Role>, scopes: { role: Role; allDepartments: boolean }[]) {
   if (u.isOwner || roles.has(Role.ADMIN) || roles.has(Role.BOARD)) return true;
   if (scopes.some((x) => x.role === Role.REPORT_VIEWER && x.allDepartments)) return true;
-  const p = await bksPolicyCached(); // quyền Màn hình tổng theo cấp bậc / chức vụ hiện hành
-  return !!p && (p.gradeIds.includes(u.gradeId) || p.positionIds.includes(u.positionId));
+  return (await wideViewPolicies()).some((p) => p.gradeIds.includes(u.gradeId) || p.positionIds.includes(u.positionId));
 }
 
 export async function loadActor(userId: string, session: { id: string; mfaVerified: boolean }, preloaded?: UserWithAuth): Promise<Actor | null> {
