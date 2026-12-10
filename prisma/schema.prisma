@@ -164,6 +164,8 @@ model User {
   @@index([locationId])
   @@index([siteId])
   passwordResets PasswordReset[]
+  /// Đã xoá khỏi hệ thống (quản trị) nhưng còn lịch sử đánh giá: ẩn, không đăng nhập, giữ bản ghi cho kết quả cũ
+  deletedAt DateTime?
 }
 
 model UserRole {
@@ -246,6 +248,8 @@ model CriteriaSet {
   description String?
   isDemo      Boolean           @default(false) // dữ liệu minh họa
   versions    CriteriaVersion[]
+  /// Đã xoá (quản trị) nhưng còn đợt cũ dùng: ẩn, không chọn được nữa
+  deletedAt   DateTime?
 }
 
 enum ScoreMethod {

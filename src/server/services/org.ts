@@ -83,7 +83,14 @@ export async function deleteOrgItem(admin: Actor, type: OrgType, id: string) {
   const item = await MODEL[type](id);
   if (!item) throw notFound("Không tìm thấy danh mục");
   const used = await usage(type, id);
-  if (used.length) throw invalid(`Không xoá được vì đang được dùng: ${used.join(", ")}. Giữ ở trạng thái “Ngừng dùng” để bảo toàn lịch sử.`);
+  if (used.length) {
+    // Đã dùng → xoá khỏi danh mục đang dùng (ngừng dùng, ẩn), giữ bản ghi cho lịch sử
+    const data = { active: false };
+    if (type === "block") await prisma.$transaction([prisma.block.update({ where: { id }, data }), prisma.department.updateMany({ where: { blockId: id, isDirect: true }, data })]);
+    else await (MODEL_UPDATE[type] as (a: { where: { id: string }; data: { active: boolean } }) => Promise<unknown>)({ where: { id }, data });
+    await audit({ actorId: admin.id, action: "org.deleted", entityType: type, entityId: id, before: { code: item.code, name: item.name }, after: { keptForHistory: used } });
+    return { kept: true, used };
+  }
   switch (type) {
     case "block":
       await prisma.$transaction([prisma.department.deleteMany({ where: { blockId: id, isDirect: true } }), prisma.block.delete({ where: { id } })]);
@@ -95,7 +102,17 @@ export async function deleteOrgItem(admin: Actor, type: OrgType, id: string) {
     case "grade": await prisma.grade.delete({ where: { id } }); break;
   }
   await audit({ actorId: admin.id, action: "org.deleted", entityType: type, entityId: id, before: { code: item.code, name: item.name } });
+  return { kept: false, used: [] as string[] };
 }
+
+const MODEL_UPDATE = {
+  block: (a: Prisma.BlockUpdateArgs) => prisma.block.update(a),
+  department: (a: Prisma.DepartmentUpdateArgs) => prisma.department.update(a),
+  location: (a: Prisma.LocationUpdateArgs) => prisma.location.update(a),
+  site: (a: Prisma.SiteUpdateArgs) => prisma.site.update(a),
+  position: (a: Prisma.PositionUpdateArgs) => prisma.position.update(a),
+  grade: (a: Prisma.GradeUpdateArgs) => prisma.grade.update(a),
+};
 
 /** Thêm/sửa Khối/Ban và đồng bộ đơn vị "trực thuộc" của nó (người thuộc thẳng Khối/Ban, không qua phòng ban).
  *  Mỗi Khối/Ban luôn có đúng 1 đơn vị trực thuộc: cùng tên, cùng trạng thái; mã = mã Khối (trùng mã phòng ban khác → thêm -TT). */

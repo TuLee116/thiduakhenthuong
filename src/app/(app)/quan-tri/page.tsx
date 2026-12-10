@@ -7,12 +7,12 @@ import { PERIOD_STATUS, fmtDate } from "@/lib/labels";
 export default async function Page() {
   const now = new Date();
   const [total, notIssued, tempValid, tempExpired, changed, inactive, periods] = await Promise.all([
-    prisma.user.count(),
-    prisma.user.count({ where: { passwordHash: null } }),
-    prisma.user.count({ where: { passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { gte: now } } }),
-    prisma.user.count({ where: { passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { lt: now } } }),
-    prisma.user.count({ where: { isTempPassword: false } }),
-    prisma.user.count({ where: { active: false } }),
+    prisma.user.count({ where: { deletedAt: null } }),
+    prisma.user.count({ where: { deletedAt: null, passwordHash: null } }),
+    prisma.user.count({ where: { deletedAt: null, passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { gte: now } } }),
+    prisma.user.count({ where: { deletedAt: null, passwordHash: { not: null }, isTempPassword: true, tempPasswordExpires: { lt: now } } }),
+    prisma.user.count({ where: { deletedAt: null, isTempPassword: false } }),
+    prisma.user.count({ where: { deletedAt: null, active: false } }),
     prisma.period.findMany({ orderBy: { startDate: "desc" }, take: 5 }),
   ]);
   const stat = (n: number, l: string, href: string) => (

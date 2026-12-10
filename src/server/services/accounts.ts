@@ -172,7 +172,7 @@ export type AccountFilter = { search?: string; departmentId?: string; status?: A
 /** Điều kiện lọc dùng chung cho danh sách và thao tác hàng loạt "theo bộ lọc" */
 export function accountWhere(q: AccountFilter): Prisma.UserWhereInput {
   // Mặc định ẩn tài khoản MÔ PHỎNG; demo="1" chỉ hiện tài khoản mô phỏng
-  const where: Prisma.UserWhereInput = { isDemo: q.demo === "1" };
+  const where: Prisma.UserWhereInput = { isDemo: q.demo === "1", deletedAt: null }; // tài khoản đã xoá (còn lịch sử) không hiện
   if (q.search) where.OR = [
     { fullName: { contains: q.search.trim(), mode: "insensitive" } },
     { email: { contains: q.search.trim(), mode: "insensitive" } },
@@ -295,13 +295,26 @@ export async function bulkAccounts(admin: Actor, input: BulkInput) {
   }
   if (input.action === "delete" && ids.length) {
     // Chỉ xoá hẳn tài khoản chưa từng tham gia đánh giá; đã dùng → bỏ qua kèm lý do (gợi ý Khoá để giữ lịch sử)
+    // Chưa từng dùng → xoá hẳn. Đã có lịch sử đánh giá → XOÁ KHỎI HỆ THỐNG: ẩn, không đăng nhập, giải phóng email,
+    // giữ bản ghi để kết quả / báo cáo / nhật ký các đợt cũ vẫn đúng tên.
     const used = await accountUsage(ids);
-    const del = targets.filter((u) => { const why = used.get(u.id); if (why?.length) skipped.push({ fullName: u.fullName, why: `đã có ${why.join(", ")} — dùng Khoá để giữ lịch sử` }); return !why?.length; });
-    if (del.length) await prisma.$transaction(async (tx) => {
-      await tx.user.deleteMany({ where: { id: { in: del.map((u) => u.id) } } }); // vai trò, phạm vi, phiên, quyền quản trị, link đặt lại: xoá theo
-      await audit({ actorId: admin.id, action: "account.deleted", entityType: "User", entityId: null, after: { count: del.length, accounts: del.map((u) => `${u.fullName} <${u.email ?? u.code}>`) }, reason }, tx);
+    const hard = targets.filter((u) => !used.get(u.id)?.length);
+    const soft = targets.filter((u) => used.get(u.id)?.length);
+    const now = new Date();
+    await prisma.$transaction(async (tx) => {
+      if (hard.length) await tx.user.deleteMany({ where: { id: { in: hard.map((u) => u.id) } } }); // vai trò, phạm vi, phiên, quyền: xoá theo
+      for (const u of soft) {
+        await tx.user.update({ where: { id: u.id }, data: { deletedAt: now, active: false, email: null, code: `${u.code}~X${now.getTime().toString(36).toUpperCase()}`.slice(0, 60), passwordHash: null, mfaSecret: null, mfaEnabled: false,
+          note: `Đã xoá ${now.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} — ID cũ: ${u.email ?? u.code} — lý do: ${reason}` } });
+        await tx.userRole.deleteMany({ where: { userId: u.id } });
+        await tx.userScope.deleteMany({ where: { userId: u.id } });
+        await tx.adminGrant.deleteMany({ where: { userId: u.id } });
+      }
+      await tx.session.updateMany({ where: { userId: { in: soft.map((u) => u.id) }, revokedAt: null }, data: { revokedAt: now } });
+      await audit({ actorId: admin.id, action: "account.deleted", entityType: "User", entityId: null, reason,
+        after: { count: targets.length, deleted: hard.map((u) => `${u.fullName} <${u.email ?? u.code}>`), removedKeepHistory: soft.map((u) => `${u.fullName} <${u.email ?? u.code}> (${used.get(u.id)!.join(", ")})`) } }, tx);
     });
-    return { action: input.action, done: del.length, skipped, expires, credentials };
+    return { action: input.action, done: targets.length, skipped, expires, credentials, kept: soft.length };
   }
   return { action: input.action, done: ids.length, skipped, expires, credentials };
 }

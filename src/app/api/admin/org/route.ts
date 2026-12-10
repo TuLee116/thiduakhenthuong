@@ -74,5 +74,5 @@ export const POST = route(async (req) => {
 export const DELETE = route(async (req) => {
   const a = await requireAdmin();
   const b = await jsonBody(req, z.object({ type: z.enum(["block", "department", "location", "site", "position", "grade"]), id: z.string().min(1) }));
-  await deleteOrgItem(a, b.type, b.id);
+  return deleteOrgItem(a, b.type, b.id);
 });

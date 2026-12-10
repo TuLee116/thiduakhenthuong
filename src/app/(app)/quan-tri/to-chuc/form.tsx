@@ -18,6 +18,7 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
   const [form, setForm] = useState<Partial<Item>>({});
   const [err, setErr] = useState<Error | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [showOff, setShowOff] = useState(false);
   const parentKind = PARENT[kind];
   const parents = parentKind ? data[parentKind].filter((p) => kind !== "site" || p.locationType === "CLUSTER") : [];
   async function save(e: React.FormEvent) {
@@ -31,12 +32,12 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
     } catch (e) { setErr(e as Error); }
   }
   async function remove(x: Item) {
-    if (!window.confirm(`Xoá hẳn “${x.name}” (${x.code})?\n\nChỉ xoá được khi chưa từng được dùng (tài khoản, hồ sơ, tuyến duyệt, đợt xét…). Đã dùng thì hệ thống báo và giữ lại — khi đó chuyển sang “Ngừng dùng”. Không khôi phục được.`)) return;
+    if (!window.confirm(`Xoá “${x.name}” (${x.code})?\n\n• Chưa từng dùng: xoá hẳn.\n• Đã dùng (tài khoản, hồ sơ, tuyến duyệt, đợt xét…): ẩn khỏi danh mục, không chọn được nữa, GIỮ lịch sử.`)) return;
     setErr(null);
     try {
-      await api("/api/admin/org", { method: "DELETE", body: { type: kind, id: x.id } });
+      const r = await api<{ kept: boolean; used: string[] }>("/api/admin/org", { method: "DELETE", body: { type: kind, id: x.id } });
       if (form.id === x.id) setForm({});
-      setMsg(`Đã xoá “${x.name}”.`);
+      setMsg(r?.kept ? `Đã xoá “${x.name}” khỏi danh mục — còn lịch sử (${r.used.join(", ")}) nên bản ghi được giữ, ẩn ở “Hiện mục đã xoá / ngừng dùng”.` : `Đã xoá “${x.name}”.`);
       router.refresh();
     } catch (e) { setErr(e as Error); window.alert((e as Error).message); }
   }
@@ -90,6 +91,9 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
         <div className="sm:col-span-6">{msg && <div className="ok">{msg}</div>}</div>
       </form>
       <ErrorBox error={err} />
+      {data[kind].some((x) => !x.active) && (
+        <label className="flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} /> Hiện mục đã xoá / ngừng dùng ({data[kind].filter((x) => !x.active).length})</label>
+      )}
       <div className="tbl-wrap">
         <table className="tbl">
           <thead><tr><th>{CODE_LABEL[kind]}</th><th>Tên</th>{parentKind && <th>Thuộc</th>}<th>Ghi chú</th><th>Trạng thái</th><th></th></tr></thead>
@@ -99,7 +103,7 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
                 {kind === "department" ? "Chưa có phòng ban. Người thuộc thẳng Khối/Ban không cần phòng ban — chọn “Trực thuộc <Khối/Ban>” khi gán tài khoản." : `Chưa có ${TITLE[kind].toLowerCase()}.`}
               </td></tr>
             )}
-            {data[kind].map((x) => (
+            {data[kind].filter((x) => showOff || x.active).map((x) => (
               <tr key={x.id} className={x.active ? "" : "opacity-50"}>
                 <td className={kind === "grade" ? "font-semibold" : "font-mono text-xs"}>{x.code}</td><td>{x.name}</td>{parentKind && <td>{x.parent}</td>}<td className="text-xs">{x.extra ?? (x.level !== undefined ? `Thứ tự ${x.level}` : "")}</td>
                 <td>{x.active ? "Đang dùng" : "Ngừng dùng"}</td>

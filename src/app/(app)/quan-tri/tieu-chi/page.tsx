@@ -8,7 +8,7 @@ const VS = { DRAFT: ["Nháp", "bg-slate-100 text-slate-700"], PUBLISHED: ["Đã 
 
 export default async function Page() {
   const [sets, positions, grades] = await Promise.all([
-    prisma.criteriaSet.findMany({ orderBy: { code: "asc" }, include: { versions: { orderBy: { version: "desc" }, include: { _count: { select: { criteria: true } } } } } }),
+    prisma.criteriaSet.findMany({ where: { deletedAt: null }, orderBy: { code: "asc" }, include: { versions: { orderBy: { version: "desc" }, include: { _count: { select: { criteria: true } } } } } }),
     prisma.position.findMany(),
     prisma.grade.findMany(),
   ]);
@@ -22,7 +22,11 @@ export default async function Page() {
         <section key={s.id} className="card space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div><h2>{s.name}</h2><div className="text-xs text-slate-500">{s.code} · {s.kind === "INDIVIDUAL" ? "Cá nhân" : "Tập thể phòng ban"}{s.isDemo && " · DỮ LIỆU MINH HỌA"}</div></div>
-            <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/moi?set=${s.id}${s.versions[0] ? `&from=${s.versions[0].id}` : ""}`}>+ Phiên bản mới</Link>
+            <div className="flex flex-wrap items-start gap-2">
+              <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/moi?set=${s.id}${s.versions[0] ? `&from=${s.versions[0].id}` : ""}`}>+ Phiên bản mới</Link>
+              <ActionButton url={`/api/admin/criteria-sets?id=${s.id}`} method="DELETE" label="Xoá bộ" className="btn btn-sm border-red-200 text-red-700 hover:bg-red-50"
+                confirm={`Xoá bộ tiêu chí “${s.name}”?\n\n• Chưa dùng: xoá hẳn.\n• Đã dùng trong đợt: xoá khỏi danh sách, không chọn được nữa, GIỮ lịch sử để kết quả đợt cũ vẫn đúng.`} />
+            </div>
           </div>
           <ul className="space-y-1 text-sm">
             {s.versions.map((v) => {
@@ -35,6 +39,8 @@ export default async function Page() {
                   <span className="text-xs text-slate-500">{v._count.criteria} tiêu chí · Áp dụng: {who} · tạo {fmtDate(v.createdAt)}</span>
                   <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/${v.id}`}>{v.status === "DRAFT" ? "Sửa" : "Xem"}</Link>
                   {v.status === "DRAFT" && <ActionButton url={`/api/admin/criteria/${v.id}/publish`} label="Ban hành" confirm="Ban hành phiên bản này? Sau khi ban hành không sửa được." />}
+                  {s.versions.length > 1 && <ActionButton url={`/api/admin/criteria-sets?version=${v.id}`} method="DELETE" label="Xoá" className="btn btn-sm border-red-200 text-red-700 hover:bg-red-50"
+                    confirm={`Xoá phiên bản v${v.version} của “${s.name}”? Chỉ xoá được khi không đợt nào đang dùng.`} />}
                 </li>
               );
             })}

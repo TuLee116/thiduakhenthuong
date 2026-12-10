@@ -531,3 +531,44 @@ export async function publishCriteriaVersion(admin: Actor, versionId: string) {
   if (!r.count) throw invalid("Chỉ ban hành được phiên bản nháp");
   await audit({ actorId: admin.id, action: "criteria.published", entityType: "CriteriaVersion", entityId: versionId });
 }
+
+// ───────── Xoá bộ tiêu chí / phiên bản ─────────
+
+/** Phiên bản đang được đợt nào dùng (cấu hình đợt hoặc hồ sơ đã sinh) */
+async function versionUsage(versionIds: string[]) {
+  const periods = await prisma.period.findMany({
+    where: { OR: [{ individualVersionIds: { hasSome: versionIds } }, { departmentVersionId: { in: versionIds } }] },
+    select: { code: true, name: true },
+  });
+  const items = await prisma.evaluationItem.count({ where: { criterion: { versionId: { in: versionIds } } } });
+  return { periods, items };
+}
+
+/**
+ * Xoá bộ tiêu chí (kèm mọi phiên bản) hoặc 1 phiên bản — chỉ khi không đợt nào đang dùng.
+ * Phiên bản "Đã khoá" của đợt đã bị xoá thì xoá được. Ghi nhật ký.
+ */
+export async function deleteCriteria(admin: Actor, target: { setId?: string; versionId?: string }) {
+  assertAdmin(admin);
+  const versions = target.versionId
+    ? await prisma.criteriaVersion.findMany({ where: { id: target.versionId }, include: { set: true } })
+    : await prisma.criteriaVersion.findMany({ where: { setId: target.setId }, include: { set: true } });
+  const set = target.setId ? await prisma.criteriaSet.findUnique({ where: { id: target.setId } }) : versions[0]?.set;
+  if (!set || (target.versionId && !versions.length)) throw notFound();
+  const ids = versions.map((v) => v.id);
+  const u = ids.length ? await versionUsage(ids) : { periods: [], items: 0 };
+  if (u.periods.length || u.items) {
+    // Đã có đợt dùng → không xoá cứng (kết quả cũ cần bộ tiêu chí). Xoá cả bộ = ẩn khỏi hệ thống, giữ lịch sử.
+    if (target.versionId) throw invalid(`Phiên bản này đã dùng trong đợt: ${u.periods.map((p) => `${p.name} (${p.code})`).join(", ") || `${u.items} hồ sơ`}. Dùng “Xoá bộ” để xoá cả bộ (giữ lịch sử), hoặc tạo phiên bản mới.`);
+    await prisma.criteriaSet.update({ where: { id: set.id }, data: { deletedAt: new Date() } });
+    await audit({ actorId: admin.id, action: "criteria_set.deleted", entityType: "CriteriaSet", entityId: set.id, before: { code: set.code, name: set.name }, after: { keptForHistory: u.periods.map((p) => p.code) } });
+    return { kept: true };
+  }
+  await prisma.$transaction(async (tx) => {
+    await tx.criteriaVersion.deleteMany({ where: { id: { in: ids } } }); // tiêu chí xoá theo (cascade)
+    if (!target.versionId) await tx.criteriaSet.delete({ where: { id: set.id } });
+    await audit({ actorId: admin.id, action: target.versionId ? "criteria_version.deleted" : "criteria_set.deleted", entityType: target.versionId ? "CriteriaVersion" : "CriteriaSet", entityId: target.versionId ?? set.id,
+      before: { code: set.code, name: set.name, versions: versions.map((v) => v.version) } }, tx);
+  });
+  return { kept: false };
+}

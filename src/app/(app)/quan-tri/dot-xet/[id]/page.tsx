@@ -13,7 +13,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const p = await prisma.period.findUnique({ where: { id }, include: { routeRules: { orderBy: { name: "asc" } }, deptAssignments: true, siteKpiAssignments: true, bchKpiAssignments: true } });
   if (!p) notFound();
   const [versions, depts, locs, sites, positions, counts, templates, sheetCount] = await Promise.all([
-    prisma.criteriaVersion.findMany({ where: { status: { not: "DRAFT" } }, include: { set: true }, orderBy: [{ setId: "asc" }, { version: "desc" }] }),
+    prisma.criteriaVersion.findMany({ where: { status: { not: "DRAFT" }, OR: [{ set: { deletedAt: null } }, { id: { in: [...p.individualVersionIds, ...(p.departmentVersionId ? [p.departmentVersionId] : [])] } }] }, include: { set: true }, orderBy: [{ setId: "asc" }, { version: "desc" }] }),
     prisma.department.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
     prisma.location.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: { name: "asc" } }),
     prisma.site.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: { name: "asc" } }),
