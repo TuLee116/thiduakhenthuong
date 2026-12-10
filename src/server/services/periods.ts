@@ -1,6 +1,7 @@
+import { adminFinalizeRemaining } from "./evaluations";
 import { isSimPeriod, SIM_PREFIX } from "@/lib/demo";
 import { randomUUID } from "crypto";
-import { EvalKind, PeriodStatus, StepStatus, VersionStatus, type Prisma, type RouteRule } from "@prisma/client";
+import { EvalKind, EvalStatus, PeriodStatus, StepStatus, VersionStatus, type Prisma, type RouteRule } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { loginId } from "@/lib/email";
@@ -379,6 +380,45 @@ export async function closePeriod(admin: Actor, periodId: string) {
   const r = await prisma.period.updateMany({ where: { id: periodId, status: PeriodStatus.OPEN }, data: { status: PeriodStatus.CLOSED, version: { increment: 1 } } });
   if (!r.count) throw invalid("Chỉ đóng được đợt đang mở");
   await audit({ actorId: admin.id, action: "period.closed", entityType: "Period", entityId: periodId });
+}
+
+/** Tạm dừng đợt: chặn mọi thao tác chấm/duyệt/chốt/bình chọn (vẫn xem được) */
+export async function pausePeriod(admin: Actor, periodId: string, reason: string) {
+  assertAdmin(admin);
+  if (!reason?.trim()) throw invalid("Cần nhập lý do tạm dừng");
+  const r = await prisma.period.updateMany({ where: { id: periodId, status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, paused: false }, data: { paused: true, pausedAt: new Date(), pausedReason: reason.trim(), version: { increment: 1 } } });
+  if (!r.count) throw invalid("Chỉ tạm dừng được đợt đang mở hoặc đã đóng nộp (chưa công bố) và chưa tạm dừng");
+  await audit({ actorId: admin.id, action: "period.paused", entityType: "Period", entityId: periodId, reason });
+}
+
+export async function resumePeriod(admin: Actor, periodId: string) {
+  assertAdmin(admin);
+  const r = await prisma.period.updateMany({ where: { id: periodId, paused: true }, data: { paused: false, pausedAt: null, pausedReason: null, version: { increment: 1 } } });
+  if (!r.count) throw invalid("Đợt không ở trạng thái tạm dừng");
+  await audit({ actorId: admin.id, action: "period.resumed", entityType: "Period", entityId: periodId });
+}
+
+/**
+ * Quản trị CHỐT ĐỢT: đóng nộp (nếu đang mở) → chốt thay mọi hồ sơ/phiếu chưa chốt
+ * (đã gửi: điểm cấp gần nhất; chưa gửi: "Không nộp hồ sơ"), chốt các phiếu KPI cụm / KPI BCH theo số liệu mới nhất.
+ * Sau đó công bố được ngay. Bắt buộc lý do, ghi nhật ký từng hồ sơ.
+ */
+export async function adminFinalizePeriod(admin: Actor, periodId: string, reason: string) {
+  assertAdmin(admin);
+  if (!reason?.trim()) throw invalid("Cần nhập lý do chốt đợt");
+  const p = await prisma.period.findUnique({ where: { id: periodId } });
+  if (!p) throw notFound();
+  if (p.status !== PeriodStatus.OPEN && p.status !== PeriodStatus.CLOSED) throw invalid("Chỉ chốt được đợt đang mở hoặc đã đóng nộp");
+  if (p.status === PeriodStatus.OPEN) await closePeriod(admin, periodId);
+  const ev = await adminFinalizeRemaining(admin, periodId, reason.trim());
+  const now = new Date();
+  const site = await prisma.siteKpiSheet.updateMany({ where: { periodId, status: { not: EvalStatus.FINALIZED } }, data: { status: EvalStatus.FINALIZED, finalizedAt: now, version: { increment: 1 } } });
+  const bch = await prisma.bchKpiSheet.updateMany({ where: { periodId, status: { not: EvalStatus.FINALIZED } }, data: { status: EvalStatus.FINALIZED, finalizedAt: now, version: { increment: 1 } } });
+  // Đợt đang tạm dừng thì bỏ tạm dừng (đã chốt xong)
+  await prisma.period.update({ where: { id: periodId }, data: { paused: false, pausedAt: null, pausedReason: null, version: { increment: 1 } } });
+  const summary = { ...ev, siteKpi: site.count, bchKpi: bch.count };
+  await audit({ actorId: admin.id, action: "period.admin_finalized", entityType: "Period", entityId: periodId, after: summary, reason });
+  return summary;
 }
 
 /** Công bố: chỉ khi mọi hồ sơ đã chốt */

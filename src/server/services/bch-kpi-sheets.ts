@@ -21,7 +21,7 @@ const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, I
 
 type SheetCfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc"> & { title: BchTitle };
 type Snap = { code: string; fullName: string; position: string; grade: string; department: string; location: string; site: { code: string; name: string; location: string } | null; title: { no: number; name: string; section: string; grade: string }; template: { code: string; name: string } };
-type Loaded = BchKpiSheet & { entries: { stage: number; input: Prisma.JsonValue; byUserId: string | null; updatedAt: Date }[]; period: { id: string; name: string; status: PeriodStatus; isDemo: boolean; code: string } };
+type Loaded = BchKpiSheet & { entries: { stage: number; input: Prisma.JsonValue; byUserId: string | null; updatedAt: Date }[]; period: { id: string; name: string; status: PeriodStatus; paused: boolean; isDemo: boolean; code: string } };
 
 const valueSchema = z.union([z.number().min(0).max(1e12), z.enum(["Đạt", "Không đạt", "N/A"]), z.null()]);
 export const bchInputSchema = z.object({
@@ -36,7 +36,7 @@ export const dkkcSchema = z.object({ I: z.boolean().optional(), II: z.boolean().
 const emptyInput = (): BchInput => ({ values: {}, notes: {} });
 
 async function load(id: string): Promise<Loaded> {
-  const s = await prisma.bchKpiSheet.findUnique({ where: { id }, include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } } });
+  const s = await prisma.bchKpiSheet.findUnique({ where: { id }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } } });
   if (!s) throw notFound("Không tìm thấy phiếu KPI BCH");
   return s;
 }
@@ -51,14 +51,14 @@ export function canViewAllBch(a: Actor) {
   return !!a.seesAllResults || a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
 }
 
-export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "reviewerId" | "userId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string } }) {
+export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "reviewerId" | "userId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string; paused?: boolean } }) {
   const involved = a.id === s.assessorId || a.id === s.reviewerId;
   // Người được đánh giá xem phiếu khi BKS đã duyệt VÀ đợt đã công bố (cùng quy tắc với hồ sơ thường)
   const self = a.id === s.userId && s.status === EvalStatus.FINALIZED && s.period.status === PeriodStatus.PUBLISHED;
   const view = involved || self || (canViewAllBch(a) && canSeePeriod(a, s.period));
   const stage = STAGE_OF[s.status] ?? null;
   const owner = stage === 0 ? s.assessorId : stage === 1 ? s.reviewerId : null;
-  const live = s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED;
+  const live = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused; // tạm dừng: chặn mọi thao tác
   const edit = stage !== null && owner === a.id && live && a.id !== s.userId;
   return {
     view, edit, editStage: edit ? stage : null,
@@ -171,7 +171,7 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
   const all = canViewAllBch(actor);
   const sheets = await prisma.bchKpiSheet.findMany({
     where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] }) },
-    include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } },
+    include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
     orderBy: [{ period: { startDate: "desc" } }, { titleNo: "asc" }, { createdAt: "asc" }],
   });
   return sheets.map((s) => {
@@ -187,7 +187,7 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
 export async function mySubjectBchSheets(actor: Actor) {
   const sheets = await prisma.bchKpiSheet.findMany({
     where: { userId: actor.id, period: { status: { not: PeriodStatus.DRAFT } } },
-    include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } },
+    include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
     orderBy: { period: { startDate: "desc" } },
   });
   const clusters = new Map<string, Awaited<ReturnType<typeof siteKpiResultsBySite>>>();
@@ -228,7 +228,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
   const per = await prisma.period.findUnique({ where: { id: periodId }, select: { isDemo: true, code: true } });
   if (!per) throw notFound("Đợt xét không tồn tại");
   assertSeePeriod(actor, per);
-  const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } }, orderBy: [{ titleNo: "asc" }, { createdAt: "asc" }] });
+  const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: [{ titleNo: "asc" }, { createdAt: "asc" }] });
   const clusters = await siteKpiResultsBySite(periodId);
   const rows = sheets.map((s) => {
     const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;

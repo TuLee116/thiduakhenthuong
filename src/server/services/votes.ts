@@ -248,6 +248,7 @@ export async function submitBallot(actor: Actor, campaignId: string, input: z.in
     const c = await tx.voteCampaign.findUnique({ where: { id: campaignId } });
     if (!c || c.status === VoteStatus.DRAFT) throw notFound("Không tìm thấy cuộc bình chọn");
     if (c.status !== VoteStatus.OPEN) throw invalid("Bình chọn đã đóng");
+    if (c.periodId && (await tx.period.findUnique({ where: { id: c.periodId }, select: { paused: true } }))?.paused) throw invalid("Đợt xét đang tạm dừng — chưa gửi được phiếu bình chọn");
     const u = await voterProfile(actor.id);
     if (!u.active || u.isDemo !== (await campaignDemo(c)) || !matchesGradePosition({ gradeIds: c.voterGradeIds, positionIds: c.voterPositionIds }, u))
       throw forbidden("Bạn không thuộc đối tượng bình chọn của cuộc này");

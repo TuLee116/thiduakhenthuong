@@ -302,6 +302,10 @@ model Period {
   endDate              DateTime
   submitDeadline       DateTime
   status               PeriodStatus        @default(DRAFT)
+  /// Quản trị tạm dừng: chặn mọi thao tác chấm/duyệt/chốt (vẫn xem được) cho tới khi "Tiếp tục"
+  paused               Boolean             @default(false)
+  pausedAt             DateTime?
+  pausedReason         String?
   isDemo               Boolean             @default(false)
   /// Các bộ tiêu chí cá nhân (mỗi CBNV khớp đúng 1 bộ theo appliesTo)
   individualVersionIds String[]

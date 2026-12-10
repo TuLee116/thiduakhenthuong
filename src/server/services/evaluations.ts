@@ -53,6 +53,7 @@ export type Access = {
 };
 
 function submissionOpen(ev: LoadedEval) {
+  if (ev.period.paused) return false; // quản trị tạm dừng đợt
   if (ev.kind === EvalKind.DEPARTMENT) return ev.period.status === PeriodStatus.OPEN || ev.period.status === PeriodStatus.CLOSED;
   return ev.period.status === PeriodStatus.OPEN && new Date() <= ev.period.submitDeadline;
 }
@@ -65,7 +66,7 @@ export function accessFor(actor: Actor, ev: LoadedEval): Access {
   const isScopedViewer = (scope === "ALL" || scope.has(ev.snapDepartmentId)) && canSeePeriod(actor, ev.period);
   const canView = isSubject || isApprover || isScopedViewer;
   const fl = finalLevel(ev);
-  const periodActive = ev.period.status === PeriodStatus.OPEN || ev.period.status === PeriodStatus.CLOSED;
+  const periodActive = (ev.period.status === PeriodStatus.OPEN || ev.period.status === PeriodStatus.CLOSED) && !ev.period.paused;
 
   let editStage: number | null = null;
   // Người lập (stage 0): CBNV với phiếu cá nhân, BĐH được phân công với phiếu phòng ban
@@ -509,4 +510,59 @@ export async function queue(actor: Actor, kind: "review" | "final" | "dept", opt
       selfScore: s.evaluation.selfScore?.toString() ?? null,
       submittedAt: s.evaluation.submittedAt,
     }));
+}
+
+// ───────── Quản trị chốt đợt (chốt thay các hồ sơ chưa xong) ─────────
+
+export const NOT_SUBMITTED = "Không nộp hồ sơ";
+
+/**
+ * Chốt mọi hồ sơ/phiếu chưa chốt của đợt (quản trị, bắt buộc lý do, ghi nhật ký):
+ *  - đã gửi (đang duyệt / chờ chốt): chốt theo điểm của cấp gần nhất (giữ nguyên số liệu cấp trước);
+ *  - chưa gửi (nháp / bị trả): ghi "Không nộp hồ sơ", không điểm, không xếp loại.
+ * Phiếu cá nhân trước, phiếu phòng ban sau (phiếu phòng ban dùng bình quân cá nhân đã chốt).
+ */
+export async function adminFinalizeRemaining(admin: Actor, periodId: string, reason: string) {
+  const evs = await prisma.evaluation.findMany({
+    where: { periodId, status: { not: EvalStatus.FINALIZED } },
+    select: { id: true, kind: true },
+    orderBy: { kind: "desc" }, // INDIVIDUAL trước DEPARTMENT
+  });
+  const out = { scored: 0, notSubmitted: 0 };
+  const note = `[Quản trị chốt thay] ${reason}`;
+  for (const { id } of [...evs.filter((e) => e.kind === EvalKind.INDIVIDUAL), ...evs.filter((e) => e.kind === EvalKind.DEPARTMENT)]) {
+    await prisma.$transaction(async (tx) => {
+      const ev = await load(id, tx);
+      const now = new Date();
+      if (ev.status === EvalStatus.DRAFT || ev.status === EvalStatus.RETURNED) {
+        await bump(tx, id, ev.version, { status: EvalStatus.FINALIZED, finalScore: null, finalPercent: null, classification: NOT_SUBMITTED, finalizedAt: now, finalizedById: admin.id });
+        await audit({ actorId: admin.id, action: "evaluation.admin_finalized", entityType: "Evaluation", entityId: id, after: { result: NOT_SUBMITTED }, reason }, tx);
+        out.notSubmitted++;
+        return;
+      }
+      const L = ev.currentLevel;
+      await materializeStage(tx, ev, L, admin.id);
+      const fresh = await load(id, tx);
+      const r = compute(fresh, L);
+      const rules = (ev.period.gradingRules ?? []) as GradingRule[];
+      let percent = r.complete ? r.percent : null;
+      let extra: Prisma.EvaluationUpdateManyMutationInput = {};
+      if (ev.kind === EvalKind.DEPARTMENT) {
+        const w = ((ev.period.deptAggregation ?? {}) as { individualWeight?: number }).individualWeight ?? 0;
+        const ind = await deptIndividualAvg(tx, ev.periodId, ev.snapDepartmentId);
+        percent = compositeDeptPercent(percent, ind.avg, w);
+        extra = { collectivePercent: r.percent?.toString() ?? null, individualAvgPercent: ind.avg?.toString() ?? null };
+      }
+      const classification = percent === null ? NOT_SUBMITTED : classify(percent, rules);
+      await bump(tx, id, fresh.version, {
+        ...extra, status: EvalStatus.FINALIZED, finalScore: r.complete ? r.total?.toString() ?? null : null, finalPercent: percent?.toString() ?? null,
+        classification, finalizedAt: now, finalizedById: admin.id,
+      });
+      const step = stepAt(fresh, L);
+      if (step) await tx.evaluationStep.update({ where: { id: step.id }, data: { status: StepStatus.APPROVED, score: r.total?.toString() ?? null, comment: note, actedAt: now } });
+      await audit({ actorId: admin.id, action: "evaluation.admin_finalized", entityType: "Evaluation", entityId: id, after: { level: L, percent: percent?.toString() ?? null, classification }, reason }, tx);
+      out.scored++;
+    });
+  }
+  return out;
 }

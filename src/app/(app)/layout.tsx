@@ -7,6 +7,8 @@ import { myTasks } from "@/server/services/dashboard";
 import { hasSiteKpiAccess } from "@/server/services/site-kpi-sheets";
 import { hasBchAccess } from "@/server/services/bch-kpi-sheets";
 import { env } from "@/lib/env";
+import { prisma } from "@/lib/db";
+import { periodScope } from "@/lib/demo";
 import { loginId } from "@/lib/email";
 import { ROLE_LABEL } from "@/lib/labels";
 import { AppShell, type NavGroup } from "@/components/app-shell";
@@ -24,7 +26,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // HĐQT chỉ xem kết quả: ẩn các màn đánh giá (vẫn giữ hàng chờ nếu kiêm vai trò duyệt/chốt)
   const board = has(Role.BOARD);
   const logo = themeImage("logo");
-  const [bks, vp, ct, tasks, kpiCum, kpiBch] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER"), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a)]);
+  const [bks, vp, ct, tasks, kpiCum, kpiBch, paused] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER"), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a),
+    prisma.period.findFirst({ where: { paused: true, status: { in: ["OPEN", "CLOSED"] }, ...periodScope(a) }, select: { name: true } })]);
   const adminNav = [
     ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
     ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }, { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }] : []),
@@ -58,6 +61,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const roles = [...a.roles].filter((r) => r !== Role.EMPLOYEE).map((r) => ROLE_LABEL[r]);
   return (
     <>
+      {paused && (
+        <div className="bg-amber-100 px-3 py-1.5 text-center text-sm font-medium text-amber-900">
+          ⏸ Đợt “{paused.name}” đang tạm dừng — chỉ xem được, chưa lưu/gửi/duyệt/chốt. Vui lòng chờ thông báo tiếp tục.
+        </div>
+      )}
       {env.appEnv !== "production" && (
         <div className="bg-amber-400 px-3 py-1 text-center text-xs font-semibold text-amber-950">
           MÔI TRƯỜNG {env.appEnv.toUpperCase()} – DỮ LIỆU MINH HỌA, KHÔNG DÙNG CHO QUYẾT ĐỊNH KHEN THƯỞNG

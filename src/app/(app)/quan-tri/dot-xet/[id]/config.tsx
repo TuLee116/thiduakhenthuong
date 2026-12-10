@@ -18,6 +18,7 @@ type Period = {
   individualVersionIds: string[]; departmentVersionId: string | null; deptFinalizerId: string | null;
   audience: Audience; gradingRules: Grade[]; awardRules: Award[]; deptAggregation: { individualWeight: number };
   routeRules: Rule[]; deptAssignments: Asg[];
+  paused?: boolean; pausedAt?: string | null; pausedReason?: string | null;
 };
 type Issue = { severity: "error" | "warning"; message: string; ref?: string };
 type Check = { ok: boolean; employeeCount: number; issues: Issue[] };
@@ -185,11 +186,19 @@ export default function PeriodConfig(props: Props) {
     setBusy(true); setErr(null);
     try { setCheck(await api<Check>(`/api/admin/periods/${p.id}/validate`)); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
-  const action = async (a: "open" | "close" | "publish", q: string) => {
-    if (!window.confirm(q)) return;
+  const action = async (a: "open" | "close" | "pause" | "resume" | "finalize" | "publish", q: string, askReason?: string) => {
+    let reason: string | undefined;
+    if (askReason) { const r = window.prompt(`${q}\n\n${askReason}`); if (r === null) return; if (!r.trim()) { window.alert("Cần nhập lý do."); return; } reason = r.trim(); }
+    else if (!window.confirm(q)) return;
     setBusy(true); setErr(null); setMsg(null);
-    try { await api(`/api/admin/periods/${p.id}/action`, { body: { action: a } }); setMsg("Đã thực hiện"); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+    try {
+      const r = await api<{ scored?: number; notSubmitted?: number; siteKpi?: number; bchKpi?: number }>(`/api/admin/periods/${p.id}/action`, { body: { action: a, reason } });
+      setMsg(a === "finalize" && r ? `Đã chốt đợt: ${r.scored ?? 0} hồ sơ chốt theo điểm cấp gần nhất, ${r.notSubmitted ?? 0} hồ sơ “Không nộp hồ sơ”, ${r.siteKpi ?? 0} phiếu KPI cụm, ${r.bchKpi ?? 0} phiếu KPI BCH. Có thể Công bố.` : "Đã thực hiện");
+      router.refresh();
+    } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };
+  const live = p.status === "OPEN" || p.status === "CLOSED";
+  const unfinished = Object.entries(props.counts).filter(([s]) => s !== "FINALIZED").reduce((a, [, n]) => a + n, 0);
   const go = (k: StepKey) => { setStep(k); if (k === "check" && draft && !check) void runCheck(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const idx = STEPS.findIndex((s) => s.key === step);
   const total = Object.values(props.counts).reduce((a, b) => a + b, 0);
@@ -214,6 +223,24 @@ export default function PeriodConfig(props: Props) {
           {Object.entries(props.counts).map(([s, n]) => <span key={s} className={`badge ${EVAL_STATUS[s as keyof typeof EVAL_STATUS].cls}`}>{EVAL_STATUS[s as keyof typeof EVAL_STATUS].label}: {n}</span>)}
           <Link href={`/bao-cao?periodId=${p.id}`}>Xem tiến độ →</Link>
         </div>
+      )}
+      {live && (
+        <section className={`card space-y-2 ${p.paused ? "border-amber-400" : ""}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="!mb-0">Vận hành đợt</h2>
+            {p.paused && <span className="badge bg-amber-100 text-amber-800">⏸ Đang tạm dừng</span>}
+          </div>
+          {p.paused && <div className="warn text-sm">Tạm dừng từ {p.pausedAt ? new Date(p.pausedAt).toLocaleString("vi-VN") : ""}{p.pausedReason ? ` — ${p.pausedReason}` : ""}. Mọi người chỉ xem được, không lưu/gửi/duyệt/chốt.</div>}
+          <div className="flex flex-wrap gap-2">
+            {p.status === "OPEN" && <button type="button" className="btn" disabled={busy} onClick={() => action("close", "Đóng nộp hồ sơ?\n\nCBNV không tự đánh giá / gửi được nữa; các cấp vẫn duyệt, chốt tiếp.")}>⏹ Đóng nộp hồ sơ</button>}
+            {!p.paused && <button type="button" className="btn" disabled={busy} onClick={() => action("pause", "Tạm dừng đợt? Mọi thao tác chấm, duyệt, chốt, bình chọn, KPI bị chặn cho tới khi bấm Tiếp tục.", "Lý do tạm dừng (hiện cho quản trị, ghi nhật ký):")}>⏸ Tạm dừng</button>}
+            {p.paused && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => action("resume", "Tiếp tục đợt? Mọi người thao tác lại bình thường.")}>▶ Tiếp tục</button>}
+            <button type="button" className="btn border-red-200 text-red-700 hover:bg-red-50" disabled={busy}
+              onClick={() => action("finalize", `CHỐT ĐỢT — quản trị chốt thay ${unfinished} hồ sơ/phiếu chưa chốt?\n\n• Đã gửi (đang duyệt / chờ chốt): chốt theo điểm của cấp gần nhất.\n• Chưa gửi (nháp / bị trả): ghi “Không nộp hồ sơ”, không xếp loại.\n• Phiếu KPI cụm, KPI BCH chưa xong: chốt theo số liệu mới nhất.\n• Đợt chuyển sang Đã đóng nộp. Không hoàn tác được.`, "Lý do chốt đợt (bắt buộc, ghi nhật ký từng hồ sơ):")}>🔒 Chốt đợt{unfinished ? ` (${unfinished} chưa chốt)` : ""}</button>
+            {p.status === "CLOSED" && <button type="button" className="btn btn-primary" disabled={busy || unfinished > 0} title={unfinished ? "Còn hồ sơ chưa chốt — dùng Chốt đợt hoặc chờ người chốt" : undefined} onClick={() => action("publish", "Công bố kết quả? Người được đánh giá thấy điểm, xếp loại.")}>📣 Công bố kết quả</button>}
+          </div>
+          <p className="muted text-xs">Đóng nộp: hết hạn tự đánh giá, các cấp vẫn duyệt/chốt · Tạm dừng: chặn mọi thao tác, bấm Tiếp tục để mở lại · Chốt đợt: quản trị chốt thay phần còn lại để công bố đúng hạn · Công bố: khi mọi hồ sơ đã chốt.</p>
+        </section>
       )}
 
       {/* Thanh bước */}
@@ -416,8 +443,6 @@ export default function PeriodConfig(props: Props) {
               <button type="button" className="btn btn-primary" disabled={busy || !check?.ok || anyDirty} title={!check?.ok ? "Cần kiểm tra không còn lỗi trước khi mở" : undefined}
                 onClick={() => action("open", "Mở đợt?\n\nHệ thống sẽ khoá bộ tiêu chí và chụp lại đơn vị, nơi làm, chức danh, tuyến duyệt của từng hồ sơ. Sau khi mở không đổi được đối tượng, tiêu chí, tuyến duyệt.")}>Mở đợt</button>
             )}
-            {p.status === "OPEN" && <button type="button" className="btn" disabled={busy} onClick={() => action("close", "Đóng nộp hồ sơ? CBNV không gửi được nữa; các cấp vẫn duyệt/chốt tiếp.")}>Đóng nộp hồ sơ</button>}
-            {p.status === "CLOSED" && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => action("publish", "Công bố kết quả? Yêu cầu mọi hồ sơ đã chốt.")}>Công bố kết quả</button>}
           </div>
           {draft && blockers.length > 0 && (
             <div className="space-y-1.5">

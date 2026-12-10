@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { EvalStatus } from "@prisma/client";
 import { canAdmin, isPersonalOnly, requireActor } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { periodScope } from "@/lib/demo";
 import { mySubjectBchSheets } from "@/server/services/bch-kpi-sheets";
 import { guard } from "@/lib/page";
 import { dashboard, type Counts } from "@/server/services/dashboard";
@@ -140,7 +141,12 @@ export default async function Home() {
   const personal = isPersonalOnly(a);
   const [mine, myBch] = personal
     ? await Promise.all([
-        prisma.evaluation.findFirst({ where: { periodId: period.id, subjectUserId: a.id, kind: "INDIVIDUAL" }, select: { id: true, status: true, selfScore: true, finalPercent: true, classification: true, published: true, returnReason: true } }),
+        // Nhiều đợt cùng mở: lấy hồ sơ của chính người dùng (ưu tiên đợt đang mở, mới nhất) — không mặc định theo đợt mới nhất toàn công ty
+        prisma.evaluation.findFirst({
+          where: { subjectUserId: a.id, kind: "INDIVIDUAL", period: { status: { in: ["OPEN", "CLOSED", "PUBLISHED"] }, ...periodScope(a) } },
+          orderBy: [{ period: { status: "asc" } }, { period: { startDate: "desc" } }],
+          select: { id: true, status: true, selfScore: true, finalPercent: true, classification: true, published: true, returnReason: true, period: { select: { name: true, status: true } } },
+        }),
         mySubjectBchSheets(a),
       ])
     : [null, []];
@@ -148,7 +154,7 @@ export default async function Home() {
   const stepOf = (st: string, pub: boolean) => (pub ? 4 : st === "FINALIZED" ? 3 : st === "PENDING_FINAL" ? 2 : st === "IN_REVIEW" ? 1 : 0);
   const myCard = personal && (
     <section className="card">
-      <div className="dash-head"><div><h2>Hồ sơ đánh giá của bạn</h2><p className="muted text-xs">{period.name}</p></div>
+      <div className="dash-head"><div><h2>Hồ sơ đánh giá của bạn</h2><p className="muted text-xs">{mine?.period.name ?? period.name}</p></div>
         {mine && <span className={`badge ${EVAL_STATUS[mine.status].cls}`}>{EVAL_STATUS[mine.status].label}</span>}</div>
       {mine ? (
         <>
@@ -160,7 +166,7 @@ export default async function Home() {
               <div><div className="text-xs text-slate-500">Kết quả</div><div className="text-2xl font-bold tabular-nums">{mine.published ? `${fmtNum(mine.finalPercent?.toString())}%` : "—"}</div>
                 <div className="text-xs text-slate-500">{mine.published ? mine.classification ?? "" : "Hiện khi đợt được công bố"}</div></div>
             </div>
-            <Link href={`/ho-so/${mine.id}`} className="btn btn-primary no-underline">{mine.status === "DRAFT" || mine.status === "RETURNED" ? (period.status === "OPEN" ? "Tiếp tục tự đánh giá →" : "Xem hồ sơ →") : "Xem hồ sơ →"}</Link>
+            <Link href={`/ho-so/${mine.id}`} className="btn btn-primary no-underline">{mine.status === "DRAFT" || mine.status === "RETURNED" ? (mine.period.status === "OPEN" ? "Tiếp tục tự đánh giá →" : "Xem hồ sơ →") : "Xem hồ sơ →"}</Link>
           </div>
         </>
       ) : myBch.length ? (

@@ -143,7 +143,7 @@ export default async function Page() {
             <li><Link href="/quan-tri/tai-khoan">Tài khoản</Link>: lọc <i>Chưa đăng nhập lần nào</i> → <b>Cấp mật khẩu tạm</b> hàng loạt, tải CSV giao từng người (chỉ hiện một lần).</li>
             <li><Link href="/quan-tri/tieu-chi">Hệ quy chiếu</Link>: soạn và phát hành bộ tiêu chí.</li>
             <li><Link href="/quan-tri/dot-xet">Đợt xét</Link>: 5 bước Thông tin → Đối tượng → Tiêu chí &amp; xếp loại (kèm KPI cụm, KPI cá nhân BCH: gắn chức vụ ↔ chức danh, gợi ý phân công rồi sửa) → Tuyến duyệt → Kiểm tra &amp; mở đợt.</li>
-            <li>Trong đợt: theo dõi ở <b>Đôn đốc</b>; hết hạn → đóng nộp; mọi hồ sơ, phiếu KPI cụm và phiếu KPI BCH đã chốt/duyệt → <b>Công bố</b>.</li>
+            <li>Trong đợt (khung <b>Vận hành đợt</b> ở trang đợt xét): theo dõi ở <b>Đôn đốc</b>; hết hạn → <b>Đóng nộp</b> (các cấp vẫn duyệt/chốt); cần rà soát giữa chừng → <b>Tạm dừng</b> (mọi người chỉ xem, có thanh thông báo), xong bấm <b>Tiếp tục</b>; đến hạn mà còn hồ sơ chưa xong → <b>Chốt đợt</b> (quản trị chốt thay: đã gửi lấy điểm cấp gần nhất, chưa gửi ghi “Không nộp hồ sơ”, có lý do và nhật ký); mọi thứ đã chốt → <b>Công bố</b>.</li>
             <li>Mọi thao tác quan trọng được ghi tại <Link href="/quan-tri/nhat-ky">Nhật ký</Link>.</li>
           </ol>
         </Sec>

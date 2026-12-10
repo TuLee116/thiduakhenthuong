@@ -18,10 +18,10 @@ import {
 export const STAGE_LABEL = ["BCH tự đánh giá", "BKS kiểm tra", "BLĐ chốt"] as const;
 const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1, PENDING_FINAL: 2 };
 
-type Loaded = SiteKpiSheet & { entries: { stage: number; input: Prisma.JsonValue; byUserId: string | null; updatedAt: Date }[]; period: { id: string; name: string; status: PeriodStatus } };
+type Loaded = SiteKpiSheet & { entries: { stage: number; input: Prisma.JsonValue; byUserId: string | null; updatedAt: Date }[]; period: { id: string; name: string; status: PeriodStatus; paused: boolean } };
 
 async function load(id: string): Promise<Loaded> {
-  const s = await prisma.siteKpiSheet.findUnique({ where: { id }, include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } } });
+  const s = await prisma.siteKpiSheet.findUnique({ where: { id }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } } });
   if (!s) throw notFound("Không tìm thấy phiếu KPI cụm");
   return s;
 }
@@ -31,12 +31,12 @@ export function canViewAllSiteKpi(a: Actor) {
   return !!a.seesAllResults || a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
 }
 
-export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparerId" | "checkerId" | "finalizerId"> & { period: { status: PeriodStatus; isDemo?: boolean; code?: string } }) {
+export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparerId" | "checkerId" | "finalizerId"> & { period: { status: PeriodStatus; isDemo?: boolean; code?: string; paused?: boolean } }) {
   const involved = [s.preparerId, s.checkerId, s.finalizerId].includes(a.id);
   const view = involved || (canViewAllSiteKpi(a) && canSeePeriod(a, { isDemo: !!s.period.isDemo, code: s.period.code ?? "" }));
   const stage = STAGE_OF[s.status] ?? null;
   const owner = stage === 0 ? s.preparerId : stage === 1 ? s.checkerId : stage === 2 ? s.finalizerId : null;
-  const periodLive = s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED;
+  const periodLive = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused; // tạm dừng: chặn mọi thao tác
   // BCH chỉ nhập/gửi khi đợt đang mở; BKS/BLĐ xử lý được đến khi công bố
   const edit = stage !== null && owner === a.id && periodLive && (stage > 0 || s.period.status === PeriodStatus.OPEN);
   return {
@@ -155,7 +155,7 @@ export async function listSheets(actor: Actor, periodId?: string) {
   const all = canViewAllSiteKpi(actor);
   const sheets = await prisma.siteKpiSheet.findMany({
     where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }] }) },
-    include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } },
+    include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
     orderBy: [{ period: { startDate: "desc" } }, { createdAt: "asc" }],
   });
   return sheets.map((s) => {
@@ -195,7 +195,7 @@ export async function hasSiteKpiAccess(actor: Actor) {
 export async function periodSummary(actor: Actor, periodId: string) {
   if (!canViewAllSiteKpi(actor)) throw forbidden("Chỉ HĐQT, BKS/quản trị và người xem báo cáo toàn công ty xem được bảng tổng hợp");
   assertSeePeriod(actor, await prisma.period.findUnique({ where: { id: periodId }, select: { isDemo: true, code: true } }));
-  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
   if (!sheets.length) return null;
   const cfg = parseCfg(sheets[0].config);
   const list = sheets.map((s, i) => {
@@ -252,7 +252,7 @@ export async function siteKpiHistory(actor: Actor, limit = 5) {
  * official = phiếu cụm đã được BLĐ chốt; chỉ khi đó xếp loại cụm mới dùng để xét thi đua cá nhân.
  */
 export async function siteKpiResultsBySite(periodId: string) {
-  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
   const out = new Map<string, { a: number | null; classification: string | null; flag: string; official: boolean; code: string; name: string }>();
   if (!sheets.length) return out;
   const cfg = parseCfg(sheets[0].config);
