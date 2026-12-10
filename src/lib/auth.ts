@@ -25,9 +25,30 @@ export type Actor = {
   adminModules: Set<string>;
   /** Tài khoản MÔ PHỎNG — chỉ thấy đợt xét mô phỏng */
   isDemo?: boolean;
+  /** Xem điểm + chi tiết mọi hồ sơ (chỉ xem): Quản trị, HĐQT, nhân sự có quyền Màn hình tổng (BKS), Xem báo cáo toàn công ty */
+  seesAllResults?: boolean;
 };
 
 type UserWithAuth = Prisma.UserGetPayload<{ include: { roles: true; scopes: true; adminGrants: true } }>;
+
+/** Chính sách Màn hình tổng (BKS) — đọc mỗi request rất nhỏ nhưng lặp lại; giữ 30 giây */
+let bksCache: { at: number; v: { gradeIds: string[]; positionIds: string[] } | null } | null = null;
+async function bksPolicyCached() {
+  if (bksCache && Date.now() - bksCache.at < 30_000) return bksCache.v;
+  const v = await prisma.accessPolicy.findUnique({ where: { key: "BKS" }, select: { gradeIds: true, positionIds: true } });
+  bksCache = { at: Date.now(), v };
+  return v;
+}
+/** Gọi sau khi lưu chính sách để áp dụng ngay */
+export function resetBksPolicyCache() { bksCache = null; }
+
+/** Xem điểm + chi tiết toàn công ty (chỉ xem): Quản trị, HĐQT, quyền Màn hình tổng (BKS), Xem báo cáo toàn công ty */
+export async function computeSeesAllResults(u: { isOwner: boolean; gradeId: string; positionId: string }, roles: Set<Role>, scopes: { role: Role; allDepartments: boolean }[]) {
+  if (u.isOwner || roles.has(Role.ADMIN) || roles.has(Role.BOARD)) return true;
+  if (scopes.some((x) => x.role === Role.REPORT_VIEWER && x.allDepartments)) return true;
+  const p = await bksPolicyCached(); // quyền Màn hình tổng theo cấp bậc / chức vụ hiện hành
+  return !!p && (p.gradeIds.includes(u.gradeId) || p.positionIds.includes(u.positionId));
+}
 
 export async function loadActor(userId: string, session: { id: string; mfaVerified: boolean }, preloaded?: UserWithAuth): Promise<Actor | null> {
   const u = preloaded ?? (await prisma.user.findUnique({ where: { id: userId }, include: { roles: true, scopes: true, adminGrants: true } }));
@@ -44,7 +65,9 @@ export async function loadActor(userId: string, session: { id: string; mfaVerifi
       scopes.set(s.role, set);
     }
   }
+  const seesAllResults = await computeSeesAllResults(u, roles, u.scopes);
   return {
+    seesAllResults,
     id: u.id,
     code: u.code,
     email: u.email,
@@ -115,6 +138,7 @@ export async function requireAdmin(need?: AdminModule | "any" | "owner") {
 /** Phạm vi phòng ban hợp nhất cho các vai trò chỉ định */
 export function deptScope(a: Actor, ...rs: Role[]): "ALL" | Set<string> {
   if (a.roles.has(Role.BOARD)) return "ALL"; // HĐQT xem toàn công ty
+  if (a.seesAllResults && rs.includes(Role.REPORT_VIEWER)) return "ALL"; // Quản trị / BKS / Xem báo cáo toàn công ty: xem kết quả toàn công ty
   const out = new Set<string>();
   for (const r of rs) {
     if (!a.roles.has(r)) continue;

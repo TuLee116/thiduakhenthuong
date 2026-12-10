@@ -28,7 +28,7 @@ async function load(id: string): Promise<Loaded> {
 
 /** Ai được xem toàn bộ phiếu KPI cụm: quản trị, HĐQT, người xem báo cáo toàn công ty */
 export function canViewAllSiteKpi(a: Actor) {
-  return a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
+  return !!a.seesAllResults || a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
 }
 
 export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparerId" | "checkerId" | "finalizerId"> & { period: { status: PeriodStatus; isDemo?: boolean; code?: string } }) {
@@ -209,7 +209,7 @@ export async function periodSummary(actor: Actor, periodId: string) {
     rows: sum.rows.map((r) => {
       const s = sheets.find((x) => x.id === r.id)!;
       const it = list.find((x) => x.id === r.id)!;
-      return { ...r, status: s.status, snapshot: s.snapshot as { code: string; name: string; location: string }, kLabel: it.stage.kTier?.label ?? null, kApplied: it.stage.kApplied, plan: it.input.plan, actualSL: it.input.actualSL, slCum: it.input.slCum, penalty: it.input.penalty, unresolved: it.input.unresolved };
+      return { ...r, status: s.status, siteId: s.siteId, snapshot: s.snapshot as { code: string; name: string; location: string }, kLabel: it.stage.kTier?.label ?? null, kApplied: it.stage.kApplied, plan: it.input.plan, actualSL: it.input.actualSL, slCum: it.input.slCum, penalty: it.input.penalty, unresolved: it.input.unresolved };
     }),
   };
 }

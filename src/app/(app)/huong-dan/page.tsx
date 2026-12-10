@@ -129,7 +129,8 @@ export default async function Page() {
             <li><Link href="/tong-quan">Tổng quan</Link>: tiến độ theo khối, xếp hạng phòng ban và cá nhân (điểm đã chốt).</li>
             {bks && <li><Link href="/bks">Màn hình tổng</Link>: số liệu toàn công ty theo Văn phòng / Công trình, theo khối, phân bố xếp loại.</li>}
             {bks && <li><Link href="/bks/don-doc">Đôn đốc</Link>: ai chưa nộp, ai đang giữ hồ sơ chờ duyệt/chốt và đã chờ bao lâu, phiếu KPI cụm chưa xong — <b>Xuất Excel</b> để gửi nhắc.</li>}
-            <li><Link href="/bao-cao">Báo cáo</Link>: tra cứu, lọc và xuất kết quả theo phạm vi được cấp.</li>
+            <li><Link href="/bao-cao">Báo cáo</Link>: tra cứu, lọc (kể cả theo <b>Xếp loại</b>) và xuất kết quả theo phạm vi được cấp. Bảng <b>Phân loại kết quả</b> đếm số người mỗi xếp loại theo phòng ban hoặc cụm công trình — bấm vào số để ra danh sách, bấm tên để mở hồ sơ chi tiết.</li>
+            <li>Quản trị, HĐQT, Ban Kiểm soát (quyền Màn hình tổng) và người được cấp <i>Xem báo cáo – toàn công ty</i> xem được điểm và chi tiết mọi hồ sơ (chỉ xem, không sửa).</li>
           </ul>
         </Sec>
       )}

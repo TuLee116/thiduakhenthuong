@@ -162,7 +162,7 @@ export default async function Home() {
               <div className="space-y-3">
                 <div className="dash-row font-semibold"><span className="truncate text-sm text-slate-800">Tổng</span><Bar c={ind} /><span className="dash-num">{ind.total}</span></div>
                 {byBlock.map((b) => (
-                  <div key={b.name} className="dash-row"><span className="truncate text-sm text-slate-600" title={b.name}>{b.name}</span><Bar c={b} /><span className="dash-num">{b.total}</span></div>
+                  <div key={b.name} className="dash-row"><Link href={`/bao-cao?periodId=${period.id}&blockId=${b.id}&kind=INDIVIDUAL#danh-sach`} className="truncate text-sm text-slate-600 no-underline hover:underline" title={`${b.name} — xem danh sách`}>{b.name}</Link><Bar c={b} /><span className="dash-num">{b.total}</span></div>
                 ))}
               </div>
             )}
@@ -185,13 +185,13 @@ export default async function Home() {
           {ranking ? (
             <div id="xep-hang" className="grid scroll-mt-20 gap-5 2xl:grid-cols-2">
               <section className="card">
-                <div className="dash-head"><h2>Xếp hạng phòng ban</h2><span className="muted text-xs">Điểm TB hồ sơ đã chốt</span></div>
+                <div className="dash-head"><h2>Xếp hạng phòng ban</h2><Link href={`/bao-cao?periodId=${period.id}#phan-loai`} className="text-xs">Phân loại theo phòng ban / cụm →</Link></div>
                 {ranking.departments.length === 0 ? <p className="muted text-sm">Chưa có hồ sơ được chốt.</p> : (
                   <table className="tbl dash-rank">
                     <thead><tr><th className="w-12">Hạng</th><th>Phòng ban</th><th className="text-right">Số HS</th><th className="text-right">Điểm TB</th></tr></thead>
                     <tbody>{ranking.departments.map((r) => (
                       <tr key={r.name}><td><span className={`dash-rk dash-rk-${Math.min(r.rank, 4)}`}>{r.rank}</span></td>
-                        <td><div className="font-medium text-slate-800">{r.name}</div><div className="text-xs text-slate-500">{r.block}</div></td>
+                        <td><Link href={`/bao-cao?periodId=${period.id}&departmentId=${r.id}&kind=INDIVIDUAL&status=FINALIZED#danh-sach`} className="font-medium text-slate-800 no-underline hover:underline">{r.name}</Link><div className="text-xs text-slate-500">{r.block}</div></td>
                         <td className="text-right tabular-nums">{r.n}</td><td className="text-right font-semibold tabular-nums">{r.avg}%</td></tr>
                     ))}</tbody>
                   </table>
@@ -204,7 +204,7 @@ export default async function Home() {
                     <thead><tr><th className="w-12">Hạng</th><th>Họ tên</th><th>Xếp loại</th><th className="text-right">Điểm</th></tr></thead>
                     <tbody>{ranking.people.map((r, i) => (
                       <tr key={i}><td><span className={`dash-rk dash-rk-${Math.min(r.rank, 4)}`}>{r.rank}</span></td>
-                        <td><div className="font-medium text-slate-800">{r.name}</div><div className="text-xs text-slate-500">{r.department}</div></td>
+                        <td><Link href={`/ho-so/${r.id}`} className="font-medium text-slate-800 no-underline hover:underline">{r.name}</Link><div className="text-xs text-slate-500">{r.department}</div></td>
                         <td>{r.classification ?? "—"}</td><td className="text-right font-semibold tabular-nums">{r.percent}%</td></tr>
                     ))}</tbody>
                   </table>
@@ -217,7 +217,7 @@ export default async function Home() {
               </section>
             </div>
           ) : (
-            <section className="card text-sm text-slate-600">Bảng xếp hạng điểm chỉ hiển thị cho Ban điều hành, người được cấp quyền xem báo cáo và HĐQT.</section>
+            <section className="card text-sm text-slate-600">Bảng xếp hạng điểm chỉ hiển thị cho Quản trị, HĐQT, Ban Kiểm soát, Ban điều hành và người được cấp quyền xem báo cáo.</section>
           )}
           {/* 4. KPI cụm công trình */}
           {kpi && (
@@ -231,7 +231,9 @@ export default async function Home() {
                 <tbody>{kpiTop.map((r) => (
                   <tr key={r.id}>
                     <td>{r.overallRank && r.a !== null ? <span className={`dash-rk dash-rk-${Math.min(r.overallRank, 4)}`}>{r.overallRank}</span> : "—"}</td>
-                    <td><div className="font-medium text-slate-800">{r.snapshot.code} · {r.snapshot.name}</div><div className="text-xs text-slate-500">{r.snapshot.location}{r.flag ? <span className="font-semibold text-red-600"> · lỗi: {r.flag}</span> : null}</div></td>
+                    <td><Link href={`/kpi-cum/${r.id}`} className="font-medium text-slate-800 no-underline hover:underline" title="Xem phiếu KPI cụm">{r.snapshot.code} · {r.snapshot.name}</Link>
+                      <div className="text-xs text-slate-500">{r.snapshot.location}{r.flag ? <span className="font-semibold text-red-600"> · lỗi: {r.flag}</span> : null}
+                        {r.siteId && <> · <Link href={`/bao-cao?periodId=${period.id}&siteId=${r.siteId}&kind=INDIVIDUAL#danh-sach`}>nhân sự của cụm →</Link></>}</div></td>
                     <td className="hidden sm:table-cell"><div className="flex items-center gap-2"><div className="kpi-bar" aria-hidden><span style={{ width: `${Math.max(0, Math.min(100, r.a ?? 0))}%` }} /></div><b className="w-10 text-right tabular-nums">{vn1(r.a)}</b></div></td>
                     <td>{r.classification ?? <span className="muted">Chưa đủ số liệu</span>}</td>
                   </tr>

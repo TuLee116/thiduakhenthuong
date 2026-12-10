@@ -80,17 +80,17 @@ export async function dashboard(actor: Actor) {
   const ind = zero(), dep = zero();
   byKind.forEach((x) => { const c = x.kind === EvalKind.INDIVIDUAL ? ind : dep; c[x.status] += x._count; c.total += x._count; });
   const bn = new Map(blocks.map((b) => [b.id, b.name]));
-  const blockMap = new Map<string, Counts & { name: string }>();
+  const blockMap = new Map<string, Counts & { name: string; id: string }>();
   byBlock.forEach((x) => {
-    if (!blockMap.has(x.snapBlockId)) blockMap.set(x.snapBlockId, { ...zero(), name: bn.get(x.snapBlockId) ?? "—" });
+    if (!blockMap.has(x.snapBlockId)) blockMap.set(x.snapBlockId, { ...zero(), id: x.snapBlockId, name: bn.get(x.snapBlockId) ?? "—" });
     const c = blockMap.get(x.snapBlockId)!; c[x.status] += x._count; c.total += x._count;
   });
   const byBlockRows = [...blockMap.values()].sort((a, b) => b.total - a.total);
 
   let ranking: null | {
     avgPercent: string | null;
-    departments: { name: string; block: string; avg: string; n: number; rank: number }[];
-    people: { name: string; department: string; percent: string; classification: string | null; rank: number }[];
+    departments: { id: string; name: string; block: string; avg: string; n: number; rank: number }[];
+    people: { id: string; name: string; department: string; percent: string; classification: string | null; rank: number }[];
     deptCount: number;
     /** Số người cùng điểm với người thứ 10 nhưng không nằm trong top 10 (đồng hạng bị cắt) */
     tiedBeyond: number;
@@ -100,7 +100,7 @@ export async function dashboard(actor: Actor) {
     const [overall, perDept, top, depts] = await Promise.all([
       prisma.evaluation.aggregate({ where: fin, _avg: { finalPercent: true } }),
       prisma.evaluation.groupBy({ by: ["snapDepartmentId"], where: fin, _avg: { finalPercent: true }, _count: true }),
-      prisma.evaluation.findMany({ where: fin, orderBy: [{ finalPercent: "desc" }, { finalizedAt: "asc" }], take: 10, select: { snapshot: true, finalPercent: true, classification: true } }),
+      prisma.evaluation.findMany({ where: fin, orderBy: [{ finalPercent: "desc" }, { finalizedAt: "asc" }], take: 10, select: { id: true, snapshot: true, finalPercent: true, classification: true } }),
       prisma.department.findMany({ select: { id: true, name: true, block: { select: { name: true } } } }),
     ]);
     const dn = new Map(depts.map((d) => [d.id, d]));
@@ -109,9 +109,9 @@ export async function dashboard(actor: Actor) {
     const rankOf = <T,>(rows: T[], val: (r: T) => string) => rows.map((r, i) => ({ r, rank: i > 0 && val(rows[i - 1]) === val(r) ? -1 : i + 1 })).map((x, i, a) => ({ ...x.r, rank: x.rank === -1 ? a.slice(0, i).reverse().find((y) => y.rank !== -1)!.rank : x.rank }));
     const deptRows = perDept
       .filter((d) => d._avg.finalPercent !== null)
-      .map((d) => ({ name: dn.get(d.snapDepartmentId)?.name ?? "—", block: dn.get(d.snapDepartmentId)?.block.name ?? "", avg: fmt(d._avg.finalPercent)!, n: d._count }))
+      .map((d) => ({ id: d.snapDepartmentId, name: dn.get(d.snapDepartmentId)?.name ?? "—", block: dn.get(d.snapDepartmentId)?.block.name ?? "", avg: fmt(d._avg.finalPercent)!, n: d._count }))
       .sort((a, b) => Number(b.avg) - Number(a.avg) || b.n - a.n);
-    const people = top.map((t) => { const s = t.snapshot as Record<string, string>; return { name: s.fullName, department: s.department, percent: fmt(t.finalPercent)!, classification: t.classification }; });
+    const people = top.map((t) => { const s = t.snapshot as Record<string, string>; return { id: t.id, name: s.fullName, department: s.department, percent: fmt(t.finalPercent)!, classification: t.classification }; });
     const last = top[top.length - 1];
     const tiedTotal = last?.finalPercent != null && top.length === 10 ? await prisma.evaluation.count({ where: { AND: [fin, { finalPercent: last.finalPercent }] } }) : 0;
     const tiedShown = last ? top.filter((t) => t.finalPercent?.equals(last.finalPercent!)).length : 0;

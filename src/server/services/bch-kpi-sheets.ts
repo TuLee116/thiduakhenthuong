@@ -48,7 +48,7 @@ const entryOf = (s: Loaded, stage: number): (BchInput & { bksNotes?: Record<stri
 
 /** Xem toàn bộ phiếu KPI BCH: quản trị, HĐQT, người xem báo cáo toàn công ty */
 export function canViewAllBch(a: Actor) {
-  return a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
+  return !!a.seesAllResults || a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
 }
 
 export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "reviewerId" | "userId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string } }) {

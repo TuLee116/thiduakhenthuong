@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { forbidden, invalid } from "@/lib/errors";
-import { assertAdmin, type Actor } from "@/lib/auth";
+import { assertAdmin, resetBksPolicyCache, type Actor } from "@/lib/auth";
 
 /** Các màn hình mở theo cấp bậc / chức vụ */
 export const POLICY_KEYS = { BKS: "BKS" } as const;
@@ -54,6 +54,7 @@ export async function savePolicy(admin: Actor, key: PolicyKey, input: z.infer<ty
   const positionIds = [...new Set(input.positionIds)];
   if (grades !== gradeIds.length || positions !== positionIds.length) throw invalid("Cấp bậc hoặc chức vụ không tồn tại");
   const before = await prisma.accessPolicy.findUnique({ where: { key } });
+  resetBksPolicyCache();
   await prisma.accessPolicy.upsert({
     where: { key },
     create: { key, gradeIds, positionIds, updatedById: admin.id },

@@ -2,11 +2,11 @@ import { SubmitButton } from "@/components/submit-button";
 import Form from "next/form";
 import { periodScope } from "@/lib/demo";
 import Link from "next/link";
-import { EvalKind, EvalStatus, PeriodStatus, Role } from "@prisma/client";
+import { EvalKind, EvalStatus, PeriodStatus } from "@prisma/client";
 import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { prisma } from "@/lib/db";
-import { progress, results, type ReportFilter } from "@/server/services/reports";
+import { classificationBreakdown, progress, results, type ReportFilter } from "@/server/services/reports";
 import { EVAL_STATUS, fmtNum } from "@/lib/labels";
 import { Empty, StatusBadge } from "@/components/ui";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
@@ -33,17 +33,22 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     locationId: sp.locationId || undefined,
     siteId: sp.siteId || undefined,
     status: (sp.status as EvalStatus) || undefined,
+    classification: sp.classification || undefined,
     search: sp.q?.trim() || undefined,
   };
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
-  const [prog, res, bchAll] = await Promise.all([progress(a, f), results(a, f, page), listBchSheets(a, periodId)]);
+  const by = sp.by === "site" ? "site" : "department";
+  const [prog, res, bchAll, br] = await Promise.all([progress(a, f), results(a, f, page), listBchSheets(a, periodId), classificationBreakdown(a, f, by)]);
+  const grading = ((periods.find((p) => p.id === periodId)?.gradingRules ?? []) as { label: string; minPercent: number }[]).slice().sort((x, y) => y.minPercent - x.minPercent);
+  const clsLabel = (l: string) => (l === "__none" ? "Chưa xếp loại" : l);
+  /** Link tới danh sách người: cùng bộ lọc hiện tại + điều kiện thêm */
+  const listHref = (extra: SP) => `/bao-cao?${qs({ page: "", ...extra })}#danh-sach`;
   // KPI cá nhân BCH: cùng bộ lọc cụm / trạng thái / họ tên (lọc khối, phòng ban, loại PB không áp dụng)
   const siteCode = sp.siteId ? sites.find((x) => x.id === sp.siteId)?.code : null;
   const bch = sp.kind === "DEPARTMENT" || sp.blockId || sp.departmentId ? [] : bchAll.filter((r) =>
     (!siteCode || r.snapshot.site?.code === siteCode) && (!sp.status || r.status === sp.status) && (!f.search || r.snapshot.fullName.toLowerCase().includes(f.search.toLowerCase())));
   const total = prog.byStatus.reduce((s, x) => s + x.count, 0);
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, periodId, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
-  const onlyAdmin = a.roles.has(Role.ADMIN) && ![Role.MANAGER, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER].some((r) => a.roles.has(r));
   const current: SP = { ...sp, periodId };
   const sel = (name: string, opts: { v: string; l: string }[], all: string) => (
     <select name={name} defaultValue={current[name] ?? ""} className="input">
@@ -56,14 +61,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1>Báo cáo tiến độ và kết quả</h1>
-        {!onlyAdmin && <a className="btn btn-primary" href={`/api/reports/export?${qs({})}`}>⬇ Xuất Excel (theo phạm vi của bạn)</a>}
+        {<a className="btn btn-primary" href={`/api/reports/export?${qs({})}`}>⬇ Xuất Excel (theo phạm vi của bạn)</a>}
       </div>
-      {onlyAdmin && <div className="warn">Chủ quản trị xem tiến độ toàn công ty nhưng không xem/xuất điểm (tách quyền quản trị và quyền chấm).</div>}
 
       <Form action="/bao-cao" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2"><label className="label">Đợt xét</label>{sel("periodId", periods.map((p) => ({ v: p.id, l: p.name })), "— Chọn đợt —")}</div>
         <div><label className="label">Loại</label>{sel("kind", [{ v: "INDIVIDUAL", l: "Cá nhân" }, { v: "DEPARTMENT", l: "Phòng ban" }], "Tất cả")}</div>
         <div><label className="label">Trạng thái</label>{sel("status", Object.entries(EVAL_STATUS).map(([v, x]) => ({ v, l: x.label })), "Tất cả")}</div>
+        <div><label className="label">Xếp loại</label>{sel("classification", [...grading.map((g) => ({ v: g.label, l: g.label })), { v: "__none", l: "Chưa xếp loại" }], "Tất cả")}</div>
         <div><label className="label">Khối</label>{sel("blockId", blocks.map((b) => ({ v: b.id, l: b.name })), "Tất cả khối")}</div>
         <div><label className="label">Phòng ban</label>{sel("departmentId", depts.map((d) => ({ v: d.id, l: d.name })), "Tất cả phòng ban")}</div>
         <div><label className="label">Văn phòng / Khu vực</label>{sel("locationId", locs.map((l) => ({ v: l.id, l: l.name })), "Tất cả")}</div>
@@ -95,7 +100,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 {prog.byDept.map((d) => (
                   <tr key={d.departmentId}>
                     <td className="text-xs text-slate-500">{d.block}</td>
-                    <td>{d.department}</td>
+                    <td><a href={listHref({ departmentId: d.departmentId, kind: "INDIVIDUAL" })} className="no-underline">{d.department}</a></td>
                     {(Object.keys(EVAL_STATUS) as EvalStatus[]).map((s) => <td key={s} className="text-right">{d.counts[s] || ""}</td>)}
                     <td className="text-right font-medium">{d.total}</td>
                     <td className="min-w-28"><div className="h-2 rounded bg-slate-100"><div className="h-2 rounded bg-emerald-500" style={{ width: `${d.donePct}%` }} /></div><span className="text-xs">{d.donePct}%</span></td>
@@ -107,8 +112,42 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         </section>
       )}
 
-      <section className="space-y-2">
-        <h2>Danh sách ({res.total})</h2>
+      {br && br.total > 0 && (
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="!mb-0">Phân loại kết quả cá nhân (hồ sơ đã chốt)</h2>
+            <div className="ml-auto flex gap-1">
+              {(["department", "site"] as const).map((k) => <a key={k} href={`/bao-cao?${qs({ by: k, page: "" })}#phan-loai`} className={`btn btn-sm no-underline ${by === k ? "btn-primary" : ""}`}>{k === "department" ? "Theo phòng ban" : "Theo cụm công trình"}</a>)}
+            </div>
+          </div>
+          <p className="muted text-xs">Bấm vào số để xem danh sách người tương ứng; bấm tên để xem toàn bộ người của {by === "department" ? "phòng ban" : "cụm"} đó.</p>
+          <div id="phan-loai" className="tbl-wrap scroll-mt-20">
+            <table className="tbl">
+              <thead><tr><th>{by === "department" ? "Phòng ban" : "Cụm công trình"}</th>{br.labels.map((l) => <th key={l} className="text-right">{clsLabel(l)}</th>)}<th className="text-right">Tổng</th></tr></thead>
+              <tbody>
+                {br.rows.map((r) => {
+                  const key = by === "department" ? { departmentId: r.id } : { siteId: r.id };
+                  return (
+                    <tr key={r.id}>
+                      <td><a href={listHref({ ...key, kind: "INDIVIDUAL", status: "FINALIZED", classification: "" })} className="font-medium no-underline">{r.name}</a>{r.sub && <div className="text-xs text-slate-500">{r.sub}</div>}</td>
+                      {br.labels.map((l) => <td key={l} className="text-right tabular-nums">{r.counts[l] ? <a href={listHref({ ...key, kind: "INDIVIDUAL", status: "FINALIZED", classification: l })} className="font-semibold">{r.counts[l]}</a> : <span className="text-slate-300">·</span>}</td>)}
+                      <td className="text-right font-semibold tabular-nums">{r.total}</td>
+                    </tr>
+                  );
+                })}
+                <tr className="font-semibold">
+                  <td>Tổng</td>
+                  {br.labels.map((l) => <td key={l} className="text-right tabular-nums">{br.totals[l] ? <a href={listHref({ kind: "INDIVIDUAL", status: "FINALIZED", classification: l })}>{br.totals[l]}</a> : "·"}</td>)}
+                  <td className="text-right tabular-nums">{br.total}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      <section id="danh-sach" className="scroll-mt-20 space-y-2">
+        <h2>Danh sách ({res.total}){f.classification && <span className="muted text-sm font-normal"> · xếp loại {clsLabel(f.classification)}</span>}</h2>
         {res.rows.length === 0 ? <Empty>Không có dữ liệu trong phạm vi của bạn.</Empty> : (
           <div className="tbl-wrap">
             <table className="tbl">
@@ -116,7 +155,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
               <tbody>
                 {res.rows.map((r) => (
                   <tr key={r.id}>
-                    <td>{r.kind === "DEPARTMENT" && <span className="badge mr-1 bg-indigo-100 text-indigo-800">PB</span>}{r.fullName}</td>
+                    <td>{r.kind === "DEPARTMENT" && <span className="badge mr-1 bg-indigo-100 text-indigo-800">PB</span>}{r.canOpen ? <Link href={`/ho-so/${r.id}`} className="font-medium no-underline">{r.fullName}</Link> : r.fullName}</td>
                     <td className="hidden md:table-cell">{r.department}</td>
                     <td className="hidden lg:table-cell">{r.site ?? r.location ?? "—"}</td>
                     <td><StatusBadge s={r.status} /></td>

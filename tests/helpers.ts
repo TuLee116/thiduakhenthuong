@@ -1,6 +1,6 @@
 import { Role, LocationType, type User } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import type { Actor } from "@/lib/auth";
+import { computeSeesAllResults, resetBksPolicyCache, type Actor } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { createPeriod, openPeriod, publishCriteriaVersion, saveCriteriaVersion, saveDeptAssignments, saveRouteRules } from "@/server/services/periods";
 
@@ -20,7 +20,10 @@ export async function actorOf(u: User, sessionId = "test"): Promise<Actor> {
       m.set(s.role, set);
     }
   }
-  return { id: u.id, code: u.code, email: u.email, fullName: u.fullName, roles: new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]), scopes: m, sessionId, mustChangePassword: u.isTempPassword, mfaVerified: true, mfaEnabled: false, isOwner: u.isOwner, adminModules: new Set((await prisma.adminGrant.findMany({ where: { userId: u.id } })).map((g) => g.module)) };
+  const roleSet = new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]);
+  resetBksPolicyCache();
+  const seesAllResults = await computeSeesAllResults(u, roleSet, scopes);
+  return { seesAllResults, id: u.id, code: u.code, email: u.email, fullName: u.fullName, roles: roleSet, scopes: m, sessionId, mustChangePassword: u.isTempPassword, mfaVerified: true, mfaEnabled: false, isOwner: u.isOwner, adminModules: new Set((await prisma.adminGrant.findMany({ where: { userId: u.id } })).map((g) => g.module)) };
 }
 
 /**

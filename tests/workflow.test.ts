@@ -131,7 +131,8 @@ describe("Luồng hồ sơ cá nhân", () => {
     const ev = await f.evalOf(f.empVP);
     await expectCode(getEvaluationView(await actorOf(f.tpB), ev.id), "NOT_FOUND");
     await expectCode(getEvaluationView(await actorOf(f.empB), ev.id), "NOT_FOUND");
-    await expectCode(getEvaluationView(f.adminA, ev.id), "NOT_FOUND"); // quản trị không xem nội dung chấm
+    const adm = await getEvaluationView(f.adminA, ev.id); // quản trị xem được (chỉ xem), không chấm
+    expect(adm.access.editStage).toBeNull();
     expect((await getEvaluationView(await actorOf(f.tpA), ev.id)).access.canView).toBe(true);
     expect((await getEvaluationView(await actorOf(f.bdh), ev.id)).access.isScopedViewer).toBe(true);
     expect((await getEvaluationView(await actorOf(f.viewer), ev.id)).access.canView).toBe(true);
@@ -265,7 +266,8 @@ describe("Minh chứng", () => {
     expect(await evidenceDownloadUrl(await actorOf(f.cht), id)).toBeTruthy(); // người duyệt
     await expectCode(evidenceDownloadUrl(await actorOf(f.tpB), id), "NOT_FOUND");
     await expectCode(evidenceDownloadUrl(await actorOf(f.empB), id), "NOT_FOUND");
-    await expectCode(evidenceDownloadUrl(f.adminA, id), "NOT_FOUND");
+    expect(await evidenceDownloadUrl(f.adminA, id)).toBeTruthy(); // quản trị xem chi tiết hồ sơ
+    await expectCode(deleteEvidence(f.adminA, id), "FORBIDDEN");
     // Người khác không xóa được
     await expectCode(deleteEvidence(await actorOf(f.cht), id), "FORBIDDEN");
     await deleteEvidence(me, id);
@@ -283,7 +285,7 @@ describe("Minh chứng", () => {
 });
 
 describe("Báo cáo theo phạm vi", () => {
-  it("Mỗi vai trò chỉ thấy dữ liệu trong phạm vi; quản trị chỉ xem tiến độ", async () => {
+  it("Mỗi vai trò chỉ thấy dữ liệu trong phạm vi; quản trị/BKS/HĐQT xem toàn bộ (chỉ xem)", async () => {
     const tpB = await results(await actorOf(f.tpB), { periodId: f.period.id });
     expect(tpB.total).toBe(0);
     const tpA = await results(await actorOf(f.tpA), { periodId: f.period.id });
@@ -295,8 +297,13 @@ describe("Báo cáo theo phạm vi", () => {
     const prog = await progress(f.adminA, { periodId: f.period.id });
     expect(prog.byStatus.reduce((a, b) => a + b.count, 0)).toBe(5);
     const adminRows = await results(f.adminA, { periodId: f.period.id });
-    expect(adminRows.rows.filter((r) => r.code !== "ADMIN").every((r) => r.finalScore === null && !r.canOpen)).toBe(true);
-    await expectCode(exportResults(f.adminA, { periodId: f.period.id }), "FORBIDDEN");
+    expect(adminRows.total).toBe(5);
+    expect(adminRows.rows.every((r) => r.canOpen)).toBe(true);
+    expect((await exportResults(f.adminA, { periodId: f.period.id })).count).toBe(5);
+    // Quản trị mở xem được hồ sơ người khác nhưng không có quyền sửa/duyệt
+    const evEmp = await f.evalOf(f.emp);
+    const v = await getEvaluationView(f.adminA, evEmp.id);
+    expect(v.access.canView && v.access.editStage === null && !v.access.canApprove && !v.access.canFinalize).toBe(true);
     const x = await exportResults(await actorOf(f.tpA), { periodId: f.period.id });
     expect(x.count).toBe(4);
   });

@@ -5,7 +5,6 @@ import Decimal from "decimal.js";
 import { EvalKind, EvalStatus, Role, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { deptScope, type Actor } from "@/lib/auth";
-import { forbidden } from "@/lib/errors";
 import { proposeAwards, type AwardRule } from "@/lib/scoring";
 
 export type ReportFilter = {
@@ -16,6 +15,8 @@ export type ReportFilter = {
   locationId?: string;
   siteId?: string;
   status?: EvalStatus;
+  /** Xếp loại; "__none" = chưa xếp loại */
+  classification?: string;
   search?: string;
 };
 
@@ -31,7 +32,7 @@ export const STATUS_LABEL: Record<EvalStatus, string> = {
  * Phạm vi dữ liệu báo cáo:
  *  - Mọi người: hồ sơ của mình + hồ sơ mình nằm trong tuyến duyệt/chốt/chấm.
  *  - BĐH chức năng, Xem báo cáo: phòng ban trong phạm vi (hoặc toàn công ty).
- *  - Chủ quản trị: xem TIẾN ĐỘ toàn công ty nhưng không xem điểm (tách quyền quản trị và quyền chấm).
+ *  - Quản trị, HĐQT, nhân sự có quyền Màn hình tổng (BKS), Xem báo cáo toàn công ty: xem điểm + chi tiết toàn công ty (chỉ xem).
  */
 export function reportScope(actor: Actor): { where: Prisma.EvaluationWhereInput; progressOnlyAll: boolean } {
   const s = deptScope(actor, Role.FUNCTIONAL_BOARD, Role.REPORT_VIEWER);
@@ -50,6 +51,7 @@ function filterWhere(f: ReportFilter): Prisma.EvaluationWhereInput {
     ...(f.locationId ? { snapLocationId: f.locationId } : {}),
     ...(f.siteId ? { snapSiteId: f.siteId } : {}),
     ...(f.status ? { status: f.status } : {}),
+    ...(f.classification ? (f.classification === "__none" ? { classification: null } : { classification: f.classification }) : {}),
     ...(f.search
       ? { OR: [{ snapshot: { path: ["code"], string_contains: f.search.toUpperCase() } }, { snapshot: { path: ["fullName"], string_contains: f.search } }] }
       : {}),
@@ -73,6 +75,43 @@ export async function progress(actor: Actor, f: ReportFilter) {
     })
     .sort((a, b) => a.block.localeCompare(b.block, "vi") || a.department.localeCompare(b.department, "vi"));
   return { byStatus: byStatus.map((x) => ({ kind: x.kind, status: x.status, count: x._count })), byDept: table };
+}
+
+/**
+ * Phân loại kết quả hồ sơ cá nhân ĐÃ CHỐT theo Phòng ban hoặc Cụm công trình (số người mỗi xếp loại).
+ * Chỉ trong phạm vi được xem điểm; mỗi ô dẫn tới danh sách người tương ứng ở Báo cáo.
+ */
+export async function classificationBreakdown(actor: Actor, f: ReportFilter, by: "department" | "site") {
+  const scope = deptScope(actor, Role.FUNCTIONAL_BOARD, Role.REPORT_VIEWER);
+  if (scope !== "ALL" && scope.size === 0) return null;
+  const period = await prisma.period.findUnique({ where: { id: f.periodId }, select: { gradingRules: true } });
+  const key = by === "department" ? "snapDepartmentId" : "snapSiteId";
+  const where: Prisma.EvaluationWhereInput = {
+    AND: [
+      scope === "ALL" ? {} : { snapDepartmentId: { in: [...scope] } },
+      filterWhere({ ...f, status: undefined, classification: undefined }),
+      { kind: EvalKind.INDIVIDUAL, status: EvalStatus.FINALIZED, period: periodScope(actor) },
+      by === "site" ? { snapSiteId: { not: null } } : {},
+    ],
+  };
+  const groups = await prisma.evaluation.groupBy({ by: [key, "classification"], where, _count: true });
+  const rules = ((period?.gradingRules ?? []) as { label: string; minPercent: number }[]).slice().sort((a, b) => b.minPercent - a.minPercent);
+  const labels = [...rules.map((r) => r.label)];
+  for (const g of groups) if (g.classification && !labels.includes(g.classification)) labels.push(g.classification);
+  const hasNone = groups.some((g) => !g.classification);
+  const ids = [...new Set(groups.map((g) => (g as Record<string, unknown>)[key] as string))];
+  const names = by === "department"
+    ? new Map((await prisma.department.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, block: { select: { name: true } } } })).map((d) => [d.id, { name: d.name, sub: d.block.name }]))
+    : new Map((await prisma.site.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, name: true, location: { select: { name: true } } } })).map((x) => [x.id, { name: `${x.code} · ${x.name}`, sub: x.location?.name ?? "" }]));
+  const rows = ids.map((id) => {
+    const counts: Record<string, number> = {};
+    let total = 0;
+    for (const g of groups) if ((g as Record<string, unknown>)[key] === id) { const l = g.classification ?? "__none"; counts[l] = (counts[l] ?? 0) + g._count; total += g._count; }
+    return { id, name: names.get(id)?.name ?? "—", sub: names.get(id)?.sub ?? "", counts, total };
+  }).sort((a, b) => a.sub.localeCompare(b.sub, "vi") || a.name.localeCompare(b.name, "vi"));
+  const totals: Record<string, number> = {};
+  rows.forEach((r) => Object.entries(r.counts).forEach(([l, n]) => (totals[l] = (totals[l] ?? 0) + n)));
+  return { by, labels: hasNone ? [...labels, "__none"] : labels, rows, totals, total: rows.reduce((a, r) => a + r.total, 0) };
 }
 
 type Row = Awaited<ReturnType<typeof queryRows>>[number];
@@ -125,10 +164,8 @@ export async function results(actor: Actor, f: ReportFilter, pageNo = 1) {
   return { total, page: pageNo, pages: Math.max(1, Math.ceil(total / take)), rows: rows.map((r) => rowView(actor, r)) };
 }
 
-/** Xuất Excel theo phạm vi truy cập. Quản trị thuần (không có vai trò chấm/xem) không xuất được điểm. */
+/** Xuất Excel theo phạm vi truy cập */
 export async function exportResults(actor: Actor, f: ReportFilter) {
-  const onlyAdmin = ![Role.BOARD, Role.MANAGER, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER].some((r) => actor.roles.has(r));
-  if (onlyAdmin && actor.roles.has(Role.ADMIN)) throw forbidden("Chủ quản trị chỉ xem tiến độ, không xuất kết quả chấm");
   const period = await prisma.period.findUniqueOrThrow({ where: { id: f.periodId } });
   assertSeePeriod(actor, period);
   const rows = (await queryRows(actor, f)).map((r) => rowView(actor, r));
