@@ -8,11 +8,12 @@ import DeleteCriteria from "./delete-criteria";
 const VS = { DRAFT: ["Nháp", "bg-slate-100 text-slate-700"], PUBLISHED: ["Đã ban hành", "bg-blue-100 text-blue-800"], LOCKED: ["Đã khóa (dùng trong đợt)", "bg-emerald-100 text-emerald-800"] } as const;
 
 export default async function Page() {
-  const [sets, positions, grades, bchTpls] = await Promise.all([
+  const [sets, positions, grades, bchTpls, mappedPos] = await Promise.all([
     prisma.criteriaSet.findMany({ where: { deletedAt: null }, orderBy: { code: "asc" }, include: { versions: { orderBy: { version: "desc" }, include: { _count: { select: { criteria: true } } } } } }),
     prisma.position.findMany(),
     prisma.grade.findMany(),
     prisma.bchKpiTemplate.findMany({ where: { active: true }, orderBy: { createdAt: "asc" }, include: { _count: { select: { periods: true } } } }),
+    prisma.position.findMany({ where: { active: true, isDemo: false, bchTitleNo: { not: null } }, select: { name: true, bchTitleNo: true, _count: { select: { users: { where: { active: true } } } } } }),
   ]);
   const pn = new Map([...positions, ...grades].map((x) => [x.id, x.code]));
   return (
@@ -21,18 +22,39 @@ export default async function Page() {
       <p className="muted">Mỗi bộ có nhiều phiên bản. Phiên bản được <b>khóa</b> khi mở đợt; kết quả luôn gắn với phiên bản đã dùng. Muốn sửa bộ đã dùng: tạo phiên bản mới.</p>
       <NewSet />
       {bchTpls.map((b) => {
-        const cfg = b.config as { titles?: { criteria?: unknown[] }[] };
+        const cfg = b.config as { titles?: { no: number; name: string; section: string; grade: string; criteria?: unknown[] }[] };
         const titles = cfg.titles ?? [];
+        const missing = titles.filter((t) => !mappedPos.some((p) => p.bchTitleNo === t.no)).length;
         return (
           <section key={b.id} className="card space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2>KPI cá nhân Ban chỉ huy công trường – {b.name}</h2>
-                <div className="text-xs text-slate-500">{b.code} · Cá nhân theo chức danh · {titles.length} chức danh · {titles.reduce((s, t) => s + (t.criteria?.length ?? 0), 0)} tiêu chí · dùng ở {b._count.periods} đợt</div>
+                <h2>Bộ tiêu chí cá nhân theo chức danh – {b.name}</h2>
+                <div className="text-xs text-slate-500">{b.code} · <b>{titles.length} bộ riêng</b>, mỗi chức danh 1 bộ · {titles.reduce((s, t) => s + (t.criteria?.length ?? 0), 0)} tiêu chí · dùng ở {b._count.periods} đợt{missing ? <span className="text-amber-700"> · {missing} bộ chưa gắn chức vụ</span> : ""}</div>
               </div>
-              <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/kpi-bch/${b.id}`}>Xem tiêu chí theo chức danh</Link>
+              <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/kpi-bch/${b.id}`}>Gắn chức vụ / xem tất cả</Link>
             </div>
-            <p className="text-xs text-slate-500"><b>Mỗi chức danh một bảng tiêu chí riêng</b> (đúng cột B–F file mẫu) — người giữ chức vụ gắn với chức danh nào thì chấm theo bảng đó; Thực tế/Điểm/Diễn giải nhập khi đánh giá. Gán cho đợt tại Đợt xét → Bước 4 · Tuyến duyệt → KPI cá nhân BCH.</p>
+            <div className="tbl-wrap max-h-[60vh] overflow-auto">
+              <table className="tbl text-sm">
+                <thead><tr><th className="w-10">#</th><th>Bộ tiêu chí (chức danh)</th><th>Cấp</th><th>Tiêu chí</th><th>Áp dụng cho chức vụ</th><th /></tr></thead>
+                <tbody>
+                  {titles.map((t) => {
+                    const ps = mappedPos.filter((p) => p.bchTitleNo === t.no);
+                    return (
+                      <tr key={t.no}>
+                        <td>{String(t.no).padStart(2, "0")}</td>
+                        <td><b>{t.name}</b><div className="text-xs text-slate-500">{t.section}</div></td>
+                        <td>{t.grade}</td>
+                        <td>{t.criteria?.length ?? 0}</td>
+                        <td className="text-xs">{ps.length ? ps.map((p) => `${p.name} (${p._count.users} người)`).join(" · ") : <span className="text-amber-700">chưa gắn chức vụ</span>}</td>
+                        <td><Link className="btn btn-sm" href={`/quan-tri/tieu-chi/kpi-bch/${b.id}?t=${t.no}`}>Xem</Link></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-slate-500">Lấy nguyên cột B–F file KPI cá nhân. Dùng cho đợt: <b>Đợt xét → Bước 3 · Tiêu chí → KPI cá nhân theo chức danh</b>; người giữ chức vụ đã gắn tự chấm theo đúng bộ của chức danh mình.</p>
           </section>
         );
       })}

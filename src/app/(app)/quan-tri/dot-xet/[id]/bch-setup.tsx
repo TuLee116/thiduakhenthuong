@@ -56,7 +56,7 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
     const r = await api<{ rows: Row[]; labels: Record<string, string> }>(`/api/admin/periods/${periodId}/bch-kpi`, { body: { templateId: tpl, reviewerId: reviewer || null } });
     setLabels((s) => ({ ...s, ...r.labels }));
     setRows(r.rows);
-  }, "Đã gợi ý phân công — kiểm tra, chỉnh rồi bấm Lưu KPI BCH");
+  }, "Đã gợi ý phân công — kiểm tra, chỉnh rồi bấm Lưu KPI chức danh");
   const save = () => run(async () => {
     const bad = tpl ? rows.find((r) => !r.assessorId || !r.reviewerId) : null;
     if (bad) throw new ApiError(`Còn ${missing} người chưa có người đánh giá cấp 1 / BKS duyệt (vd ${lab(bad.userId) ?? bad.userId})`, "VALIDATION");
@@ -67,12 +67,12 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
   return (
     <div className="space-y-3 border-t border-[var(--shell-line)] pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="!mb-0">KPI cá nhân Ban chỉ huy công trường</h3>
+        <h3 className="!mb-0">KPI cá nhân theo chức danh (33 bộ – mẫu B4)</h3>
         {draft && (dirty || mapDirty) && <span className="text-xs font-semibold text-amber-700">● Có thay đổi chưa lưu ở phần KPI BCH</span>}
       </div>
-      <p className="text-xs text-slate-500">Không bắt buộc. Có chọn thì người giữ 33 chức danh BCH được chấm theo phiếu KPI BCH (người đánh giá cấp 1 nhập → BKS duyệt, điểm chính thức) <b>thay cho</b> hồ sơ tự đánh giá thường của đợt.</p>
+      <p className="text-xs text-slate-500">Mỗi chức danh là <b>1 bộ KPI riêng</b>. Có chọn thì người giữ chức vụ đã gắn chức danh được chấm theo <b>bộ KPI của chức danh mình</b> (người đánh giá cấp 1 nhập → BKS duyệt) <b>thay cho</b> hồ sơ tự đánh giá thường. Gắn chức vụ ↔ chức danh: Bước A dưới đây hoặc Hệ quy chiếu.</p>
       <select className="input max-w-xl" disabled={!draft} value={tpl ?? ""} onChange={(e) => setTpl(e.target.value || null)}>
-        <option value="">— Không chấm KPI cá nhân BCH —</option>
+        <option value="">— Không dùng KPI cá nhân theo chức danh —</option>
         {data.templates.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
       </select>
       {!draft && data.sheetCount > 0 && <p className="text-xs text-slate-500">Đã tạo {data.sheetCount} phiếu KPI BCH khi mở đợt.</p>}
@@ -131,7 +131,7 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
           </div>
         </>
       )}
-      {draft && <div><button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Đang lưu…" : "Lưu KPI BCH"}</button></div>}
+      {draft && <div><button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Đang lưu…" : "Lưu KPI chức danh"}</button></div>}
     </div>
   );
 }

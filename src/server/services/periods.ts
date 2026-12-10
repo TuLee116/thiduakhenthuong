@@ -246,7 +246,8 @@ async function loadAudience(p: { id: string; audience: Prisma.JsonValue; isDemo:
   // Người có phiếu KPI cá nhân BCH không làm hồ sơ cá nhân thường (thay thế)
   const bch = [...(await bchUserIds(p))];
   return prisma.user.findMany({
-    where: { ...audienceWhere(a, isSimPeriod(p)), ...(bch.length ? { id: { notIn: bch } } : {}) },
+    // Đợt có KPI cá nhân theo chức danh: người giữ chức vụ đã gắn chức danh chấm theo bộ KPI chức danh, không làm hồ sơ thường
+    where: { ...audienceWhere(a, isSimPeriod(p)), ...(bch.length ? { id: { notIn: bch } } : {}), ...(p.bchKpiTemplateId ? { NOT: { position: { bchTitleNo: { not: null } } } } : {}) },
     include: { department: { include: { block: true } }, location: true, site: true, position: true, grade: true },
   });
 }
@@ -260,7 +261,14 @@ export async function validatePeriod(periodId: string) {
   const versions = await prisma.criteriaVersion.findMany({ where: { id: { in: p.individualVersionIds } } });
   const activeUsers = new Set((await prisma.user.findMany({ where: { active: true }, select: { id: true } })).map((u) => u.id));
 
-  const bchCount = (await bchUserIds(p)).size;
+  const bchSet = await bchUserIds(p);
+  const bchCount = bchSet.size;
+  if (p.bchKpiTemplateId) {
+    // Người thuộc đối tượng, giữ chức vụ đã gắn chức danh KPI, nhưng chưa phân công người đánh giá → không có phiếu nào
+    const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
+    const lost = await prisma.user.findMany({ where: { ...audienceWhere(a, isSimPeriod(p)), position: { bchTitleNo: { not: null } }, id: { notIn: [...bchSet] } }, select: { fullName: true, code: true }, take: 500 });
+    if (lost.length) issues.push({ severity: "error", message: `KPI cá nhân theo chức danh: ${lost.length} người chưa phân công người đánh giá (vd ${lost.slice(0, 3).map((u) => u.fullName).join(", ")}) — Bước 3 → KPI cá nhân theo chức danh → “Gợi ý phân công” rồi Lưu` });
+  }
   if (!emps.length && !bchCount) issues.push({ severity: "error", message: "Đợt không có CBNV nào thuộc đối tượng" });
   // Không trộn dữ liệu mô phỏng với dữ liệu thật
   const sim = isSimPeriod(p);

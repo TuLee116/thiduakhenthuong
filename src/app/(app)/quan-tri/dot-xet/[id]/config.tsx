@@ -294,7 +294,7 @@ export default function PeriodConfig(props: Props) {
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-1">
               <div className="label">Bộ tiêu chí cá nhân (CBNV thường)</div>
-              <p className="text-xs text-slate-500">Mỗi CBNV làm hồ sơ cá nhân thường phải khớp đúng 1 bộ (theo chức danh/cấp bậc khai báo trong bộ tiêu chí). <b>Ban chỉ huy công trường</b> chấm theo mẫu <b>KPI cá nhân BCH (B4)</b> — chọn ở <button type="button" className="underline" onClick={() => go("route")}>Bước 4 · Tuyến duyệt → KPI cá nhân BCH</button>, không cần bộ này.</p>
+              <p className="text-xs text-slate-500">Mỗi CBNV làm hồ sơ cá nhân thường phải khớp đúng 1 bộ (theo chức danh/cấp bậc khai báo trong bộ tiêu chí). Người giữ chức vụ thuộc <b>33 chức danh KPI</b> chấm theo bộ KPI của chức danh — chọn ở mục <b>KPI cá nhân theo chức danh</b> ngay bên dưới, không cần bộ này.</p>
               {indivVersions.length === 0
                 ? <EmptyNote>Chưa có bộ tiêu chí cá nhân (CBNV thường) nào được ban hành — chỉ cần nếu đợt có CBNV ngoài Ban chỉ huy. <Link href="/quan-tri/tieu-chi">Tạo / ban hành ở Hệ quy chiếu →</Link></EmptyNote>
                 : <PickList opts={indivVersions} val={iv} set={setIv} disabled={!draft} allLabel="Chưa chọn" />}
@@ -314,6 +314,8 @@ export default function PeriodConfig(props: Props) {
               )}
             </div>
           </div>
+
+          <BchSetup periodId={p.id} draft={draft} data={props.bch} onDirtyChange={setBchDirty} />
 
           <div className="space-y-1">
             <div className="label">KPI tập thể Cụm công trình</div>
@@ -431,7 +433,6 @@ export default function PeriodConfig(props: Props) {
           {stpl && (
             <SiteKpiAssign draft={draft} sites={props.sites} value={sasg} onChange={setSasg} lab={lab} remember={remember} error={siteErr} />
           )}
-          <BchSetup periodId={p.id} draft={draft} data={props.bch} onDirtyChange={setBchDirty} />
         </section>
       )}
 

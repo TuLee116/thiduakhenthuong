@@ -106,3 +106,18 @@ describe("Nơi làm việc chi tiết tới Công trình", () => {
     expect(await prisma.position.count({ where: { bchTitleNo: { not: null } } })).toBe(32); // chức danh 2 chờ gắn tay
   });
 });
+
+describe("Đợt dùng KPI cá nhân theo chức danh", () => {
+  it("người giữ chức vụ đã gắn chức danh tự tách khỏi hồ sơ thường; chưa phân công → báo lỗi rõ", async () => {
+    const { validatePeriod } = await import("@/server/services/periods");
+    const f = await buildFixture({ open: false });
+    const tpl = await prisma.bchKpiTemplate.findFirstOrThrow({ where: { code: "B4" } });
+    const chtPos = await prisma.position.create({ data: { code: "CHT-KPI", name: "Chỉ huy trưởng KPI", bchTitleNo: 4 } });
+    await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: chtPos.id } }); // emp thuộc phòng A (đối tượng đợt)
+    await prisma.period.update({ where: { id: f.period.id }, data: { bchKpiTemplateId: tpl.id } });
+    const { issues } = await validatePeriod(f.period.id);
+    const msgs = issues.map((i) => `${i.message} ${i.ref ?? ""}`).join("\n");
+    expect(msgs).toContain("KPI cá nhân theo chức danh: 1 người chưa phân công");
+    expect(issues.some((i) => i.ref?.includes(f.emp.fullName) && i.message.includes("Không có bộ tiêu chí"))).toBe(false);
+  });
+});
