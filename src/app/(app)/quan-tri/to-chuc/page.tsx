@@ -29,7 +29,7 @@ export default async function Page() {
     block: blocks.map((b) => ({ id: b.id, code: b.code, name: b.name, active: b.active, extra: `${deptCount.get(b.id) ?? 0} phòng ban · ${cnt.get(directOf.get(b.id) ?? "") ?? 0} CBNV trực thuộc` })),
     department: depts.filter((d) => !d.isDirect).map((d) => ({ id: d.id, code: d.code, name: d.name, active: d.active, parentId: d.blockId, parent: d.block.name, extra: `${cnt.get(d.id) ?? 0} CBNV` })),
     location: locs.map((l) => ({ id: l.id, code: l.code, name: l.name, active: l.active, locationType: l.type, extra: l.type === "OFFICE" ? "Văn phòng" : "Khu vực công trình" })),
-    site: sites.map((s) => ({ id: s.id, code: s.code, name: s.name, active: s.active, parentId: s.locationId, parent: s.location.name, extra: s.projects.length ? `${s.projects.length} công trình: ${s.projects.map((p) => p.code).join(", ")}` : undefined })),
+    site: sites.map((s) => ({ id: s.id, code: s.code, name: s.name, active: s.active, parentId: s.locationId, parent: s.location.name, projects: s.projects.map((p) => ({ code: p.code, name: p.name, parts: p.parts ?? "" })) })),
     position: positions.map((p) => ({ id: p.id, code: p.code, name: p.name, active: p.active, defaultGradeId: p.defaultGradeId ?? undefined, defaultRoles: p.defaultRoles, holders: p._count.users,
       extra: [p.defaultGrade ? `Cấp ${p.defaultGrade.code}` : "Chưa gắn cấp", ...p.defaultRoles.map((r) => ROLE_LABEL[r])].join(" · ") })),
     grade: grades.map((g) => ({ id: g.id, code: g.code, name: g.name, active: g.active, level: g.level })),

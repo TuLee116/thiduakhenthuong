@@ -32,7 +32,7 @@ export default async function Page() {
               </div>
               <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/kpi-bch/${b.id}`}>Xem tiêu chí theo chức danh</Link>
             </div>
-            <p className="text-xs text-slate-500">Đúng cột B–F file mẫu (STT · Tiêu chí · ĐVT · Định mức · Trọng số); Thực tế/Điểm/Diễn giải nhập khi đánh giá. Gán cho đợt tại Đợt xét → Cấu hình → KPI cá nhân BCH.</p>
+            <p className="text-xs text-slate-500"><b>Mỗi chức danh một bảng tiêu chí riêng</b> (đúng cột B–F file mẫu) — người giữ chức vụ gắn với chức danh nào thì chấm theo bảng đó; Thực tế/Điểm/Diễn giải nhập khi đánh giá. Gán cho đợt tại Đợt xét → Bước 4 · Tuyến duyệt → KPI cá nhân BCH.</p>
           </section>
         );
       })}

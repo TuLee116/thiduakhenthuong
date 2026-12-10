@@ -25,7 +25,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cfg = parsed.data;
   const t = cfg.titles.find((x) => String(x.no) === sp.t) ?? cfg.titles[0];
   const sections = [...new Set(cfg.titles.map((x) => x.section))];
-  const used = await prisma.period.count({ where: { bchKpiTemplateId: tpl.id } });
+  const [used, mapped] = await Promise.all([
+    prisma.period.count({ where: { bchKpiTemplateId: tpl.id } }),
+    prisma.position.findMany({ where: { active: true, isDemo: false, bchTitleNo: { not: null } }, select: { code: true, name: true, bchTitleNo: true, _count: { select: { users: { where: { active: true } } } } } }),
+  ]);
+  const posOf = (no: number) => mapped.filter((x) => x.bchTitleNo === no);
+  const mine = posOf(t.no);
   const sumW = t.criteria.reduce((s, c) => s + c.weight, 0);
   const gw = (g: string) => t.criteria.filter((c) => c.group === g).reduce((s, c) => s + c.weight, 0);
   return (
@@ -36,7 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
       <p className="muted">
         Mã {tpl.code} · {cfg.titles.length} chức danh · {cfg.titles.reduce((s, x) => s + x.criteria.length, 0)} tiêu chí · đang dùng ở {used} đợt.
-        Nội dung lấy nguyên văn cột B–F của file mẫu; phần <b>Thực tế · Điểm · Diễn giải</b> để trống — người đánh giá cấp 1 và BKS nhập khi đánh giá thực tế (mục <Link className="underline" href="/kpi-bch">KPI cá nhân BCH</Link>).
+        <b>Mỗi chức danh có bảng tiêu chí riêng</b>: người giữ chức vụ được gắn với chức danh nào thì phiếu của người đó chỉ gồm bảng của chức danh đó. Nội dung lấy nguyên văn cột B–F của file mẫu; phần <b>Thực tế · Điểm · Diễn giải</b> để trống — người đánh giá cấp 1 và BKS nhập khi đánh giá thực tế (mục <Link className="underline" href="/kpi-bch">KPI cá nhân BCH</Link>).
         Áp dụng cho đợt: <b>Quản trị → Đợt xét → Cấu hình → KPI cá nhân BCH</b>.
       </p>
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
@@ -48,7 +53,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 {cfg.titles.filter((x) => x.section === s).map((x) => (
                   <li key={x.no}>
                     <Link href={`?t=${x.no}`} className={`block rounded px-2 py-1 ${x.no === t.no ? "bg-blue-50 font-semibold text-blue-800 dark:bg-blue-900/40 dark:text-blue-200" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
-                      {String(x.no).padStart(2, "0")}. {x.name} <span className="text-xs text-slate-500">· {x.criteria.length}</span>
+                      {String(x.no).padStart(2, "0")}. {x.name} <span className="text-xs text-slate-500">· {x.criteria.length} TC</span>
+                      {!posOf(x.no).length && <span className="ml-1 text-xs text-amber-700" title="Chưa gắn chức vụ nào">· chưa gắn</span>}
                     </Link>
                   </li>
                 ))}
@@ -59,6 +65,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <section className="card min-w-0 space-y-3">
           <div>
             <h2>{String(t.no).padStart(2, "0")}. {t.name}</h2>
+            <div className={`mt-1 text-sm ${mine.length ? "" : "text-amber-700"}`}>
+              <b>Áp dụng cho chức vụ:</b> {mine.length ? mine.map((x) => `${x.name} (${x._count.users} người)`).join(" · ") : "chưa gắn chức vụ nào — gắn ở Đợt xét → Bước 4 → KPI cá nhân BCH → Bước A (Ánh xạ Chức vụ → chức danh KPI)"}
+            </div>
             <div className="text-xs text-slate-500">{t.section} · Cấp {t.grade} · Người đánh giá cấp 1: {t.assessor}{t.clusterManager ? " · Cấp quản lý cụm" : ""}{t.projects ? ` · Mục ${t.projects.code}: ${t.projects.label}` : ""}</div>
           </div>
           <div className="tbl-wrap overflow-x-auto"><table className="tbl w-full min-w-[640px] text-sm">

@@ -19,6 +19,12 @@ const schema = z.object({
   defaultGradeId: z.string().nullable().optional(),
   defaultRoles: z.array(z.enum(POSITION_DEFAULT_ROLES)).optional(),
   active: z.boolean().default(true),
+  /** Cụm công trình: danh sách công trình (thay thế toàn bộ khi gửi) */
+  projects: z.array(z.object({
+    code: z.string().trim().min(1, "Nhập Mã CT").max(40),
+    name: z.string().trim().min(1, "Nhập tên công trình").max(300),
+    parts: z.string().trim().max(1000).optional().nullable(),
+  })).max(500).optional(),
 });
 
 /** Thêm / sửa danh mục tổ chức (không xóa cứng để giữ lịch sử — dùng active=false) */
@@ -42,8 +48,25 @@ export const POST = route(async (req) => {
       r = b.id ? await prisma.location.update({ where: { id: b.id }, data: { ...base, type: b.locationType ?? "CLUSTER" } }) : await prisma.location.create({ data: { ...base, type: b.locationType ?? "CLUSTER" } });
       break;
     case "site":
-      if (!b.parentId) throw invalid("Cần chọn Khu vực công trình");
-      r = b.id ? await prisma.site.update({ where: { id: b.id }, data: { ...base, locationId: b.parentId } }) : await prisma.site.create({ data: { ...base, locationId: b.parentId } });
+      {
+        if (!b.parentId) throw invalid("Cần chọn Khu vực công trình");
+        const pj = b.projects;
+        if (pj) {
+          const dup = pj.map((x) => x.code).find((c, i, a) => a.indexOf(c) !== i);
+          if (dup) throw invalid(`Mã CT ${dup} bị lặp trong danh sách`);
+          const taken = await prisma.siteProject.findFirst({ where: { code: { in: pj.map((x) => x.code) }, ...(b.id ? { siteId: { not: b.id } } : {}) }, include: { site: true } });
+          if (taken) throw invalid(`Mã CT ${taken.code} đang thuộc cụm ${taken.site.name} (${taken.site.code})`);
+        }
+        const siteId = b.id;
+        r = await prisma.$transaction(async (tx) => {
+          const site = siteId ? await tx.site.update({ where: { id: siteId }, data: { ...base, locationId: b.parentId! } }) : await tx.site.create({ data: { ...base, locationId: b.parentId! } });
+          if (pj) {
+            await tx.siteProject.deleteMany({ where: { siteId: site.id } });
+            await tx.siteProject.createMany({ data: pj.map((x, i) => ({ siteId: site.id, code: x.code, name: x.name, parts: x.parts || null, order: i + 1 })) });
+          }
+          return site;
+        });
+      }
       break;
     case "position":
       {
