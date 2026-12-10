@@ -15,14 +15,14 @@ export default async function Page() {
       {bch.length > 0 && (
         <section className="card mb-4 space-y-2">
           <h2 className="!mb-0">KPI cá nhân Ban chỉ huy công trường</h2>
-          <p className="muted text-sm">Bạn được chấm theo phiếu KPI BCH (người đánh giá cấp 1 → BKS duyệt) thay cho hồ sơ tự đánh giá của đợt này. Xem chi tiết khi BKS đã duyệt.</p>
+          <p className="muted text-sm">Bạn được chấm theo phiếu KPI BCH (người đánh giá cấp 1 → BKS duyệt) thay cho hồ sơ tự đánh giá của đợt này. Điểm và phiếu chi tiết hiện khi đợt được công bố.</p>
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>Đợt xét</th><th>Chức danh</th><th>Trạng thái</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th>Xét thi đua</th><th></th></tr></thead>
             <tbody>{bch.map((r) => (
               <tr key={r.id}>
                 <td>{r.period}</td>
                 <td className="text-sm">{r.title}</td>
-                <td><span className={`badge ${EVAL_STATUS[r.status].cls}`}>{r.official ? "BKS đã duyệt" : "Đang chấm"}</span></td>
+                <td><span className={`badge ${EVAL_STATUS[r.status].cls}`}>{r.official ? "Đã công bố" : r.approved ? "BKS đã duyệt · chờ công bố" : "Đang chấm"}</span></td>
                 <td className="text-right tabular-nums">{r.official ? fmtNum(r.a) : "—"}</td>
                 <td>{r.official ? r.classification : "—"}</td>
                 <td className="text-xs">{r.official ? r.award ?? "—" : "—"}</td>

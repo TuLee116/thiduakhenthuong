@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { EvalStatus } from "@prisma/client";
-import { canAdmin, requireActor } from "@/lib/auth";
+import { canAdmin, isPersonalOnly, requireActor } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { mySubjectBchSheets } from "@/server/services/bch-kpi-sheets";
 import { guard } from "@/lib/page";
 import { dashboard, type Counts } from "@/server/services/dashboard";
-import { EVAL_STATUS, PERIOD_STATUS, fmtDate, fmtDateTime } from "@/lib/labels";
+import { EVAL_STATUS, PERIOD_STATUS, fmtDate, fmtDateTime, fmtNum } from "@/lib/labels";
 import { Icon, type IconName } from "@/components/app-shell";
 import { Role } from "@prisma/client";
 import { getUiSettings } from "@/server/services/ui-settings";
@@ -134,18 +136,53 @@ export default async function Home() {
   const periodTone = period.status !== "OPEN" ? "dash-period--done" : period.daysLeft < 0 ? "dash-period--late" : period.daysLeft <= 3 ? "dash-period--soon" : "";
   const deadline = period.status !== "OPEN" ? "Đã đóng nộp" : period.daysLeft < 0 ? "Đã quá hạn nộp" : period.daysLeft === 0 ? "Hạn nộp hôm nay" : `Còn ${period.daysLeft} ngày`;
 
+  // CBNV thường: thay số liệu tổng (vô nghĩa với 1 hồ sơ) bằng thẻ "Hồ sơ của bạn" theo từng bước
+  const personal = isPersonalOnly(a);
+  const [mine, myBch] = personal
+    ? await Promise.all([
+        prisma.evaluation.findFirst({ where: { periodId: period.id, subjectUserId: a.id, kind: "INDIVIDUAL" }, select: { id: true, status: true, selfScore: true, finalPercent: true, classification: true, published: true, returnReason: true } }),
+        mySubjectBchSheets(a),
+      ])
+    : [null, []];
+  const STEPS = ["Tự đánh giá", "Đã gửi duyệt", "Chờ chốt", "Đã chốt", "Công bố"];
+  const stepOf = (st: string, pub: boolean) => (pub ? 4 : st === "FINALIZED" ? 3 : st === "PENDING_FINAL" ? 2 : st === "IN_REVIEW" ? 1 : 0);
+  const myCard = personal && (
+    <section className="card">
+      <div className="dash-head"><div><h2>Hồ sơ đánh giá của bạn</h2><p className="muted text-xs">{period.name}</p></div>
+        {mine && <span className={`badge ${EVAL_STATUS[mine.status].cls}`}>{EVAL_STATUS[mine.status].label}</span>}</div>
+      {mine ? (
+        <>
+          <div className="my-steps">{STEPS.map((t, i) => { const cur = stepOf(mine.status, mine.published); return <div key={t} className={`my-step ${i < cur ? "my-step--done" : i === cur ? "my-step--on" : ""}`}>{t}</div>; })}</div>
+          {mine.status === "RETURNED" && <div className="warn mt-3 text-sm">Hồ sơ bị trả bổ sung{mine.returnReason ? `: ${mine.returnReason}` : ""}. Sửa và gửi lại trước hạn.</div>}
+          <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+            <div className="flex gap-6">
+              <div><div className="text-xs text-slate-500">Tự chấm</div><div className="text-2xl font-bold tabular-nums">{fmtNum(mine.selfScore?.toString())}</div></div>
+              <div><div className="text-xs text-slate-500">Kết quả</div><div className="text-2xl font-bold tabular-nums">{mine.published ? `${fmtNum(mine.finalPercent?.toString())}%` : "—"}</div>
+                <div className="text-xs text-slate-500">{mine.published ? mine.classification ?? "" : "Hiện khi đợt được công bố"}</div></div>
+            </div>
+            <Link href={`/ho-so/${mine.id}`} className="btn btn-primary no-underline">{mine.status === "DRAFT" || mine.status === "RETURNED" ? (period.status === "OPEN" ? "Tiếp tục tự đánh giá →" : "Xem hồ sơ →") : "Xem hồ sơ →"}</Link>
+          </div>
+        </>
+      ) : myBch.length ? (
+        <p className="text-sm">Bạn được chấm theo <b>phiếu KPI cá nhân Ban chỉ huy</b> ({myBch[0].title}): {myBch[0].official ? `${fmtNum(myBch[0].a)} điểm · ${myBch[0].classification}` : myBch[0].approved ? "BKS đã duyệt, chờ công bố" : "đang được chấm"}. <Link href="/tu-danh-gia">Xem chi tiết →</Link></p>
+      ) : <p className="muted text-sm">Bạn không có hồ sơ trong đợt này.</p>}
+    </section>
+  );
+
   return (
     <div className="space-y-5">
       {hello}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-5">
+          {myCard}
           {/* 1. Thông số chung */}
+          {!personal && <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 2xl:grid-cols-4">
             <Kpi icon="report" tone="blue" label="Hồ sơ cá nhân" value={String(ind.total)} sub={`${dep.total} phiếu phòng ban`} />
             <Kpi icon="people" tone="orange" label="Đang xử lý" value={String(processing)} sub={`${ind.IN_REVIEW} đang duyệt · ${ind.PENDING_FINAL} chờ chốt`} pill={`${pct(processing, ind.total)}%`} />
             <Kpi icon="check" tone="green" label="Đã chốt" value={String(ind.FINALIZED)} sub={`${ind.RETURNED} trả bổ sung · ${ind.DRAFT} nháp`} pill={`${done}%`} />
             {ranking
-              ? <Kpi icon="chart" tone="violet" label="Điểm TB đã chốt" value={ranking.avgPercent ? `${ranking.avgPercent}%` : "—"} sub={`${ranking.deptCount} phòng ban có kết quả`} />
+              ? <Kpi icon="chart" tone="violet" label="Điểm TB đã chốt" value={ranking.avgPercent ? `${fmtNum(ranking.avgPercent)}%` : "—"} sub={`${ranking.deptCount} phòng ban có kết quả`} />
               : <Kpi icon="bell" tone="violet" label="Việc chờ bạn" value={String(pending)} sub={pending ? "hồ sơ/phiếu cần bạn xử lý" : "Không có việc đang chờ"} />}
           </div>
 
@@ -181,6 +218,7 @@ export default async function Home() {
             </details>
           </section>
 
+          </>}
           {/* 3. Xếp hạng chi tiết */}
           {ranking ? (
             <div id="xep-hang" className="grid scroll-mt-20 gap-5 2xl:grid-cols-2">
@@ -192,7 +230,7 @@ export default async function Home() {
                     <tbody>{ranking.departments.map((r) => (
                       <tr key={r.name}><td><span className={`dash-rk dash-rk-${Math.min(r.rank, 4)}`}>{r.rank}</span></td>
                         <td><Link href={`/bao-cao?periodId=${period.id}&departmentId=${r.id}&kind=INDIVIDUAL&status=FINALIZED#danh-sach`} className="font-medium text-slate-800 no-underline hover:underline">{r.name}</Link><div className="text-xs text-slate-500">{r.block}</div></td>
-                        <td className="text-right tabular-nums">{r.n}</td><td className="text-right font-semibold tabular-nums">{r.avg}%</td></tr>
+                        <td className="text-right tabular-nums">{r.n}</td><td className="text-right font-semibold tabular-nums">{fmtNum(r.avg)}%</td></tr>
                     ))}</tbody>
                   </table>
                 )}
@@ -205,18 +243,18 @@ export default async function Home() {
                     <tbody>{ranking.people.map((r, i) => (
                       <tr key={i}><td><span className={`dash-rk dash-rk-${Math.min(r.rank, 4)}`}>{r.rank}</span></td>
                         <td><Link href={`/ho-so/${r.id}`} className="font-medium text-slate-800 no-underline hover:underline">{r.name}</Link><div className="text-xs text-slate-500">{r.department}</div></td>
-                        <td>{r.classification ?? "—"}</td><td className="text-right font-semibold tabular-nums">{r.percent}%</td></tr>
+                        <td>{r.classification ?? "—"}</td><td className="text-right font-semibold tabular-nums">{fmtNum(r.percent)}%</td></tr>
                     ))}</tbody>
                   </table>
                 )}
                 {ranking.tiedBeyond > 0 && ranking.people.length > 0 && (
                   <p className="muted mt-3 text-xs">
-                    Còn <b>{ranking.tiedBeyond}</b> người cùng điểm {ranking.people[ranking.people.length - 1].percent}% (đồng hạng {ranking.people[ranking.people.length - 1].rank}) chưa hiện. <Link href="/bao-cao">Xem đầy đủ trong Báo cáo</Link>.
+                    Còn <b>{ranking.tiedBeyond}</b> người cùng điểm {fmtNum(ranking.people[ranking.people.length - 1].percent)}% (đồng hạng {ranking.people[ranking.people.length - 1].rank}) chưa hiện. <Link href="/bao-cao">Xem đầy đủ trong Báo cáo</Link>.
                   </p>
                 )}
               </section>
             </div>
-          ) : (
+          ) : personal ? null : (
             <section className="card text-sm text-slate-600">Bảng xếp hạng điểm chỉ hiển thị cho Quản trị, HĐQT, Ban Kiểm soát, Ban điều hành và người được cấp quyền xem báo cáo.</section>
           )}
           {/* 4. KPI cụm công trình */}
@@ -250,8 +288,12 @@ export default async function Home() {
             <div className="text-xs font-semibold uppercase tracking-wide opacity-80">Hạn nộp hồ sơ</div>
             <div className="mt-1 text-2xl font-bold">{deadline}</div>
             <div className="text-sm opacity-90">{fmtDate(period.submitDeadline)}</div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white" style={{ width: `${done}%` }} /></div>
-            <div className="mt-1 text-xs opacity-90">{done}% hồ sơ đã chốt</div>
+            {personal ? (
+              <div className="mt-3 text-sm opacity-90">Hồ sơ của bạn: <b>{mine ? EVAL_STATUS[mine.status].label : "—"}</b></div>
+            ) : <>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/25"><div className="h-full rounded-full bg-white" style={{ width: `${done}%` }} /></div>
+              <div className="mt-1 text-xs opacity-90">{done}% hồ sơ đã chốt</div>
+            </>}
           </section>
           {taskCard}
           <section className="card">

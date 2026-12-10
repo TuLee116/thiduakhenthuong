@@ -2,8 +2,8 @@ import { SubmitButton } from "@/components/submit-button";
 import Form from "next/form";
 import { periodScope } from "@/lib/demo";
 import Link from "next/link";
-import { EvalKind, EvalStatus, PeriodStatus } from "@prisma/client";
-import { requireActor } from "@/lib/auth";
+import { EvalKind, EvalStatus, PeriodStatus, Role } from "@prisma/client";
+import { deptScope, isPersonalOnly, requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { prisma } from "@/lib/db";
 import { classificationBreakdown, progress, results, type ReportFilter } from "@/server/services/reports";
@@ -57,40 +57,80 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     </select>
   );
 
+  // Người chỉ có hồ sơ của mình (CBNV): ẩn bộ lọc đơn vị và bảng tổng hợp — chỉ còn chọn đợt + danh sách
+  const scope = deptScope(a, Role.FUNCTIONAL_BOARD, Role.REPORT_VIEWER);
+  const personal = isPersonalOnly(a);
+  const nameOf = <T extends { id: string; name: string }>(list: T[], id?: string) => list.find((x) => x.id === id)?.name ?? "";
+  const active: [string, string][] = ([
+    ["kind", sp.kind === "INDIVIDUAL" ? "Cá nhân" : sp.kind === "DEPARTMENT" ? "Phòng ban" : ""],
+    ["status", sp.status ? EVAL_STATUS[sp.status as EvalStatus]?.label ?? "" : ""],
+    ["classification", sp.classification ? (sp.classification === "__none" ? "Chưa xếp loại" : sp.classification) : ""],
+    ["blockId", nameOf(blocks, sp.blockId)], ["departmentId", nameOf(depts, sp.departmentId)],
+    ["locationId", nameOf(locs, sp.locationId)], ["siteId", nameOf(sites, sp.siteId)], ["q", sp.q ?? ""],
+  ] as [string, string][]).filter(([, v]) => v);
+  const advCount = active.filter(([k]) => ["kind", "blockId", "departmentId", "locationId", "siteId"].includes(k)).length;
+
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1>Báo cáo tiến độ và kết quả</h1>
-        {<a className="btn btn-primary" href={`/api/reports/export?${qs({})}`}>⬇ Xuất Excel (theo phạm vi của bạn)</a>}
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="!mb-1">Báo cáo</h1>
+          <p className="muted text-sm">Tiến độ và kết quả đánh giá · {personal ? "hồ sơ của bạn" : a.seesAllResults || scope === "ALL" ? "toàn công ty" : "trong phạm vi được giao"}</p>
+        </div>
+        {!personal && <a className="btn btn-primary" href={`/api/reports/export?${qs({})}`} title="Xuất Excel theo bộ lọc và phạm vi của bạn">⬇ Xuất Excel</a>}
       </div>
 
-      <Form action="/bao-cao" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="sm:col-span-2"><label className="label">Đợt xét</label>{sel("periodId", periods.map((p) => ({ v: p.id, l: p.name })), "— Chọn đợt —")}</div>
-        <div><label className="label">Loại</label>{sel("kind", [{ v: "INDIVIDUAL", l: "Cá nhân" }, { v: "DEPARTMENT", l: "Phòng ban" }], "Tất cả")}</div>
-        <div><label className="label">Trạng thái</label>{sel("status", Object.entries(EVAL_STATUS).map(([v, x]) => ({ v, l: x.label })), "Tất cả")}</div>
-        <div><label className="label">Xếp loại</label>{sel("classification", [...grading.map((g) => ({ v: g.label, l: g.label })), { v: "__none", l: "Chưa xếp loại" }], "Tất cả")}</div>
-        <div><label className="label">Khối</label>{sel("blockId", blocks.map((b) => ({ v: b.id, l: b.name })), "Tất cả khối")}</div>
-        <div><label className="label">Phòng ban</label>{sel("departmentId", depts.map((d) => ({ v: d.id, l: d.name })), "Tất cả phòng ban")}</div>
-        <div><label className="label">Văn phòng / Khu vực</label>{sel("locationId", locs.map((l) => ({ v: l.id, l: l.name })), "Tất cả")}</div>
-        <div><label className="label">Cụm công trình</label>{sel("siteId", sites.map((s) => ({ v: s.id, l: s.name })), "Tất cả cụm")}</div>
-        <div className="sm:col-span-2"><label className="label">Tìm họ tên</label><input name="q" defaultValue={sp.q ?? ""} className="input" /></div>
-        <div className="flex items-end gap-2 sm:col-span-2"><SubmitButton className="btn btn-primary">Lọc</SubmitButton><Link href="/bao-cao" className="btn">Xóa lọc</Link></div>
+      <Form action="/bao-cao" className="card space-y-3">
+        <div className={`grid gap-2 ${personal ? "" : "sm:grid-cols-2 lg:grid-cols-[2fr_1.4fr_1fr_1fr_auto]"}`}>
+          <div><label className="label">Đợt xét</label>{sel("periodId", periods.map((p) => ({ v: p.id, l: p.name })), "— Chọn đợt —")}</div>
+          {!personal && <>
+            <div><label className="label">Tìm họ tên / mã</label><input name="q" defaultValue={sp.q ?? ""} className="input" placeholder="vd: Nguyễn Văn A" /></div>
+            <div><label className="label">Trạng thái</label>{sel("status", Object.entries(EVAL_STATUS).map(([v, x]) => ({ v, l: x.label })), "Tất cả")}</div>
+            <div><label className="label">Xếp loại</label>{sel("classification", [...grading.map((g) => ({ v: g.label, l: g.label })), { v: "__none", l: "Chưa xếp loại" }], "Tất cả")}</div>
+          </>}
+          <div className="flex items-end gap-2"><SubmitButton className="btn btn-primary">{personal ? "Xem" : "Lọc"}</SubmitButton></div>
+        </div>
+        {!personal && (
+          <details className="group" open={advCount > 0}>
+            <summary className="cursor-pointer select-none text-sm font-medium text-brand-700">Lọc theo đơn vị{advCount ? ` (${advCount})` : ""} — loại, khối, phòng ban, khu vực, cụm</summary>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+              <div><label className="label">Loại</label>{sel("kind", [{ v: "INDIVIDUAL", l: "Cá nhân" }, { v: "DEPARTMENT", l: "Phòng ban" }], "Tất cả")}</div>
+              <div><label className="label">Khối</label>{sel("blockId", blocks.map((b) => ({ v: b.id, l: b.name })), "Tất cả khối")}</div>
+              <div><label className="label">Phòng ban</label>{sel("departmentId", depts.map((d) => ({ v: d.id, l: d.name })), "Tất cả phòng ban")}</div>
+              <div><label className="label">Văn phòng / Khu vực</label>{sel("locationId", locs.map((l) => ({ v: l.id, l: l.name })), "Tất cả")}</div>
+              <div><label className="label">Cụm công trình</label>{sel("siteId", sites.map((x) => ({ v: x.id, l: x.name })), "Tất cả cụm")}</div>
+            </div>
+          </details>
+        )}
+        {active.length > 0 && !personal && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="muted">Đang lọc:</span>
+            {active.map(([k, v]) => (
+              <a key={k} href={`/bao-cao?${qs({ [k]: "", page: "" })}`} className="filter-chip" title="Bỏ điều kiện này">{v} <span aria-hidden>×</span></a>
+            ))}
+            <a href={`/bao-cao?periodId=${periodId}`} className="ml-1 font-medium">Xóa tất cả</a>
+          </div>
+        )}
       </Form>
 
-      <section className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="card"><div className="text-2xl font-semibold">{total}</div><div className="text-xs text-slate-500">Tổng hồ sơ/phiếu</div></div>
-        {Object.entries(EVAL_STATUS).map(([s, x]) => {
-          const n = prog.byStatus.filter((b) => b.status === s).reduce((t, b) => t + b.count, 0);
-          return (
-            <div key={s} className="card">
-              <div className="text-2xl font-semibold">{n}</div>
-              <div className="text-xs text-slate-500">{x.label} {total ? `· ${Math.round((n / total) * 100)}%` : ""}</div>
-            </div>
-          );
-        })}
-      </section>
+      {!personal && (
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <a href={`/bao-cao?${qs({ status: "", page: "" })}#danh-sach`} className={`card stat-link ${!sp.status ? "stat-link--on" : ""}`}>
+            <div className="text-2xl font-semibold tabular-nums">{total}</div><div className="text-xs text-slate-500">Tổng hồ sơ/phiếu</div>
+          </a>
+          {Object.entries(EVAL_STATUS).map(([s, x]) => {
+            const n = prog.byStatus.filter((b) => b.status === s).reduce((t, b) => t + b.count, 0);
+            return (
+              <a key={s} href={`/bao-cao?${qs({ status: s, page: "" })}#danh-sach`} className={`card stat-link ${sp.status === s ? "stat-link--on" : ""}`} style={{ borderLeft: `4px solid var(--st-${s})` }}>
+                <div className="text-2xl font-semibold tabular-nums">{n}</div>
+                <div className="text-xs text-slate-500">{x.label}{total ? ` · ${Math.round((n / total) * 100)}%` : ""}</div>
+              </a>
+            );
+          })}
+        </section>
+      )}
 
-      {prog.byDept.length > 0 && (
+      {!personal && prog.byDept.length > 0 && (
         <section className="space-y-2">
           <h2>Tiến độ hồ sơ cá nhân theo phòng ban</h2>
           <div className="tbl-wrap">

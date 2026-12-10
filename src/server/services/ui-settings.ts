@@ -63,7 +63,7 @@ export const UI_DEFAULTS: UiSettings = {
     help: "Quên mật khẩu? Liên hệ quản trị viên để được cấp lại.",
   },
   home: {
-    eyebrow: "Performance & Rewards",
+    eyebrow: "Tân Minh Nhân",
     heading: "Đánh giá thi đua & Khen thưởng",
     subtitle: "Ghi nhận nỗ lực. Tôn vinh giá trị. Cùng nhau phát triển.",
   },

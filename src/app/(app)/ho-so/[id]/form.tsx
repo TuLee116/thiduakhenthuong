@@ -15,8 +15,8 @@ const stageName = (v: View, s: number) =>
 function inputText(it: Item, inp: ItemInput | null | undefined) {
   if (!inp) return "—";
   if (inp.na) return "Không áp dụng";
-  if (it.method === "RATIO") return `${inp.numerator ?? "?"}/${inp.denominator ?? "?"}`;
-  return String(inp.value ?? "—");
+  if (it.method === "RATIO") return `${inp.numerator != null ? fmtNum(inp.numerator) : "?"}/${inp.denominator != null ? fmtNum(inp.denominator) : "?"}`;
+  return inp.value != null ? fmtNum(inp.value) : "—";
 }
 
 export default function EvaluationForm({ view }: { view: View }) {

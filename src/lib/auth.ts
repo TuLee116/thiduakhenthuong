@@ -136,6 +136,14 @@ export async function requireAdmin(need?: AdminModule | "any" | "owner") {
 }
 
 /** Phạm vi phòng ban hợp nhất cho các vai trò chỉ định */
+/** CBNV thường: chỉ có hồ sơ của chính mình (không duyệt, không chốt, không phạm vi xem) — giao diện tối giản */
+export function isPersonalOnly(a: Actor) {
+  if (a.seesAllResults) return false;
+  if ([Role.MANAGER, Role.FINALIZER, Role.FUNCTIONAL_BOARD, Role.BOARD].some((r) => a.roles.has(r))) return false;
+  const s = deptScope(a, Role.FUNCTIONAL_BOARD, Role.REPORT_VIEWER);
+  return s !== "ALL" && s.size === 0;
+}
+
 export function deptScope(a: Actor, ...rs: Role[]): "ALL" | Set<string> {
   if (a.roles.has(Role.BOARD)) return "ALL"; // HĐQT xem toàn công ty
   if (a.seesAllResults && rs.includes(Role.REPORT_VIEWER)) return "ALL"; // Quản trị / BKS / Xem báo cáo toàn công ty: xem kết quả toàn công ty

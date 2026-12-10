@@ -51,7 +51,10 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
     const input = { ...fullInput(), values: { ...fullInput().values, [c.no]: (c.norm as number) + 1 }, bksNotes: { [c.no]: "Theo BB kiểm tra 05/11" } };
     v = (await saveBchSheet(bks, sheet.id, view.version, input, { III: true })).version;
     await finalizeBch(bks, sheet.id, v);
-    view = await getBchView(subject, sheet.id); // đã duyệt → người được đánh giá xem được
+    await expectCode(getBchView(subject, sheet.id), "FORBIDDEN"); // đã duyệt nhưng chưa công bố → chưa xem
+    expect((await mySubjectBchSheets(subject))[0]).toMatchObject({ official: false, approved: true, a: null });
+    await prisma.period.update({ where: { id: sheet.periodId }, data: { status: "PUBLISHED" } });
+    view = await getBchView(subject, sheet.id); // đã công bố → người được đánh giá xem được
     expect(view.status).toBe("FINALIZED");
     expect(view.changed).toEqual([String(c.no)]);
     expect(view.stages[1].result!.cap).toBe(74); // vi phạm ĐKKC Tiến độ → tối đa 74

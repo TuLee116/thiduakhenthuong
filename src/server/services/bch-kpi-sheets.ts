@@ -53,7 +53,8 @@ export function canViewAllBch(a: Actor) {
 
 export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "reviewerId" | "userId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string } }) {
   const involved = a.id === s.assessorId || a.id === s.reviewerId;
-  const self = a.id === s.userId && s.status === EvalStatus.FINALIZED; // người được đánh giá xem phiếu đã duyệt
+  // Người được đánh giá xem phiếu khi BKS đã duyệt VÀ đợt đã công bố (cùng quy tắc với hồ sơ thường)
+  const self = a.id === s.userId && s.status === EvalStatus.FINALIZED && s.period.status === PeriodStatus.PUBLISHED;
   const view = involved || self || (canViewAllBch(a) && canSeePeriod(a, s.period));
   const stage = STAGE_OF[s.status] ?? null;
   const owner = stage === 0 ? s.assessorId : stage === 1 ? s.reviewerId : null;
@@ -169,7 +170,7 @@ export const reopenBch = (actor: Actor, id: string, version: number, reason: str
 export async function listBchSheets(actor: Actor, periodId?: string) {
   const all = canViewAllBch(actor);
   const sheets = await prisma.bchKpiSheet.findMany({
-    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED }] }) },
+    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] }) },
     include: { entries: true, period: { select: { id: true, name: true, status: true, isDemo: true, code: true } } },
     orderBy: [{ period: { startDate: "desc" } }, { titleNo: "asc" }, { createdAt: "asc" }],
   });
@@ -192,7 +193,7 @@ export async function mySubjectBchSheets(actor: Actor) {
   const clusters = new Map<string, Awaited<ReturnType<typeof siteKpiResultsBySite>>>();
   const out = [];
   for (const s of sheets) {
-    const official = s.status === EvalStatus.FINALIZED;
+    const official = s.status === EvalStatus.FINALIZED && s.period.status === PeriodStatus.PUBLISHED;
     let cluster = null;
     if (official && s.siteId) {
       if (!clusters.has(s.periodId)) clusters.set(s.periodId, await siteKpiResultsBySite(s.periodId));
@@ -200,7 +201,7 @@ export async function mySubjectBchSheets(actor: Actor) {
     }
     const r = official ? results(s, cluster) : null;
     const snap = s.snapshot as unknown as Snap;
-    out.push({ id: s.id, period: s.period.name, status: s.status, official, title: `${snap.title.no}. ${snap.title.name}`, a: r?.official?.a ?? null, classification: r?.official?.classification ?? null, award: r?.award?.text ?? null });
+    out.push({ id: s.id, period: s.period.name, status: s.status, official, approved: s.status === EvalStatus.FINALIZED, title: `${snap.title.no}. ${snap.title.name}`, a: r?.official?.a ?? null, classification: r?.official?.classification ?? null, award: r?.award?.text ?? null });
   }
   return out;
 }
@@ -215,7 +216,7 @@ export async function myBchTasks(actor: Actor) {
 
 export async function hasBchAccess(actor: Actor) {
   if (canViewAllBch(actor)) return (await prisma.bchKpiSheet.count({ where: { period: periodScope(actor) } })) > 0;
-  return (await prisma.bchKpiSheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED }] } })) > 0;
+  return (await prisma.bchKpiSheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] } })) > 0;
 }
 
 /**
