@@ -1,7 +1,10 @@
 "use client";
+import { useEffect } from "react";
+import { reloadOnceForChunk } from "@/lib/chunk-reload";
 
 /** Trang lỗi cuối cùng (lỗi ở layout gốc hoặc trang ngoài khu vực đã đăng nhập) */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => { reloadOnceForChunk(error); }, [error]); // vừa cập nhật bản mới → tự tải lại 1 lần
   return (
     <html lang="vi">
       <body style={{ fontFamily: "system-ui, sans-serif", background: "#f8fafc", margin: 0 }}>
