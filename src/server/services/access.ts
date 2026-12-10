@@ -72,8 +72,9 @@ export async function savePolicy(admin: Actor, key: PolicyKey, input: z.infer<ty
 }
 
 /** Quy trình mới: chỉ BKS (theo phân quyền xem BKS), HĐQT và chủ hệ thống được xem Tổng quan / Báo cáo / màn hình tổng */
-export async function canSeeOverview(actor: Pick<Actor, "id" | "isOwner">) {
-  return actor.isOwner || canOpen(actor, POLICY_KEYS.BKS);
+export async function canSeeOverview(actor: Pick<Actor, "id" | "isOwner"> & { roles?: Set<Role> }) {
+  if (actor.isOwner || actor.roles?.has(Role.INSPECTOR) || actor.roles?.has(Role.BOARD)) return true; // Cấp 2 – BKS, HĐQT
+  return canOpen(actor, POLICY_KEYS.BKS);
 }
 
 /** Trang mặc định của người không xem tổng quan: đại diện → Đề xuất & đánh giá; người có phiếu KPI → danh sách phiếu */

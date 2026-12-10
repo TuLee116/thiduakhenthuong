@@ -127,6 +127,7 @@ enum Role {
   FINALIZER // Người có quyền chốt
   REPORT_VIEWER // Xem báo cáo theo phạm vi (Thường trực HĐ TĐKT)
   ADMIN // Chủ quản trị
+  INSPECTOR // Cấp 2 – Ban Kiểm soát: duyệt / điều chỉnh sau cấp 1, xem toàn bộ kết quả
 }
 
 model User {

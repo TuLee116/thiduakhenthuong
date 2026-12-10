@@ -179,6 +179,7 @@ export async function saveUnitReps(admin: Actor, unit: "SITE" | "BLOCK", unitId:
     prisma.unitRep.deleteMany({ where: { unit, unitId } }),
     prisma.unitRep.createMany({ data: ids.map((userId) => ({ unit, unitId, userId })) }),
     prisma.user.updateMany({ where: { id: { in: ids } }, data: { evaluator: true } }),
+    prisma.userRole.createMany({ data: ids.map((userId) => ({ userId, role: "MANAGER" as const })), skipDuplicates: true }), // đại diện = Cấp 1
   ]);
   await audit({ actorId: admin.id, action: "org.reps_saved", entityType: unit === "SITE" ? "Site" : "Block", entityId: unitId, before: { userIds: before }, after: { userIds: ids } });
 }

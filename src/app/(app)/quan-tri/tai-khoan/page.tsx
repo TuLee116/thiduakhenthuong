@@ -37,6 +37,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   ]);
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
   // Phạm vi phân quyền: chỉ phòng ban cùng loại dữ liệu (thật / mô phỏng) với danh sách đang xem, nhóm theo khối
+  const [unitSites, unitBlocks] = await Promise.all([
+    prisma.site.findMany({ where: { active: true, isDemo: sp.demo === "1" }, orderBy: { code: "asc" } }),
+    prisma.block.findMany({ where: { active: true, isDemo: sp.demo === "1" }, orderBy: { code: "asc" } }),
+  ]);
+  const units = [...unitSites.map((x) => ({ key: `SITE:${x.id}`, name: `${x.code} – ${x.name}`, kind: "SITE" as const })), ...unitBlocks.map((x) => ({ key: `BLOCK:${x.id}`, name: x.name, kind: "BLOCK" as const }))];
   const scopeDepts = depts.filter((d) => d.isDemo === (sp.demo === "1")).map((d) => ({ id: d.id, name: d.name, block: d.block.name }))
     .sort((x, y) => x.block.localeCompare(y.block, "vi") || x.name.localeCompare(y.name, "vi"));
   return (
@@ -92,7 +97,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td className="text-xs">{u.roles.map((r) => ROLE_LABEL[r]).join(", ") || "CBNV"}</td>
                 <td>{!u.evaluator ? <span className="text-xs text-slate-400">Không đăng nhập</span> : <><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span></>}{u.evaluator && u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
                 <td className="text-xs">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : <span className="text-slate-400">Chưa đăng nhập</span>}</td>
-                <td><AccountActions user={JSON.parse(JSON.stringify(u))} depts={scopeDepts} /></td>
+                <td><AccountActions user={JSON.parse(JSON.stringify(u))} depts={scopeDepts} units={units} /></td>
               </tr>
             ))}
             {!data.rows.length && <tr><td colSpan={10} className="text-center text-slate-500">Không có tài khoản phù hợp.</td></tr>}

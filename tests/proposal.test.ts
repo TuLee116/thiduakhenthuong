@@ -5,7 +5,7 @@ import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
 import { finalizeBch, forwardBch, getBchView, myBchTasks, returnBch, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
 import { proposalBoard, proposeBch, withdrawBch } from "@/server/services/proposals";
 import { saveUnitReps } from "@/server/services/org";
-import { setEvaluator } from "@/server/services/accounts";
+import { setEvaluator, setRoles } from "@/server/services/accounts";
 import { canSeeOverview, homeFor } from "@/server/services/access";
 import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
 import { actorOf, buildFixture, expectCode } from "./helpers";
@@ -95,5 +95,19 @@ describe("Đại diện cụm đề xuất & đánh giá — 3 cấp", () => {
     const b = await proposalBoard(rep);
     expect(b.periods[0].sites.map((s) => s.site.id)).toEqual([f.site.id]); // chỉ cụm của mình
     expect((await proposalBoard(other)).periods.every((p) => p.sites.length === 0)).toBe(true);
+  });
+
+  it("vai trò 3 cấp: Cấp 1 kèm đơn vị phụ trách → đại diện; Cấp 2 BKS xem tổng quan; bỏ Cấp 1 → gỡ đại diện", async () => {
+    const { f } = await setup();
+    const u = await prisma.user.create({ data: { code: "NEW1", fullName: "Người mới", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, locationId: f.vp.id } });
+    await setRoles(f.adminA, u.id, { roles: ["MANAGER"], scopes: [], repUnits: [`SITE:${f.site.id}`, `BLOCK:${f.block.id}`] }, "Giao đại diện");
+    expect((await prisma.unitRep.findMany({ where: { userId: u.id } })).map((r) => r.unit).sort()).toEqual(["BLOCK", "SITE"]);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).evaluator).toBe(true);
+    expect(await homeFor(await actorOf(u))).toBe("/de-xuat");
+    await setRoles(f.adminA, u.id, { roles: ["INSPECTOR"], scopes: [] }, "Chuyển BKS");
+    expect(await prisma.unitRep.count({ where: { userId: u.id } })).toBe(0);
+    const bks = await actorOf(await prisma.user.findUniqueOrThrow({ where: { id: u.id } }));
+    expect(await canSeeOverview(bks)).toBe(true);
+    expect(bks.seesAllResults).toBe(true);
   });
 });

@@ -6,11 +6,11 @@ import { CredentialModal, type Cred } from "./credential";
 
 type Opt = { id: string; label: string; group?: string; parent?: string; roles?: string[] };
 const ROLES = [
-  ["BOARD", "HĐQT"],
-  ["MANAGER", "CBQL/BCH"],
-  ["FUNCTIONAL_BOARD", "BĐH chức năng"],
-  ["FINALIZER", "Người chốt"],
+  ["MANAGER", "Cấp 1 – Đại diện chấm"],
+  ["INSPECTOR", "Cấp 2 – Ban Kiểm soát"],
+  ["FINALIZER", "Cấp 3 – Ban Lãnh đạo"],
   ["REPORT_VIEWER", "Xem báo cáo"],
+  ["BOARD", "HĐQT"],
 ] as const;
 
 const empty = { fullName: "", email: "", positionId: "", gradeId: "", departmentId: "", locationId: "", siteId: "", projectIds: [] as string[], evaluator: true, titleText: "", rankText: "", roles: [] as string[], note: "" };

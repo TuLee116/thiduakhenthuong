@@ -52,7 +52,7 @@ export function resetBksPolicyCache() { policyCache = null; }
  * Người khác chỉ thấy đơn vị mình (phòng ban / công trình theo phạm vi và tuyến duyệt).
  */
 export async function computeSeesAllResults(u: { isOwner: boolean; gradeId: string; positionId: string }, roles: Set<Role>, scopes: { role: Role; allDepartments: boolean }[]) {
-  if (u.isOwner || roles.has(Role.ADMIN) || roles.has(Role.BOARD)) return true;
+  if (u.isOwner || roles.has(Role.ADMIN) || roles.has(Role.BOARD) || roles.has(Role.INSPECTOR)) return true; // Cấp 2 – BKS xem toàn bộ
   if (scopes.some((x) => x.role === Role.REPORT_VIEWER && x.allDepartments)) return true;
   return (await wideViewPolicies()).some((p) => p.gradeIds.includes(u.gradeId) || p.positionIds.includes(u.positionId));
 }

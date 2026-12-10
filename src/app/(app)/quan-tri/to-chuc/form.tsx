@@ -9,7 +9,7 @@ type Project = { code: string; name: string; parts: string };
 type Kind = "block" | "department" | "location" | "site" | "position" | "grade";
 const TITLE: Record<Kind, string> = { block: "Khối / Ban", department: "Phòng ban", location: "Văn phòng / Khu vực", site: "Cụm công trình", position: "Chức vụ", grade: "Cấp bậc" };
 /** Vai trò mặc định theo chức vụ (khớp POSITION_DEFAULT_ROLES ở máy chủ) */
-const DEFAULT_ROLES: [string, string][] = [["MANAGER", "CBQL/BCH"], ["FINALIZER", "Người chốt"], ["BOARD", "HĐQT"]];
+const DEFAULT_ROLES: [string, string][] = [["MANAGER", "Cấp 1 – Đại diện chấm"], ["FINALIZER", "Cấp 3 – Ban Lãnh đạo"], ["BOARD", "HĐQT"]];
 const PARENT: Partial<Record<Kind, Kind>> = { department: "block", site: "location" };
 /** Tên cột mã theo loại: cấp bậc dùng chính mã cấp (1A, 2B…) */
 const CODE_LABEL: Record<Kind, string> = { block: "Mã", department: "Mã", location: "Mã", site: "Mã", position: "Mã", grade: "Cấp" };

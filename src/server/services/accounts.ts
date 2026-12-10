@@ -153,7 +153,7 @@ export async function setEvaluator(admin: Actor, userId: string, input: { evalua
   await audit({ actorId: admin.id, action: input.evaluator ? "account.evaluator_on" : "account.evaluator_off", entityType: "User", entityId: userId, before, after });
 }
 
-export type RoleScopeInput = { roles: Role[]; scopes: { role: Role; allDepartments: boolean; departmentIds: string[] }[] };
+export type RoleScopeInput = { roles: Role[]; scopes: { role: Role; allDepartments: boolean; departmentIds: string[] }[]; /** Cấp 1: đơn vị phụ trách "SITE:<id>" | "BLOCK:<id>" */ repUnits?: string[] };
 
 export async function setRoles(admin: Actor, userId: string, input: RoleScopeInput, reason: string) {
   assertAdmin(admin);
@@ -173,6 +173,18 @@ export async function setRoles(admin: Actor, userId: string, input: RoleScopeInp
       else for (const d of new Set(s.departmentIds)) scopeRows.push({ userId, role: s.role, departmentId: d });
     }
     if (scopeRows.length) await tx.userScope.createMany({ data: scopeRows });
+    // Cấp 1 – Đại diện chấm: đơn vị phụ trách (cụm / Khối-Ban); bỏ Cấp 1 → gỡ khỏi mọi đơn vị
+    if (input.repUnits !== undefined || !roles.includes(Role.MANAGER)) {
+      await tx.unitRep.deleteMany({ where: { userId } });
+      const units = roles.includes(Role.MANAGER) ? [...new Set(input.repUnits ?? [])].map((x) => x.split(":")).filter(([u, id]) => (u === "SITE" || u === "BLOCK") && id) : [];
+      for (const [u, id] of units) {
+        const ok = u === "SITE" ? await tx.site.findUnique({ where: { id } }) : await tx.block.findUnique({ where: { id } });
+        if (!ok) throw invalid("Đơn vị phụ trách không tồn tại");
+      }
+      if (units.length) await tx.unitRep.createMany({ data: units.map(([unit, unitId]) => ({ unit, unitId, userId })) });
+    }
+    // Có vai trò chấm / duyệt / xem → là tài khoản đánh giá (được đăng nhập)
+    if (roles.length) await tx.user.update({ where: { id: userId }, data: { evaluator: true } });
     await audit(
       {
         actorId: admin.id,
@@ -241,7 +253,7 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }, { id: "asc" }],
       skip: (page - 1) * take,
       take,
-      include: { department: true, position: true, grade: true, location: true, site: true, projects: { orderBy: { order: "asc" } }, roles: true, scopes: true },
+      include: { department: true, position: true, grade: true, location: true, site: true, projects: { orderBy: { order: "asc" } }, roles: true, scopes: true, unitReps: true },
     }),
   ]);
   return {
@@ -260,6 +272,7 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       position: u.titleText || u.position.name,
       grade: u.rankText || u.grade.code,
       evaluator: u.evaluator,
+      repUnits: u.unitReps.map((r) => `${r.unit}:${r.unitId}`),
       titleText: u.titleText,
       rankText: u.rankText,
       location: [u.location.name, u.site?.name, u.projects.length === 1 ? `${u.projects[0].name} (${u.projects[0].code})` : u.projects.length > 1 ? `kiêm nhiệm ${u.projects.length} công trình: ${u.projects.map((x) => x.code).join(", ")}` : null].filter(Boolean).join(" → "),
