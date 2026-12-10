@@ -1,3 +1,4 @@
+import { sortByGrade } from "@/lib/text";
 import { prisma } from "@/lib/db";
 import { getPolicy, POLICY_KEYS } from "@/server/services/access";
 import { fmtDateTime } from "@/lib/labels";
@@ -8,7 +9,7 @@ export default async function Page() {
     getPolicy(POLICY_KEYS.BKS),
     getPolicy(POLICY_KEYS.TOAN_CONG_TY),
     prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }], include: { _count: { select: { users: { where: { active: true } } } } } }),
-    prisma.position.findMany({ where: { active: true }, orderBy: { code: "asc" }, include: { _count: { select: { users: { where: { active: true } } } } } }),
+    prisma.position.findMany({ where: { active: true }, include: { defaultGrade: true, _count: { select: { users: { where: { active: true } } } } } }).then(sortByGrade),
   ]);
   const count = (p: { gradeIds: string[]; positionIds: string[] }) => prisma.user.count({ where: { active: true, OR: [{ gradeId: { in: p.gradeIds } }, { positionId: { in: p.positionIds } }] } });
   const [allowed, wideN] = await Promise.all([count(policy), count(wide)]);

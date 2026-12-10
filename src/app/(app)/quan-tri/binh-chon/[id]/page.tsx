@@ -1,3 +1,4 @@
+import { sortByGrade } from "@/lib/text";
 import { isSimPeriod } from "@/lib/demo";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -12,7 +13,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     prisma.department.findMany({ where: { active: true, isDirect: false, isDemo: isSimPeriod(c.period) }, include: { block: true }, orderBy: [{ block: { name: "asc" } }, { name: "asc" }] }),
     prisma.block.findMany({ where: { active: true, isDemo: isSimPeriod(c.period) }, orderBy: { name: "asc" } }),
     prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }], include: { _count: { select: { users: { where: { active: true, isDemo: isSimPeriod(c.period) } } } } } }),
-    prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(c.period) }, orderBy: { code: "asc" }, include: { _count: { select: { users: { where: { active: true } } } } } }),
+    prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(c.period) }, include: { defaultGrade: true, _count: { select: { users: { where: { active: true } } } } } }).then(sortByGrade),
     participation(id),
     campaignTargets(c),
   ]);

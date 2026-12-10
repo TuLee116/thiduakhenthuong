@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DateInput } from "@/components/date-input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox, UserPicker } from "@/components/client";
@@ -265,9 +266,9 @@ export default function PeriodConfig(props: Props) {
             <div className="sm:col-span-3"><Field label="Tên đợt" hint="VD: Đợt xét thi đua năm 2026"><input className="input" value={g.name} onChange={(e) => setG({ ...g, name: e.target.value })} /></Field></div>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="① Bắt đầu"><input type="date" className="input" disabled={!draft} value={g.startDate} onChange={(e) => setG({ ...g, startDate: e.target.value })} /></Field>
-            <Field label="② Hạn nộp hồ sơ"><input type="date" className="input" value={g.submitDeadline} onChange={(e) => setG({ ...g, submitDeadline: e.target.value })} /></Field>
-            <Field label="③ Kết thúc (hết hạn duyệt/chốt)"><input type="date" className="input" value={g.endDate} onChange={(e) => setG({ ...g, endDate: e.target.value })} /></Field>
+            <Field label="① Bắt đầu"><DateInput disabled={!draft} value={g.startDate} onChange={(v) => setG({ ...g, startDate: v })} /></Field>
+            <Field label="② Hạn nộp hồ sơ"><DateInput value={g.submitDeadline} onChange={(v) => setG({ ...g, submitDeadline: v })} /></Field>
+            <Field label="③ Kết thúc (hết hạn duyệt/chốt)"><DateInput value={g.endDate} onChange={(v) => setG({ ...g, endDate: v })} /></Field>
           </div>
           <p className={`text-sm ${dateErr ? "text-amber-700" : "text-emerald-700"}`}>{dateErr ?? "Thứ tự hợp lệ: Bắt đầu → Hạn nộp → Kết thúc."}</p>
         </section>

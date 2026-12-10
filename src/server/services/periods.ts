@@ -8,6 +8,7 @@ import { loginId } from "@/lib/email";
 import { audit } from "@/lib/audit";
 import { conflict, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
+import { deleteObject } from "@/lib/storage";
 import { createSiteKpiSheets, validateSiteKpi } from "@/server/services/site-kpi";
 import { bchUserIds, createBchSheets, validateBch } from "@/server/services/bch-kpi";
 
@@ -89,20 +90,41 @@ export async function updatePeriod(admin: Actor, id: string, version: number, in
   await audit({ actorId: admin.id, action: "period.updated", entityType: "Period", entityId: id, before: p, after: data, reason });
 }
 
-/** Xoá đợt — chỉ khi đợt còn "Đang cấu hình", chưa sinh hồ sơ và chưa có phiếu bình chọn. Đợt đã mở giữ lại để bảo toàn lịch sử. */
-export async function deletePeriod(admin: Actor, id: string) {
+/**
+ * Xoá đợt.
+ *  - Đợt đang cấu hình, chưa có hồ sơ / phiếu bình chọn: xoá ngay.
+ *  - Đợt đã mở / đã đóng / đã công bố (quản trị): XOÁ VĨNH VIỄN toàn bộ dữ liệu của đợt — hồ sơ, điểm, bước duyệt, minh chứng (cả file),
+ *    KPI cụm, KPI BCH, tuyến duyệt, phân công, bình chọn. Bắt buộc gõ lại đúng mã đợt + lý do; nhật ký giữ dòng ghi nhận việc xoá.
+ */
+export async function deletePeriod(admin: Actor, id: string, opts: { confirmCode?: string; reason?: string } = {}) {
   assertAdmin(admin);
   const p = await prisma.period.findUnique({
     where: { id },
-    include: { _count: { select: { evaluations: true, routeRules: true, deptAssignments: true } }, voteCampaign: { select: { id: true, _count: { select: { ballots: true } } } } },
+    include: { _count: { select: { evaluations: true, routeRules: true, deptAssignments: true, siteKpiSheets: true, bchKpiSheets: true } }, voteCampaign: { select: { id: true, _count: { select: { ballots: true } } } } },
   });
   if (!p) throw notFound();
-  if (p.status !== PeriodStatus.DRAFT) throw invalid("Chỉ xoá được đợt đang cấu hình (chưa mở). Đợt đã mở/đã đóng/đã công bố được giữ lại để bảo toàn lịch sử.");
-  if (p._count.evaluations > 0) throw invalid(`Đợt đã có ${p._count.evaluations} hồ sơ, không thể xoá.`);
-  if (p.voteCampaign && p.voteCampaign._count.ballots > 0) throw invalid("Đợt đã có phiếu bình chọn, không thể xoá.");
-  // Quy tắc tuyến duyệt, phân công phòng ban, đợt bình chọn (chưa có phiếu) tự xoá theo (cascade)
-  await prisma.period.delete({ where: { id } });
-  await audit({ actorId: admin.id, action: "period.deleted", entityType: "Period", entityId: id, before: p });
+  const simple = p.status === PeriodStatus.DRAFT && p._count.evaluations === 0 && !(p.voteCampaign && p.voteCampaign._count.ballots > 0);
+  if (simple) {
+    await prisma.period.delete({ where: { id } }); // tuyến duyệt, phân công, bình chọn chưa có phiếu: xoá theo (cascade)
+    await audit({ actorId: admin.id, action: "period.deleted", entityType: "Period", entityId: id, before: { code: p.code, name: p.name, status: p.status } });
+    return { evaluations: 0 };
+  }
+  if ((opts.confirmCode ?? "").trim().toUpperCase() !== p.code.toUpperCase()) throw invalid(`Để xoá vĩnh viễn đợt đã có dữ liệu, gõ lại đúng mã đợt “${p.code}”.`);
+  if (!opts.reason?.trim()) throw invalid("Cần nhập lý do xoá đợt");
+  const files = (await prisma.evidence.findMany({ where: { evaluation: { periodId: id } }, select: { objectKey: true } })).map((e) => e.objectKey);
+  const counts = await prisma.$transaction(async (tx) => {
+    const c: Record<string, number> = {};
+    c.voteCampaigns = (await tx.voteCampaign.deleteMany({ where: { periodId: id } })).count; // phiếu bình chọn xoá theo
+    c.siteKpiSheets = (await tx.siteKpiSheet.deleteMany({ where: { periodId: id } })).count;
+    c.bchKpiSheets = (await tx.bchKpiSheet.deleteMany({ where: { periodId: id } })).count;
+    c.evaluations = (await tx.evaluation.deleteMany({ where: { periodId: id } })).count; // tiêu chí, điểm, bước duyệt, minh chứng xoá theo
+    await tx.period.delete({ where: { id } });
+    await audit({ actorId: admin.id, action: "period.deleted_permanently", entityType: "Period", entityId: id, before: { code: p.code, name: p.name, status: p.status }, after: { ...c, files: files.length }, reason: opts.reason!.trim() }, tx);
+    return c;
+  }, { timeout: 180_000 });
+  // File minh chứng trên kho lưu trữ: xoá sau khi CSDL đã xoá (lỗi từng file không chặn kết quả)
+  for (const k of files) await deleteObject(k).catch(() => {});
+  return { ...counts, files: files.length };
 }
 
 export const routeRuleSchema = z.object({

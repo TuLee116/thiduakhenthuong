@@ -25,8 +25,7 @@ export default async function Page() {
                 <td>
                   <div className="flex justify-end gap-2">
                     <Link className="btn btn-sm" href={`/quan-tri/dot-xet/${p.id}`}>Cấu hình</Link>
-                    <DeletePeriod id={p.id} name={p.name} allowed={p.status === "DRAFT" && p._count.evaluations === 0}
-                      reason={p.status !== "DRAFT" ? "Chỉ xoá được đợt đang cấu hình (chưa mở)" : "Đợt đã có hồ sơ, không thể xoá"} />
+                    <DeletePeriod id={p.id} name={p.name} code={p.code} simple={p.status === "DRAFT" && p._count.evaluations === 0} />
                   </div>
                 </td>
               </tr>

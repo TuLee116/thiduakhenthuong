@@ -1,3 +1,4 @@
+import { sortByGrade } from "@/lib/text";
 import { isSimPeriod } from "@/lib/demo";
 import { deptLabel } from "@/server/services/org";
 import { loginId } from "@/lib/email";
@@ -16,14 +17,14 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     prisma.department.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
     prisma.location.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: { name: "asc" } }),
     prisma.site.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: { name: "asc" } }),
-    prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: { code: "asc" } }),
+    prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, include: { defaultGrade: true } }).then(sortByGrade),
     prisma.evaluation.groupBy({ by: ["status"], where: { periodId: id }, _count: true }),
     listSiteKpiTemplates(),
     prisma.siteKpiSheet.count({ where: { periodId: id } }),
   ]);
   const [bchTpls, bchSheetCount, allPositions] = await Promise.all([
     listBchTemplates(), prisma.bchKpiSheet.count({ where: { periodId: id } }),
-    prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true, bchTitleNo: true } }),
+    prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, select: { id: true, code: true, name: true, bchTitleNo: true, defaultGrade: { select: { level: true } } } }).then(sortByGrade),
   ]);
   const bchCfg = bchTpls[0] ? parseBchConfig(bchTpls[0].config) : null;
   const bchLabels = await userLabels(p.bchKpiAssignments.flatMap((a) => [a.userId, a.assessorId, a.reviewerId]));

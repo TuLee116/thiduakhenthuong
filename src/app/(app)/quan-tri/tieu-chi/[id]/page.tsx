@@ -1,3 +1,4 @@
+import { sortByGrade } from "@/lib/text";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import CriteriaEditor, { type EditorCriterion } from "./editor";
@@ -12,7 +13,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const set = await prisma.criteriaSet.findUnique({ where: { id: setId } });
   if (!set) notFound();
   if (id !== "moi" && !source) notFound();
-  const [positions, grades] = await Promise.all([prisma.position.findMany({ where: { active: true }, orderBy: { code: "asc" } }), prisma.grade.findMany({ where: { active: true }, orderBy: { level: "desc" } })]);
+  const [positions, grades] = await Promise.all([prisma.position.findMany({ where: { active: true }, include: { defaultGrade: true } }).then(sortByGrade), prisma.grade.findMany({ where: { active: true }, orderBy: { level: "desc" } })]);
   const criteria: EditorCriterion[] = (source?.criteria ?? []).map((c) => ({
     code: c.code, name: c.name, description: c.description ?? "", evidenceSource: c.evidenceSource ?? "", maxScore: Number(c.maxScore), weight: Number(c.weight),
     method: c.method, params: c.params as Record<string, unknown>, decimals: c.decimals, naPolicy: c.naPolicy, allowNa: c.allowNa, requireEvidence: c.requireEvidence,
