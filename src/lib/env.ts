@@ -9,5 +9,14 @@ export const env = {
   evidenceUrlTtl: Number(process.env.EVIDENCE_URL_TTL_SECONDS ?? 60),
   isProd: process.env.NODE_ENV === "production",
   /** Đuôi email công ty mặc định: nhập "test" → test@<đuôi> */
+  /** Gửi email (quên mật khẩu): ưu tiên API Resend (chạy được trên mọi gói Railway), không có thì SMTP */
+  mail: {
+    from: process.env.MAIL_FROM?.trim() || "",
+    resendKey: process.env.RESEND_API_KEY?.trim() || "",
+    smtpHost: process.env.SMTP_HOST?.trim() || "",
+    smtpPort: Number(process.env.SMTP_PORT ?? 587),
+    smtpUser: process.env.SMTP_USER?.trim() || "",
+    smtpPass: process.env.SMTP_PASS ?? "",
+  },
   companyDomain: (process.env.COMPANY_EMAIL_DOMAIN?.trim().replace(/^@/, "") || "tanminhnhan.com.vn").toLowerCase(),
 };

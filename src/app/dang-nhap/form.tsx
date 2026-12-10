@@ -6,7 +6,7 @@ import { PasswordInput } from "@/components/password-input";
 import { loginDestination } from "@/lib/next-path";
 
 type Texts = { heading: string; subtitle: string; idLabel: string; help: string };
-export default function LoginForm({ domain, next, logo, texts, credit }: { domain: string; next: string; logo?: string | null; texts: Texts; credit: { line1: string; line2: string } }) {
+export default function LoginForm({ domain, next, logo, texts, credit, canReset = false }: { domain: string; next: string; logo?: string | null; texts: Texts; credit: { line1: string; line2: string }; canReset?: boolean }) {
   const ready = useHydrated();
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
@@ -64,7 +64,8 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
           <PasswordInput id="pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         <button className="btn btn-primary w-full" disabled={busy || !ready}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
-        {texts.help && <p className="auth-help">{texts.help}</p>}
+        {canReset && <p className="!mt-3 text-center text-sm"><a href="/quen-mat-khau" className="font-semibold">Quên mật khẩu? Đặt lại qua email</a></p>}
+        {texts.help && <p className="auth-help">{canReset ? texts.help.replace(/^Quên mật khẩu\?\s*/i, "Không nhận được email? ") : texts.help}</p>}
       </form>
       {(credit.line1 || credit.line2) && (
         <p className="auth-credit">

@@ -163,6 +163,7 @@ model User {
   @@index([departmentId])
   @@index([locationId])
   @@index([siteId])
+  passwordResets PasswordReset[]
 }
 
 model UserRole {
@@ -204,6 +205,20 @@ model Session {
 }
 
 /// Giới hạn thử đăng nhập theo tài khoản / IP
+/// Liên kết đặt lại mật khẩu gửi qua email: chỉ lưu băm của mã, dùng 1 lần, hết hạn nhanh
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  ip        String?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
 model LoginThrottle {
   key     String   @id
   count   Int      @default(0)

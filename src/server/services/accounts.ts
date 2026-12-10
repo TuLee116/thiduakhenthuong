@@ -1,3 +1,5 @@
+import { createHash, randomBytes } from "crypto";
+import { mailConfigured, sendMail } from "@/lib/mailer";
 import { Role, type Prisma } from "@prisma/client";
 import { authenticator } from "otplib";
 import { prisma } from "@/lib/db";
@@ -320,4 +322,69 @@ export async function mfaVerify(actor: Actor, otp: string, ip: string | null) {
     prisma.session.update({ where: { id: actor.sessionId }, data: { mfaVerified: true } }),
   ]);
   await audit({ actorId: actor.id, action: user.mfaEnabled ? "auth.mfa_verified" : "auth.mfa_enabled", entityType: "User", entityId: actor.id, ip });
+}
+
+// ───────── Quên mật khẩu: gửi liên kết đặt lại qua email ─────────
+
+const RESET_MINUTES = 30;
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+/**
+ * Gửi liên kết đặt lại mật khẩu. Luôn trả cùng một kết quả dù tài khoản có tồn tại hay không (chống dò tài khoản).
+ * Giới hạn: 3 yêu cầu / 15 phút / tài khoản, 20 / 15 phút / IP.
+ */
+export async function requestPasswordReset(identifier: string, ip: string | null, baseUrl: string) {
+  if (!mailConfigured()) throw invalid("Hệ thống chưa cấu hình gửi email. Vui lòng liên hệ quản trị viên để được cấp lại mật khẩu.");
+  const norm = normalizeEmail(identifier);
+  const accKey = `reset:${norm}`, ipKey = `resetip:${ip ?? "unknown"}`;
+  await checkThrottle(accKey, 3);
+  await checkThrottle(ipKey, 20);
+  await hitThrottle(accKey, 15);
+  await hitThrottle(ipKey, 15);
+  const user = (await prisma.user.findUnique({ where: { email: norm } }))
+    ?? (identifier.includes("@") ? null : await prisma.user.findUnique({ where: { code: identifier.trim().toUpperCase() } }));
+  if (!user || !user.active || !user.email || user.isDemo) {
+    await audit({ actorId: null, action: "auth.reset_requested_unknown", entityType: "User", after: { identifier: norm }, ip });
+    return; // không tiết lộ
+  }
+  const token = randomBytes(32).toString("base64url");
+  await prisma.$transaction([
+    prisma.passwordReset.updateMany({ where: { userId: user.id, usedAt: null }, data: { usedAt: new Date() } }), // vô hiệu link cũ
+    prisma.passwordReset.create({ data: { userId: user.id, tokenHash: sha256(token), expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000), ip } }),
+  ]);
+  const link = `${baseUrl.replace(/\/$/, "")}/dat-lai-mat-khau?token=${token}`;
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  await sendMail({
+    to: user.email,
+    subject: "Đặt lại mật khẩu – Hệ thống Thi đua Khen thưởng Tân Minh Nhân",
+    text: `Xin chào ${user.fullName},\n\nCó yêu cầu đặt lại mật khẩu cho tài khoản ${loginId(user.email)}.\nMở liên kết sau trong ${RESET_MINUTES} phút để đặt mật khẩu mới (chỉ dùng 1 lần):\n${link}\n\nNếu bạn không yêu cầu, hãy bỏ qua email này — mật khẩu hiện tại vẫn giữ nguyên.\n\nBan Kiểm soát – Công ty CP Xây dựng Kiến trúc Tân Minh Nhân`,
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1b2a44;line-height:1.55;max-width:520px">
+      <p>Xin chào <b>${esc(user.fullName)}</b>,</p>
+      <p>Có yêu cầu đặt lại mật khẩu cho tài khoản <b>${esc(loginId(user.email))}</b> trên Hệ thống Thi đua – Khen thưởng.</p>
+      <p><a href="${link}" style="display:inline-block;background:#1d5f86;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Đặt mật khẩu mới</a></p>
+      <p style="color:#64748b;font-size:13px">Liên kết có hiệu lực ${RESET_MINUTES} phút và chỉ dùng được 1 lần. Nếu bạn không yêu cầu, hãy bỏ qua email này — mật khẩu hiện tại vẫn giữ nguyên.</p>
+      <p style="color:#64748b;font-size:12px">Ban Kiểm soát – Công ty CP Xây dựng Kiến trúc Tân Minh Nhân</p></div>`,
+  }).catch(() => { throw invalid("Chưa gửi được email lúc này. Vui lòng thử lại sau ít phút hoặc liên hệ quản trị viên."); });
+  await audit({ actorId: user.id, action: "auth.reset_requested", entityType: "User", entityId: user.id, ip });
+}
+
+/** Kiểm tra liên kết còn dùng được (để trang đặt lại hiện thông báo phù hợp) */
+export async function checkResetToken(token: string) {
+  if (!token) return null;
+  const r = await prisma.passwordReset.findUnique({ where: { tokenHash: sha256(token) }, include: { user: { select: { email: true, fullName: true, active: true } } } });
+  if (!r || r.usedAt || r.expiresAt < new Date() || !r.user.active) return null;
+  return { loginId: r.user.email ? loginId(r.user.email) : "", fullName: r.user.fullName };
+}
+
+/** Đặt mật khẩu mới bằng liên kết email: dùng 1 lần, thu hồi mọi phiên đăng nhập cũ, mở khoá đăng nhập sai */
+export async function resetPasswordWithToken(token: string, next: string, ip: string | null) {
+  const r = await prisma.passwordReset.findUnique({ where: { tokenHash: sha256(token) }, include: { user: true } });
+  if (!r || r.usedAt || r.expiresAt < new Date() || !r.user.active) throw invalid("Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Vui lòng gửi yêu cầu mới.");
+  validateNewPassword(next, r.user.code);
+  const used = await prisma.passwordReset.updateMany({ where: { id: r.id, usedAt: null }, data: { usedAt: new Date() } });
+  if (!used.count) throw invalid("Liên kết đã được sử dụng.");
+  await prisma.user.update({ where: { id: r.userId }, data: { passwordHash: await hashPassword(next), isTempPassword: false, tempPasswordExpires: null, passwordChangedAt: new Date() } });
+  await revokeUserSessions(r.userId);
+  await prisma.loginThrottle.deleteMany({ where: { key: { in: [`acc:${r.user.email ?? ""}`, `acc:${r.user.code}`] } } });
+  await audit({ actorId: r.userId, action: "auth.password_reset", entityType: "User", entityId: r.userId, ip });
 }
