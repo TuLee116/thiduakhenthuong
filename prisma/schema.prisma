@@ -83,6 +83,7 @@ model SiteProject {
   /// Hạng mục con (vd Tòa CC04; Tòa CC01 - CC02) — cách nhau "; "
   parts  String?
   order  Int     @default(0)
+  users  User[]
 
   @@index([siteId])
 }
@@ -129,26 +130,29 @@ enum Role {
 }
 
 model User {
-  id           String     @id @default(cuid())
+  id           String       @id @default(cuid())
   /// Dữ liệu MÔ PHỎNG (Quản trị → Mô phỏng đợt xét) — cách ly với dữ liệu thật, xóa được toàn bộ
-  isDemo       Boolean    @default(false)
-  code         String     @unique // Mã nội bộ (tự sinh nếu không có mã CBNV)
+  isDemo       Boolean      @default(false)
+  code         String       @unique // Mã nội bộ (tự sinh nếu không có mã CBNV)
   fullName     String
   /// Email đăng nhập — lưu chữ thường, không trùng
-  email        String?    @unique
+  email        String?      @unique
   /// Ghi chú của quản trị về tài khoản
   note         String?
   positionId   String
-  position     Position   @relation(fields: [positionId], references: [id])
+  position     Position     @relation(fields: [positionId], references: [id])
   gradeId      String
-  grade        Grade      @relation(fields: [gradeId], references: [id])
+  grade        Grade        @relation(fields: [gradeId], references: [id])
   departmentId String
-  department   Department @relation(fields: [departmentId], references: [id])
+  department   Department   @relation(fields: [departmentId], references: [id])
   locationId   String
-  location     Location   @relation(fields: [locationId], references: [id])
+  location     Location     @relation(fields: [locationId], references: [id])
   siteId       String?
-  site         Site?      @relation(fields: [siteId], references: [id])
-  active       Boolean    @default(true)
+  site         Site?        @relation(fields: [siteId], references: [id])
+  /// Công trình cụ thể (thuộc cụm siteId) — tuỳ chọn
+  projectId    String?
+  project      SiteProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  active       Boolean      @default(true)
 
   // Xác thực — chỉ lưu băm Argon2id
   passwordHash        String?
@@ -166,21 +170,21 @@ model User {
   updatedAt DateTime @updatedAt
 
   /// Chủ hệ thống (bankiemsoat): mở mọi mục Quản trị và cấp quyền cho người khác
-  isOwner     Boolean          @default(false)
-  adminGrants AdminGrant[]
-  roles       UserRole[]
-  scopes      UserScope[]
-  sessions    Session[]
-  evaluations Evaluation[]     @relation("EvaluationSubject")
-  steps       EvaluationStep[]
-  voteBallots VoteBallot[]
+  isOwner        Boolean          @default(false)
+  adminGrants    AdminGrant[]
+  roles          UserRole[]
+  scopes         UserScope[]
+  sessions       Session[]
+  evaluations    Evaluation[]     @relation("EvaluationSubject")
+  steps          EvaluationStep[]
+  voteBallots    VoteBallot[]
+  passwordResets PasswordReset[]
+  /// Đã xoá khỏi hệ thống (quản trị) nhưng còn lịch sử đánh giá: ẩn, không đăng nhập, giữ bản ghi cho kết quả cũ
+  deletedAt      DateTime?
 
   @@index([departmentId])
   @@index([locationId])
   @@index([siteId])
-  passwordResets PasswordReset[]
-  /// Đã xoá khỏi hệ thống (quản trị) nhưng còn lịch sử đánh giá: ẩn, không đăng nhập, giữ bản ghi cho kết quả cũ
-  deletedAt DateTime?
 }
 
 model UserRole {

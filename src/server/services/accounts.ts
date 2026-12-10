@@ -204,7 +204,7 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }, { id: "asc" }],
       skip: (page - 1) * take,
       take,
-      include: { department: true, position: true, grade: true, location: true, site: true, roles: true, scopes: true },
+      include: { department: true, position: true, grade: true, location: true, site: true, project: true, roles: true, scopes: true },
     }),
   ]);
   return {
@@ -222,7 +222,7 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       department: u.department.name,
       position: u.position.name,
       grade: u.grade.code,
-      location: u.site ? `${u.location.name} → ${u.site.name}` : u.location.name,
+      location: [u.location.name, u.site?.name, u.project ? `${u.project.name} (${u.project.code})` : null].filter(Boolean).join(" → "),
       active: u.active,
       roles: u.roles.map((r) => r.role),
       scopes: u.scopes.map((s) => ({ role: s.role, allDepartments: s.allDepartments, departmentId: s.departmentId })),

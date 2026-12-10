@@ -33,7 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     prisma.position.findMany({ where: { active: true }, include: { defaultGrade: true }, orderBy: { name: "asc" } }).then(sortByGrade),
     prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }] }),
     prisma.location.findMany({ where: { active: true }, orderBy: [{ type: "desc" }, { name: "asc" }] }),
-    prisma.site.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    prisma.site.findMany({ where: { active: true }, orderBy: { name: "asc" }, include: { projects: { orderBy: { order: "asc" } } } }),
   ]);
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
   // Phạm vi phân quyền: chỉ phòng ban cùng loại dữ liệu (thật / mô phỏng) với danh sách đang xem, nhóm theo khối
@@ -51,6 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
             depts={depts.map((x) => ({ id: x.id, label: deptLabel(x), group: x.block.name }))}
             locs={locs.map((x) => ({ id: x.id, label: x.name, group: x.type === "OFFICE" ? "Văn phòng" : "Khu vực công trình" }))}
             sites={sites.map((x) => ({ id: x.id, label: x.name, parent: x.locationId }))}
+            projects={sites.flatMap((x) => x.projects.map((p) => ({ id: p.id, label: `${p.code} – ${p.name}`, parent: x.id })))}
           />
           <Link href="/quan-tri/nhap-excel" className="btn">Nhập từ Excel</Link>
         </div>

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { forbidden, invalid } from "@/lib/errors";
 import { deleteOrgItem, saveBlock } from "@/server/services/org";
+import { syncSiteProjects } from "@/server/services/site-projects";
 import { applyPositionDefaults, POSITION_DEFAULT_ROLES } from "@/server/services/userCreate";
 
 const schema = z.object({
@@ -52,18 +53,16 @@ export const POST = route(async (req) => {
         if (!b.parentId) throw invalid("Cần chọn Khu vực công trình");
         const pj = b.projects;
         if (pj) {
-          const dup = pj.map((x) => x.code).find((c, i, a) => a.indexOf(c) !== i);
-          if (dup) throw invalid(`Mã CT ${dup} bị lặp trong danh sách`);
           const taken = await prisma.siteProject.findFirst({ where: { code: { in: pj.map((x) => x.code) }, ...(b.id ? { siteId: { not: b.id } } : {}) }, include: { site: true } });
           if (taken) throw invalid(`Mã CT ${taken.code} đang thuộc cụm ${taken.site.name} (${taken.site.code})`);
         }
         const siteId = b.id;
         r = await prisma.$transaction(async (tx) => {
+          const prev = siteId ? await tx.site.findUnique({ where: { id: siteId } }) : null;
           const site = siteId ? await tx.site.update({ where: { id: siteId }, data: { ...base, locationId: b.parentId! } }) : await tx.site.create({ data: { ...base, locationId: b.parentId! } });
-          if (pj) {
-            await tx.siteProject.deleteMany({ where: { siteId: site.id } });
-            await tx.siteProject.createMany({ data: pj.map((x, i) => ({ siteId: site.id, code: x.code, name: x.name, parts: x.parts || null, order: i + 1 })) });
-          }
+          // Cụm đổi khu vực → người thuộc cụm đổi khu vực theo
+          if (prev && prev.locationId !== site.locationId) await tx.user.updateMany({ where: { siteId: site.id }, data: { locationId: site.locationId } });
+          if (pj) await syncSiteProjects(tx, site, pj);
           return site;
         });
       }

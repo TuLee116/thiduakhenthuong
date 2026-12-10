@@ -7,7 +7,7 @@ export const ADMIN_MODULES = [
   { key: "tai-khoan", label: "Tài khoản", href: "/quan-tri/tai-khoan", paths: ["/api/admin/accounts"] },
   { key: "nhap-excel", label: "Nhập Excel", href: "/quan-tri/nhap-excel", paths: ["/api/admin/import"] },
   { key: "to-chuc", label: "Tổ chức", href: "/quan-tri/to-chuc", paths: ["/api/admin/org"] },
-  { key: "tieu-chi", label: "Hệ quy chiếu", href: "/quan-tri/tieu-chi", paths: ["/api/admin/criteria", "/api/admin/criteria-sets"] },
+  { key: "tieu-chi", label: "Hệ quy chiếu", href: "/quan-tri/tieu-chi", paths: ["/api/admin/criteria", "/api/admin/criteria-sets", "/api/admin/bch-titles"] },
   { key: "dot-xet", label: "Đợt xét", href: "/quan-tri/dot-xet", paths: ["/api/admin/periods", "/api/admin/evaluations"] },
   { key: "binh-chon", label: "Bình chọn", href: "/quan-tri/binh-chon", paths: ["/api/admin/votes"] },
   { key: "bks", label: "Phân quyền xem", href: "/quan-tri/bks", paths: ["/api/admin/access-policy"] },

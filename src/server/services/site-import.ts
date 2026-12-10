@@ -12,6 +12,7 @@ import { audit } from "@/lib/audit";
 import { invalid } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { fold } from "@/lib/text";
+import { projectsInUse, syncSiteProjects } from "./site-projects";
 
 type Project = { code: string; name: string; parts: string[]; row: number };
 type Cluster = { code: string; name: string; declared: number | null; row: number; areaNo: number; areaName: string; projects: Project[] };
@@ -85,6 +86,8 @@ async function build(buf: Buffer): Promise<SiteImportPreview & { _clusters: Clus
   const locs = await prisma.location.findMany({ where: { isDemo: false, type: "CLUSTER" } });
   const sites = await prisma.site.findMany({ where: { code: { in: clusters.map((c) => c.code) } }, include: { location: true, projects: { orderBy: { order: "asc" } } } });
   const others = await prisma.siteProject.findMany({ where: { code: { in: clusters.flatMap((c) => c.projects.map((p) => p.code)) } }, include: { site: true } });
+  const allCodes = new Set(clusters.flatMap((c) => c.projects.map((x) => x.code)));
+  const busyList = (await Promise.all(sites.map(async (s) => (await projectsInUse(prisma, s.id, [])).map((b) => ({ ...b, site: s.id }))))).flat();
   const areaNos = [...new Set(clusters.map((c) => c.areaNo))];
   const areas: SiteImportPreview["areas"] = areaNos.map((no) => {
     const first = clusters.find((c) => c.areaNo === no)!;
@@ -98,6 +101,8 @@ async function build(buf: Buffer): Promise<SiteImportPreview & { _clusters: Clus
         for (const p of c.projects) { const o = others.find((x) => x.code === p.code && x.site.code !== c.code); if (o) warnings.push(`Mã CT ${p.code} đang thuộc cụm ${o.site.code} → chuyển sang ${c.code}`); }
         const changes: string[] = [];
         if (s) {
+          // Công trình bị bỏ khỏi danh sách mà còn người đang làm việc → lỗi (chuyển người trước)
+          busyList.filter((b) => b.site === s.id && !allCodes.has(b.code)).forEach((b) => errors.push(`${c.code}: công trình ${b.code} ${b.name} không còn trong file nhưng còn ${b.people} người đang làm việc — chuyển người trước`));
           if (s.name !== c.name) changes.push(`tên: ${s.name} → ${c.name}`);
           if (loc && s.locationId !== loc.id) changes.push(`khu vực: ${s.location.name} → ${loc.name}`);
           if (!s.active) changes.push("dùng lại (đang ngừng)");
@@ -129,8 +134,8 @@ export async function commitSiteImport(admin: Actor, buf: Buffer, fileName: stri
       if (c.action === "same") { stats.same++; continue; }
       const site = await tx.site.upsert({ where: { code: c.code }, create: { code: c.code, name: c.name, locationId: loc.get(a.no)!, active: true }, update: { name: c.name, locationId: loc.get(a.no)!, active: true } });
       c.action === "create" ? stats.created++ : stats.updated++;
-      await tx.siteProject.deleteMany({ where: { OR: [{ siteId: site.id }, { code: { in: c.projects.map((x) => x.code) } }] } });
-      await tx.siteProject.createMany({ data: c.projects.map((x, i) => ({ siteId: site.id, code: x.code, name: x.name, parts: x.parts.length ? x.parts.join("; ") : null, order: i + 1 })) });
+      await tx.user.updateMany({ where: { siteId: site.id, locationId: { not: site.locationId } }, data: { locationId: site.locationId } });
+      await syncSiteProjects(tx, site, c.projects.map((x) => ({ code: x.code, name: x.name, parts: x.parts.length ? x.parts.join("; ") : null })), p._clusters.flatMap((k) => k.projects.map((x) => x.code)));
     }
   }, { timeout: 60_000 });
   await audit({ actorId: admin.id, action: "org.sites_imported", entityType: "Site", entityId: null, after: { file: fileName, ...stats, clusters: p.totals.clusters } });

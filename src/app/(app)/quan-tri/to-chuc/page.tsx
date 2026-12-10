@@ -14,10 +14,12 @@ export default async function Page() {
     prisma.grade.findMany({ where: { isDemo: false }, orderBy: { level: "desc" } }),
     prisma.user.groupBy({ by: ["departmentId"], _count: true, where: { active: true, isDemo: false } }),
   ]);
-  const [byLoc, bySite] = await Promise.all([
+  const [byLoc, bySite, byProj] = await Promise.all([
     prisma.user.groupBy({ by: ["locationId"], _count: true, where: { active: true, isDemo: false } }),
     prisma.user.groupBy({ by: ["siteId"], _count: true, where: { active: true, isDemo: false, siteId: { not: null } } }),
+    prisma.user.groupBy({ by: ["projectId"], _count: true, where: { active: true, isDemo: false, projectId: { not: null } } }),
   ]);
+  const projN = new Map(byProj.map((x) => [x.projectId, x._count]));
   const locN = new Map(byLoc.map((x) => [x.locationId, x._count]));
   const siteN = new Map(bySite.map((x) => [x.siteId, x._count]));
   const cnt = new Map(counts.map((c) => [c.departmentId, c._count]));
@@ -97,7 +99,7 @@ export default async function Page() {
                       {x.projects.length ? (
                         <details>
                           <summary className="org-node cursor-pointer"><span>{x.name}</span><span className="org-code">{x.code}</span><span className="text-xs text-slate-500">· {x.projects.length} công trình</span><span className="org-n">{siteN.get(x.id) ?? 0}</span></summary>
-                          <ul>{x.projects.map((pj) => <li key={pj.id}><div className="org-node text-xs"><span>{pj.name}{pj.parts && <span className="text-slate-500"> — {pj.parts}</span>}</span><span className="org-code">{pj.code}</span></div></li>)}</ul>
+                          <ul>{x.projects.map((pj) => <li key={pj.id}><div className="org-node text-xs"><span>{pj.name}{pj.parts && <span className="text-slate-500"> — {pj.parts}</span>}</span><span className="org-code">{pj.code}</span><span className="org-n">{projN.get(pj.id) ?? 0}</span></div></li>)}</ul>
                         </details>
                       ) : <div className="org-node"><span>{x.name}</span><span className="org-code">{x.code}</span><span className="org-n">{siteN.get(x.id) ?? 0}</span></div>}
                     </li>

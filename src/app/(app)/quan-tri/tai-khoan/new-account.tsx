@@ -13,7 +13,7 @@ const ROLES = [
   ["REPORT_VIEWER", "Xem báo cáo"],
 ] as const;
 
-const empty = { fullName: "", email: "", positionId: "", gradeId: "", departmentId: "", locationId: "", siteId: "", roles: [] as string[], note: "" };
+const empty = { fullName: "", email: "", positionId: "", gradeId: "", departmentId: "", locationId: "", siteId: "", projectId: "", roles: [] as string[], note: "" };
 
 function Select({ value, onChange, opts, placeholder }: { value: string; onChange: (v: string) => void; opts: Opt[]; placeholder: string }) {
   const groups = [...new Set(opts.map((o) => o.group ?? ""))];
@@ -27,7 +27,7 @@ function Select({ value, onChange, opts, placeholder }: { value: string; onChang
   );
 }
 
-export default function NewAccount(props: { domain: string; positions: Opt[]; grades: Opt[]; depts: Opt[]; locs: Opt[]; sites: Opt[] }) {
+export default function NewAccount(props: { domain: string; positions: Opt[]; grades: Opt[]; depts: Opt[]; locs: Opt[]; sites: Opt[]; projects: Opt[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState(empty);
@@ -36,13 +36,14 @@ export default function NewAccount(props: { domain: string; positions: Opt[]; gr
   const [cred, setCred] = useState<Cred | null>(null);
   const set = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
   const sites = props.sites.filter((s) => s.parent === f.locationId);
+  const projects = props.projects.filter((x) => x.parent === f.siteId);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setErr(null);
     try {
       const r = await api<Cred>("/api/admin/accounts", {
-        body: { ...f, locationId: f.locationId || null, siteId: f.siteId || null, note: f.note || null },
+        body: { ...f, locationId: f.locationId || null, siteId: f.siteId || null, projectId: f.projectId || null, note: f.note || null },
       });
       setOpen(false); setF(empty); setCred(r); router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
@@ -70,11 +71,17 @@ export default function NewAccount(props: { domain: string; positions: Opt[]; gr
             </div>
             <label className="block"><span className="label">Phòng ban *</span><Select value={f.departmentId} onChange={(v) => set({ departmentId: v })} opts={props.depts} placeholder="— Chọn —" /></label>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block"><span className="label">Nơi làm việc</span><Select value={f.locationId} onChange={(v) => set({ locationId: v, siteId: "" })} opts={props.locs} placeholder="Văn phòng (mặc định)" /></label>
+              <label className="block"><span className="label">Nơi làm việc</span><Select value={f.locationId} onChange={(v) => set({ locationId: v, siteId: "", projectId: "" })} opts={props.locs} placeholder="Văn phòng (mặc định)" /></label>
               <label className="block"><span className="label">Cụm công trình</span>
-                <select className="input" value={f.siteId} disabled={!sites.length} onChange={(e) => set({ siteId: e.target.value })}>
+                <select className="input" value={f.siteId} disabled={!sites.length} onChange={(e) => set({ siteId: e.target.value, projectId: "" })}>
                   <option value="">{sites.length ? "— Không —" : "—"}</option>
                   {sites.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                </select>
+              </label>
+              <label className="block sm:col-span-2"><span className="label">Công trình</span>
+                <select className="input" value={f.projectId} disabled={!projects.length} onChange={(e) => set({ projectId: e.target.value })}>
+                  <option value="">{projects.length ? "— Cả cụm / không gắn công trình —" : "—"}</option>
+                  {projects.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                 </select>
               </label>
             </div>

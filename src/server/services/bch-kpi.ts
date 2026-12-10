@@ -178,3 +178,38 @@ export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId:
   for (let i = 0; i < rows.length; i += 500) await tx.bchKpiSheet.createMany({ data: rows.slice(i, i + 500) });
   return rows.length;
 }
+
+/**
+ * Gắn chức vụ cho 33 chức danh KPI (mỗi chức danh = 1 bộ KPI riêng):
+ *  - auto: chức vụ chưa gắn, trùng tên chức danh → gắn.
+ *  - create: chức danh chưa có chức vụ nào → tạo chức vụ cùng tên (cấp mặc định theo cấp của chức danh) và gắn.
+ */
+export async function bindTitlesToPositions(admin: Actor, templateId: string, mode: "auto" | "create") {
+  assertAdmin(admin);
+  const tpl = await prisma.bchKpiTemplate.findUnique({ where: { id: templateId } });
+  if (!tpl) throw notFound();
+  const cfg = parseBchConfig(tpl.config);
+  const positions = await prisma.position.findMany({ where: { isDemo: false } });
+  let auto = 0, created = 0;
+  await prisma.$transaction(async (tx) => {
+    for (const p of positions) {
+      if (p.bchTitleNo || !p.active) continue;
+      const no = suggestTitleNo(cfg, p.name);
+      if (no) { await tx.position.update({ where: { id: p.id }, data: { bchTitleNo: no } }); p.bchTitleNo = no; auto++; }
+    }
+    if (mode === "create") {
+      const grades = await tx.grade.findMany({ where: { isDemo: false } });
+      const codes = new Set((await tx.position.findMany({ select: { code: true } })).map((x) => x.code));
+      for (const t of cfg.titles) {
+        if (positions.some((p) => p.active && p.bchTitleNo === t.no)) continue;
+        let code = `CD${String(t.no).padStart(2, "0")}`;
+        for (let i = 2; codes.has(code); i++) code = `CD${String(t.no).padStart(2, "0")}-${i}`;
+        codes.add(code);
+        await tx.position.create({ data: { code, name: t.name, bchTitleNo: t.no, defaultGradeId: grades.find((g) => g.code.toUpperCase() === t.grade.toUpperCase())?.id ?? null } });
+        created++;
+      }
+    }
+  });
+  await audit({ actorId: admin.id, action: "bch.titles_bound", entityType: "BchKpiTemplate", entityId: templateId, after: { mode, auto, created } });
+  return { auto, created };
+}
