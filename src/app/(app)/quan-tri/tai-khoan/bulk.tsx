@@ -5,9 +5,9 @@ import { api, ApiError, ErrorBox } from "@/components/client";
 import { downloadCsv } from "@/lib/csv";
 
 type Filter = { search?: string; departmentId?: string; status?: string; active?: string; login?: string };
-type Result = { action: "temp" | "lock" | "unlock"; done: number; skipped: { fullName: string; why: string }[]; expires: string; credentials: { id: string; loginId: string; email: string | null; fullName: string; tempPassword: string }[] };
+type Result = { action: "temp" | "lock" | "unlock" | "delete"; done: number; skipped: { fullName: string; why: string }[]; expires: string; credentials: { id: string; loginId: string; email: string | null; fullName: string; tempPassword: string }[] };
 const Ctx = createContext<{ sel: Set<string>; toggle: (id: string, on: boolean) => void; setMany: (ids: string[], on: boolean) => void } | null>(null);
-const ACTION = { temp: "Cấp mật khẩu tạm (mới / cấp lại)", lock: "Khóa", unlock: "Mở khóa" } as const;
+const ACTION = { temp: "Cấp mật khẩu tạm (mới / cấp lại)", lock: "Khóa", unlock: "Mở khóa", delete: "Xoá hẳn (chỉ tài khoản chưa tham gia đánh giá)" } as const;
 
 /** Bọc bảng tài khoản: giữ danh sách đang chọn (theo trang hiện tại) */
 export function BulkProvider({ children }: { children: React.ReactNode }) {
@@ -32,7 +32,7 @@ export function PageCheck({ ids }: { ids: string[] }) {
 export function BulkBar({ total, filter }: { total: number; filter: Filter }) {
   const b = useBulk();
   const router = useRouter();
-  const [action, setAction] = useState<"temp" | "lock" | "unlock">("temp");
+  const [action, setAction] = useState<"temp" | "lock" | "unlock" | "delete">("temp");
   const [scope, setScope] = useState<"sel" | "filter">("sel");
   const [reason, setReason] = useState("");
   const [includeChanged, setIncludeChanged] = useState(false);
@@ -43,7 +43,7 @@ export function BulkBar({ total, filter }: { total: number; filter: Filter }) {
 
   async function run() {
     if (!n) return;
-    if (!window.confirm(`${ACTION[action]} cho ${n} tài khoản${scope === "filter" ? " (toàn bộ kết quả lọc)" : ""}?`)) return;
+    if (!window.confirm(`${ACTION[action]} cho ${n} tài khoản${scope === "filter" ? " (toàn bộ kết quả lọc)" : ""}?${action === "delete" ? "\n\nXoá hẳn, không khôi phục được. Tài khoản đã có hồ sơ / đã duyệt, chấm, chốt sẽ được bỏ qua (dùng Khoá để giữ lịch sử)." : ""}`)) return;
     setBusy(true); setErr(null); setRes(null);
     try {
       const r = await api<Result>("/api/admin/accounts/bulk", { body: { action, reason, includeChanged, ...(scope === "sel" ? { ids: [...b.sel] } : { filter }) } });

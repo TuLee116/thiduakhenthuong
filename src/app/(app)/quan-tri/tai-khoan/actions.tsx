@@ -56,6 +56,14 @@ export default function AccountActions({ user, depts }: { user: U; depts: Dept[]
     if (!reason?.trim()) return;
     try { await api(`/api/admin/accounts/${user.id}/active`, { body: { active: !user.active, reason } }); router.refresh(); } catch (e) { setErr(e as Error); }
   }
+  async function remove() {
+    const reason = window.prompt(`Xoá hẳn tài khoản ${user.fullName} (${user.loginId})?\n\nChỉ xoá được khi chưa tham gia đánh giá (chưa có hồ sơ, chưa duyệt/chấm/chốt, không nằm trong tuyến duyệt, KPI). Đã dùng thì hệ thống giữ lại — dùng Khoá.\n\nLý do xoá:`);
+    if (!reason?.trim()) return;
+    try {
+      const r = await api<{ done: number; skipped: { why: string }[] }>("/api/admin/accounts/bulk", { body: { action: "delete", ids: [user.id], reason } });
+      if (r.done) router.refresh(); else window.alert(`Không xoá được: ${r.skipped[0]?.why ?? "không rõ lý do"}`);
+    } catch (e) { setErr(e as Error); }
+  }
   async function saveRoles() {
     if (!reason.trim()) { setErr(new Error("Nhập lý do thay đổi (ghi nhật ký)")); return; }
     const empty = SCOPED.find((r) => roles.includes(r) && !scopes[r].all && scopes[r].ids.length === 0);
@@ -76,6 +84,7 @@ export default function AccountActions({ user, depts }: { user: U; depts: Dept[]
       <button className="btn btn-sm" onClick={history}>Lịch sử</button>
       <button className="btn btn-sm" onClick={toggle}>{user.active ? "Khóa" : "Mở khóa"}</button>
       <button className="btn btn-sm" onClick={() => setEdit(true)}>Vai trò</button>
+      <button className="btn btn-sm border-red-200 text-red-700 hover:bg-red-50" onClick={remove} title="Xoá hẳn — chỉ tài khoản chưa tham gia đánh giá">Xoá</button>
       {err && <div className="w-full"><ErrorBox error={err} /></div>}
       {cred && <CredentialModal cred={cred} onClose={() => setCred(null)} />}
       {hist && (

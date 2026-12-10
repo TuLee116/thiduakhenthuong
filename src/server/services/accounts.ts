@@ -235,7 +235,7 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
 // ── Thao tác hàng loạt ──
 
 export const BULK_MAX = 2000;
-export type BulkAction = "temp" | "lock" | "unlock";
+export type BulkAction = "temp" | "lock" | "unlock" | "delete";
 export type BulkInput = { action: BulkAction; ids?: string[]; filter?: AccountFilter; reason: string; includeChanged?: boolean };
 
 /**
@@ -293,7 +293,53 @@ export async function bulkAccounts(admin: Actor, input: BulkInput) {
       await audit({ actorId: admin.id, action: active ? "account.bulk_activated" : "account.bulk_deactivated", entityType: "User", entityId: null, after: { count: ids.length, emails: targets.slice(0, 500).map((u) => u.email ?? u.code) }, reason }, tx);
     });
   }
+  if (input.action === "delete" && ids.length) {
+    // Chỉ xoá hẳn tài khoản chưa từng tham gia đánh giá; đã dùng → bỏ qua kèm lý do (gợi ý Khoá để giữ lịch sử)
+    const used = await accountUsage(ids);
+    const del = targets.filter((u) => { const why = used.get(u.id); if (why?.length) skipped.push({ fullName: u.fullName, why: `đã có ${why.join(", ")} — dùng Khoá để giữ lịch sử` }); return !why?.length; });
+    if (del.length) await prisma.$transaction(async (tx) => {
+      await tx.user.deleteMany({ where: { id: { in: del.map((u) => u.id) } } }); // vai trò, phạm vi, phiên, quyền quản trị, link đặt lại: xoá theo
+      await audit({ actorId: admin.id, action: "account.deleted", entityType: "User", entityId: null, after: { count: del.length, accounts: del.map((u) => `${u.fullName} <${u.email ?? u.code}>`) }, reason }, tx);
+    });
+    return { action: input.action, done: del.length, skipped, expires, credentials };
+  }
   return { action: input.action, done: ids.length, skipped, expires, credentials };
+}
+
+/** Tài khoản đã được dùng ở đâu (hồ sơ, duyệt/chốt, tuyến duyệt, KPI, bình chọn, minh chứng…) — để chặn xoá làm mất lịch sử */
+export async function accountUsage(ids: string[]) {
+  const out = new Map<string, string[]>();
+  const add = (id: string | null | undefined, what: string) => { if (!id || !ids.includes(id)) return; const a = out.get(id) ?? []; if (!a.includes(what)) a.push(what); out.set(id, a); };
+  const IN = { in: ids };
+  const [ev, steps, fin, ballots, evid, scores, rules, rulesRev, dept, per, sa, ss, ba, bs] = await Promise.all([
+    prisma.evaluation.findMany({ where: { subjectUserId: IN }, select: { subjectUserId: true } }),
+    prisma.evaluationStep.findMany({ where: { approverId: IN }, select: { approverId: true }, distinct: ["approverId"] }),
+    prisma.evaluation.findMany({ where: { finalizedById: IN }, select: { finalizedById: true }, distinct: ["finalizedById"] }),
+    prisma.voteBallot.findMany({ where: { voterId: IN }, select: { voterId: true } }),
+    prisma.evidence.findMany({ where: { uploadedById: IN }, select: { uploadedById: true }, distinct: ["uploadedById"] }),
+    prisma.itemScore.findMany({ where: { byUserId: IN }, select: { byUserId: true }, distinct: ["byUserId"] }),
+    prisma.routeRule.findMany({ where: { OR: [{ employeeId: IN }, { finalizerId: IN }] }, select: { employeeId: true, finalizerId: true } }),
+    prisma.routeRule.findMany({ where: { reviewerIds: { hasSome: ids } }, select: { reviewerIds: true } }),
+    prisma.deptAssignment.findMany({ where: { OR: [{ evaluatorId: IN }, { finalizerId: IN }] }, select: { evaluatorId: true, finalizerId: true } }),
+    prisma.period.findMany({ where: { deptFinalizerId: IN }, select: { deptFinalizerId: true } }),
+    prisma.siteKpiAssignment.findMany({ where: { OR: [{ preparerId: IN }, { checkerId: IN }, { finalizerId: IN }] }, select: { preparerId: true, checkerId: true, finalizerId: true } }),
+    prisma.siteKpiSheet.findMany({ where: { OR: [{ preparerId: IN }, { checkerId: IN }, { finalizerId: IN }] }, select: { preparerId: true, checkerId: true, finalizerId: true } }),
+    prisma.bchKpiAssignment.findMany({ where: { OR: [{ userId: IN }, { assessorId: IN }, { reviewerId: IN }] }, select: { userId: true, assessorId: true, reviewerId: true } }),
+    prisma.bchKpiSheet.findMany({ where: { OR: [{ userId: IN }, { assessorId: IN }, { reviewerId: IN }] }, select: { userId: true, assessorId: true, reviewerId: true } }),
+  ]);
+  ev.forEach((x) => add(x.subjectUserId, "hồ sơ đánh giá"));
+  steps.forEach((x) => add(x.approverId, "bước duyệt/chốt"));
+  fin.forEach((x) => add(x.finalizedById, "hồ sơ đã chốt"));
+  scores.forEach((x) => add(x.byUserId, "điểm đã chấm"));
+  ballots.forEach((x) => add(x.voterId, "phiếu bình chọn"));
+  evid.forEach((x) => add(x.uploadedById, "minh chứng"));
+  rules.forEach((x) => { add(x.employeeId, "tuyến duyệt"); add(x.finalizerId, "tuyến duyệt"); });
+  rulesRev.forEach((x) => x.reviewerIds.forEach((r) => add(r, "tuyến duyệt")));
+  dept.forEach((x) => { add(x.evaluatorId, "phân công chấm phòng ban"); add(x.finalizerId, "phân công chấm phòng ban"); });
+  per.forEach((x) => add(x.deptFinalizerId, "người chốt phiếu phòng ban"));
+  [...sa, ...ss].forEach((x) => { add(x.preparerId, "KPI cụm"); add(x.checkerId, "KPI cụm"); add(x.finalizerId, "KPI cụm"); });
+  [...ba, ...bs].forEach((x) => { add(x.userId, "KPI BCH"); add(x.assessorId, "KPI BCH"); add(x.reviewerId, "KPI BCH"); });
+  return out;
 }
 
 // ── MFA (TOTP) cho quản trị ──
