@@ -656,3 +656,52 @@
 .my-step--on::before { background: var(--c-teal); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-teal) 25%, transparent); }
 .my-step--done, .my-step--on { color: var(--shell-ink); font-weight: 600; }
 @media (max-width: 520px) { .my-step { font-size: 10.5px; } }
+
+/* ===== Chế độ tối: Welcome → Đăng nhập → Tổng quan (nền có chiều sâu, không đục, ảnh không loá sáng) ===== */
+:root[data-theme="dark"] .tw,
+:root[data-theme="dark"] .auth-bg {
+  background:
+    radial-gradient(900px 560px at 10% 0%, rgb(20 184 166 / 22%), transparent 62%),
+    radial-gradient(900px 600px at 100% 100%, rgb(79 70 229 / 22%), transparent 62%),
+    linear-gradient(180deg, rgb(6 12 24 / 80%) 0%, rgb(9 18 34 / 84%) 55%, rgb(8 12 28 / 94%) 100%),
+    url("/theme/nen.webp") center bottom / cover no-repeat,
+    #08111f;
+  background-attachment: fixed;
+}
+/* Thẻ kính mờ, viền ánh xanh ngọc */
+:root[data-theme="dark"] .tw .tw-copy,
+:root[data-theme="dark"] .auth-card {
+  background: linear-gradient(180deg, rgb(22 34 56 / 88%), rgb(15 25 44 / 92%));
+  border: 1px solid rgb(148 187 255 / 14%);
+  box-shadow: 0 30px 70px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+:root[data-theme="dark"] .tw .tw-login { background: rgb(12 22 40 / 80%); border-color: rgb(148 187 255 / 16%); }
+:root[data-theme="dark"] .tw .tw-login:hover { border-color: rgb(44 196 189 / 55%); }
+/* Logo màu đậm: đặt trên nền trắng bo góc để đọc rõ trên nền tối */
+:root[data-theme="dark"] .auth-logo { background: #fff; border-radius: 14px; padding: 8px 16px; box-shadow: 0 6px 20px rgb(0 0 0 / 35%); }
+:root[data-theme="dark"] .auth-card .input { background: rgb(6 13 26 / 70%); }
+:root[data-theme="dark"] .auth-help, :root[data-theme="dark"] .auth-credit { color: #b9c6d9; }
+:root[data-theme="dark"] .auth-back { background: rgb(15 25 44 / 75%); border-color: rgb(148 187 255 / 16%); color: #dbe5f3; }
+
+/* Phần đầu Tổng quan: phủ tối đều cả bề ngang (ảnh nền vốn sáng) + ánh màu thương hiệu */
+:root[data-theme="dark"] .app-shell .dash-hero {
+  background:
+    radial-gradient(700px 380px at 0% 0%, rgb(20 184 166 / 16%), transparent 60%),
+    linear-gradient(90deg, #0f1a33 0%, rgb(15 26 51 / 96%) 42%, rgb(15 26 51 / 86%) 68%, rgb(15 26 51 / 78%) 100%),
+    url("/theme/nen.webp") right center / cover no-repeat, #0f1a33;
+  border-color: rgb(148 187 255 / 12%);
+}
+@media (max-width: 767px) {
+  :root[data-theme="dark"] .app-shell .dash-hero { background: linear-gradient(180deg, rgb(15 26 51 / 88%) 0%, #0f1a33 60%), url("/theme/nen.webp") 70% top / auto 260px no-repeat, #0f1a33; }
+}
+/* Nhãn màu (đang mở, đã chốt, cảnh báo…) dịu lại trên nền tối */
+:root[data-theme="dark"] .app-shell .bg-emerald-100 { background-color: rgb(16 185 129 / 16%); }
+:root[data-theme="dark"] .app-shell .text-emerald-800, :root[data-theme="dark"] .app-shell .text-emerald-700 { color: #6ee7b7; }
+:root[data-theme="dark"] .app-shell .bg-amber-100 { background-color: rgb(245 158 11 / 16%); }
+:root[data-theme="dark"] .app-shell .text-amber-800, :root[data-theme="dark"] .app-shell .text-amber-700 { color: #fcd34d; }
+:root[data-theme="dark"] .app-shell .bg-rose-100, :root[data-theme="dark"] .app-shell .bg-red-100 { background-color: rgb(244 63 94 / 16%); }
+:root[data-theme="dark"] .app-shell .text-rose-800, :root[data-theme="dark"] .app-shell .text-red-800 { color: #fda4af; }
+:root[data-theme="dark"] .app-shell .bg-sky-100, :root[data-theme="dark"] .app-shell .bg-blue-100 { background-color: rgb(56 189 248 / 16%); }
+:root[data-theme="dark"] .app-shell .bg-indigo-100, :root[data-theme="dark"] .app-shell .bg-violet-100 { background-color: rgb(129 140 248 / 18%); }
+:root[data-theme="dark"] .app-shell .text-indigo-800, :root[data-theme="dark"] .app-shell .text-violet-800 { color: #c7d2fe; }

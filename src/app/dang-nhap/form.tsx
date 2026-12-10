@@ -32,7 +32,7 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
         <div className="space-y-1">
           {logo && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={logo} alt="Tân Minh Nhân" referrerPolicy="no-referrer" className="mx-auto mb-2 h-20 w-auto object-contain" />
+            <img src={logo} alt="Tân Minh Nhân" referrerPolicy="no-referrer" className="auth-logo mx-auto mb-2 h-20 w-auto object-contain" />
           )}
           <h1>{texts.heading}</h1>
           {texts.subtitle && <p className="auth-sub">{texts.subtitle}</p>}
