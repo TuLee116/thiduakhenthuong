@@ -2,9 +2,14 @@ import { z } from "zod";
 import { invalid } from "./errors";
 
 export async function jsonBody<T extends z.ZodTypeAny>(req: Request, schema: T): Promise<z.infer<T>> {
+  // Chặn thân JSON quá lớn (làm tràn bộ nhớ) — trước khi đọc (Content-Length) và sau khi đọc
+  const MAX = 2 * 1024 * 1024;
+  if (Number(req.headers.get("content-length") ?? 0) > MAX) throw invalid("Dữ liệu gửi lên quá lớn (tối đa 2 MB)");
   let raw: unknown;
   try {
-    raw = await req.json();
+    const text = await req.text();
+    if (text.length > MAX) throw new Error("too large");
+    raw = JSON.parse(text);
   } catch {
     throw invalid("Dữ liệu gửi lên không phải JSON hợp lệ");
   }

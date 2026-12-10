@@ -1,3 +1,4 @@
+import { clientIp } from "./ratelimit";
 import { createHash, randomBytes } from "crypto";
 import { cookies, headers } from "next/headers";
 import { prisma } from "./db";
@@ -80,6 +81,6 @@ export async function revokeUserSessions(userId: string, exceptSessionId?: strin
 
 export async function requestMeta() {
   const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
+  const ip = clientIp(h);
   return { ip, userAgent: h.get("user-agent") };
 }

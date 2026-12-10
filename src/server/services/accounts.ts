@@ -11,7 +11,7 @@ import { revokeUserSessions } from "@/lib/session";
 import { assertAdmin, type Actor } from "@/lib/auth";
 
 const ACCOUNT_LIMIT = 5; // sai 5 lần → khóa 15 phút
-const IP_LIMIT = 30; // 30 lần sai/15 phút/IP
+const IP_LIMIT = 100; // 100 lần sai/15 phút/IP — cả văn phòng chung 1 IP, không khoá nhầm cả công ty (mỗi tài khoản vẫn khoá sau 5 lần)
 const WINDOW_MIN = 15;
 
 export type LoginResult = { userId: string; mustChangePassword: boolean; needMfa: boolean };

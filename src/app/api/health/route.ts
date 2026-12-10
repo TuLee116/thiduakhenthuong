@@ -4,7 +4,17 @@ import { storageHealthy } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
+/** Kết quả gần nhất (5 giây) — gọi dồn không đập vào CSDL */
+let last: { at: number; body: object; status: number } | null = null;
+
 export async function GET() {
+  if (last && Date.now() - last.at < 5000) return NextResponse.json(last.body, { status: last.status });
+  const res = await check();
+  last = { at: Date.now(), body: await res.clone().json(), status: res.status };
+  return res;
+}
+
+async function check() {
   const t = Date.now();
   try {
     await prisma.$queryRaw`SELECT 1`;
