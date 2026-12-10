@@ -1,4 +1,5 @@
 import { mailConfigured } from "@/lib/mailer";
+import { archiveConfigured } from "@/lib/archive";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -21,6 +22,7 @@ export default async function Page() {
   return (
     <>
       <h1>Quản trị hệ thống</h1>
+      {!archiveConfigured() && <div className="warn">Chưa cấu hình <b>kho GitHub lưu trữ</b>: khi quản trị xoá, bản sao dữ liệu đang ghi tạm vào Nhật ký. Tạo 1 kho GitHub <b>riêng tư (private)</b> rồi đặt biến môi trường <code>ARCHIVE_GITHUB_REPO</code> (vd <code>tanminhnhan/tdkt-luu-tru</code>) và <code>ARCHIVE_GITHUB_TOKEN</code> (token chỉ quyền Contents của kho đó).</div>}
       {!mailConfigured() && <div className="warn">Chưa bật gửi email nên CBNV <b>chưa tự đặt lại mật khẩu</b> được (“Quên mật khẩu” → liên hệ quản trị). Bật bằng biến môi trường trên Railway: <code>MAIL_FROM</code> + <code>RESEND_API_KEY</code> (khuyên dùng) hoặc <code>SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS</code>.</div>}
       {!env.adminMfaRequired && <div className="warn">MFA cho quản trị đang TẮT (staging). Bật ADMIN_MFA_REQUIRED=true khi vận hành thật. <Link href="/xac-thuc-mfa">Thiết lập MFA</Link></div>}
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">

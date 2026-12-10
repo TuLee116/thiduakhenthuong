@@ -32,12 +32,12 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
     } catch (e) { setErr(e as Error); }
   }
   async function remove(x: Item) {
-    if (!window.confirm(`Xoá “${x.name}” (${x.code})?\n\n• Chưa từng dùng: xoá hẳn.\n• Đã dùng (tài khoản, hồ sơ, tuyến duyệt, đợt xét…): ẩn khỏi danh mục, không chọn được nữa, GIỮ lịch sử.`)) return;
+    if (!window.confirm(`XOÁ SẠCH “${x.name}” (${x.code})?\n\nGỡ kèm mọi tham chiếu (phân quyền, tuyến duyệt, bình chọn, KPI, cấu hình đợt/tiêu chí). Còn người đang thuộc mục này thì phải chuyển họ đi trước.\nChỉ giữ Nhật ký + bản sao trong kho GitHub riêng.`)) return;
     setErr(null);
     try {
       const r = await api<{ kept: boolean; used: string[] }>("/api/admin/org", { method: "DELETE", body: { type: kind, id: x.id } });
       if (form.id === x.id) setForm({});
-      setMsg(r?.kept ? `Đã xoá “${x.name}” khỏi danh mục — còn lịch sử (${r.used.join(", ")}) nên bản ghi được giữ, ẩn ở “Hiện mục đã xoá / ngừng dùng”.` : `Đã xoá “${x.name}”.`);
+      setMsg(`Đã xoá sạch “${x.name}”${r?.used?.length ? ` (gỡ kèm: ${r.used.join(", ")})` : ""}. Nhật ký + kho GitHub giữ bản sao.`);
       router.refresh();
     } catch (e) { setErr(e as Error); window.alert((e as Error).message); }
   }
@@ -92,7 +92,7 @@ export default function OrgForm({ data }: { data: Record<Kind, Item[]> }) {
       </form>
       <ErrorBox error={err} />
       {data[kind].some((x) => !x.active) && (
-        <label className="flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} /> Hiện mục đã xoá / ngừng dùng ({data[kind].filter((x) => !x.active).length})</label>
+        <label className="flex items-center gap-1.5 text-sm text-slate-600"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} /> Hiện mục ngừng dùng ({data[kind].filter((x) => !x.active).length})</label>
       )}
       <div className="tbl-wrap">
         <table className="tbl">

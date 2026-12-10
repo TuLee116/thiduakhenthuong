@@ -57,7 +57,7 @@ describe("Phân quyền quản trị theo mục", () => {
 });
 
 describe("Xoá danh mục tổ chức", () => {
-  it("chưa dùng → xoá hẳn; đã dùng → ẩn (ngừng dùng) giữ lịch sử; ghi nhật ký", async () => {
+  it("xoá sạch danh mục; còn người đang thuộc thì chặn; ghi nhật ký", async () => {
     const owner = f.adminA;
     const b = await prisma.block.create({ data: { code: "TAM", name: "Khối tạm" } });
     const d = await prisma.department.create({ data: { code: "TAM", name: "Phòng tạm", blockId: b.id } });
@@ -67,12 +67,46 @@ describe("Xoá danh mục tổ chức", () => {
     await deleteOrgItem(owner, "department", d.id);
     expect(await deleteOrgItem(owner, "block", b.id)).toMatchObject({ kept: false });
     expect(await prisma.block.count({ where: { code: "TAM" } })).toBe(0);
-    // Phòng ban có người → xoá khỏi danh mục (ngừng dùng), giữ bản ghi cho lịch sử
-    const r = await deleteOrgItem(owner, "department", f.dB.id);
-    expect(r.kept).toBe(true);
-    expect(r.used.join(" ")).toMatch(/tài khoản/);
-    expect((await prisma.department.findUniqueOrThrow({ where: { id: f.dB.id } })).active).toBe(false);
+    // Phòng ban còn người đang làm → chặn (chuyển người đi trước)
+    const e = await expectCode(deleteOrgItem(owner, "department", f.dB.id), "VALIDATION");
+    expect((e as Error).message).toMatch(/Còn \d+ người/);
     await expectCode(deleteOrgItem(await actorOf(f.tpA), "department", f.dB.id), "FORBIDDEN");
-    expect(await prisma.auditLog.count({ where: { action: "org.deleted" } })).toBe(4);
+    expect(await prisma.auditLog.count({ where: { action: "org.deleted" } })).toBe(3);
+  });
+});
+
+describe("Xoá cụm sau khi xoá tài khoản", () => {
+  it("cụm còn người đang làm → chặn; xoá tài khoản đó xong → xoá sạch cụm (gỡ KPI, tuyến duyệt theo cụm)", async () => {
+    const f = await buildFixture({ open: false });
+    const { bulkAccounts } = await import("@/server/services/accounts");
+    const s2 = await prisma.site.create({ data: { code: "CT-X", name: "Cụm thử", locationId: f.site.locationId } });
+    const u = await prisma.user.create({ data: { code: "X1", fullName: "Người thử", email: "x1@demo.vn", positionId: f.emp.positionId, gradeId: f.emp.gradeId, departmentId: f.emp.departmentId, locationId: f.site.locationId, siteId: s2.id } });
+    await expectCode(deleteOrgItem(f.adminA, "site", s2.id), "VALIDATION");
+    await bulkAccounts(f.adminA, { action: "delete", ids: [u.id], reason: "thử" });
+    await deleteOrgItem(f.adminA, "site", s2.id);
+    expect(await prisma.site.count({ where: { id: s2.id } })).toBe(0);
+  });
+});
+
+describe("Xoá sạch chức vụ / phòng ban: gỡ tham chiếu trong cấu hình", () => {
+  it("chức vụ không còn người: gỡ khỏi bộ tiêu chí (appliesTo), phân quyền, đối tượng đợt rồi xoá", async () => {
+    const f = await buildFixture({ open: false });
+    const pos = await prisma.position.create({ data: { code: "TAMCV", name: "Chức vụ tạm" } });
+    const v = await prisma.criteriaVersion.findUniqueOrThrow({ where: { id: f.vI } });
+    const ap = v.appliesTo as { positionIds?: string[] };
+    await prisma.criteriaVersion.update({ where: { id: v.id }, data: { appliesTo: { ...ap, positionIds: [...(ap.positionIds ?? []), pos.id] } } });
+    await prisma.accessPolicy.upsert({ where: { key: "BKS" }, create: { key: "BKS", gradeIds: [], positionIds: [pos.id] }, update: { positionIds: [pos.id] } });
+    await prisma.period.update({ where: { id: f.period.id }, data: { audience: { positionIds: [pos.id, f.emp.positionId], departmentIds: [f.dA.id] } } });
+    await deleteOrgItem(f.adminA, "position", pos.id);
+    expect(await prisma.position.count({ where: { id: pos.id } })).toBe(0);
+    expect(JSON.stringify((await prisma.criteriaVersion.findUniqueOrThrow({ where: { id: v.id } })).appliesTo)).not.toContain(pos.id);
+    expect((await prisma.accessPolicy.findUniqueOrThrow({ where: { key: "BKS" } })).positionIds).toEqual([]);
+    const aud = (await prisma.period.findUniqueOrThrow({ where: { id: f.period.id } })).audience as { positionIds: string[]; departmentIds: string[] };
+    expect(aud.positionIds).toEqual([f.emp.positionId]);
+    // phòng ban không còn người: gỡ khỏi đối tượng đợt
+    const d = await prisma.department.create({ data: { code: "TAMPB", name: "Phòng tạm", blockId: f.block.id } });
+    await prisma.period.update({ where: { id: f.period.id }, data: { audience: { departmentIds: [d.id, f.dA.id] } } });
+    await deleteOrgItem(f.adminA, "department", d.id);
+    expect(((await prisma.period.findUniqueOrThrow({ where: { id: f.period.id } })).audience as { departmentIds: string[] }).departmentIds).toEqual([f.dA.id]);
   });
 });

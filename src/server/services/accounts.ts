@@ -1,3 +1,4 @@
+import { purgeLegacyHiddenUsers, purgeUsers } from "./purge";
 import { createHash, randomBytes } from "crypto";
 import { mailConfigured, sendMail } from "@/lib/mailer";
 import { Role, type Prisma } from "@prisma/client";
@@ -295,26 +296,12 @@ export async function bulkAccounts(admin: Actor, input: BulkInput) {
   }
   if (input.action === "delete" && ids.length) {
     // Chỉ xoá hẳn tài khoản chưa từng tham gia đánh giá; đã dùng → bỏ qua kèm lý do (gợi ý Khoá để giữ lịch sử)
-    // Chưa từng dùng → xoá hẳn. Đã có lịch sử đánh giá → XOÁ KHỎI HỆ THỐNG: ẩn, không đăng nhập, giải phóng email,
-    // giữ bản ghi để kết quả / báo cáo / nhật ký các đợt cũ vẫn đúng tên.
-    const used = await accountUsage(ids);
-    const hard = targets.filter((u) => !used.get(u.id)?.length);
-    const soft = targets.filter((u) => used.get(u.id)?.length);
-    const now = new Date();
-    await prisma.$transaction(async (tx) => {
-      if (hard.length) await tx.user.deleteMany({ where: { id: { in: hard.map((u) => u.id) } } }); // vai trò, phạm vi, phiên, quyền: xoá theo
-      for (const u of soft) {
-        await tx.user.update({ where: { id: u.id }, data: { deletedAt: now, active: false, email: null, code: `${u.code}~X${now.getTime().toString(36).toUpperCase()}`.slice(0, 60), passwordHash: null, mfaSecret: null, mfaEnabled: false,
-          note: `Đã xoá ${now.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })} — ID cũ: ${u.email ?? u.code} — lý do: ${reason}` } });
-        await tx.userRole.deleteMany({ where: { userId: u.id } });
-        await tx.userScope.deleteMany({ where: { userId: u.id } });
-        await tx.adminGrant.deleteMany({ where: { userId: u.id } });
-      }
-      await tx.session.updateMany({ where: { userId: { in: soft.map((u) => u.id) }, revokedAt: null }, data: { revokedAt: now } });
-      await audit({ actorId: admin.id, action: "account.deleted", entityType: "User", entityId: null, reason,
-        after: { count: targets.length, deleted: hard.map((u) => `${u.fullName} <${u.email ?? u.code}>`), removedKeepHistory: soft.map((u) => `${u.fullName} <${u.email ?? u.code}> (${used.get(u.id)!.join(", ")})`) } }, tx);
-    });
-    return { action: input.action, done: targets.length, skipped, expires, credentials, kept: soft.length };
+    // XOÁ SẠCH: tài khoản + dữ liệu của chính người đó; vai trò trong hồ sơ người khác → "Tài khoản đã xoá".
+    // Chỉ giữ nhật ký + bản sao trong kho GitHub riêng.
+    const r = await purgeUsers(admin, ids, reason);
+    await purgeLegacyHiddenUsers(admin);
+    return { action: input.action, done: r.count, skipped, expires, credentials, archive: r.archive };
+
   }
   return { action: input.action, done: ids.length, skipped, expires, credentials };
 }

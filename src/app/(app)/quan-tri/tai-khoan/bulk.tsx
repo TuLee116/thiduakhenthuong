@@ -7,7 +7,7 @@ import { downloadCsv } from "@/lib/csv";
 type Filter = { search?: string; departmentId?: string; status?: string; active?: string; login?: string };
 type Result = { action: "temp" | "lock" | "unlock" | "delete"; done: number; skipped: { fullName: string; why: string }[]; expires: string; credentials: { id: string; loginId: string; email: string | null; fullName: string; tempPassword: string }[] };
 const Ctx = createContext<{ sel: Set<string>; toggle: (id: string, on: boolean) => void; setMany: (ids: string[], on: boolean) => void } | null>(null);
-const ACTION = { temp: "Cấp mật khẩu tạm (mới / cấp lại)", lock: "Khóa", unlock: "Mở khóa", delete: "Xoá tài khoản (giữ lịch sử đánh giá)" } as const;
+const ACTION = { temp: "Cấp mật khẩu tạm (mới / cấp lại)", lock: "Khóa", unlock: "Mở khóa", delete: "Xoá sạch tài khoản (kèm hồ sơ của người đó)" } as const;
 
 /** Bọc bảng tài khoản: giữ danh sách đang chọn (theo trang hiện tại) */
 export function BulkProvider({ children }: { children: React.ReactNode }) {
@@ -43,7 +43,7 @@ export function BulkBar({ total, filter }: { total: number; filter: Filter }) {
 
   async function run() {
     if (!n) return;
-    if (!window.confirm(`${ACTION[action]} cho ${n} tài khoản${scope === "filter" ? " (toàn bộ kết quả lọc)" : ""}?${action === "delete" ? "\n\nChưa tham gia đánh giá: xoá hẳn. Đã có hồ sơ / đã duyệt, chấm, chốt: xoá khỏi hệ thống nhưng giữ lịch sử. Không khôi phục được." : ""}`)) return;
+    if (!window.confirm(`${ACTION[action]} cho ${n} tài khoản${scope === "filter" ? " (toàn bộ kết quả lọc)" : ""}?${action === "delete" ? "\n\nXOÁ SẠCH: tài khoản + hồ sơ, điểm, minh chứng, KPI, bình chọn của từng người. Hồ sơ người khác họ từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”. Chỉ giữ Nhật ký + bản sao trong kho GitHub riêng." : ""}`)) return;
     setBusy(true); setErr(null); setRes(null);
     try {
       const r = await api<Result>("/api/admin/accounts/bulk", { body: { action, reason, includeChanged, ...(scope === "sel" ? { ids: [...b.sel] } : { filter }) } });

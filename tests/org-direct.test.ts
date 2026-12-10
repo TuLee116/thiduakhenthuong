@@ -18,13 +18,13 @@ describe("Khối/Ban và đơn vị trực thuộc", () => {
     expect(await prisma.department.count({ where: { blockId: b.id } })).toBe(0);
   });
 
-  it("Khối/Ban còn người trực thuộc: xoá = ẩn, giữ lịch sử; mã trùng phòng ban khác thì thêm -TT", async () => {
+  it("không xoá Khối/Ban khi còn người trực thuộc; mã trùng phòng ban khác thì thêm -TT", async () => {
     const f = await buildFixture();
     const b = await saveBlock(undefined, { code: "KT", name: "Ban Kỹ thuật", active: true }); // KT đã là mã Phòng Kỹ thuật
     const direct = await prisma.department.findFirstOrThrow({ where: { blockId: b.id, isDirect: true } });
     expect(direct.code).toBe("KT-TT");
     await prisma.user.update({ where: { id: f.empB.id }, data: { departmentId: direct.id } });
     await saveBlock(b.id, { code: "KT", name: "Ban Kỹ thuật", active: false });
-    expect((await deleteOrgItem(f.adminA, "block", b.id)).kept).toBe(true); // còn người trực thuộc → ẩn, giữ lịch sử
+    await expectCode(deleteOrgItem(f.adminA, "block", b.id), "VALIDATION"); // còn người trực thuộc → chuyển người trước
   });
 });

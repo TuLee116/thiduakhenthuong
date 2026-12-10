@@ -9,6 +9,7 @@ import { audit } from "@/lib/audit";
 import { conflict, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { deleteObject } from "@/lib/storage";
+import { archiveDeleted } from "@/lib/archive";
 import { createSiteKpiSheets, validateSiteKpi } from "@/server/services/site-kpi";
 import { bchUserIds, createBchSheets, validateBch } from "@/server/services/bch-kpi";
 
@@ -107,10 +108,21 @@ export async function deletePeriod(admin: Actor, id: string, opts: { confirmCode
   if (simple) {
     await prisma.period.delete({ where: { id } }); // tuyến duyệt, phân công, bình chọn chưa có phiếu: xoá theo (cascade)
     await audit({ actorId: admin.id, action: "period.deleted", entityType: "Period", entityId: id, before: { code: p.code, name: p.name, status: p.status } });
-    return { evaluations: 0 };
+    return { evaluations: 0, siteKpiSheets: 0, bchKpiSheets: 0, files: 0, archive: null as string | null };
   }
   if ((opts.confirmCode ?? "").trim().toUpperCase() !== p.code.toUpperCase()) throw invalid(`Để xoá vĩnh viễn đợt đã có dữ liệu, gõ lại đúng mã đợt “${p.code}”.`);
   if (!opts.reason?.trim()) throw invalid("Cần nhập lý do xoá đợt");
+  return purgePeriod(admin, id, opts.reason.trim());
+}
+
+/** Xoá sạch 1 đợt + lưu bản sao kết quả vào kho GitHub riêng (đã kiểm quyền/xác nhận ở nơi gọi) */
+export async function purgePeriod(admin: Actor, id: string, reason: string) {
+  const p = await prisma.period.findUniqueOrThrow({ where: { id } });
+  const evs = await prisma.evaluation.findMany({ where: { periodId: id }, select: { kind: true, status: true, snapshot: true, selfScore: true, finalScore: true, finalPercent: true, classification: true, items: { select: { criterion: { select: { code: true } }, scores: { select: { stage: true, input: true, score: true, note: true } } } }, steps: { select: { level: true, status: true, score: true, comment: true, actedAt: true, approver: { select: { fullName: true, email: true } } } } } });
+  const kpi = await prisma.siteKpiSheet.findMany({ where: { periodId: id }, include: { entries: true } });
+  const bch = await prisma.bchKpiSheet.findMany({ where: { periodId: id }, include: { entries: true } });
+  const archive = await archiveDeleted("dot-xet", p.code, { period: p, evaluations: evs, siteKpi: kpi, bchKpi: bch });
+  const opts = { reason };
   const files = (await prisma.evidence.findMany({ where: { evaluation: { periodId: id } }, select: { objectKey: true } })).map((e) => e.objectKey);
   const counts = await prisma.$transaction(async (tx) => {
     const c: Record<string, number> = {};
@@ -119,12 +131,14 @@ export async function deletePeriod(admin: Actor, id: string, opts: { confirmCode
     c.bchKpiSheets = (await tx.bchKpiSheet.deleteMany({ where: { periodId: id } })).count;
     c.evaluations = (await tx.evaluation.deleteMany({ where: { periodId: id } })).count; // tiêu chí, điểm, bước duyệt, minh chứng xoá theo
     await tx.period.delete({ where: { id } });
-    await audit({ actorId: admin.id, action: "period.deleted_permanently", entityType: "Period", entityId: id, before: { code: p.code, name: p.name, status: p.status }, after: { ...c, files: files.length }, reason: opts.reason!.trim() }, tx);
+    await audit({ actorId: admin.id, action: "period.deleted_permanently", entityType: "Period", entityId: id, before: { code: p.code, name: p.name, status: p.status }, after: { ...c, files: files.length, archive: archive ?? "chưa cấu hình kho GitHub" }, reason: opts.reason }, tx);
     return c;
   }, { timeout: 180_000 });
   // File minh chứng trên kho lưu trữ: xoá sau khi CSDL đã xoá (lỗi từng file không chặn kết quả)
   for (const k of files) await deleteObject(k).catch(() => {});
-  return { ...counts, files: files.length };
+  // Bộ tiêu chí đã "ẩn" theo cách xoá cũ mà nay không còn đợt nào dùng → xoá sạch luôn
+  for (const cs of await prisma.criteriaSet.findMany({ where: { deletedAt: { not: null } }, select: { id: true } })) await deleteCriteria(admin, { setId: cs.id }, { confirmCode: "*", reason: "Dọn bộ tiêu chí đã xoá" }).catch(() => {});
+  return { evaluations: counts.evaluations ?? 0, siteKpiSheets: counts.siteKpiSheets ?? 0, bchKpiSheets: counts.bchKpiSheets ?? 0, files: files.length, archive };
 }
 
 export const routeRuleSchema = z.object({
@@ -534,41 +548,31 @@ export async function publishCriteriaVersion(admin: Actor, versionId: string) {
 
 // ───────── Xoá bộ tiêu chí / phiên bản ─────────
 
-/** Phiên bản đang được đợt nào dùng (cấu hình đợt hoặc hồ sơ đã sinh) */
-async function versionUsage(versionIds: string[]) {
-  const periods = await prisma.period.findMany({
-    where: { OR: [{ individualVersionIds: { hasSome: versionIds } }, { departmentVersionId: { in: versionIds } }] },
-    select: { code: true, name: true },
-  });
-  const items = await prisma.evaluationItem.count({ where: { criterion: { versionId: { in: versionIds } } } });
-  return { periods, items };
-}
-
 /**
- * Xoá bộ tiêu chí (kèm mọi phiên bản) hoặc 1 phiên bản — chỉ khi không đợt nào đang dùng.
- * Phiên bản "Đã khoá" của đợt đã bị xoá thì xoá được. Ghi nhật ký.
+ * XOÁ SẠCH bộ tiêu chí (kèm mọi phiên bản) hoặc 1 phiên bản.
+ * Đã có đợt dùng → phải gõ lại mã bộ để xác nhận: các đợt đó bị xoá sạch theo (kết quả không còn bộ tiêu chí để tồn tại).
+ * Chỉ giữ nhật ký + bản sao trong kho GitHub riêng.
  */
-export async function deleteCriteria(admin: Actor, target: { setId?: string; versionId?: string }) {
+export async function deleteCriteria(admin: Actor, target: { setId?: string; versionId?: string }, opts: { confirmCode?: string; reason?: string } = {}) {
   assertAdmin(admin);
   const versions = target.versionId
-    ? await prisma.criteriaVersion.findMany({ where: { id: target.versionId }, include: { set: true } })
-    : await prisma.criteriaVersion.findMany({ where: { setId: target.setId }, include: { set: true } });
+    ? await prisma.criteriaVersion.findMany({ where: { id: target.versionId }, include: { set: true, criteria: true } })
+    : await prisma.criteriaVersion.findMany({ where: { setId: target.setId }, include: { set: true, criteria: true } });
   const set = target.setId ? await prisma.criteriaSet.findUnique({ where: { id: target.setId } }) : versions[0]?.set;
   if (!set || (target.versionId && !versions.length)) throw notFound();
   const ids = versions.map((v) => v.id);
-  const u = ids.length ? await versionUsage(ids) : { periods: [], items: 0 };
-  if (u.periods.length || u.items) {
-    // Đã có đợt dùng → không xoá cứng (kết quả cũ cần bộ tiêu chí). Xoá cả bộ = ẩn khỏi hệ thống, giữ lịch sử.
-    if (target.versionId) throw invalid(`Phiên bản này đã dùng trong đợt: ${u.periods.map((p) => `${p.name} (${p.code})`).join(", ") || `${u.items} hồ sơ`}. Dùng “Xoá bộ” để xoá cả bộ (giữ lịch sử), hoặc tạo phiên bản mới.`);
-    await prisma.criteriaSet.update({ where: { id: set.id }, data: { deletedAt: new Date() } });
-    await audit({ actorId: admin.id, action: "criteria_set.deleted", entityType: "CriteriaSet", entityId: set.id, before: { code: set.code, name: set.name }, after: { keptForHistory: u.periods.map((p) => p.code) } });
-    return { kept: true };
-  }
+  const usedBy = ids.length ? await prisma.period.findMany({ where: { OR: [{ individualVersionIds: { hasSome: ids } }, { departmentVersionId: { in: ids } }, { evaluations: { some: { items: { some: { criterion: { versionId: { in: ids } } } } } } }] }, select: { id: true, code: true, name: true } }) : [];
+  if (usedBy.length && opts.confirmCode !== "*" && (opts.confirmCode ?? "").trim().toUpperCase() !== set.code.toUpperCase())
+    throw invalid(`Bộ tiêu chí đang dùng trong ${usedBy.length} đợt: ${usedBy.map((p) => `${p.name} (${p.code})`).join(", ")}. Xoá sạch sẽ XOÁ LUÔN các đợt này. Gõ lại mã bộ “${set.code}” để xác nhận.`, { needConfirm: set.code, periods: usedBy.map((p) => p.code) });
+  if (usedBy.length && opts.confirmCode === "*") return { deleted: false }; // dọn tự động: còn dùng thì bỏ qua
+  const reason = opts.reason?.trim() || "Xoá bộ tiêu chí";
+  for (const p of usedBy) await purgePeriod(admin, p.id, `${reason} (xoá kèm bộ tiêu chí ${set.code})`);
+  const archive = await archiveDeleted("bo-tieu-chi", set.code + (target.versionId ? `-v${versions[0].version}` : ""), { set, versions });
   await prisma.$transaction(async (tx) => {
     await tx.criteriaVersion.deleteMany({ where: { id: { in: ids } } }); // tiêu chí xoá theo (cascade)
     if (!target.versionId) await tx.criteriaSet.delete({ where: { id: set.id } });
-    await audit({ actorId: admin.id, action: target.versionId ? "criteria_version.deleted" : "criteria_set.deleted", entityType: target.versionId ? "CriteriaVersion" : "CriteriaSet", entityId: target.versionId ?? set.id,
-      before: { code: set.code, name: set.name, versions: versions.map((v) => v.version) } }, tx);
+    await audit({ actorId: admin.id, action: target.versionId ? "criteria_version.deleted" : "criteria_set.deleted", entityType: target.versionId ? "CriteriaVersion" : "CriteriaSet", entityId: target.versionId ?? set.id, reason,
+      before: { code: set.code, name: set.name, versions: versions.map((v) => v.version) }, after: { periodsDeleted: usedBy.map((p) => p.code), archive: archive ?? "chưa cấu hình kho GitHub" } }, tx);
   });
-  return { kept: false };
+  return { deleted: true, periodsDeleted: usedBy.length };
 }

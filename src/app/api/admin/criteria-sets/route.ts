@@ -19,5 +19,7 @@ export const DELETE = route(async (req) => {
   const a = await requireAdmin();
   const u = new URL(req.url);
   const setId = u.searchParams.get("id") ?? undefined, versionId = u.searchParams.get("version") ?? undefined;
-  return deleteCriteria(a, versionId ? { versionId } : { setId });
+  const hasBody = Number(req.headers.get("content-length") ?? 0) > 0;
+  const b = hasBody ? await jsonBody(req, z.object({ confirmCode: z.string().max(60).optional(), reason: z.string().max(500).optional() })) : {};
+  return deleteCriteria(a, versionId ? { versionId } : { setId }, b);
 });

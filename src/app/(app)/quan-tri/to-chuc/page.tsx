@@ -101,7 +101,7 @@ export default async function Page() {
       </div>
 
       <h2 className="!mb-0 pt-2">Chỉnh sửa danh mục</h2>
-      <p className="muted -mt-1 text-xs">Người không thuộc phòng ban nào (HĐQT, Ban Kiểm soát, Giám đốc Khối) chọn đơn vị “Trực thuộc &lt;Khối/Ban&gt;” — có sẵn khi tạo Khối/Ban. Mục đã dùng không xoá được — chuyển “Ngừng dùng” để giữ lịch sử.</p>
+      <p className="muted -mt-1 text-xs">Người không thuộc phòng ban nào (HĐQT, Ban Kiểm soát, Giám đốc Khối) chọn đơn vị “Trực thuộc &lt;Khối/Ban&gt;” — có sẵn khi tạo Khối/Ban. Xoá = xoá sạch (chỉ giữ Nhật ký + bản sao trong kho GitHub riêng); mục còn người đang thuộc thì chuyển người đi trước.</p>
       <OrgForm data={data} />
     </>
   );

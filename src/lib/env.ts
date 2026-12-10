@@ -18,5 +18,11 @@ export const env = {
     smtpUser: process.env.SMTP_USER?.trim() || "",
     smtpPass: process.env.SMTP_PASS ?? "",
   },
+  /** Kho GitHub RIÊNG (private) lưu bản sao dữ liệu bị quản trị xoá — vd "tanminhnhan/tdkt-luu-tru" */
+  archive: {
+    repo: process.env.ARCHIVE_GITHUB_REPO?.trim() || "",
+    token: process.env.ARCHIVE_GITHUB_TOKEN?.trim() || "",
+    branch: process.env.ARCHIVE_GITHUB_BRANCH?.trim() || "main",
+  },
   companyDomain: (process.env.COMPANY_EMAIL_DOMAIN?.trim().replace(/^@/, "") || "tanminhnhan.com.vn").toLowerCase(),
 };

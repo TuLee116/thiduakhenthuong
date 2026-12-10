@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { fmtDate } from "@/lib/labels";
 import { ActionButton } from "@/components/client";
 import NewSet from "./new-set";
+import DeleteCriteria from "./delete-criteria";
 
 const VS = { DRAFT: ["Nháp", "bg-slate-100 text-slate-700"], PUBLISHED: ["Đã ban hành", "bg-blue-100 text-blue-800"], LOCKED: ["Đã khóa (dùng trong đợt)", "bg-emerald-100 text-emerald-800"] } as const;
 
@@ -24,8 +25,7 @@ export default async function Page() {
             <div><h2>{s.name}</h2><div className="text-xs text-slate-500">{s.code} · {s.kind === "INDIVIDUAL" ? "Cá nhân" : "Tập thể phòng ban"}{s.isDemo && " · DỮ LIỆU MINH HỌA"}</div></div>
             <div className="flex flex-wrap items-start gap-2">
               <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/moi?set=${s.id}${s.versions[0] ? `&from=${s.versions[0].id}` : ""}`}>+ Phiên bản mới</Link>
-              <ActionButton url={`/api/admin/criteria-sets?id=${s.id}`} method="DELETE" label="Xoá bộ" className="btn btn-sm border-red-200 text-red-700 hover:bg-red-50"
-                confirm={`Xoá bộ tiêu chí “${s.name}”?\n\n• Chưa dùng: xoá hẳn.\n• Đã dùng trong đợt: xoá khỏi danh sách, không chọn được nữa, GIỮ lịch sử để kết quả đợt cũ vẫn đúng.`} />
+              <DeleteCriteria url={`/api/admin/criteria-sets?id=${s.id}`} label="Xoá bộ" name={s.name} />
             </div>
           </div>
           <ul className="space-y-1 text-sm">
@@ -39,8 +39,7 @@ export default async function Page() {
                   <span className="text-xs text-slate-500">{v._count.criteria} tiêu chí · Áp dụng: {who} · tạo {fmtDate(v.createdAt)}</span>
                   <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/${v.id}`}>{v.status === "DRAFT" ? "Sửa" : "Xem"}</Link>
                   {v.status === "DRAFT" && <ActionButton url={`/api/admin/criteria/${v.id}/publish`} label="Ban hành" confirm="Ban hành phiên bản này? Sau khi ban hành không sửa được." />}
-                  {s.versions.length > 1 && <ActionButton url={`/api/admin/criteria-sets?version=${v.id}`} method="DELETE" label="Xoá" className="btn btn-sm border-red-200 text-red-700 hover:bg-red-50"
-                    confirm={`Xoá phiên bản v${v.version} của “${s.name}”? Chỉ xoá được khi không đợt nào đang dùng.`} />}
+                  {s.versions.length > 1 && <DeleteCriteria url={`/api/admin/criteria-sets?version=${v.id}`} label="Xoá" name={`${s.name} v${v.version}`} />}
                 </li>
               );
             })}
