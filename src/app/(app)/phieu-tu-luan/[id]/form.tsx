@@ -1,0 +1,122 @@
+"use client";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { api, ApiError } from "@/components/client";
+import { EVAL_STATUS } from "@/lib/labels";
+import { computeEssay, type EssayConfig, type EssayInput } from "@/server/kpi/essay";
+
+type View = {
+  id: string; version: number; status: keyof typeof EVAL_STATUS; stage: number; returnReason: string | null; subjectType: "USER" | "BLOCK";
+  period: { name: string }; snapshot: { name: string; position?: string; department?: string; block: string; template: { name: string } };
+  config: EssayConfig; stages: { stage: number; input: EssayInput | null; result: ReturnType<typeof computeEssay> | null }[]; changed: string[];
+  access: { edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
+  people: { assessor: string; reviewer: string; approver: string | null };
+};
+const LBL = ["Cấp 1 – Đại diện", "Cấp 2 – BKS"];
+
+/** Phiếu tự luận 3 cấp: cấp 1 điền → cấp 2 giữ / điều chỉnh → cấp 3 xác nhận (= cấp 2) */
+export default function EssayForm({ view }: { view: View }) {
+  const router = useRouter();
+  const es = view.access.editStage;
+  const init = useMemo(() => (es === null ? null : view.stages[es]?.input ?? { answers: {} }), [es, view.stages]);
+  const [inp, setInp] = useState<EssayInput | null>(init);
+  const [ver, setVer] = useState(view.version);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<Error | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const cfg = view.config;
+  const cols = view.stages.filter((s) => s.stage === es || s.input).map((s) => s.stage);
+  const valOf = (k: number) => (k === es ? inp : view.stages[k]?.input);
+  const res = (k: number) => computeEssay(cfg, valOf(k) ?? null);
+  const set = (qid: string, patch: { text?: string; score?: number | null }) => { setInp((x) => ({ ...(x ?? { answers: {} }), answers: { ...(x?.answers ?? {}), [qid]: { ...(x?.answers?.[qid] ?? {}), ...patch } } })); setDirty(true); };
+
+  async function save() {
+    if (!inp) return ver;
+    const r = await api<{ version: number }>(`/api/phieu-tu-luan/${view.id}`, { method: "PUT", body: { version: ver, input: inp } });
+    setVer(r.version); setDirty(false); return r.version;
+  }
+  async function act(action: string, confirmText: string, ask?: string, required = false) {
+    let text: string | undefined;
+    if (ask) { const t = window.prompt(ask); if (t === null) return; if (required && !t.trim()) return; text = t; }
+    else if (confirmText && !window.confirm(confirmText)) return;
+    setBusy(true); setErr(null);
+    try { const v = dirty ? await save() : ver; await api(`/api/phieu-tu-luan/${view.id}`, { body: { action, version: v, text } }); router.refresh(); window.location.reload(); }
+    catch (e) { setErr(e as ApiError); setBusy(false); }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Link href="/phieu-tu-luan" className="text-sm">← Danh sách phiếu tự luận</Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="!mb-0">{view.subjectType === "BLOCK" ? "Phiếu tập thể" : "Phiếu cá nhân"} – {view.snapshot.name}</h1>
+        <span className={`badge ${EVAL_STATUS[view.status].cls}`}>{EVAL_STATUS[view.status].label}</span>
+      </div>
+      <p className="muted text-sm">{[view.snapshot.position, view.snapshot.department, view.snapshot.block].filter(Boolean).join(" · ")} · {view.period.name} · {view.snapshot.template.name}</p>
+      <div className="kpi-flow">
+        {[["Cấp 1 – Đại diện", view.people.assessor], [view.people.approver ? "Cấp 2 – BKS (điều chỉnh nếu có)" : "Cấp 2 – BKS duyệt (chốt)", view.people.reviewer], ...(view.people.approver ? [["Cấp 3 – Lãnh đạo xác nhận", view.people.approver]] : [])].map(([lbl, p], k) => (
+          <div key={lbl} className={`kpi-flow-step ${view.status === "FINALIZED" || view.stage > k ? "kpi-flow-step--done" : view.stage === k ? "kpi-flow-step--on" : ""}`}>
+            <span className="kpi-flow-num">{view.status === "FINALIZED" || view.stage > k ? "✓" : k + 1}</span>
+            <span className="min-w-0"><span className="block text-sm font-semibold">{lbl}</span><span className="block truncate text-xs opacity-70">{p}</span></span>
+          </div>
+        ))}
+      </div>
+      {view.returnReason && view.status !== "FINALIZED" && <div className="warn text-sm">Bị trả lại: {view.returnReason}</div>}
+
+      {cfg.sections.map((sec, si) => (
+        <section key={si} className="card space-y-3">
+          <h2 className="!mb-0">{si + 1}. {sec.title}</h2>
+          {sec.questions.map((q) => (
+            <div key={q.id} className="space-y-1.5 border-t border-[var(--shell-line)] pt-3 first:border-0 first:pt-0">
+              <div className="text-sm font-semibold">{q.id}. {q.text}{q.type !== "TEXT" && <span className="ml-1 font-normal text-slate-500">(tối đa {q.max} điểm)</span>}{view.changed.includes(q.id) && <span className="badge ml-2 bg-amber-100 text-amber-800">BKS điều chỉnh</span>}</div>
+              {q.hint && <div className="text-xs text-slate-500">{q.hint}</div>}
+              <div className={`grid gap-2 ${cols.length > 1 ? "lg:grid-cols-2" : ""}`}>
+                {cols.map((k) => {
+                  const a = valOf(k)?.answers?.[q.id];
+                  const editable = k === es;
+                  return (
+                    <div key={k} className={`rounded-lg p-2 ${editable ? "bg-emerald-50/60 dark:bg-emerald-950/20" : "bg-slate-50 dark:bg-slate-800/40"}`}>
+                      <div className="mb-1 text-xs font-semibold text-slate-500">{LBL[k]}</div>
+                      {q.type !== "SCORE" && (editable
+                        ? <textarea className="input min-h-24" maxLength={5000} value={a?.text ?? ""} onChange={(e) => set(q.id, { text: e.target.value })} placeholder="Nội dung tự luận…" />
+                        : <div className="whitespace-pre-wrap text-sm">{a?.text || <span className="text-slate-400">—</span>}</div>)}
+                      {q.type !== "TEXT" && (
+                        <div className="mt-1 flex items-center gap-2 text-sm">Điểm:
+                          {editable
+                            ? <input className="input !w-24" type="number" min={0} max={q.max} step="0.5" value={a?.score ?? ""} onChange={(e) => set(q.id, { score: e.target.value === "" ? null : Number(e.target.value) })} />
+                            : <b>{a?.score ?? "—"}</b>}
+                          <span className="text-slate-500">/ {q.max}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </section>
+      ))}
+
+      <section className="card text-sm">
+        <h2>Tổng hợp</h2>
+        <table className="tbl"><thead><tr><th /><th className="text-right">Tổng điểm</th><th className="text-right">%</th><th>Xếp loại</th></tr></thead>
+          <tbody>{cols.map((k) => { const r = res(k); return <tr key={k}><td>{LBL[k]}{k === 1 && view.status === "FINALIZED" ? " (chính thức)" : ""}</td><td className="text-right">{r.max ? `${r.total} / ${r.max}` : "—"}</td><td className="text-right">{r.percent ?? "—"}</td><td>{r.classification ?? "—"}</td></tr>; })}</tbody>
+        </table>
+      </section>
+
+      {(es !== null || view.access.canFinalize || view.access.canReturn || view.access.canReopen) && (
+        <div className="shell-actionbar sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-2">
+          {err ? <span className="text-sm font-semibold text-red-600" role="alert">⚠ {err.message}</span> : <span className={`text-sm ${dirty ? "font-semibold text-amber-700" : "text-slate-500"}`}>{dirty ? "● Có thay đổi chưa lưu" : "Đã lưu"}</span>}
+          <div className="flex flex-wrap gap-2">
+            {es !== null && <button className="btn" disabled={busy || !dirty} onClick={async () => { setBusy(true); setErr(null); try { await save(); } catch (e) { setErr(e as Error); } finally { setBusy(false); } }}>Lưu</button>}
+            {view.access.canSubmit && <button className="btn btn-primary" disabled={busy} onClick={() => act("submit", "Gửi phiếu cho BKS (cấp 2)? Sau khi gửi không sửa được trừ khi bị trả lại.")}>Gửi BKS</button>}
+            {view.access.canReturn && <button className="btn" disabled={busy} onClick={() => act("return", "", view.stage === 2 ? "Lý do trả lại cho BKS:" : "Lý do trả lại cho cấp 1:", true)}>{view.stage === 2 ? "Trả lại BKS" : "Trả lại"}</button>}
+            {view.access.canForward && <button className="btn btn-primary" disabled={busy} onClick={() => act("forward", "", "Ý kiến BKS gửi Lãnh đạo (không bắt buộc):")}>Gửi Lãnh đạo xác nhận</button>}
+            {view.access.canFinalize && <button className="btn btn-primary" disabled={busy} onClick={() => act("finalize", "", view.stage === 2 ? "Ý kiến Lãnh đạo (không bắt buộc):" : "Ý kiến BKS (không bắt buộc):")}>{view.stage === 2 ? "Xác nhận & chốt (= cấp 2)" : "Duyệt (chính thức)"}</button>}
+            {view.access.canReopen && <button className="btn btn-danger" disabled={busy} onClick={() => act("reopen", "", "Lý do mở lại phiếu:", true)}>Mở lại</button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

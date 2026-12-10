@@ -8,6 +8,7 @@ import DeleteCriteria from "./delete-criteria";
 const VS = { DRAFT: ["Nháp", "bg-slate-100 text-slate-700"], PUBLISHED: ["Đã ban hành", "bg-blue-100 text-blue-800"], LOCKED: ["Đã khóa (dùng trong đợt)", "bg-emerald-100 text-emerald-800"] } as const;
 
 export default async function Page() {
+  const essays = await prisma.essayTemplate.findMany({ where: { active: true }, orderBy: { createdAt: "asc" }, include: { _count: { select: { periodsI: true, periodsU: true } } } });
   const [sets, positions, grades, bchTpls, mappedPos] = await Promise.all([
     prisma.criteriaSet.findMany({ where: { deletedAt: null }, orderBy: { code: "asc" }, include: { versions: { orderBy: { version: "desc" }, include: { _count: { select: { criteria: true } } } } } }),
     prisma.position.findMany(),
@@ -21,6 +22,27 @@ export default async function Page() {
       <h1>Hệ quy chiếu – Bộ tiêu chí</h1>
       <p className="muted">Mỗi bộ có nhiều phiên bản. Phiên bản được <b>khóa</b> khi mở đợt; kết quả luôn gắn với phiên bản đã dùng. Muốn sửa bộ đã dùng: tạo phiên bản mới.</p>
       <NewSet />
+      <section className="card space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 className="!mb-0">Mẫu phiếu tự luận – Văn phòng</h2><div className="text-xs text-slate-500">Cá nhân văn phòng (đại diện phòng ban đề xuất & điền) · Tập thể phòng ban — quy trình 3 cấp. Chọn mẫu cho đợt ở Đợt xét → Bước 3.</div></div>
+          <div className="flex gap-2"><Link className="btn btn-sm" href="/quan-tri/tieu-chi/tu-luan/moi?kind=INDIVIDUAL">+ Mẫu cá nhân</Link><Link className="btn btn-sm" href="/quan-tri/tieu-chi/tu-luan/moi?kind=UNIT">+ Mẫu tập thể</Link></div>
+        </div>
+        {essays.length ? (
+          <ul className="space-y-1 text-sm">
+            {essays.map((e) => {
+              const c = e.config as { sections?: { questions?: unknown[] }[] };
+              return (
+                <li key={e.id} className="flex flex-wrap items-center gap-2">
+                  <b>{e.name}</b><span className="text-xs text-slate-500">{e.code} · {e.kind === "UNIT" ? "Tập thể phòng ban" : "Cá nhân văn phòng"} · {c.sections?.length ?? 0} mục · {c.sections?.reduce((n, s) => n + (s.questions?.length ?? 0), 0) ?? 0} câu · dùng ở {e._count.periodsI + e._count.periodsU} đợt</span>
+                  <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/tu-luan/${e.id}`}>Xem / sửa</Link>
+                  <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/tu-luan/moi?from=${e.id}`}>Sao chép</Link>
+                  <DeleteCriteria url={`/api/admin/criteria/essay?id=${e.id}`} label="Xoá" name={e.name} />
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className="text-sm text-slate-500">Chưa có mẫu — bấm “+ Mẫu cá nhân” / “+ Mẫu tập thể” (có sẵn nội dung gợi ý để sửa).</p>}
+      </section>
       {bchTpls.map((b) => {
         const cfg = b.config as { titles?: { no: number; name: string; section: string; grade: string; criteria?: unknown[] }[] };
         const titles = cfg.titles ?? [];

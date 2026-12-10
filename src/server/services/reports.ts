@@ -1,5 +1,6 @@
 import { assertSeePeriod, periodScope } from "@/lib/demo";
 import ExcelJS from "exceljs";
+import { listEssaySheets } from "./essay";
 import { listBchSheets } from "./bch-kpi-sheets";
 import Decimal from "decimal.js";
 import { EvalKind, EvalStatus, Role, type Prisma } from "@prisma/client";
@@ -240,6 +241,18 @@ export async function exportResults(actor: Actor, f: ReportFilter) {
     ];
     head(ws3);
     for (const r of bch) ws3.addRow({ name: r.snapshot.fullName, code: r.snapshot.code, title: `${r.snapshot.title.no}. ${r.snapshot.title.name}`, site: r.snapshot.site ? `${r.snapshot.site.code} – ${r.snapshot.site.name}` : "", status: STATUS_LABEL[r.status], a: r.a, cls: r.classification, official: r.status === "FINALIZED" ? "Có" : "Tạm tính" });
+  }
+  // Phiếu tự luận văn phòng (cá nhân & tập thể phòng ban)
+  const essays = (await listEssaySheets(actor, f.periodId)).filter((r) => (!f.status || r.status === f.status) && (!f.search || r.snapshot.name.toLowerCase().includes(f.search.toLowerCase())));
+  if (essays.length) {
+    const ws4 = wb.addWorksheet("Tự luận văn phòng");
+    ws4.columns = [
+      { header: "Loại", key: "kind", width: 12 }, { header: "Đối tượng", key: "name", width: 28 }, { header: "Chức vụ", key: "pos", width: 22 }, { header: "Khối/Ban", key: "block", width: 28 },
+      { header: "Trạng thái", key: "status", width: 14 }, { header: "Điểm", key: "total", width: 10 }, { header: "Tối đa", key: "max", width: 10 }, { header: "%", key: "pct", width: 8 },
+      { header: "Xếp loại", key: "cls", width: 14 }, { header: "Chính thức", key: "official", width: 10 },
+    ];
+    head(ws4);
+    for (const r of essays) ws4.addRow({ kind: r.subjectType === "BLOCK" ? "Tập thể" : "Cá nhân", name: r.snapshot.name, pos: r.snapshot.position ?? "", block: r.snapshot.block, status: STATUS_LABEL[r.status], total: r.max ? r.total : null, max: r.max || null, pct: r.percent, cls: r.classification, official: r.official ? "Có" : "Tạm tính" });
   }
   const info = wb.addWorksheet("Thông tin");
   info.addRows([

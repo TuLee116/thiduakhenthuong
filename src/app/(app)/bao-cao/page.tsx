@@ -11,6 +11,7 @@ import { classificationBreakdown, progress, reportUnits, results, type ReportFil
 import { EVAL_STATUS, fmtNum } from "@/lib/labels";
 import { Empty, StatusBadge } from "@/components/ui";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
+import { listEssaySheets } from "@/server/services/essay";
 import { canSeeOverview, homeFor } from "@/server/services/access";
 
 type SP = Record<string, string | undefined>;
@@ -49,7 +50,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   };
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
   const by = sp.by === "site" ? "site" : "department";
-  const [prog, res, bchAll, br] = await Promise.all([progress(a, f), results(a, f, page), listBchSheets(a, periodId), classificationBreakdown(a, f, by)]);
+  const [prog, res, bchAll, br, essayAll] = await Promise.all([progress(a, f), results(a, f, page), listBchSheets(a, periodId), classificationBreakdown(a, f, by), listEssaySheets(a, periodId)]);
+  const essays = essayAll.filter((r) => (!sp.status || r.status === sp.status) && (!sp.q || r.snapshot.name.toLowerCase().includes(sp.q.toLowerCase())));
   const grading = ((periods.find((p) => p.id === periodId)?.gradingRules ?? []) as { label: string; minPercent: number }[]).slice().sort((x, y) => y.minPercent - x.minPercent);
   const clsLabel = (l: string) => (l === "__none" ? "Chưa xếp loại" : l);
   /** Link tới danh sách người: cùng bộ lọc hiện tại + điều kiện thêm */
@@ -256,6 +258,30 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
             </table>
           </div>
           {bch.length > 300 && <p className="muted text-xs">Đang hiện 300/{bch.length} — dùng bộ lọc hoặc Bảng tổng hợp.</p>}
+        </section>
+      )}
+      {essays.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="!mb-0">Văn phòng – phiếu tự luận ({essays.length})</h2>
+          <p className="muted text-xs">Phiếu tập thể phòng ban và phiếu cá nhân do đại diện Khối/Ban đề xuất. Kết quả chính thức = cấp 2 (BKS) sau khi Lãnh đạo xác nhận.</p>
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead><tr><th>Loại</th><th>Đối tượng</th><th>Khối/Ban</th><th>Trạng thái</th><th className="text-right">Điểm</th><th>Xếp loại</th><th></th></tr></thead>
+              <tbody>
+                {essays.slice(0, 300).map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.subjectType === "BLOCK" ? "Tập thể" : "Cá nhân"}</td>
+                    <td>{r.snapshot.name}{r.snapshot.position && <div className="text-xs text-slate-500">{r.snapshot.position}</div>}</td>
+                    <td className="text-sm">{r.snapshot.block}</td>
+                    <td><StatusBadge s={r.status} /></td>
+                    <td className="text-right">{r.max ? `${r.total}/${r.max}` : "—"}{!r.official && r.max > 0 && <span className="text-xs text-slate-500"> (tạm)</span>}</td>
+                    <td>{r.classification ?? "—"}</td>
+                    <td><Link href={`/phieu-tu-luan/${r.id}`} className="btn btn-sm">Mở</Link></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
     </>

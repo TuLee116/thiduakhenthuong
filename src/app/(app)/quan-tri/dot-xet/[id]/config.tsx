@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox, UserPicker } from "@/components/client";
 import { EVAL_STATUS, PERIOD_STATUS } from "@/lib/labels";
 import BchSetup, { type BchProps } from "./bch-setup";
+import FlowSetup, { type FlowProps } from "./flow-setup";
 
 type Opt = { id: string; label: string; group?: string; parent?: string; kind?: string };
 type Rule = { name: string; priority: number; employeeId: string | null; departmentId: string | null; locationId: string | null; siteId: string | null; positionId: string | null; reviewerIds: string[]; finalizerId: string };
@@ -25,7 +26,7 @@ type Issue = { severity: "error" | "warning"; message: string; ref?: string };
 type Check = { ok: boolean; employeeCount: number; issues: Issue[] };
 type SiteAsg = { siteId: string; preparerId: string; checkerId: string; finalizerId: string };
 type SiteKpiProps = { templateId: string | null; assignments: SiteAsg[]; templates: Opt[]; sheetCount: number };
-type Props = { period: Period; labels: Record<string, string>; counts: Record<string, number>; versions: Opt[]; depts: Opt[]; locs: Opt[]; sites: Opt[]; positions: Opt[]; siteKpi: SiteKpiProps; bch: BchProps };
+type Props = { period: Period; labels: Record<string, string>; counts: Record<string, number>; versions: Opt[]; depts: Opt[]; locs: Opt[]; sites: Opt[]; positions: Opt[]; siteKpi: SiteKpiProps; bch: BchProps; flow: FlowProps };
 
 const d10 = (s: string) => s.slice(0, 10);
 const STEPS = [
@@ -291,7 +292,10 @@ export default function PeriodConfig(props: Props) {
       {step === "crit" && (
         <section className="card space-y-5">
           <StepHead n={3} title="Tiêu chí & xếp loại" desc="Bộ tiêu chí bị khoá khi mở đợt. Ngưỡng xếp loại và danh hiệu vẫn sửa được sau khi mở." />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <FlowSetup periodId={p.id} draft={draft} open={p.status === "OPEN" || p.status === "CLOSED"} data={props.flow} />
+          <details className="rounded-xl border border-dashed border-[var(--shell-line)] p-3" open={iv.length > 0 || !!dv}>
+            <summary className="cursor-pointer text-sm font-semibold text-slate-600">Luồng cũ – CBNV tự đánh giá / phiếu phòng ban theo bộ tiêu chí <span className="font-normal">(không dùng trong quy trình mới — để trống)</span></summary>
+          <div className="mt-3 grid gap-4 lg:grid-cols-2">
             <div className="space-y-1">
               <div className="label">Bộ tiêu chí cá nhân (CBNV thường)</div>
               <p className="text-xs text-slate-500">Mỗi CBNV làm hồ sơ cá nhân thường phải khớp đúng 1 bộ (theo chức danh/cấp bậc khai báo trong bộ tiêu chí). Người giữ chức vụ thuộc <b>33 chức danh KPI</b> chấm theo bộ KPI của chức danh — chọn ở mục <b>KPI cá nhân theo chức danh</b> ngay bên dưới, không cần bộ này.</p>
@@ -315,11 +319,12 @@ export default function PeriodConfig(props: Props) {
             </div>
           </div>
 
+          </details>
           <BchSetup periodId={p.id} draft={draft} data={props.bch} onDirtyChange={setBchDirty} />
 
           <div className="space-y-1">
             <div className="label">KPI tập thể Cụm công trình</div>
-            <p className="text-xs text-slate-500">Không bắt buộc. Có chọn thì mỗi cụm được chấm 1 phiếu: GĐDA/GĐĐH tự đánh giá → BKS kiểm tra → BLĐ chốt. Phân công ở bước Tuyến duyệt.</p>
+            <p className="text-xs text-slate-500">Mỗi cụm 1 phiếu: Cấp 1 – đại diện cụm lập → Cấp 2 – BKS kiểm tra → Cấp 3 – Lãnh đạo chốt. Tự phân công theo đại diện cụm khi mở đợt (phân công tay ở bước Tuyến duyệt nếu cần).</p>
             <select className="input max-w-xl" disabled={!draft} value={stpl ?? ""} onChange={(e) => setStpl(e.target.value || null)}>
               <option value="">— Không chấm KPI cụm —</option>
               {props.siteKpi.templates.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}

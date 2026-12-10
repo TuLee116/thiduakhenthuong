@@ -17,14 +17,14 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
   const [labels, setLabels] = useState<Record<string, string>>(data.labels);
   const [map, setMap] = useState<Record<string, number | null>>(Object.fromEntries(data.positions.map((p) => [p.id, p.titleNo])));
   const [reviewer, setReviewer] = useState<string>(data.reviewerId ?? "");
-  const [approver, setApprover] = useState<string>(data.approverId ?? "");
+
   const [q, setQ] = useState("");
-  const [saved, setSaved] = useState(JSON.stringify({ tpl: data.templateId, rows: data.assignments, reviewer: data.reviewerId ?? "", approver: data.approverId ?? "" }));
+  const [saved, setSaved] = useState(JSON.stringify({ tpl: data.templateId, rows: data.assignments }));
   const [savedMap, setSavedMap] = useState(JSON.stringify(Object.fromEntries(data.positions.map((p) => [p.id, p.titleNo]))));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const dirty = JSON.stringify({ tpl, rows, reviewer, approver }) !== saved;
+  const dirty = JSON.stringify({ tpl, rows }) !== saved;
   const mapDirty = JSON.stringify(map) !== savedMap;
   useEffect(() => { onDirtyChange(dirty || mapDirty); }, [dirty, mapDirty, onDirtyChange]);
   const titles = useMemo(() => data.templates.find((t) => t.id === tpl)?.titles ?? data.templates[0]?.titles ?? [], [tpl, data.templates]);
@@ -61,8 +61,8 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
   const save = () => run(async () => {
     const bad = tpl ? rows.find((r) => !r.assessorId || !r.reviewerId) : null;
     if (bad) throw new ApiError(`Còn ${missing} người chưa có người đánh giá cấp 1 / BKS duyệt (vd ${lab(bad.userId) ?? bad.userId})`, "VALIDATION");
-    await api(`/api/admin/periods/${periodId}/bch-kpi`, { method: "PUT", body: { templateId: tpl, reviewerId: reviewer || null, approverId: approver || null, assignments: tpl ? rows.map((r) => ({ ...r, approverId: approver || null })) : [] } });
-    setSaved(JSON.stringify({ tpl, rows, reviewer, approver }));
+    await api(`/api/admin/periods/${periodId}/bch-kpi`, { method: "PUT", body: { templateId: tpl, assignments: tpl ? rows.map((r) => ({ ...r, approverId: data.approverId })) : [] } });
+    setSaved(JSON.stringify({ tpl, rows }));
   }, "Đã lưu cấu hình KPI BCH");
 
   return (
@@ -82,15 +82,6 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
 
       {tpl && (
         <>
-          <div className="grid gap-3 rounded-xl border border-[var(--shell-line)] p-3 sm:grid-cols-2">
-            <div className="sm:col-span-2 text-sm"><b>Quy trình 3 cấp:</b> Cấp 1 – Đại diện cụm (BCH) đề xuất & chấm → Cấp 2 – BKS (mặc định = cấp 1, điều chỉnh nếu có) → Cấp 3 – Lãnh đạo xác nhận (kết quả = cấp 2). Đại diện cụm khai ở Tổ chức → Cụm công trình.</div>
-            <div><span className="label">Cấp 2 – BKS duyệt *</span>
-              <UserPicker value={reviewer || null} label={lab(reviewer)} onChange={(id, l) => { remember(id, l); setReviewer(id ?? ""); if (id) setRows(rows.map((r) => ({ ...r, reviewerId: id }))); }} />
-            </div>
-            <div><span className="label">Cấp 3 – Lãnh đạo xác nhận (bỏ trống = BKS duyệt là chốt)</span>
-              <UserPicker value={approver || null} label={lab(approver)} onChange={(id, l) => { remember(id, l); setApprover(id ?? ""); }} />
-            </div>
-          </div>
           <details className="rounded-xl border border-[var(--shell-line)] p-3" open={data.positions.every((p) => !p.titleNo)}>
             <summary className="cursor-pointer text-sm font-semibold">Bước A — Ánh xạ Chức vụ → chức danh KPI ({Object.values(map).filter(Boolean).length}/{data.positions.length} chức vụ đã gán) <span className="font-normal text-slate-500">· dùng chung mọi đợt</span></summary>
             <div className="mt-2 flex flex-wrap gap-2">

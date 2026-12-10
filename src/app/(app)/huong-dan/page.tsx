@@ -22,6 +22,7 @@ export default async function Page() {
   const bks = bks0 || admin, kpi = kpi0 || admin, bch = bch0 || admin;
   const exts = Object.values(ALLOWED_TYPES).flat().map((x) => x.slice(1).toUpperCase()).join(", ");
   const toc = [
+    ["quy-trinh-moi", "Quy trình đánh giá 3 cấp", true],
     ["bat-dau", "Bắt đầu: đăng nhập, mật khẩu", true],
     ["tu-danh-gia", "Tự đánh giá & nộp hồ sơ", !board],
     ["duyet", "Duyệt hồ sơ (CBQL/BCH)", has(Role.MANAGER)],
@@ -42,6 +43,18 @@ export default async function Page() {
       <nav className="card flex flex-wrap gap-2 text-sm" aria-label="Mục lục">
         {toc.map(([id, t], i) => <a key={id} href={`#${id}`} className="btn btn-sm no-underline">{i + 1}. {t}</a>)}
       </nav>
+
+      <Sec id="quy-trinh-moi" title="Quy trình đánh giá (đại diện đơn vị – 3 cấp)">
+        <ol className="list-decimal space-y-1.5 pl-5">
+          <li><b>Chỉ tài khoản đánh giá</b> (đại diện cụm / phòng ban, Ban Kiểm soát, Ban Lãnh đạo, HĐQT, quản trị) được đăng nhập. CBNV là danh sách được đánh giá, không tự đánh giá. Lần đầu đăng nhập: nhập ID, để trống mật khẩu rồi tự đặt mật khẩu.</li>
+          <li><b>Công trình (15 cụm):</b> đại diện cụm (Cấp 1) vào <Link href="/de-xuat">Đề xuất & đánh giá</Link>, bấm <b>“+ Đề xuất & chấm”</b> cho từng người → chấm theo <b>bộ KPI của chức danh</b> người đó (33 bộ). Đại diện cụm cũng lập <b>phiếu KPI cụm</b> của cụm mình.</li>
+          <li><b>Văn phòng (7 phòng ban):</b> đại diện Khối/Ban lập <b>phiếu tập thể phòng ban</b> và <b>“+ Đề xuất & điền”</b> phiếu tự luận cho từng người được đề xuất.</li>
+          <li><b>Cấp 2 – Ban Kiểm soát:</b> nhận sẵn kết quả cấp 1, giữ nguyên hoặc điều chỉnh (ghi căn cứ), rồi <b>Gửi Lãnh đạo xác nhận</b>; trả lại cấp 1 nếu cần.</li>
+          <li><b>Cấp 3 – Ban Lãnh đạo:</b> <b>Xác nhận & chốt</b> — kết quả chính thức bằng cấp 2 (không sửa số liệu); trả lại BKS nếu cần.</li>
+          <li><b>Tổng quan, Báo cáo</b> chỉ dành cho Ban Kiểm soát và HĐQT. Mỗi đại diện chỉ thấy và chỉ chấm trong đơn vị của mình.</li>
+          {admin && <li><b>Quản trị chuẩn bị đợt:</b> Tổ chức → chọn đại diện cho từng cụm / Khối-Ban (hoặc Tài khoản → Vai trò → Cấp 1 kèm đơn vị) · Hệ quy chiếu → gắn chức vụ cho 33 bộ KPI, tạo mẫu phiếu tự luận · Đợt xét → Bước 3: chọn BKS (cấp 2), Lãnh đạo (cấp 3), mẫu KPI chức danh, KPI cụm, phiếu tự luận → Kiểm tra & mở đợt.</li>}
+        </ol>
+      </Sec>
 
       <Sec id="bat-dau" title="Bắt đầu: đăng nhập, mật khẩu">
         <ol className="list-decimal space-y-1.5 pl-5">

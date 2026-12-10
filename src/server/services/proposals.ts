@@ -25,7 +25,7 @@ export async function myRepUnits(actor: Actor) {
 /** Đợt đang chạy dùng KPI cá nhân theo chức danh (mới nhất trước) */
 async function activePeriods(actor: Actor) {
   return prisma.period.findMany({
-    where: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, bchKpiTemplateId: { not: null }, ...periodScope(actor) },
+    where: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, OR: [{ bchKpiTemplateId: { not: null } }, { essayIndividualTemplateId: { not: null } }, { essayUnitTemplateId: { not: null } }, { siteKpiTemplateId: { not: null } }], ...periodScope(actor) },
     orderBy: { startDate: "desc" },
   });
 }
@@ -35,11 +35,11 @@ export async function proposalBoard(actor: Actor) {
   const periods = await activePeriods(actor);
   const out = [];
   for (const p of periods) {
-    const tpl = await prisma.bchKpiTemplate.findUnique({ where: { id: p.bchKpiTemplateId! } });
+    const tpl = p.bchKpiTemplateId ? await prisma.bchKpiTemplate.findUnique({ where: { id: p.bchKpiTemplateId } }) : null;
     const cfg = tpl ? parseBchConfig(tpl.config) : null;
     const titleName = (no: number | null) => (no ? cfg?.titles.find((t) => t.no === no)?.name ?? null : null);
     const siteRows = [];
-    for (const s of units.sites) {
+    for (const s of p.bchKpiTemplateId || p.siteKpiTemplateId ? units.sites : []) {
       const members = await prisma.user.findMany({
         where: { siteId: s.id, active: true, deletedAt: null, isDemo: isSimPeriod(p), id: { not: actor.id } },
         select: { id: true, fullName: true, code: true, email: true, titleText: true, position: { select: { name: true, bchTitleNo: true } }, projects: { select: { code: true } } },
@@ -59,7 +59,23 @@ export async function proposalBoard(actor: Actor) {
         }),
       });
     }
-    out.push({ period: { id: p.id, code: p.code, name: p.name, status: p.status, paused: p.paused, ready: !!p.bchReviewerId }, sites: siteRows });
+    // Văn phòng: Khối/Ban — phiếu tập thể + phiếu tự luận cá nhân
+    const blockRows = [];
+    for (const b of units.blocks) {
+      const members = (p.essayIndividualTemplateId ? await prisma.user.findMany({
+        where: { department: { blockId: b.id }, active: true, deletedAt: null, isDemo: isSimPeriod(p), id: { notIn: [actor.id, p.bchReviewerId ?? "", p.bchApproverId ?? ""] } },
+        select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, department: { select: { name: true, isDirect: true } } },
+        orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }],
+      }) : []);
+      const sheets = await prisma.essaySheet.findMany({ where: { periodId: p.id, blockId: b.id }, select: { id: true, subjectType: true, subjectId: true, status: true, assessorId: true, entries: { select: { stage: true } } } });
+      const sh = (type: string, id: string) => { const x = sheets.find((y) => y.subjectType === type && y.subjectId === id); return x ? { id: x.id, status: x.status, mine: x.assessorId === actor.id, canWithdraw: x.assessorId === actor.id && x.status === EvalStatus.DRAFT && !x.entries.length } : null; };
+      blockRows.push({
+        block: { id: b.id, code: b.code, name: b.name }, unitSheet: p.essayUnitTemplateId ? { enabled: true, sheet: sh("BLOCK", b.id) } : { enabled: false, sheet: null },
+        individual: !!p.essayIndividualTemplateId,
+        members: members.map((m) => ({ id: m.id, name: m.fullName, position: m.titleText || m.position.name, department: m.department.isDirect ? "Trực thuộc" : m.department.name, sheet: sh("USER", m.id) })),
+      });
+    }
+    out.push({ period: { id: p.id, code: p.code, name: p.name, status: p.status, paused: p.paused, ready: !!p.bchReviewerId, bch: !!p.bchKpiTemplateId }, sites: siteRows, blocks: blockRows });
   }
   return { units: { sites: units.sites.map((s) => ({ id: s.id, code: s.code, name: s.name })), blocks: units.blocks.map((b) => ({ id: b.id, code: b.code, name: b.name })) }, periods: out };
 }

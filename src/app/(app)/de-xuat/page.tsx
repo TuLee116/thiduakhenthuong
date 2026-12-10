@@ -3,7 +3,7 @@ import { guard } from "@/lib/page";
 import { requireActor } from "@/lib/auth";
 import { EVAL_STATUS } from "@/lib/labels";
 import { proposalBoard } from "@/server/services/proposals";
-import { ProposeButton, WithdrawButton } from "./buttons";
+import { EssayButton, EssayWithdraw, ProposeButton, WithdrawButton } from "./buttons";
 
 export const dynamic = "force-dynamic";
 
@@ -17,12 +17,7 @@ export default async function Page() {
       <h1>Đề xuất & đánh giá</h1>
       <p className="muted text-sm">Đại diện đơn vị chọn <b>người đề xuất</b> rồi chấm <b>Cấp 1</b> theo bộ KPI của chức danh người đó → <b>Cấp 2 – BKS</b> (giữ nguyên hoặc điều chỉnh) → <b>Cấp 3 – Lãnh đạo</b> xác nhận (kết quả = cấp 2).</p>
       {none && <div className="card text-sm">Bạn chưa là đại diện đơn vị nào. Quản trị chọn đại diện ở <b>Tổ chức → Cụm công trình / Khối-Ban → Đại diện đánh giá</b>.</div>}
-      {b.units.blocks.length > 0 && (
-        <div className="card text-sm">
-          <b>Văn phòng</b> — bạn là đại diện: {b.units.blocks.map((x) => x.name).join(", ")}. Phiếu tập thể phòng ban xem ở mục Đánh giá Văn phòng; <b>đánh giá cá nhân văn phòng (mẫu tự luận)</b> sẽ có ở bản sau.
-        </div>
-      )}
-      {b.units.sites.length > 0 && !b.periods.length && <div className="card text-sm">Chưa có đợt đang mở dùng KPI cá nhân theo chức danh.</div>}
+      {!none && !b.periods.length && <div className="card text-sm">Chưa có đợt đang mở cho phần việc của bạn.</div>}
       {b.periods.map((pp) => (
         <section key={pp.period.id} className="space-y-3">
           <h2 className="!mb-0">{pp.period.name} <span className="text-sm font-normal text-slate-500">· {pp.period.code}{pp.period.paused ? " · ĐANG TẠM DỪNG" : ""}</span></h2>
@@ -51,7 +46,7 @@ export default async function Page() {
                                 <Link className={`btn btn-sm no-underline ${m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "btn-primary" : ""}`} href={`/kpi-bch/${m.sheet.id}`}>{m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "Chấm" : "Xem"}</Link>
                                 {m.sheet.canWithdraw && <WithdrawButton sheetId={m.sheet.id} name={m.name} />}
                               </>
-                            ) : m.titleNo && pp.period.ready && pp.period.status === "OPEN" && !pp.period.paused ? <ProposeButton periodId={pp.period.id} userId={m.id} /> : null}
+                            ) : m.titleNo && pp.period.bch && pp.period.ready && pp.period.status === "OPEN" && !pp.period.paused ? <ProposeButton periodId={pp.period.id} userId={m.id} /> : null}
                           </td>
                         </tr>
                       ))}
@@ -65,6 +60,44 @@ export default async function Page() {
                     <p className="mt-1">{s.members.filter((m) => !m.titleNo && !m.sheet).map((m) => `${m.name} (${m.position})`).join(" · ")}</p>
                   </details>
                 )}
+              </div>
+            );
+          })}
+          {pp.blocks.map((bl) => {
+            const open = pp.period.ready && pp.period.status === "OPEN" && !pp.period.paused;
+            const st = (x: string) => EVAL_STATUS[x as keyof typeof EVAL_STATUS];
+            return (
+              <div key={bl.block.id} className="card space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><h3 className="!mb-0">Văn phòng – {bl.block.name}</h3><div className="text-xs text-slate-500">{bl.members.length} người · đã đề xuất {bl.members.filter((m) => m.sheet).length}</div></div>
+                  {bl.unitSheet.enabled && (bl.unitSheet.sheet
+                    ? <Link className="btn btn-sm" href={`/phieu-tu-luan/${bl.unitSheet.sheet.id}`}>Phiếu tập thể phòng ban ({st(bl.unitSheet.sheet.status)?.label})</Link>
+                    : open ? <EssayButton periodId={pp.period.id} subjectType="BLOCK" subjectId={bl.block.id} label="+ Lập phiếu tập thể phòng ban" /> : null)}
+                </div>
+                {bl.individual ? (
+                  <div className="tbl-wrap">
+                    <table className="tbl text-sm">
+                      <thead><tr><th>Họ tên</th><th>Chức vụ</th><th>Phòng</th><th>Trạng thái</th><th /></tr></thead>
+                      <tbody>
+                        {bl.members.map((m) => (
+                          <tr key={m.id}>
+                            <td>{m.name}</td><td>{m.position}</td><td>{m.department}</td>
+                            <td>{m.sheet ? <span className={`badge ${st(m.sheet.status)?.cls ?? ""}`}>{st(m.sheet.status)?.label}</span> : <span className="text-xs text-slate-400">Chưa đề xuất</span>}</td>
+                            <td className="whitespace-nowrap">
+                              {m.sheet ? (
+                                <>
+                                  <Link className={`btn btn-sm no-underline ${m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "btn-primary" : ""}`} href={`/phieu-tu-luan/${m.sheet.id}`}>{m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "Điền" : "Xem"}</Link>
+                                  {m.sheet.canWithdraw && <EssayWithdraw sheetId={m.sheet.id} name={m.name} />}
+                                </>
+                              ) : open ? <EssayButton periodId={pp.period.id} subjectType="USER" subjectId={m.id} label="+ Đề xuất & điền" /> : null}
+                            </td>
+                          </tr>
+                        ))}
+                        {!bl.members.length && <tr><td colSpan={5} className="py-4 text-center text-slate-500">Khối/Ban chưa có CBNV nào.</td></tr>}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <p className="text-xs text-slate-500">Đợt này không dùng phiếu tự luận cá nhân văn phòng.</p>}
               </div>
             );
           })}

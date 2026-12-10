@@ -241,7 +241,9 @@ export async function countAudience(admin: Actor, input: unknown) {
   return { count: await prisma.user.count({ where: audienceWhere(a) }) };
 }
 
-async function loadAudience(p: { id: string; audience: Prisma.JsonValue; isDemo: boolean; code: string; bchKpiTemplateId: string | null }) {
+async function loadAudience(p: { id: string; audience: Prisma.JsonValue; isDemo: boolean; code: string; bchKpiTemplateId: string | null; individualVersionIds: string[] }) {
+  // Quy trình mới: không chọn bộ tiêu chí CBNV thường = không có hồ sơ tự đánh giá (đại diện đơn vị đề xuất & chấm)
+  if (!p.individualVersionIds.length) return [];
   const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
   // Người có phiếu KPI cá nhân BCH không làm hồ sơ cá nhân thường (thay thế)
   const bch = [...(await bchUserIds(p))];
@@ -269,7 +271,8 @@ export async function validatePeriod(periodId: string) {
     const lost = await prisma.user.findMany({ where: { ...audienceWhere(a, isSimPeriod(p)), position: { bchTitleNo: { not: null } }, id: { notIn: [...bchSet] } }, select: { fullName: true, code: true }, take: 500 });
     if (lost.length) issues.push({ severity: "error", message: `KPI cá nhân theo chức danh: ${lost.length} người chưa phân công người đánh giá (vd ${lost.slice(0, 3).map((u) => u.fullName).join(", ")}) — Bước 3 → KPI cá nhân theo chức danh → “Gợi ý phân công” rồi Lưu` });
   }
-  if (!emps.length && !bchCount) issues.push({ severity: "error", message: "Đợt không có CBNV nào thuộc đối tượng" });
+  const newFlow = !!(p.bchKpiTemplateId || p.siteKpiTemplateId || p.essayIndividualTemplateId || p.essayUnitTemplateId);
+  if (!emps.length && !bchCount && !newFlow) issues.push({ severity: "error", message: "Đợt chưa có nội dung đánh giá: chọn KPI cá nhân theo chức danh / KPI cụm / phiếu tự luận văn phòng, hoặc bộ tiêu chí CBNV thường" });
   // Không trộn dữ liệu mô phỏng với dữ liệu thật
   const sim = isSimPeriod(p);
   const kind = sim ? "mô phỏng" : "thật";
@@ -326,6 +329,20 @@ export async function validatePeriod(periodId: string) {
   }
   issues.push(...(await validateSiteKpi(p)));
   issues.push(...(await validateBch(p)));
+  // Phiếu tự luận văn phòng: cần BKS cấp 2; Khối/Ban chưa có đại diện → cảnh báo
+  if (p.essayIndividualTemplateId || p.essayUnitTemplateId) {
+    if (!p.bchReviewerId) issues.push({ severity: "error", message: "Phiếu tự luận văn phòng: chọn BKS (cấp 2) của đợt ở Bước 3 → Quy trình 3 cấp" });
+    const blocks = await prisma.block.findMany({ where: { active: true, isDemo: isSimPeriod(p) } });
+    const reps = new Set((await prisma.unitRep.findMany({ where: { unit: "BLOCK", unitId: { in: blocks.map((b) => b.id) } } })).map((r) => r.unitId));
+    const noRep = blocks.filter((b) => !reps.has(b.id)).map((b) => b.name);
+    if (noRep.length) issues.push({ severity: "warning", message: `Phiếu tự luận văn phòng: ${noRep.length} Khối/Ban chưa có đại diện (Cấp 1): ${noRep.join("; ")}` });
+  }
+  if (p.bchKpiTemplateId && p.bchReviewerId) {
+    const sites = await prisma.site.findMany({ where: { active: true, isDemo: isSimPeriod(p) } });
+    const reps = new Set((await prisma.unitRep.findMany({ where: { unit: "SITE", unitId: { in: sites.map((x) => x.id) } } })).map((r) => r.unitId));
+    const noRep = sites.filter((x) => !reps.has(x.id)).map((x) => `${x.code} – ${x.name}`);
+    if (noRep.length) issues.push({ severity: "warning", message: `KPI cá nhân theo chức danh: ${noRep.length} cụm chưa có đại diện (Cấp 1): ${noRep.join("; ")}` });
+  }
   return { issues, employeeCount: emps.length, ok: !issues.some((i) => i.severity === "error") };
 }
 
@@ -459,9 +476,10 @@ export async function adminFinalizePeriod(admin: Actor, periodId: string, reason
   const now = new Date();
   const site = await prisma.siteKpiSheet.updateMany({ where: { periodId, status: { not: EvalStatus.FINALIZED } }, data: { status: EvalStatus.FINALIZED, finalizedAt: now, version: { increment: 1 } } });
   const bch = await prisma.bchKpiSheet.updateMany({ where: { periodId, status: { not: EvalStatus.FINALIZED } }, data: { status: EvalStatus.FINALIZED, finalizedAt: now, version: { increment: 1 } } });
+  const essay = await prisma.essaySheet.updateMany({ where: { periodId, status: { not: EvalStatus.FINALIZED } }, data: { status: EvalStatus.FINALIZED, finalizedAt: now, version: { increment: 1 } } });
   // Đợt đang tạm dừng thì bỏ tạm dừng (đã chốt xong)
   await prisma.period.update({ where: { id: periodId }, data: { paused: false, pausedAt: null, pausedReason: null, version: { increment: 1 } } });
-  const summary = { ...ev, siteKpi: site.count, bchKpi: bch.count };
+  const summary = { ...ev, siteKpi: site.count, bchKpi: bch.count, essay: essay.count };
   await audit({ actorId: admin.id, action: "period.admin_finalized", entityType: "Period", entityId: periodId, after: summary, reason });
   return summary;
 }
@@ -477,7 +495,9 @@ export async function publishPeriod(admin: Actor, periodId: string) {
   const sitePending = await prisma.siteKpiSheet.count({ where: { periodId, status: { not: "FINALIZED" } } });
   if (sitePending) throw invalid(`Còn ${sitePending} phiếu KPI cụm công trình chưa chốt`);
   const bchPending = await prisma.bchKpiSheet.count({ where: { periodId, status: { not: "FINALIZED" } } });
-  if (bchPending) throw invalid(`Còn ${bchPending} phiếu KPI cá nhân BCH chưa được BKS duyệt`);
+  if (bchPending) throw invalid(`Còn ${bchPending} phiếu KPI cá nhân theo chức danh chưa chốt`);
+  const essayPending = await prisma.essaySheet.count({ where: { periodId, status: { not: "FINALIZED" } } });
+  if (essayPending) throw invalid(`Còn ${essayPending} phiếu tự luận văn phòng chưa chốt`);
   await prisma.$transaction(async (tx) => {
     await tx.evaluation.updateMany({ where: { periodId }, data: { published: true } });
     await tx.period.update({ where: { id: periodId }, data: { status: PeriodStatus.PUBLISHED, publishedAt: new Date(), version: { increment: 1 } } });

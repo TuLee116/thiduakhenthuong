@@ -339,53 +339,59 @@ enum PeriodStatus {
 }
 
 model Period {
-  id                   String              @id @default(cuid())
-  code                 String              @unique
-  name                 String
-  startDate            DateTime
-  endDate              DateTime
-  submitDeadline       DateTime
-  status               PeriodStatus        @default(DRAFT)
+  id                        String              @id @default(cuid())
+  code                      String              @unique
+  name                      String
+  startDate                 DateTime
+  endDate                   DateTime
+  submitDeadline            DateTime
+  status                    PeriodStatus        @default(DRAFT)
   /// Quản trị tạm dừng: chặn mọi thao tác chấm/duyệt/chốt (vẫn xem được) cho tới khi "Tiếp tục"
-  paused               Boolean             @default(false)
-  pausedAt             DateTime?
-  pausedReason         String?
-  isDemo               Boolean             @default(false)
+  paused                    Boolean             @default(false)
+  pausedAt                  DateTime?
+  pausedReason              String?
+  isDemo                    Boolean             @default(false)
   /// Các bộ tiêu chí cá nhân (mỗi CBNV khớp đúng 1 bộ theo appliesTo)
-  individualVersionIds String[]
-  departmentVersionId  String?
+  individualVersionIds      String[]
+  departmentVersionId       String?
   /// Đối tượng: { departmentIds: string[], locationIds: string[], positionIds: string[] } — rỗng = tất cả
-  audience             Json                @default("{}")
+  audience                  Json                @default("{}")
   /// Ngưỡng xếp loại theo % thang điểm: [{ label, minPercent }]
-  gradingRules         Json                @default("[]")
+  gradingRules              Json                @default("[]")
   /// Danh hiệu: [{ title, kind: "INDIVIDUAL"|"DEPARTMENT", minPercent, classifications?: string[] }]
-  awardRules           Json                @default("[]")
+  awardRules                Json                @default("[]")
   /// Điểm tập thể: { individualWeight: 0..1 } — 0 = không đưa điểm cá nhân vào
-  deptAggregation      Json                @default("{\"individualWeight\":0}")
+  deptAggregation           Json                @default("{\"individualWeight\":0}")
   /// Người chốt phiếu phòng ban mặc định
-  deptFinalizerId      String?
-  openedAt             DateTime?
-  publishedAt          DateTime?
-  version              Int                 @default(1)
-  createdAt            DateTime            @default(now())
-  routeRules           RouteRule[]
-  deptAssignments      DeptAssignment[]
+  deptFinalizerId           String?
+  openedAt                  DateTime?
+  publishedAt               DateTime?
+  version                   Int                 @default(1)
+  createdAt                 DateTime            @default(now())
+  routeRules                RouteRule[]
+  deptAssignments           DeptAssignment[]
   /// KPI tập thể Cụm công trình: mẫu KPI dùng cho đợt (null = đợt không chấm KPI cụm)
-  siteKpiTemplateId    String?
-  siteKpiTemplate      SiteKpiTemplate?    @relation(fields: [siteKpiTemplateId], references: [id])
-  siteKpiAssignments   SiteKpiAssignment[]
-  siteKpiSheets        SiteKpiSheet[]
-  evaluations          Evaluation[]
-  voteCampaign         VoteCampaign?
+  siteKpiTemplateId         String?
+  siteKpiTemplate           SiteKpiTemplate?    @relation(fields: [siteKpiTemplateId], references: [id])
+  siteKpiAssignments        SiteKpiAssignment[]
+  siteKpiSheets             SiteKpiSheet[]
+  evaluations               Evaluation[]
+  voteCampaign              VoteCampaign?
   /// KPI cá nhân Ban chỉ huy công trường (33 chức danh): người được giao phiếu KPI BCH không làm hồ sơ cá nhân thường
+  /// Phiếu tự luận văn phòng: mẫu cá nhân (đại diện Khối/Ban đề xuất & chấm) và mẫu tập thể phòng ban
+  essayIndividualTemplateId String?
+  essayIndividualTemplate   EssayTemplate?      @relation("EssayIndividual", fields: [essayIndividualTemplateId], references: [id])
+  essayUnitTemplateId       String?
+  essayUnitTemplate         EssayTemplate?      @relation("EssayUnit", fields: [essayUnitTemplateId], references: [id])
+  essaySheets               EssaySheet[]
   /// BKS duyệt (chốt) mặc định cho phiếu KPI chức danh do đại diện cụm đề xuất trong đợt
-  bchReviewerId        String?
+  bchReviewerId             String?
   /// Lãnh đạo xác nhận (cấp 3) mặc định cho phiếu do đại diện đề xuất
-  bchApproverId        String?
-  bchKpiTemplateId     String?
-  bchKpiTemplate       BchKpiTemplate?     @relation(fields: [bchKpiTemplateId], references: [id])
-  bchKpiAssignments    BchKpiAssignment[]
-  bchKpiSheets         BchKpiSheet[]
+  bchApproverId             String?
+  bchKpiTemplateId          String?
+  bchKpiTemplate            BchKpiTemplate?     @relation(fields: [bchKpiTemplateId], references: [id])
+  bchKpiAssignments         BchKpiAssignment[]
+  bchKpiSheets              BchKpiSheet[]
 }
 
 /// Tuyến duyệt hồ sơ cá nhân. Quy tắc cụ thể nhất (điểm khớp cao nhất, rồi priority) được áp dụng.
@@ -833,4 +839,63 @@ model UnitRep {
 
   @@unique([unit, unitId, userId])
   @@index([userId])
+}
+
+/// Mẫu phiếu TỰ LUẬN (quản trị tạo trên hệ thống): kind INDIVIDUAL = cá nhân văn phòng, UNIT = tập thể phòng ban (Khối/Ban)
+model EssayTemplate {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  kind      String
+  /// { sections: [{ title, questions: [{ id, text, hint?, type: TEXT|SCORE|TEXT_SCORE, max? }] }], grading: [{ label, min }] }
+  config    Json
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  periodsI  Period[] @relation("EssayIndividual")
+  periodsU  Period[] @relation("EssayUnit")
+}
+
+/// Phiếu tự luận 3 cấp: Cấp 1 đại diện điền → Cấp 2 BKS (giữ / điều chỉnh) → Cấp 3 Lãnh đạo xác nhận (= cấp 2)
+model EssaySheet {
+  id           String       @id @default(cuid())
+  periodId     String
+  period       Period       @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  /// USER (cá nhân) | BLOCK (tập thể Khối/Ban)
+  subjectType  String
+  subjectId    String
+  /// Khối/Ban của phiếu (đơn vị đại diện phụ trách)
+  blockId      String
+  config       Json
+  snapshot     Json         @default("{}")
+  status       EvalStatus   @default(DRAFT)
+  stage        Int          @default(0)
+  assessorId   String
+  reviewerId   String
+  approverId   String?
+  returnReason String?
+  submittedAt  DateTime?
+  finalizedAt  DateTime?
+  version      Int          @default(1)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  entries      EssayEntry[]
+
+  @@unique([periodId, subjectType, subjectId])
+  @@index([assessorId])
+  @@index([reviewerId])
+  @@index([approverId])
+}
+
+model EssayEntry {
+  id        String     @id @default(cuid())
+  sheetId   String
+  sheet     EssaySheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  stage     Int
+  /// { answers: { [questionId]: { text?: string, score?: number | null } }, note?: string }
+  input     Json
+  byUserId  String?
+  updatedAt DateTime   @updatedAt
+
+  @@unique([sheetId, stage])
 }

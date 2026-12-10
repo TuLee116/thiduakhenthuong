@@ -7,6 +7,7 @@ import { myTasks } from "@/server/services/dashboard";
 import { hasSiteKpiAccess } from "@/server/services/site-kpi-sheets";
 import { hasBchAccess } from "@/server/services/bch-kpi-sheets";
 import { isRepresentative } from "@/server/services/proposals";
+import { hasEssayAccess, myEssayTasks } from "@/server/services/essay";
 import { env } from "@/lib/env";
 import { prisma } from "@/lib/db";
 import { periodScope } from "@/lib/demo";
@@ -27,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // HĐQT chỉ xem kết quả: ẩn các màn đánh giá (vẫn giữ hàng chờ nếu kiêm vai trò duyệt/chốt)
   const board = has(Role.BOARD);
   const logo = themeImage("logo");
+  const [essay, essayTasks] = await Promise.all([hasEssayAccess(a), myEssayTasks(a)]);
   const [bks, vp, ct, tasks, kpiCum, kpiBch, rep, overview, paused] = await Promise.all([canOpen(a, POLICY_KEYS.BKS), placeAccess(a, "OFFICE"), placeAccess(a, "CLUSTER"), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a), canSeeOverview(a),
     prisma.period.findFirst({ where: { paused: true, status: { in: ["OPEN", "CLOSED"] }, ...periodScope(a) }, select: { name: true } })]);
   const adminNav = [
@@ -55,6 +57,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...(has(Role.MANAGER) && overview ? [{ href: "/danh-gia-nhan-su", label: "Đánh giá nhân sự", icon: "people" as const, badge: tasks.review }] : []),
         ...(has(Role.FUNCTIONAL_BOARD) && overview ? [{ href: "/danh-gia-phong-ban", label: "Đánh giá phòng ban", icon: "dept" as const, badge: tasks.dept }] : []),
         ...(kpiCum ? [{ href: "/kpi-cum", label: "KPI cụm công trình", icon: "site" as const, badge: tasks.kpi }] : []),
+        ...(essay ? [{ href: "/phieu-tu-luan", label: "Phiếu tự luận văn phòng", icon: "office" as const, badge: essayTasks }] : []),
         ...(kpiBch ? [{ href: "/kpi-bch", label: "Phiếu KPI cá nhân", icon: "people" as const, badge: tasks.bch }] : []),
         ...(has(Role.FINALIZER) && overview ? [{ href: "/cho-chot", label: "Hồ sơ chờ chốt", icon: "check" as const, badge: tasks.final }] : []),
       ],

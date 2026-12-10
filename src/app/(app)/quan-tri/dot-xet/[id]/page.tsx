@@ -27,6 +27,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, select: { id: true, code: true, name: true, bchTitleNo: true, defaultGrade: { select: { level: true } } } }).then(sortByGrade),
   ]);
   const bchCfg = bchTpls[0] ? parseBchConfig(bchTpls[0].config) : null;
+  const essayTpls = await prisma.essayTemplate.findMany({ where: { active: true }, orderBy: { createdAt: "asc" } });
   const bchLabels = await userLabels([...p.bchKpiAssignments.flatMap((a) => [a.userId, a.assessorId, a.reviewerId, a.approverId ?? ""]), p.bchReviewerId ?? "", p.bchApproverId ?? ""].filter(Boolean));
   const userIds = new Set<string>();
   p.routeRules.forEach((r) => { r.reviewerIds.forEach((x) => userIds.add(x)); userIds.add(r.finalizerId); if (r.employeeId) userIds.add(r.employeeId); });
@@ -46,6 +47,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       sites={sites.map((s) => ({ id: s.id, label: s.code ? `${s.code} – ${s.name}` : s.name, parent: s.locationId, group: locs.find((l) => l.id === s.locationId)?.name }))}
       siteKpi={{ templateId: p.siteKpiTemplateId, assignments: p.siteKpiAssignments.map(({ siteId, preparerId, checkerId, finalizerId }) => ({ siteId, preparerId, checkerId, finalizerId })), templates: templates.map((t) => ({ id: t.id, label: t.name })), sheetCount }}
       positions={positions.map((x) => ({ id: x.id, label: `${x.code} – ${x.name}` }))}
+      flow={{
+        reviewerId: p.bchReviewerId, approverId: p.bchApproverId, labels: bchLabels,
+        essay: { individualId: p.essayIndividualTemplateId, unitId: p.essayUnitTemplateId, templates: essayTpls.map((t) => ({ id: t.id, label: `${t.name} (${t.code})`, kind: t.kind })) },
+      }}
       bch={{
         templateId: p.bchKpiTemplateId, sheetCount: bchSheetCount, labels: bchLabels, reviewerId: p.bchReviewerId, approverId: p.bchApproverId,
         templates: bchTpls.map((t) => ({ id: t.id, label: t.name, titles: parseBchConfig(t.config).titles.map((x) => ({ no: x.no, name: x.name, section: x.section, assessor: x.assessor })) })),

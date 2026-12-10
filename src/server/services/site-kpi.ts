@@ -52,15 +52,37 @@ export async function saveSiteKpiSetup(admin: Actor, periodId: string, input: Si
 }
 
 /** Kiểm tra cấu hình KPI cụm trước khi mở đợt (gộp vào validatePeriod) */
-export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id: string; isDemo?: boolean; code?: string }): Promise<Issue[]> {
+/** Quy trình mới: chưa phân công tay → tự lấy theo đại diện cụm (người lập) · BKS cấp 2 (kiểm tra) · Lãnh đạo cấp 3 (chốt) của đợt */
+export async function autoSiteAssignments(db: Pick<Tx, "unitRep" | "site">, p: { isDemo?: boolean; code?: string; bchReviewerId?: string | null; bchApproverId?: string | null }) {
+  if (!p.bchReviewerId || !p.bchApproverId) return { rows: [], noRep: [] as string[] };
+  const demo = isSimPeriod({ isDemo: !!p.isDemo, code: p.code ?? "" });
+  const sites = await db.site.findMany({ where: { active: true, isDemo: demo }, orderBy: { code: "asc" } });
+  const reps = await db.unitRep.findMany({ where: { unit: "SITE", unitId: { in: sites.map((s) => s.id) } }, orderBy: { id: "asc" } });
+  const rows: { siteId: string; preparerId: string; checkerId: string; finalizerId: string }[] = [];
+  const noRep: string[] = [];
+  for (const s of sites) {
+    const r = reps.find((x) => x.unitId === s.id && x.userId !== p.bchReviewerId && x.userId !== p.bchApproverId);
+    if (r) rows.push({ siteId: s.id, preparerId: r.userId, checkerId: p.bchReviewerId, finalizerId: p.bchApproverId });
+    else noRep.push(`${s.code} – ${s.name}`);
+  }
+  return { rows, noRep };
+}
+
+export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id: string; isDemo?: boolean; code?: string; bchReviewerId?: string | null; bchApproverId?: string | null }): Promise<Issue[]> {
   if (!p.siteKpiTemplateId) return [];
   const issues: Issue[] = [];
   const tpl = await prisma.siteKpiTemplate.findUnique({ where: { id: p.siteKpiTemplateId } });
   if (!tpl) return [{ severity: "error", message: "Mẫu KPI cụm không tồn tại" }];
   const cfg = siteKpiConfigSchema.safeParse(tpl.config);
   if (!cfg.success) issues.push({ severity: "error", message: `Mẫu KPI cụm "${tpl.name}" chưa hợp lệ: ${cfg.error.issues[0]?.message}` });
-  const asg = await prisma.siteKpiAssignment.findMany({ where: { periodId: p.id } });
-  if (!asg.length) issues.push({ severity: "error", message: "KPI cụm: chưa chọn cụm công trình nào" });
+  let asg: { siteId: string; preparerId: string; checkerId: string; finalizerId: string }[] = await prisma.siteKpiAssignment.findMany({ where: { periodId: p.id } });
+  if (!asg.length) {
+    const auto = await autoSiteAssignments(prisma, p);
+    if (!p.bchReviewerId || !p.bchApproverId) issues.push({ severity: "error", message: "KPI cụm: chọn BKS (cấp 2) và Lãnh đạo (cấp 3) của đợt để tự phân công theo đại diện cụm, hoặc phân công tay ở bước Tuyến duyệt" });
+    else if (!auto.rows.length) issues.push({ severity: "error", message: "KPI cụm: chưa cụm nào có đại diện — chọn đại diện ở Tổ chức → Cụm công trình" });
+    if (auto.noRep.length) issues.push({ severity: "warning", message: `KPI cụm: ${auto.noRep.length} cụm chưa có đại diện nên chưa có phiếu: ${auto.noRep.join("; ")}` });
+    asg = auto.rows;
+  }
   const sites = await prisma.site.findMany({ where: { id: { in: asg.map((a) => a.siteId) } }, select: { id: true, code: true, name: true, active: true, isDemo: true } });
   const users = new Map((await prisma.user.findMany({ where: { id: { in: asg.flatMap((a) => [a.preparerId, a.checkerId, a.finalizerId]) } }, select: { id: true, active: true, isDemo: true } })).map((u) => [u.id, u]));
   // Không trộn dữ liệu mô phỏng với dữ liệu thật
@@ -81,11 +103,15 @@ export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id:
 }
 
 /** Tạo phiếu KPI cho từng cụm khi mở đợt (trong cùng giao dịch mở đợt); chụp lại cấu hình mẫu */
-export async function createSiteKpiSheets(tx: Tx, p: { id: string; siteKpiTemplateId: string | null }) {
+export async function createSiteKpiSheets(tx: Tx, p: { id: string; siteKpiTemplateId: string | null; isDemo?: boolean; code?: string; bchReviewerId?: string | null; bchApproverId?: string | null }) {
   if (!p.siteKpiTemplateId) return 0;
   const tpl = await tx.siteKpiTemplate.findUniqueOrThrow({ where: { id: p.siteKpiTemplateId } });
   const config = siteKpiConfigSchema.parse(tpl.config);
-  const asg = await tx.siteKpiAssignment.findMany({ where: { periodId: p.id } });
+  let asg: { siteId: string; preparerId: string; checkerId: string; finalizerId: string }[] = await tx.siteKpiAssignment.findMany({ where: { periodId: p.id } });
+  if (!asg.length) {
+    asg = (await autoSiteAssignments(tx, p)).rows; // tự phân công theo đại diện cụm
+    if (asg.length) await tx.siteKpiAssignment.createMany({ data: asg.map((a) => ({ ...a, periodId: p.id })) });
+  }
   const sites = await tx.site.findMany({ where: { id: { in: asg.map((a) => a.siteId) } }, include: { location: true } });
   const rows: Prisma.SiteKpiSheetCreateManyInput[] = asg.map((a) => {
     const s = sites.find((x) => x.id === a.siteId)!;

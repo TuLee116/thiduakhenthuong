@@ -135,6 +135,7 @@ export async function deleteOrgItem(admin: Actor, type: OrgType, id: string) {
       if (type === "position") await tx.$executeRaw`UPDATE "Period" SET "audience" = jsonb_set("audience"::jsonb, '{positionIds}', COALESCE((SELECT jsonb_agg(x) FROM jsonb_array_elements_text("audience"::jsonb->'positionIds') x WHERE x <> ${id}), '[]'::jsonb)) WHERE "audience"::text LIKE ${like}`;
     }
     await tx.unitRep.deleteMany({ where: { unitId: { in: [id, ...siteIds] } } }); // đại diện của đơn vị bị xoá
+    if (type === "block") await tx.essaySheet.deleteMany({ where: { blockId: id } }); // phiếu tự luận của Khối/Ban
     switch (type) {
       case "block": await tx.department.deleteMany({ where: { blockId: id } }); await tx.block.delete({ where: { id } }); break;
       case "department": await tx.department.delete({ where: { id } }); break;

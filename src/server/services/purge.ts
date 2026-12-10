@@ -53,6 +53,7 @@ export async function purgeUsers(admin: Actor, ids: string[], reason: string) {
     // Dữ liệu CỦA người bị xoá
     await tx.evaluation.deleteMany({ where: { subjectUserId: IN } }); // tiêu chí, điểm, bước duyệt, minh chứng xoá theo
     await tx.bchKpiSheet.deleteMany({ where: { userId: IN } });
+    await tx.essaySheet.deleteMany({ where: { subjectType: "USER", subjectId: IN } });
     await tx.bchKpiAssignment.deleteMany({ where: { userId: IN } });
     await tx.voteBallot.deleteMany({ where: { voterId: IN } });
     await tx.routeRule.deleteMany({ where: { employeeId: IN } });
@@ -76,7 +77,9 @@ export async function purgeUsers(admin: Actor, ids: string[], reason: string) {
     for (const f of ["assessorId", "reviewerId", "approverId"] as const) {
       await tx.bchKpiAssignment.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
       await tx.bchKpiSheet.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
+      await tx.essaySheet.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
     }
+    await tx.essayEntry.updateMany({ where: { byUserId: IN }, data: { byUserId: null } });
     await tx.siteKpiEntry.updateMany({ where: { byUserId: IN }, data: { byUserId: null } });
     await tx.bchKpiEntry.updateMany({ where: { byUserId: IN }, data: { byUserId: null } });
     await tx.importBatch.updateMany({ where: { createdById: IN }, data: { createdById: ph.id } });
