@@ -142,7 +142,6 @@ export async function validateBch(p: { id: string; bchKpiTemplateId: string | nu
   if (!cfg.success) return [{ severity: "error", message: `Mẫu KPI BCH chưa hợp lệ: ${cfg.error.issues[0]?.message}` }];
   const asg = await prisma.bchKpiAssignment.findMany({ where: { periodId: p.id } });
   // Đại diện cụm tự đề xuất trong đợt: không cần phân công trước, nhưng phải có BKS (cấp 2) mặc định
-  if (!asg.length && !p.bchReviewerId) issues.push({ severity: "error", message: "KPI cá nhân theo chức danh: chọn BKS (cấp 2) mặc định để đại diện cụm đề xuất trong đợt, hoặc phân công trước" });
   const ids = [...new Set(asg.flatMap((a) => [a.userId, a.assessorId, a.reviewerId]))];
   const users = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, fullName: true, active: true, isDemo: true } })).map((u) => [u.id, u]));
   const sim = isSimPeriod(p);

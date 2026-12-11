@@ -46,7 +46,7 @@ describe("Đại diện cụm đề xuất & đánh giá — 3 cấp", () => {
     await withdrawBch(rep, id);
     const { id: sid } = await proposeBch(rep, f.period.id, f.emp.id);
     const s0 = await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sid } });
-    expect(s0).toMatchObject({ assessorId: f.tpA.id, reviewerId: f.viewer.id, approverId: f.gd.id, titleNo: 4 });
+    expect(s0).toMatchObject({ assessorId: f.tpA.id, reviewerId: "", approverId: "", titleNo: 4 }); // cấp 2/3 theo vai trò
 
     let ver = (await saveBchSheet(rep, sid, s0.version, fullInput())).version;
     await submitBch(rep, sid, ver);

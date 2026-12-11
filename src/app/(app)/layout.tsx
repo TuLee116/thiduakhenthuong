@@ -8,6 +8,7 @@ import { hasSiteKpiAccess } from "@/server/services/site-kpi-sheets";
 import { hasBchAccess } from "@/server/services/bch-kpi-sheets";
 import { isRepresentative } from "@/server/services/proposals";
 import { hasEssayAccess, myEssayTasks } from "@/server/services/essay";
+import { canManageLeaders } from "@/server/services/leaders";
 import { env } from "@/lib/env";
 import { prisma } from "@/lib/db";
 import { periodScope } from "@/lib/demo";
@@ -43,6 +44,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...(overview ? [{ href: "/tong-quan", label: "Tổng quan", icon: "home" as const }] : []),
         ...(bks ? [{ href: "/bks", label: "Màn hình tổng", icon: "chart" as const, exact: true }, { href: "/bks/don-doc", label: "Đôn đốc", icon: "bell" as const }] : []),
         ...(overview ? [{ href: "/bao-cao", label: "Báo cáo", icon: "report" as const }] : []),
+        ...(canManageLeaders(a) ? [{ href: "/ban-lanh-dao", label: "Ban Lãnh đạo", icon: "people" as const }] : []),
         { href: "/huong-dan", label: "Hướng dẫn", icon: "help" },
       ],
     },

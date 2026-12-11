@@ -61,7 +61,7 @@ export async function buildFixture(opts: { open?: boolean; reviewersForSite?: "s
   const fin2 = await mk("FIN2", dB.id, vp.id, null, [Role.FINALIZER]);
   const bdh = await mk("BDH", dB.id, vp.id, null, [Role.FUNCTIONAL_BOARD]);
   await prisma.userScope.create({ data: { userId: bdh.id, role: Role.FUNCTIONAL_BOARD, departmentId: dA.id } });
-  const viewer = await mk("VIEW", dB.id, vp.id, null, [Role.REPORT_VIEWER]);
+  const viewer = await mk("VIEW", dB.id, vp.id, null, [Role.REPORT_VIEWER, Role.INSPECTOR]);
   await prisma.userScope.create({ data: { userId: viewer.id, role: Role.REPORT_VIEWER, allDepartments: true } });
   const gd = await mk("GD", dB.id, vp.id, null, [Role.FINALIZER]);
 

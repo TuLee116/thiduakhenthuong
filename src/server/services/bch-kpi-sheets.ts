@@ -15,6 +15,7 @@ import { loginId } from "@/lib/email";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 import { awardBch, bchChanged, computeBch, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
 import { siteKpiResultsBySite } from "./site-kpi-sheets";
+import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
 
 export const BCH_STAGE = ["Cấp 1 – Đại diện đánh giá", "Cấp 2 – BKS"] as const;
 /** Cấp 3 (Lãnh đạo) chỉ xác nhận: kết quả = cấp 2, không nhập số liệu riêng */
@@ -53,22 +54,22 @@ export function canViewAllBch(a: Actor) {
 }
 
 export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "reviewerId" | "userId" | "approverId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string; paused?: boolean } }) {
-  const involved = a.id === s.assessorId || a.id === s.reviewerId || (!!s.approverId && a.id === s.approverId);
+  const involved = a.id === s.assessorId || holdsLevel(a, s.reviewerId, 2) || holdsLevel(a, s.approverId, 3);
   // Người được đánh giá xem phiếu khi BKS đã duyệt VÀ đợt đã công bố (cùng quy tắc với hồ sơ thường)
   const self = a.id === s.userId && s.status === EvalStatus.FINALIZED && s.period.status === PeriodStatus.PUBLISHED;
   const view = involved || self || (canViewAllBch(a) && canSeePeriod(a, s.period));
   const stage = STAGE_OF[s.status] ?? null;
-  const owner = stage === 0 ? s.assessorId : stage === 1 ? s.reviewerId : stage === 2 ? s.approverId : null;
+  const mine = stage === 0 ? s.assessorId === a.id : stage === 1 ? holdsLevel(a, s.reviewerId, 2) : stage === 2 ? holdsLevel(a, s.approverId, 3) : false;
   const live = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused; // tạm dừng: chặn mọi thao tác
-  const turn = stage !== null && owner === a.id && live && a.id !== s.userId;
+  const turn = stage !== null && mine && live && a.id !== s.userId;
   const edit = turn && stage !== 2; // cấp 3 không sửa số liệu
   return {
     view, edit, editStage: edit ? stage : null, myTurn: turn,
     canSubmit: turn && stage === 0,
     /** BKS gửi Lãnh đạo xác nhận (khi phiếu có cấp 3) */
-    canForward: turn && stage === 1 && !!s.approverId,
-    /** Chốt: Lãnh đạo (cấp 3) xác nhận; phiếu không có cấp 3 thì BKS duyệt là chốt */
-    canFinalize: turn && ((stage === 1 && !s.approverId) || stage === 2),
+    canForward: turn && stage === 1 && s.approverId !== null,
+    /** Chốt: Lãnh đạo (cấp 3) xác nhận; phiếu không có cấp 3 (luồng cũ) thì BKS duyệt là chốt */
+    canFinalize: turn && ((stage === 1 && s.approverId === null) || stage === 2),
     canReturn: turn && (stage === 1 || stage === 2),
     canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet"),
   };
@@ -96,11 +97,11 @@ export async function getBchView(actor: Actor, id: string) {
   const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
   const r = results(s, cluster);
   const people = await prisma.user.findMany({ where: { id: { in: [s.assessorId, s.reviewerId, ...(s.approverId ? [s.approverId] : [])] } }, select: { id: true, fullName: true, email: true, code: true } });
-  const who = (uid: string) => { const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
+  const who = (uid: string, level?: 2 | 3) => { if (uid === BY_ROLE && level) return levelLabel(level); const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period,
     snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, stages: [0, 1].map((k) => ({ stage: k, label: BCH_STAGE[k], input: r.inputs[k], result: r.res[k] })),
-    award: r.award, changed: r.changed, cluster, access: acc, people: { assessor: who(s.assessorId), reviewer: who(s.reviewerId), approver: s.approverId ? who(s.approverId) : null },
+    award: r.award, changed: r.changed, cluster, access: acc, people: { assessor: who(s.assessorId), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
   };
 }
 
@@ -184,7 +185,7 @@ export const reopenBch = (actor: Actor, id: string, version: number, reason: str
 export async function listBchSheets(actor: Actor, periodId?: string) {
   const all = canViewAllBch(actor);
   const sheets = await prisma.bchKpiSheet.findMany({
-    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] }) },
+    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }, ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE }] : []), { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] }) },
     include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
     orderBy: [{ period: { startDate: "desc" } }, { titleNo: "asc" }, { createdAt: "asc" }],
   });
@@ -193,7 +194,7 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
     const r = results(s, null);
     const snap = s.snapshot as unknown as Snap;
     return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, a: r.latest?.a ?? null, classification: r.latest?.classification ?? null,
-      myTurn: acc.myTurn, role: s.assessorId === actor.id ? "Cấp 1" : s.reviewerId === actor.id ? "Cấp 2 – BKS" : s.approverId === actor.id ? "Cấp 3 – Lãnh đạo" : s.userId === actor.id ? "Phiếu của bạn" : null };
+      myTurn: acc.myTurn, role: s.assessorId === actor.id ? "Cấp 1" : holdsLevel(actor, s.reviewerId, 2) ? "Cấp 2 – BKS" : holdsLevel(actor, s.approverId, 3) ? "Cấp 3 – Lãnh đạo" : s.userId === actor.id ? "Phiếu của bạn" : null };
   });
 }
 
@@ -222,7 +223,8 @@ export async function mySubjectBchSheets(actor: Actor) {
 
 export async function myBchTasks(actor: Actor) {
   const rows = await prisma.bchKpiSheet.findMany({
-    where: { OR: [{ assessorId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }, { approverId: actor.id, status: EvalStatus.PENDING_FINAL }], period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
+    where: { OR: [{ assessorId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }, { approverId: actor.id, status: EvalStatus.PENDING_FINAL },
+      ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE, status: EvalStatus.IN_REVIEW }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE, status: EvalStatus.PENDING_FINAL }] : [])], userId: { not: actor.id }, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
     select: { id: true, status: true, snapshot: true },
   });
   return rows.map((r) => ({ id: r.id, status: r.status, name: (r.snapshot as unknown as Snap).fullName, title: (r.snapshot as unknown as Snap).title.name }));
@@ -230,7 +232,7 @@ export async function myBchTasks(actor: Actor) {
 
 export async function hasBchAccess(actor: Actor) {
   if (canViewAllBch(actor)) return (await prisma.bchKpiSheet.count({ where: { period: periodScope(actor) } })) > 0;
-  return (await prisma.bchKpiSheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }, { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] } })) > 0;
+  return (await prisma.bchKpiSheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }, ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE }] : []), { userId: actor.id, status: EvalStatus.FINALIZED, period: { status: PeriodStatus.PUBLISHED } }] } })) > 0;
 }
 
 /**

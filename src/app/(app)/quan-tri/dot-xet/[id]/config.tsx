@@ -106,24 +106,27 @@ export default function PeriodConfig(props: Props) {
     : g.endDate < g.startDate ? "Ngày kết thúc phải sau ngày bắt đầu"
     : g.submitDeadline < g.startDate ? "Hạn nộp phải sau ngày bắt đầu"
     : g.submitDeadline > g.endDate ? "Hạn nộp đang sau ngày kết thúc" : null;
-  const gradeErr = grading.length === 0 ? "Chưa có ngưỡng xếp loại"
+  // Quy trình mới: không dùng bộ tiêu chí CBNV / phiếu phòng ban theo bộ tiêu chí (luồng cũ) → không cần đối tượng, tuyến duyệt, ngưỡng xếp loại hồ sơ
+  const legacy = iv.length > 0 || !!dv;
+  const newContent = !!(props.bch.templateId || stpl || props.flow.essay.individualId || props.flow.essay.unitId);
+  const gradeErr = !legacy ? null : grading.length === 0 ? "Chưa có ngưỡng xếp loại"
     : grading.some((x) => !x.label.trim()) ? "Có mức chưa đặt tên"
     : grading.some((x) => x.minPercent < 0 || x.minPercent > 100) ? "Ngưỡng phải từ 0 đến 100%"
     : grading.some((x, i) => i > 0 && x.minPercent >= grading[i - 1].minPercent) ? "Ngưỡng phải giảm dần từ trên xuống"
     : grading[grading.length - 1].minPercent !== 0 ? "Mức cuối nên là 0% để ai cũng có xếp loại" : null;
   const audDepts = props.depts.filter((d) => !aud.departmentIds?.length || aud.departmentIds.includes(d.id));
-  const ruleErr = rules.length === 0 ? "Chưa có quy tắc nào"
+  const ruleErr = !legacy ? null : rules.length === 0 ? "Chưa có quy tắc nào"
     : rules.some((r) => !r.finalizerId) ? "Có quy tắc chưa chọn người chốt"
     : rules.some((r) => r.reviewerIds.some((x) => !x)) ? "Có cấp duyệt chưa chọn người"
     : rules.some((r) => CONDS.some((c) => r[c.key] === "")) ? "Có điều kiện áp dụng chưa chọn giá trị"
     : dv && audDepts.some((d) => !asg.find((a) => a.departmentId === d.id && a.evaluatorId && a.finalizerId)) ? "Chưa phân công đủ phiếu phòng ban" : null;
   const siteErr = !stpl ? null
-    : sasg.length === 0 ? "KPI cụm: chưa chọn cụm công trình nào"
+    : sasg.length === 0 ? null // tự phân công theo đại diện cụm khi mở đợt
     : sasg.some((a) => !a.preparerId || !a.checkerId || !a.finalizerId) ? "KPI cụm: có cụm chưa phân công đủ người lập / BKS / BLĐ" : null;
   const status: Record<StepKey, State> = {
     info: g.code.trim() && g.name.trim() && !dateErr ? "ok" : "todo",
-    aud: audCount === 0 ? "error" : audCount ? "ok" : "todo",
-    crit: iv.length && !gradeErr ? "ok" : "todo",
+    aud: !legacy ? "ok" : audCount === 0 ? "error" : audCount ? "ok" : "todo",
+    crit: (iv.length || newContent) && !gradeErr ? "ok" : "todo",
     route: ruleErr || siteErr ? "todo" : "ok",
     check: check ? (check.ok ? "ok" : "error") : "todo",
   };
@@ -135,8 +138,8 @@ export default function PeriodConfig(props: Props) {
   const blockers: { step: StepKey; text: string }[] = [
     ...(!g.code.trim() || !g.name.trim() ? [{ step: "info" as const, text: "Bước 1: nhập mã và tên đợt" }] : []),
     ...(hardDate ? [{ step: "info" as const, text: `Bước 1: ${hardDate}` }] : []),
-    ...(audCount === 0 ? [{ step: "aud" as const, text: "Bước 2: không có CBNV nào thuộc đối tượng" }] : []),
-    ...(!iv.length ? [{ step: "crit" as const, text: "Bước 3: chưa chọn bộ tiêu chí cá nhân" }] : []),
+    ...(legacy && audCount === 0 ? [{ step: "aud" as const, text: "Bước 2: không có CBNV nào thuộc đối tượng" }] : []),
+    ...(!iv.length && !newContent ? [{ step: "crit" as const, text: "Bước 3: chọn nội dung đánh giá (KPI cá nhân theo chức danh / KPI cụm / phiếu tự luận văn phòng)" }] : []),
     ...(gradeErr && gradeErr !== "Mức cuối nên là 0% để ai cũng có xếp loại" ? [{ step: "crit" as const, text: `Bước 3: ${gradeErr}` }] : []),
     ...(ruleErr ? [{ step: "route" as const, text: `Bước 4: ${ruleErr}` }] : []),
     ...(siteErr ? [{ step: "route" as const, text: `Bước 4: ${siteErr}` }] : []),
@@ -146,7 +149,7 @@ export default function PeriodConfig(props: Props) {
   async function saveAll() {
     const stop = (dirty.general && (hardDate || hardGrade || !g.code.trim() || !g.name.trim())) ? (hardDate ?? hardGrade ?? "Nhập mã và tên đợt")
       : dirty.rules && draft && hardRule ? hardRule
-      : dirty.site && draft && siteErr && siteErr !== "KPI cụm: chưa chọn cụm công trình nào" ? siteErr : null;
+      : dirty.site && draft && siteErr ? siteErr : null;
     if (stop) { setErr(new Error(`Chưa lưu được: ${stop}.`)); return false; }
     let reason: string | undefined;
     if (dirty.general && !draft) { const r = window.prompt("Đợt đang mở — nhập lý do sửa cấu hình (ghi nhật ký):"); if (!r?.trim()) return false; reason = r; }

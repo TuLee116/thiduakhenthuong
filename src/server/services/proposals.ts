@@ -11,6 +11,7 @@ import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import type { Actor } from "@/lib/auth";
 import { isSimPeriod, periodScope } from "@/lib/demo";
 import { createBchSheets, parseBchConfig } from "./bch-kpi";
+import { BY_ROLE } from "@/lib/levels";
 
 /** Đơn vị mà người dùng là đại diện */
 export async function myRepUnits(actor: Actor) {
@@ -63,7 +64,7 @@ export async function proposalBoard(actor: Actor) {
     const blockRows = [];
     for (const b of units.blocks) {
       const members = (p.essayIndividualTemplateId ? await prisma.user.findMany({
-        where: { department: { blockId: b.id }, active: true, deletedAt: null, isDemo: isSimPeriod(p), id: { notIn: [actor.id, p.bchReviewerId ?? "", p.bchApproverId ?? ""] } },
+        where: { department: { blockId: b.id }, active: true, deletedAt: null, isDemo: isSimPeriod(p), id: { not: actor.id } },
         select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, department: { select: { name: true, isDirect: true } } },
         orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }],
       }) : []);
@@ -75,7 +76,7 @@ export async function proposalBoard(actor: Actor) {
         members: members.map((m) => ({ id: m.id, name: m.fullName, position: m.titleText || m.position.name, department: m.department.isDirect ? "Trực thuộc" : m.department.name, sheet: sh("USER", m.id) })),
       });
     }
-    out.push({ period: { id: p.id, code: p.code, name: p.name, status: p.status, paused: p.paused, ready: !!p.bchReviewerId, bch: !!p.bchKpiTemplateId }, sites: siteRows, blocks: blockRows });
+    out.push({ period: { id: p.id, code: p.code, name: p.name, status: p.status, paused: p.paused, ready: true, bch: !!p.bchKpiTemplateId }, sites: siteRows, blocks: blockRows });
   }
   return { units: { sites: units.sites.map((s) => ({ id: s.id, code: s.code, name: s.name })), blocks: units.blocks.map((b) => ({ id: b.id, code: b.code, name: b.name })) }, periods: out };
 }
@@ -89,7 +90,7 @@ export async function proposeBch(actor: Actor, periodId: string, userId: string)
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
   if (p.status !== PeriodStatus.OPEN || p.paused) throw invalid("Đợt không mở để đề xuất");
-  if (!p.bchKpiTemplateId || !p.bchReviewerId) throw invalid("Đợt chưa cấu hình KPI cá nhân theo chức danh / BKS cấp 2 — liên hệ quản trị");
+  if (!p.bchKpiTemplateId) throw invalid("Đợt chưa cấu hình KPI cá nhân theo chức danh — liên hệ quản trị");
   if (userId === actor.id) throw invalid("Không tự đề xuất & chấm chính mình");
   const u = await prisma.user.findUnique({ where: { id: userId }, include: { position: true } });
   if (!u || !u.active || u.isDemo !== isSimPeriod(p)) throw notFound();
@@ -97,13 +98,13 @@ export async function proposeBch(actor: Actor, periodId: string, userId: string)
   const tpl = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { id: p.bchKpiTemplateId } });
   const no = u.position.bchTitleNo;
   if (!no || !parseBchConfig(tpl.config).titles.some((t) => t.no === no)) throw invalid(`Chức vụ “${u.position.name}” chưa gắn chức danh KPI — quản trị gắn ở Hệ quy chiếu → KPI cá nhân theo chức danh`);
-  if (userId === p.bchReviewerId || userId === p.bchApproverId) throw invalid("Người này là BKS / Lãnh đạo duyệt của đợt — không đề xuất được");
   const sheetId = await prisma.$transaction(async (tx) => {
     if (await tx.bchKpiSheet.findFirst({ where: { periodId, userId } })) throw conflict("Người này đã có phiếu trong đợt");
     await tx.bchKpiAssignment.upsert({
       where: { periodId_userId: { periodId, userId } },
-      create: { periodId, userId, titleNo: no, siteId: u.siteId, assessorId: actor.id, reviewerId: p.bchReviewerId!, approverId: p.bchApproverId },
-      update: { titleNo: no, siteId: u.siteId, assessorId: actor.id, reviewerId: p.bchReviewerId!, approverId: p.bchApproverId },
+      // Cấp 2 / Cấp 3 theo vai trò (Ban Kiểm soát / Ban Lãnh đạo)
+      create: { periodId, userId, titleNo: no, siteId: u.siteId, assessorId: actor.id, reviewerId: BY_ROLE, approverId: BY_ROLE },
+      update: { titleNo: no, siteId: u.siteId, assessorId: actor.id, reviewerId: BY_ROLE, approverId: BY_ROLE },
     });
     await createBchSheets(tx, p, [userId]);
     const s = await tx.bchKpiSheet.findFirstOrThrow({ where: { periodId, userId }, select: { id: true } });

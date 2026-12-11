@@ -1,3 +1,4 @@
+import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 /**
  * Phiếu KPI tập thể Cụm công trình — nhập liệu và luồng xử lý:
@@ -32,13 +33,13 @@ export function canViewAllSiteKpi(a: Actor) {
 }
 
 export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparerId" | "checkerId" | "finalizerId"> & { period: { status: PeriodStatus; isDemo?: boolean; code?: string; paused?: boolean } }) {
-  const involved = [s.preparerId, s.checkerId, s.finalizerId].includes(a.id);
+  const involved = s.preparerId === a.id || holdsLevel(a, s.checkerId, 2) || holdsLevel(a, s.finalizerId, 3);
   const view = involved || (canViewAllSiteKpi(a) && canSeePeriod(a, { isDemo: !!s.period.isDemo, code: s.period.code ?? "" }));
   const stage = STAGE_OF[s.status] ?? null;
-  const owner = stage === 0 ? s.preparerId : stage === 1 ? s.checkerId : stage === 2 ? s.finalizerId : null;
+  const mine = stage === 0 ? s.preparerId === a.id : stage === 1 ? holdsLevel(a, s.checkerId, 2) : stage === 2 ? holdsLevel(a, s.finalizerId, 3) : false;
   const periodLive = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused; // tạm dừng: chặn mọi thao tác
   // BCH chỉ nhập/gửi khi đợt đang mở; BKS/BLĐ xử lý được đến khi công bố
-  const edit = stage !== null && owner === a.id && periodLive && (stage > 0 || s.period.status === PeriodStatus.OPEN);
+  const edit = stage !== null && mine && periodLive && (stage > 0 || s.period.status === PeriodStatus.OPEN);
   return {
     view, edit, editStage: edit ? stage : null,
     canSubmit: edit && stage === 0,
@@ -72,7 +73,7 @@ export async function getSheetView(actor: Actor, id: string) {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 2, returnReason: s.returnReason,
     period: s.period, snapshot: s.snapshot as { code: string; name: string; location: string; template: { code: string; name: string } },
     config: cfg, stages, changes, access: acc,
-    people: { preparer: who(s.preparerId), checker: who(s.checkerId), finalizer: who(s.finalizerId) },
+    people: { preparer: who(s.preparerId), checker: s.checkerId === BY_ROLE ? levelLabel(2) : who(s.checkerId), finalizer: s.finalizerId === BY_ROLE ? levelLabel(3) : who(s.finalizerId) },
   };
 }
 
@@ -154,7 +155,7 @@ export const reopenSheet = (actor: Actor, id: string, version: number, reason: s
 export async function listSheets(actor: Actor, periodId?: string) {
   const all = canViewAllSiteKpi(actor);
   const sheets = await prisma.siteKpiSheet.findMany({
-    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }] }) },
+    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }, ...(isLevel2(actor) ? [{ checkerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ finalizerId: BY_ROLE }] : [])] }) },
     include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
     orderBy: [{ period: { startDate: "desc" } }, { createdAt: "asc" }],
   });
@@ -167,7 +168,7 @@ export async function listSheets(actor: Actor, periodId?: string) {
     return {
       id: s.id, period: s.period, status: s.status, stage, snapshot: s.snapshot as { code: string; name: string; location: string },
       aTemp: r?.aTemp ?? null, classTemp: r?.classTemp ?? null, flags: r?.flags ?? [], missing: r?.missing.length ?? null,
-      myTurn: acc.edit, role: s.preparerId === actor.id ? "Người lập" : s.checkerId === actor.id ? "BKS kiểm tra" : s.finalizerId === actor.id ? "BLĐ chốt" : null,
+      myTurn: acc.edit, role: s.preparerId === actor.id ? "Người lập" : holdsLevel(actor, s.checkerId, 2) ? "BKS kiểm tra" : holdsLevel(actor, s.finalizerId, 3) ? "BLĐ chốt" : null,
     };
   });
 }
@@ -177,8 +178,8 @@ export async function myKpiSheetTasks(actor: Actor) {
   const sheets = await prisma.siteKpiSheet.findMany({
     where: { OR: [
       { preparerId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] }, period: { status: PeriodStatus.OPEN } },
-      { checkerId: actor.id, status: EvalStatus.IN_REVIEW, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
-      { finalizerId: actor.id, status: EvalStatus.PENDING_FINAL, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
+      { checkerId: isLevel2(actor) ? { in: [actor.id, BY_ROLE] } : actor.id, status: EvalStatus.IN_REVIEW, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
+      { finalizerId: isLevel3(actor) ? { in: [actor.id, BY_ROLE] } : actor.id, status: EvalStatus.PENDING_FINAL, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
     ] },
     select: { id: true, status: true, snapshot: true },
   });
@@ -188,7 +189,7 @@ export async function myKpiSheetTasks(actor: Actor) {
 /** Có liên quan tới KPI cụm không (để hiện menu) */
 export async function hasSiteKpiAccess(actor: Actor) {
   if (canViewAllSiteKpi(actor)) return (await prisma.siteKpiSheet.count()) > 0;
-  return (await prisma.siteKpiSheet.count({ where: { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }] } })) > 0;
+  return (await prisma.siteKpiSheet.count({ where: { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }, ...(isLevel2(actor) ? [{ checkerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ finalizerId: BY_ROLE }] : [])] } })) > 0;
 }
 
 /** Bảng tổng hợp các cụm của 1 đợt (dùng cột mới nhất đã có; chính thức khi mọi phiếu đã chốt) */

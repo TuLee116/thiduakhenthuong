@@ -117,7 +117,7 @@ describe("Đợt dùng KPI cá nhân theo chức danh", () => {
     await prisma.period.update({ where: { id: f.period.id }, data: { bchKpiTemplateId: tpl.id } });
     const { issues } = await validatePeriod(f.period.id);
     const msgs = issues.map((i) => `${i.message} ${i.ref ?? ""}`).join("\n");
-    expect(msgs).toContain("KPI cá nhân theo chức danh: 1 người chưa phân công");
+    expect(msgs).toContain("cụm chưa có đại diện (Cấp 1)"); // đại diện cụm đề xuất trong đợt — không cần phân công trước
     expect(issues.some((i) => i.ref?.includes(f.emp.fullName) && i.message.includes("Không có bộ tiêu chí"))).toBe(false);
   });
 });

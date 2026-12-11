@@ -87,6 +87,11 @@ describe("Phiếu tự luận văn phòng – 3 cấp", () => {
     expect(v2.issues.filter((i) => i.severity === "error")).toEqual([]);
     await openPeriod(f.adminA, f.period.id);
     const sh = await prisma.siteKpiSheet.findFirstOrThrow({ where: { periodId: f.period.id } });
-    expect(sh).toMatchObject({ siteId: f.site.id, preparerId: f.cht.id, checkerId: f.viewer.id, finalizerId: f.gd.id });
+    expect(sh).toMatchObject({ siteId: f.site.id, preparerId: f.cht.id, checkerId: "", finalizerId: "" }); // cấp 2/3 theo vai trò
+    // Người giữ vai trò BKS / Lãnh đạo đều thấy phiếu ở bước của mình
+    const { sheetAccess } = await import("@/server/services/site-kpi-sheets");
+    const full = await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sh.id }, include: { period: true } });
+    expect(sheetAccess(await actorOf(f.viewer), { ...full, status: "IN_REVIEW" }).edit).toBe(true);
+    expect(sheetAccess(await actorOf(f.tpB), { ...full, status: "IN_REVIEW" }).edit).toBe(false);
   });
 });

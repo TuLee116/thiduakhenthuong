@@ -11,6 +11,7 @@ import { audit } from "@/lib/audit";
 import { invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { siteKpiConfigSchema } from "@/server/kpi/site-kpi";
+import { BY_ROLE } from "@/lib/levels";
 import type { Issue } from "@/server/services/periods";
 
 export const siteKpiSetupSchema = z.object({
@@ -53,16 +54,16 @@ export async function saveSiteKpiSetup(admin: Actor, periodId: string, input: Si
 
 /** Kiểm tra cấu hình KPI cụm trước khi mở đợt (gộp vào validatePeriod) */
 /** Quy trình mới: chưa phân công tay → tự lấy theo đại diện cụm (người lập) · BKS cấp 2 (kiểm tra) · Lãnh đạo cấp 3 (chốt) của đợt */
-export async function autoSiteAssignments(db: Pick<Tx, "unitRep" | "site">, p: { isDemo?: boolean; code?: string; bchReviewerId?: string | null; bchApproverId?: string | null }) {
-  if (!p.bchReviewerId || !p.bchApproverId) return { rows: [], noRep: [] as string[] };
+export async function autoSiteAssignments(db: Pick<Tx, "unitRep" | "site">, p: { isDemo?: boolean; code?: string }) {
   const demo = isSimPeriod({ isDemo: !!p.isDemo, code: p.code ?? "" });
   const sites = await db.site.findMany({ where: { active: true, isDemo: demo }, orderBy: { code: "asc" } });
   const reps = await db.unitRep.findMany({ where: { unit: "SITE", unitId: { in: sites.map((s) => s.id) } }, orderBy: { id: "asc" } });
   const rows: { siteId: string; preparerId: string; checkerId: string; finalizerId: string }[] = [];
   const noRep: string[] = [];
   for (const s of sites) {
-    const r = reps.find((x) => x.unitId === s.id && x.userId !== p.bchReviewerId && x.userId !== p.bchApproverId);
-    if (r) rows.push({ siteId: s.id, preparerId: r.userId, checkerId: p.bchReviewerId, finalizerId: p.bchApproverId });
+    const r = reps.find((x) => x.unitId === s.id);
+    // Cấp 2 / Cấp 3 theo vai trò (Ban Kiểm soát / Ban Lãnh đạo)
+    if (r) rows.push({ siteId: s.id, preparerId: r.userId, checkerId: BY_ROLE, finalizerId: BY_ROLE });
     else noRep.push(`${s.code} – ${s.name}`);
   }
   return { rows, noRep };
@@ -78,8 +79,7 @@ export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id:
   let asg: { siteId: string; preparerId: string; checkerId: string; finalizerId: string }[] = await prisma.siteKpiAssignment.findMany({ where: { periodId: p.id } });
   if (!asg.length) {
     const auto = await autoSiteAssignments(prisma, p);
-    if (!p.bchReviewerId || !p.bchApproverId) issues.push({ severity: "error", message: "KPI cụm: chọn BKS (cấp 2) và Lãnh đạo (cấp 3) của đợt để tự phân công theo đại diện cụm, hoặc phân công tay ở bước Tuyến duyệt" });
-    else if (!auto.rows.length) issues.push({ severity: "error", message: "KPI cụm: chưa cụm nào có đại diện — chọn đại diện ở Tổ chức → Cụm công trình" });
+    if (!auto.rows.length) issues.push({ severity: "error", message: "KPI cụm: chưa cụm nào có đại diện — chọn đại diện ở Tổ chức → Cụm công trình" });
     if (auto.noRep.length) issues.push({ severity: "warning", message: `KPI cụm: ${auto.noRep.length} cụm chưa có đại diện nên chưa có phiếu: ${auto.noRep.join("; ")}` });
     asg = auto.rows;
   }
@@ -94,7 +94,7 @@ export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id:
     const ref = s ? `Cụm ${s.code} – ${s.name}` : "Cụm (đã xoá)";
     if (!s || !s.active) issues.push({ severity: "error", message: "KPI cụm: cụm công trình không còn hoạt động", ref });
     for (const [uid, what] of [[a.preparerId, "Người lập (GĐDA/GĐĐH)"], [a.checkerId, "Người kiểm tra (BKS)"], [a.finalizerId, "Người chốt (BLĐ)"]] as const) {
-      if (!users.get(uid)?.active) issues.push({ severity: "error", message: `KPI cụm: ${what} không tồn tại hoặc đã bị khoá`, ref });
+      if (uid !== BY_ROLE && !users.get(uid)?.active) issues.push({ severity: "error", message: `KPI cụm: ${what} không tồn tại hoặc đã bị khoá`, ref });
     }
     if (a.preparerId === a.checkerId || a.preparerId === a.finalizerId) issues.push({ severity: "error", message: "KPI cụm: xung đột quyền — người lập đồng thời kiểm tra/chốt", ref });
     if (a.checkerId === a.finalizerId) issues.push({ severity: "warning", message: "KPI cụm: người kiểm tra (BKS) đồng thời là người chốt (BLĐ)", ref });

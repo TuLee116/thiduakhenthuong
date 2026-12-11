@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import PeriodConfig from "./config";
 import { listSiteKpiTemplates } from "@/server/services/site-kpi";
 import { listBchTemplates, parseBchConfig, suggestTitleNo, userLabels } from "@/server/services/bch-kpi";
+import { levelHolders } from "@/lib/levels";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -27,6 +28,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(p) }, select: { id: true, code: true, name: true, bchTitleNo: true, defaultGrade: { select: { level: true } } } }).then(sortByGrade),
   ]);
   const bchCfg = bchTpls[0] ? parseBchConfig(bchTpls[0].config) : null;
+  const holders = await levelHolders(isSimPeriod(p));
   const essayTpls = await prisma.essayTemplate.findMany({ where: { active: true }, orderBy: { createdAt: "asc" } });
   const bchLabels = await userLabels([...p.bchKpiAssignments.flatMap((a) => [a.userId, a.assessorId, a.reviewerId, a.approverId ?? ""]), p.bchReviewerId ?? "", p.bchApproverId ?? ""].filter(Boolean));
   const userIds = new Set<string>();
@@ -48,7 +50,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       siteKpi={{ templateId: p.siteKpiTemplateId, assignments: p.siteKpiAssignments.map(({ siteId, preparerId, checkerId, finalizerId }) => ({ siteId, preparerId, checkerId, finalizerId })), templates: templates.map((t) => ({ id: t.id, label: t.name })), sheetCount }}
       positions={positions.map((x) => ({ id: x.id, label: `${x.code} – ${x.name}` }))}
       flow={{
-        reviewerId: p.bchReviewerId, approverId: p.bchApproverId, labels: bchLabels,
+        ...holders,
         essay: { individualId: p.essayIndividualTemplateId, unitId: p.essayUnitTemplateId, templates: essayTpls.map((t) => ({ id: t.id, label: `${t.name} (${t.code})`, kind: t.kind })) },
       }}
       bch={{

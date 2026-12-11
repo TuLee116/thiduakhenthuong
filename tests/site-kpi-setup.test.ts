@@ -35,7 +35,7 @@ describe("KPI Cụm công trình — cấu hình đợt & mở đợt", () => {
   it("báo lỗi khi chưa chọn cụm, xung đột quyền; người không phải quản trị bị chặn; bỏ mẫu thì xoá phân công", async () => {
     const { f, tpl } = await setup();
     await saveSiteKpiSetup(f.adminA, f.period.id, { templateId: tpl.id, assignments: [] });
-    expect((await validatePeriod(f.period.id)).issues.map((i) => i.message).join("\n")).toContain("KPI cụm: chọn BKS (cấp 2) và Lãnh đạo (cấp 3) của đợt để tự phân công theo đại diện cụm, hoặc phân công tay");
+    expect((await validatePeriod(f.period.id)).issues.map((i) => i.message).join("\n")).toContain("KPI cụm: chưa cụm nào có đại diện");
     await saveSiteKpiSetup(f.adminA, f.period.id, { templateId: tpl.id, assignments: [{ siteId: f.site.id, preparerId: f.cht.id, checkerId: f.cht.id, finalizerId: f.gd.id }] });
     const v = await validatePeriod(f.period.id);
     expect(v.ok).toBe(false);

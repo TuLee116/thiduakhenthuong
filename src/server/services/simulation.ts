@@ -163,7 +163,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
   const hdqt = await mk("HDQT01", { name: "Chủ tịch HĐQT (mô phỏng)", pos: "HDQT", grade: G(0).id, dept: 7, loc: vp.id }, [Role.BOARD]);
   const gd = await mk("GD01", { name: "Giám đốc (mô phỏng)", pos: "GD", grade: G(Math.min(1, nG - 1)).id, dept: 7, loc: vp.id }, [Role.FINALIZER, Role.REPORT_VIEWER]);
   await prisma.userScope.create({ data: { userId: gd.id, role: Role.REPORT_VIEWER, allDepartments: true } });
-  const bks = await mk("BKS01", { name: "Kiểm soát viên BKS (mô phỏng)", pos: "KSV", grade: tier(1, Math.floor(nG / 3)).id, dept: 10, loc: vp.id }, [Role.REPORT_VIEWER]);
+  const bks = await mk("BKS01", { name: "Kiểm soát viên BKS (mô phỏng)", pos: "KSV", grade: tier(1, Math.floor(nG / 3)).id, dept: 10, loc: vp.id }, [Role.REPORT_VIEWER, Role.INSPECTOR]);
   await prisma.userScope.create({ data: { userId: bks.id, role: Role.REPORT_VIEWER, allDepartments: true } });
   const bdh: User[] = [];
   for (let b = 0; b < 4; b++) {

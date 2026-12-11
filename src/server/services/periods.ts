@@ -12,6 +12,7 @@ import { deleteObject } from "@/lib/storage";
 import { archiveDeleted } from "@/lib/archive";
 import { createSiteKpiSheets, validateSiteKpi } from "@/server/services/site-kpi";
 import { bchUserIds, createBchSheets, validateBch } from "@/server/services/bch-kpi";
+import { levelHolders } from "@/lib/levels";
 
 // ───────── Kiểu cấu hình ─────────
 
@@ -265,12 +266,6 @@ export async function validatePeriod(periodId: string) {
 
   const bchSet = await bchUserIds(p);
   const bchCount = bchSet.size;
-  if (p.bchKpiTemplateId && !p.bchReviewerId) {
-    // Phân công trước (không có chế độ đại diện đề xuất): người thuộc đối tượng, giữ chức vụ đã gắn chức danh KPI, nhưng chưa phân công người đánh giá → không có phiếu nào
-    const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
-    const lost = await prisma.user.findMany({ where: { ...audienceWhere(a, isSimPeriod(p)), position: { bchTitleNo: { not: null } }, id: { notIn: [...bchSet] } }, select: { fullName: true, code: true }, take: 500 });
-    if (lost.length) issues.push({ severity: "error", message: `KPI cá nhân theo chức danh: ${lost.length} người chưa phân công người đánh giá (vd ${lost.slice(0, 3).map((u) => u.fullName).join(", ")}) — Bước 3 → KPI cá nhân theo chức danh → “Gợi ý phân công” rồi Lưu` });
-  }
   const newFlow = !!(p.bchKpiTemplateId || p.siteKpiTemplateId || p.essayIndividualTemplateId || p.essayUnitTemplateId);
   if (!emps.length && !bchCount && !newFlow) issues.push({ severity: "error", message: "Đợt chưa có nội dung đánh giá: chọn KPI cá nhân theo chức danh / KPI cụm / phiếu tự luận văn phòng, hoặc bộ tiêu chí CBNV thường" });
   // Không trộn dữ liệu mô phỏng với dữ liệu thật
@@ -330,14 +325,19 @@ export async function validatePeriod(periodId: string) {
   issues.push(...(await validateSiteKpi(p)));
   issues.push(...(await validateBch(p)));
   // Phiếu tự luận văn phòng: cần BKS cấp 2; Khối/Ban chưa có đại diện → cảnh báo
+  if (newFlow) {
+    // Cấp 2 / Cấp 3 theo vai trò: phải có người giữ vai trò Ban Kiểm soát và Ban Lãnh đạo
+    const h = await levelHolders(isSimPeriod(p));
+    if (!h.level2.length) issues.push({ severity: "error", message: "Chưa có ai giữ vai trò Cấp 2 – Ban Kiểm soát (Tài khoản → Vai trò)" });
+    if (!h.level3.length) issues.push({ severity: "error", message: "Chưa có ai giữ vai trò Cấp 3 – Ban Lãnh đạo (Tài khoản → Vai trò, hoặc HĐQT → Ban Lãnh đạo)" });
+  }
   if (p.essayIndividualTemplateId || p.essayUnitTemplateId) {
-    if (!p.bchReviewerId) issues.push({ severity: "error", message: "Phiếu tự luận văn phòng: chọn BKS (cấp 2) của đợt ở Bước 3 → Quy trình 3 cấp" });
     const blocks = await prisma.block.findMany({ where: { active: true, isDemo: isSimPeriod(p) } });
     const reps = new Set((await prisma.unitRep.findMany({ where: { unit: "BLOCK", unitId: { in: blocks.map((b) => b.id) } } })).map((r) => r.unitId));
     const noRep = blocks.filter((b) => !reps.has(b.id)).map((b) => b.name);
     if (noRep.length) issues.push({ severity: "warning", message: `Phiếu tự luận văn phòng: ${noRep.length} Khối/Ban chưa có đại diện (Cấp 1): ${noRep.join("; ")}` });
   }
-  if (p.bchKpiTemplateId && p.bchReviewerId) {
+  if (p.bchKpiTemplateId) {
     const sites = await prisma.site.findMany({ where: { active: true, isDemo: isSimPeriod(p) } });
     const reps = new Set((await prisma.unitRep.findMany({ where: { unit: "SITE", unitId: { in: sites.map((x) => x.id) } } })).map((r) => r.unitId));
     const noRep = sites.filter((x) => !reps.has(x.id)).map((x) => `${x.code} – ${x.name}`);

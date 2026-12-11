@@ -2,38 +2,37 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, ApiError, ErrorBox, UserPicker } from "@/components/client";
+import { api, ApiError, ErrorBox } from "@/components/client";
 
 export type FlowProps = {
-  reviewerId: string | null; approverId: string | null; labels: Record<string, string>;
+  level2: { id: string; name: string; login: string }[]; level3: { id: string; name: string; login: string }[];
   essay: { individualId: string | null; unitId: string | null; templates: { id: string; label: string; kind: string }[] };
 };
 
 /** Quy trình 3 cấp của đợt: người duyệt mặc định + mẫu phiếu tự luận văn phòng */
-export default function FlowSetup({ periodId, draft, open, data }: { periodId: string; draft: boolean; open: boolean; data: FlowProps }) {
+export default function FlowSetup({ periodId, draft, data }: { periodId: string; draft: boolean; open?: boolean; data: FlowProps }) {
   const router = useRouter();
-  const [rev, setRev] = useState(data.reviewerId ?? "");
-  const [apv, setApv] = useState(data.approverId ?? "");
   const [ind, setInd] = useState(data.essay.individualId ?? "");
   const [unit, setUnit] = useState(data.essay.unitId ?? "");
-  const [labels, setLabels] = useState(data.labels);
   const [err, setErr] = useState<ApiError | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>, ok: string) => { setBusy(true); setErr(null); setMsg(null); try { await fn(); setMsg(ok); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); } };
-  const approversDirty = rev !== (data.reviewerId ?? "") || apv !== (data.approverId ?? "");
   const essayDirty = ind !== (data.essay.individualId ?? "") || unit !== (data.essay.unitId ?? "");
-  const canEditApprovers = draft || open;
   return (
     <div className="space-y-4">
       <div className="space-y-2 rounded-xl border border-[var(--shell-line)] p-3">
         <h3 className="!mb-0">Quy trình 3 cấp của đợt</h3>
-        <p className="text-xs text-slate-500"><b>Cấp 1</b> – Đại diện cụm / phòng ban (khai ở Tổ chức hoặc vai trò “Cấp 1”) đề xuất & chấm → <b>Cấp 2</b> – BKS giữ nguyên / điều chỉnh → <b>Cấp 3</b> – Lãnh đạo xác nhận (kết quả = cấp 2). Áp dụng cho KPI cá nhân theo chức danh, KPI cụm (tự phân công theo đại diện cụm) và phiếu tự luận văn phòng.</p>
+        <p className="text-xs text-slate-500"><b>Cấp 1</b> – Đại diện cụm / phòng ban (khai ở Tổ chức hoặc vai trò “Cấp 1”) đề xuất & chấm → <b>Cấp 2</b> – BKS giữ nguyên / điều chỉnh → <b>Cấp 3</b> – Lãnh đạo xác nhận (kết quả = cấp 2). Cấp 2, Cấp 3 xác định <b>theo vai trò</b> của tài khoản (không chọn theo đợt). Áp dụng cho KPI cá nhân theo chức danh, KPI cụm (tự phân công theo đại diện cụm) và phiếu tự luận văn phòng.</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><span className="label">Cấp 2 – Ban Kiểm soát *</span><UserPicker value={rev || null} label={labels[rev] ?? null} onChange={(id, l) => { if (id && l) setLabels({ ...labels, [id]: l }); setRev(id ?? ""); }} /></div>
-          <div><span className="label">Cấp 3 – Ban Lãnh đạo (bỏ trống = BKS duyệt là chốt)</span><UserPicker value={apv || null} label={labels[apv] ?? null} onChange={(id, l) => { if (id && l) setLabels({ ...labels, [id]: l }); setApv(id ?? ""); }} /></div>
+          {([["Cấp 2 – Ban Kiểm soát", data.level2], ["Cấp 3 – Ban Lãnh đạo", data.level3]] as const).map(([t, list]) => (
+            <div key={t}>
+              <span className="label">{t} <span className="font-normal text-slate-500">(theo vai trò — ai giữ vai trò đều xử lý được)</span></span>
+              {list.length ? <div className="flex flex-wrap gap-1">{list.map((u) => <span key={u.id} className="badge bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100">{u.name} · {u.login}</span>)}</div>
+                : <div className="warn !py-1 text-xs">Chưa có ai — gán ở <Link href="/quan-tri/tai-khoan">Tài khoản → Vai trò</Link></div>}
+            </div>
+          ))}
         </div>
-        {canEditApprovers && <button className="btn btn-sm btn-primary" disabled={busy || !approversDirty} onClick={() => run(() => api(`/api/admin/periods/${periodId}/approvers`, { method: "PUT", body: { reviewerId: rev || null, approverId: apv || null } }), "Đã lưu người duyệt 3 cấp (áp dụng cho phiếu tạo từ nay)")}>Lưu người duyệt</button>}
       </div>
       <div className="space-y-2 rounded-xl border border-[var(--shell-line)] p-3">
         <h3 className="!mb-0">Văn phòng – phiếu tự luận</h3>

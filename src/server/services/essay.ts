@@ -13,6 +13,7 @@ import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, canAdmin, type Actor } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { canSeePeriod, isSimPeriod, periodScope } from "@/lib/demo";
+import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
 import { computeEssay, essayChanged, essayConfigSchema, essayInputSchema, type EssayConfig, type EssayInput, type EssayKind } from "@/server/kpi/essay";
 
 const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1, PENDING_FINAL: 2 };
@@ -107,16 +108,16 @@ const entryOf = (s: Loaded, stage: number): EssayInput | null => { const e = s.e
 const canViewAll = (a: Actor) => !!a.seesAllResults || a.isOwner || canAdmin(a, "any");
 
 export function essayAccess(a: Actor, s: Pick<EssaySheet, "status" | "assessorId" | "reviewerId" | "approverId" | "subjectType" | "subjectId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string; paused?: boolean } }) {
-  const involved = a.id === s.assessorId || a.id === s.reviewerId || (!!s.approverId && a.id === s.approverId);
+  const involved = a.id === s.assessorId || holdsLevel(a, s.reviewerId, 2) || holdsLevel(a, s.approverId, 3);
   const view = involved || (canViewAll(a) && canSeePeriod(a, s.period));
   const stage = STAGE_OF[s.status] ?? null;
-  const owner = stage === 0 ? s.assessorId : stage === 1 ? s.reviewerId : stage === 2 ? s.approverId : null;
+  const mine = stage === 0 ? s.assessorId === a.id : stage === 1 ? holdsLevel(a, s.reviewerId, 2) : stage === 2 ? holdsLevel(a, s.approverId, 3) : false;
   const live = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused;
-  const turn = stage !== null && owner === a.id && live && !(s.subjectType === "USER" && s.subjectId === a.id);
+  const turn = stage !== null && mine && live && !(s.subjectType === "USER" && s.subjectId === a.id);
   return {
     view, myTurn: turn, edit: turn && stage !== 2, editStage: turn && stage !== 2 ? stage : null,
-    canSubmit: turn && stage === 0, canForward: turn && stage === 1 && !!s.approverId,
-    canFinalize: turn && ((stage === 1 && !s.approverId) || stage === 2), canReturn: turn && (stage === 1 || stage === 2),
+    canSubmit: turn && stage === 0, canForward: turn && stage === 1 && s.approverId !== null,
+    canFinalize: turn && ((stage === 1 && s.approverId === null) || stage === 2), canReturn: turn && (stage === 1 || stage === 2),
     canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet"),
   };
 }
@@ -128,12 +129,12 @@ export async function getEssayView(actor: Actor, id: string) {
   const cfg = cfgOf(s);
   const inputs = [entryOf(s, 0), entryOf(s, 1)];
   const people = await prisma.user.findMany({ where: { id: { in: [s.assessorId, s.reviewerId, ...(s.approverId ? [s.approverId] : [])] } }, select: { id: true, fullName: true, email: true, code: true } });
-  const who = (uid: string) => { const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
+  const who = (uid: string, level?: 2 | 3) => { if (uid === BY_ROLE && level) return levelLabel(level); const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period, subjectType: s.subjectType,
     snapshot: s.snapshot as unknown as Snap, config: cfg, stages: [0, 1].map((k) => ({ stage: k, input: inputs[k], result: inputs[k] ? computeEssay(cfg, inputs[k]) : null })),
     changed: essayChanged(cfg, inputs[0], inputs[1]), access: acc,
-    people: { assessor: who(s.assessorId), reviewer: who(s.reviewerId), approver: s.approverId ? who(s.approverId) : null },
+    people: { assessor: who(s.assessorId), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
   };
 }
 
@@ -210,14 +211,12 @@ export async function proposeEssay(actor: Actor, periodId: string, subjectType: 
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
   if (p.status !== PeriodStatus.OPEN || p.paused) throw invalid("Đợt không mở để đề xuất");
-  if (!p.bchReviewerId) throw invalid("Đợt chưa chọn BKS (cấp 2) — liên hệ quản trị");
   const tplId = subjectType === "USER" ? p.essayIndividualTemplateId : p.essayUnitTemplateId;
   if (!tplId) throw invalid(subjectType === "USER" ? "Đợt không dùng phiếu tự luận cá nhân" : "Đợt không dùng phiếu tập thể phòng ban");
   const tpl = await prisma.essayTemplate.findUniqueOrThrow({ where: { id: tplId } });
   let blockId: string, snapshot: Snap;
   if (subjectType === "USER") {
     if (subjectId === actor.id) throw invalid("Không tự đề xuất & chấm chính mình");
-    if (subjectId === p.bchReviewerId || subjectId === p.bchApproverId) throw invalid("Người này là BKS / Lãnh đạo duyệt của đợt");
     const u = await prisma.user.findUnique({ where: { id: subjectId }, include: { department: { include: { block: true } }, position: true } });
     if (!u || !u.active || u.isDemo !== isSimPeriod(p)) throw notFound();
     blockId = u.department.blockId;
@@ -231,7 +230,7 @@ export async function proposeEssay(actor: Actor, periodId: string, subjectType: 
   await assertBlockRep(actor, blockId);
   const config = essayConfigSchema.parse(tpl.config);
   try {
-    const s = await prisma.essaySheet.create({ data: { periodId, subjectType, subjectId, blockId, config: config as unknown as Prisma.InputJsonValue, snapshot: snapshot as unknown as Prisma.InputJsonValue, assessorId: actor.id, reviewerId: p.bchReviewerId, approverId: p.bchApproverId } });
+    const s = await prisma.essaySheet.create({ data: { periodId, subjectType, subjectId, blockId, config: config as unknown as Prisma.InputJsonValue, snapshot: snapshot as unknown as Prisma.InputJsonValue, assessorId: actor.id, reviewerId: BY_ROLE, approverId: BY_ROLE } }); // cấp 2/3 theo vai trò
     await audit({ actorId: actor.id, action: "proposal.essay_created", entityType: "EssaySheet", entityId: s.id, after: { subjectType, subjectId } });
     return { id: s.id };
   } catch (e) {
@@ -252,7 +251,7 @@ export async function withdrawEssay(actor: Actor, id: string) {
 export async function listEssaySheets(actor: Actor, periodId?: string) {
   const all = canViewAll(actor);
   const sheets = await prisma.essaySheet.findMany({
-    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }] }) },
+    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }, ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE }] : [])] }) },
     include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
     orderBy: [{ period: { startDate: "desc" } }, { subjectType: "desc" }, { createdAt: "asc" }],
   });
@@ -261,14 +260,15 @@ export async function listEssaySheets(actor: Actor, periodId?: string) {
     const cfg = cfgOf(s);
     const r = computeEssay(cfg, entryOf(s, 1) ?? entryOf(s, 0));
     return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, subjectType: s.subjectType, snapshot: s.snapshot as unknown as Snap, total: r.total, max: r.max, percent: r.percent, classification: r.classification, official: s.status === EvalStatus.FINALIZED, myTurn: acc.myTurn,
-      role: s.assessorId === actor.id ? "Cấp 1" : s.reviewerId === actor.id ? "Cấp 2 – BKS" : s.approverId === actor.id ? "Cấp 3 – Lãnh đạo" : null };
+      role: s.assessorId === actor.id ? "Cấp 1" : holdsLevel(actor, s.reviewerId, 2) ? "Cấp 2 – BKS" : holdsLevel(actor, s.approverId, 3) ? "Cấp 3 – Lãnh đạo" : null };
   });
 }
 
 export async function myEssayTasks(actor: Actor) {
-  return prisma.essaySheet.count({ where: { OR: [{ assessorId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }, { approverId: actor.id, status: EvalStatus.PENDING_FINAL }], period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } } });
+  return prisma.essaySheet.count({ where: { OR: [{ assessorId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }, { approverId: actor.id, status: EvalStatus.PENDING_FINAL },
+    ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE, status: EvalStatus.IN_REVIEW }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE, status: EvalStatus.PENDING_FINAL }] : [])], NOT: { subjectType: "USER", subjectId: actor.id }, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } } });
 }
 export async function hasEssayAccess(actor: Actor) {
   if (canViewAll(actor)) return (await prisma.essaySheet.count({ where: { period: periodScope(actor) } })) > 0;
-  return (await prisma.essaySheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }] } })) > 0;
+  return (await prisma.essaySheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }, ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE }] : [])] } })) > 0;
 }
