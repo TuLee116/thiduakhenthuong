@@ -63,8 +63,11 @@ export async function getSheetView(actor: Actor, id: string) {
   const acc = sheetAccess(actor, s);
   if (!acc.view) throw forbidden("Bạn không có quyền xem phiếu KPI cụm này");
   const cfg = parseCfg(s.config);
+  // BCH (Cấp 1) không thấy cột BKS kiểm tra / BLĐ chốt — không gửi số liệu các cột đó
+  const l1 = s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3) && !canViewAllSiteKpi(actor);
+  const visibleStages = l1 ? [0] : [0, 1, 2];
   const stages = [0, 1, 2].map((k) => {
-    const input = entryOf(s, k);
+    const input = visibleStages.includes(k) ? entryOf(s, k) : null;
     return { stage: k, label: STAGE_LABEL[k], input, result: input ? computeStage(cfg, input) : null, updatedAt: s.entries.find((e) => e.stage === k)?.updatedAt ?? null };
   });
   const changes = [1, 2].map((k) => (stages[k].input && stages[k - 1].input ? changedCells(cfg, stages[k - 1].input!, stages[k].input!) : { count: 0, cells: [] as string[] }));
@@ -73,7 +76,7 @@ export async function getSheetView(actor: Actor, id: string) {
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 2, returnReason: s.returnReason,
     period: s.period, snapshot: s.snapshot as { code: string; name: string; location: string; template: { code: string; name: string } },
-    config: cfg, stages, changes, access: acc,
+    config: cfg, stages, changes, access: acc, visibleStages,
     people: { preparer: who(s.preparerId), checker: s.checkerId === BY_ROLE ? levelLabel(2) : who(s.checkerId), finalizer: s.finalizerId === BY_ROLE ? levelLabel(3) : who(s.finalizerId) },
   };
 }
@@ -163,7 +166,8 @@ export async function listSheets(actor: Actor, periodId?: string) {
   return sheets.map((s) => {
     const cfg = parseCfg(s.config);
     const stage = STAGE_OF[s.status] ?? 2;
-    const latest = [2, 1, 0].map((k) => entryOf(s, k)).find(Boolean) ?? null;
+    const l1 = s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3) && !all;
+    const latest = (l1 ? [0] : [2, 1, 0]).map((k) => entryOf(s, k)).find(Boolean) ?? null; // BCH chỉ thấy cột của mình
     const r = latest ? computeStage(cfg, latest) : null;
     const acc = sheetAccess(actor, s);
     return {
@@ -202,8 +206,11 @@ export async function periodSummary(actor: Actor, periodId: string) {
   const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
   if (!sheets.length) return null;
   const cfg = parseCfg(sheets[0].config);
+  const wide = vs.all || canViewAllSiteKpi(actor);
   const list = sheets.map((s, i) => {
-    const input = [2, 1, 0].map((k) => entryOf(s, k)).find(Boolean) ?? emptySiteKpiInput();
+    // BCH (Cấp 1) chỉ thấy số liệu cột của mình — không lộ BKS kiểm tra / BLĐ chốt
+    const l1 = !wide && s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3);
+    const input = (l1 ? [0] : [2, 1, 0]).map((k) => entryOf(s, k)).find(Boolean) ?? emptySiteKpiInput();
     const stage = computeStage(cfg, input);
     return { id: s.id, order: i + 1, input, stage, missingCount: stage.missing.length };
   });

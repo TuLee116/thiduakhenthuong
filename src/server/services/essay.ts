@@ -13,7 +13,7 @@ import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, canAdmin, type Actor } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { canSeePeriod, isSimPeriod, periodScope } from "@/lib/demo";
-import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
+import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, level1Only, levelLabel } from "@/lib/levels";
 import { viewScope } from "./access";
 import { isAssigned, sheetAssessors } from "./assignments";
 import { computeEssay, essayChanged, essayConfigSchema, essayInputSchema, type EssayConfig, type EssayInput, type EssayKind } from "@/server/kpi/essay";
@@ -100,13 +100,15 @@ export async function getEssayView(actor: Actor, id: string) {
   const acc = essayAccess(actor, s);
   if (!acc.view) throw forbidden("Bạn không có quyền xem phiếu này");
   const cfg = cfgOf(s);
-  const inputs = [entryOf(s, 0), entryOf(s, 1)];
+  // Cấp 1 không thấy cột / điểm BKS duyệt
+  const l1 = level1Only(actor, s, canViewAll(actor) && canSeePeriod(actor, s.period));
+  const inputs = [entryOf(s, 0), l1 ? null : entryOf(s, 1)];
   const people = await prisma.user.findMany({ where: { id: { in: [...new Set([s.assessorId, ...s.assessorIds]), s.reviewerId, ...(s.approverId ? [s.approverId] : [])] } }, select: { id: true, fullName: true, email: true, code: true } });
   const who = (uid: string, level?: 2 | 3) => { if (uid === BY_ROLE && level) return levelLabel(level); const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period, subjectType: s.subjectType,
     snapshot: s.snapshot as unknown as Snap, config: cfg, stages: [0, 1].map((k) => ({ stage: k, input: inputs[k], result: inputs[k] ? computeEssay(cfg, inputs[k]) : null })),
-    changed: essayChanged(cfg, inputs[0], inputs[1]), access: acc,
+    changed: essayChanged(cfg, inputs[0], inputs[1]), access: acc, visibleStages: l1 ? [0] : [0, 1],
     people: { assessor: [...new Set([s.assessorId, ...s.assessorIds])].map((x) => who(x)).join(" · "), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
   };
 }
@@ -235,7 +237,8 @@ export async function listEssaySheets(actor: Actor, periodId?: string) {
   return sheets.map((s) => {
     const acc = essayAccess(actor, s);
     const cfg = cfgOf(s);
-    const r = computeEssay(cfg, entryOf(s, 1) ?? entryOf(s, 0));
+    const l1 = level1Only(actor, s, all && canSeePeriod(actor, s.period));
+    const r = computeEssay(cfg, (l1 ? null : entryOf(s, 1)) ?? entryOf(s, 0)); // Cấp 1 chỉ thấy điểm cột của mình
     return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, subjectType: s.subjectType, snapshot: s.snapshot as unknown as Snap, total: r.total, max: r.max, percent: r.percent, classification: r.classification, official: s.status === EvalStatus.FINALIZED, myTurn: acc.myTurn,
       role: isAssessor(actor, s) ? "Cấp 1" : holdsLevel(actor, s.reviewerId, 2) ? "Cấp 2 – BKS" : holdsLevel(actor, s.approverId, 3) ? "Cấp 3 – Lãnh đạo" : null };
   });
@@ -258,8 +261,10 @@ export async function essaySummary(actor: Actor, periodId: string) {
   if (!vs.all && !vs.blockIds.length && !vs.assigned) return { rows: [], totals: { sheets: 0, finalized: 0 } };
   // Xếp hạng trên toàn công ty (như KPI cụm / KPI chức danh), rồi mới lọc theo đơn vị được giao
   const sheets = await prisma.essaySheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } } });
+  const wide = vs.all || canViewAll(actor);
   const rows = sheets.map((s) => {
-    const r = computeEssay(cfgOf(s), entryOf(s, 1) ?? entryOf(s, 0));
+    const l1 = !wide && level1Only(actor, s, false); // Cấp 1 chỉ thấy điểm cột của mình
+    const r = computeEssay(cfgOf(s), (l1 ? null : entryOf(s, 1)) ?? entryOf(s, 0));
     return { id: s.id, subjectType: s.subjectType, blockId: s.blockId, mineAssessor: isAssessor(actor, s), status: s.status, official: s.status === EvalStatus.FINALIZED, snapshot: s.snapshot as unknown as Snap, total: r.total, max: r.max, percent: r.percent, classification: r.classification, rank: 0 };
   });
   for (const t of ["USER", "BLOCK"]) {

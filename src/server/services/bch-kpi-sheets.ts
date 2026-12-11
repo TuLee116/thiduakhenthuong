@@ -16,7 +16,7 @@ import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 import { awardBch, bchChanged, computeBch, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
 import { siteKpiResultsBySite } from "./site-kpi-sheets";
 import { viewScope } from "./access";
-import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
+import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, level1Only, levelLabel } from "@/lib/levels";
 
 export const BCH_STAGE = ["Cấp 1 – Đại diện đánh giá", "Cấp 2 – BKS"] as const;
 /** Cấp 3 (Lãnh đạo) chỉ xác nhận: kết quả = cấp 2, không nhập số liệu riêng */
@@ -86,10 +86,14 @@ export async function getBchView(actor: Actor, id: string) {
   const r = results(s, cluster);
   const people = await prisma.user.findMany({ where: { id: { in: [...new Set([s.assessorId, ...s.assessorIds]), s.reviewerId, ...(s.approverId ? [s.approverId] : [])] } }, select: { id: true, fullName: true, email: true, code: true } });
   const who = (uid: string, level?: 2 | 3) => { if (uid === BY_ROLE && level) return levelLabel(level); const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
+  // Cấp 1 không thấy cột / điểm BKS duyệt
+  const l1 = level1Only(actor, s, canViewAllBch(actor) && canSeePeriod(actor, s.period));
+  const visibleStages = l1 ? [0] : [0, 1];
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period,
-    snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, stages: [0, 1].map((k) => ({ stage: k, label: BCH_STAGE[k], input: r.inputs[k], result: r.res[k] })),
-    award: r.award, changed: r.changed, cluster, access: acc, people: { assessor: [...new Set([s.assessorId, ...s.assessorIds])].map((x) => who(x)).join(" · "), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
+    snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, visibleStages,
+    stages: [0, 1].map((k) => (visibleStages.includes(k) ? { stage: k, label: BCH_STAGE[k], input: r.inputs[k], result: r.res[k] } : { stage: k, label: BCH_STAGE[k], input: null, result: null })),
+    award: l1 ? null : r.award, changed: l1 ? [] : r.changed, cluster: l1 ? null : cluster, access: acc, people: { assessor: [...new Set([s.assessorId, ...s.assessorIds])].map((x) => who(x)).join(" · "), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
   };
 }
 
@@ -179,9 +183,11 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
   });
   return sheets.map((s) => {
     const acc = bchAccess(actor, s);
+    const l1 = level1Only(actor, s, all && canSeePeriod(actor, s.period));
     const r = results(s, null);
+    const shown = l1 ? r.res[0] : r.latest; // Cấp 1 chỉ thấy điểm cột của mình
     const snap = s.snapshot as unknown as Snap;
-    return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, a: r.latest?.a ?? null, classification: r.latest?.classification ?? null,
+    return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, a: shown?.a ?? null, classification: shown?.classification ?? null,
       myTurn: acc.myTurn, role: isAssessor(actor, s) ? "Cấp 1" : holdsLevel(actor, s.reviewerId, 2) ? "Cấp 2 – BKS" : holdsLevel(actor, s.approverId, 3) ? "Cấp 3 – Lãnh đạo" : s.userId === actor.id ? "Phiếu của bạn" : null };
   });
 }
@@ -239,7 +245,10 @@ export async function bchSummary(actor: Actor, periodId: string) {
   const clusters = await siteKpiResultsBySite(periodId);
   const rows = sheets.map((s) => {
     const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
-    const r = results(s, cluster);
+    const full = results(s, cluster);
+    // Cấp 1 (không xem toàn bộ): chỉ thấy điểm cột của mình — không lộ điểm / điều chỉnh của BKS
+    const l1 = !wide && level1Only(actor, s, false);
+    const r = l1 ? { ...full, latest: full.res[0], award: null, changed: [] as string[] } : full;
     const t = r.cfg.title;
     const gw = Object.fromEntries(t.groups.map((g) => [g.code, t.criteria.filter((c) => c.group === g.code).reduce((a, c) => a + c.weight, 0)]));
     const mainGroup = [...t.groups].sort((x, y) => gw[y.code] - gw[x.code])[0]?.code;
@@ -248,8 +257,8 @@ export async function bchSummary(actor: Actor, periodId: string) {
     return {
       id: s.id, status: s.status, official: s.status === EvalStatus.FINALIZED, snapshot: snap, titleNo: s.titleNo, a: r.latest?.a ?? null, total: r.latest?.total ?? null, cap: r.latest?.cap ?? 100,
       classification: r.latest?.classification ?? null, award: r.award, dkkc: r.dk, changed: r.changed.length, missing: r.latest?.missing.length ?? t.criteria.length,
-      cluster: cluster ? { code: cluster.code, name: cluster.name, a: cluster.a, classification: cluster.classification, official: cluster.official } : null,
-      tie: { clusterA: cluster?.a ?? -1, mainGroup: mainGroup ?? "", mainGroupScore: typeof g === "number" ? g : -1 },
+      cluster: cluster && !l1 ? { code: cluster.code, name: cluster.name, a: cluster.a, classification: cluster.classification, official: cluster.official } : null,
+      tie: { clusterA: l1 ? -1 : cluster?.a ?? -1, mainGroup: mainGroup ?? "", mainGroupScore: typeof g === "number" ? g : -1 },
       rank: 0, tieNote: null as string | null,
     };
   });

@@ -110,4 +110,34 @@ describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
     await prisma.userRole.create({ data: { userId: f.tpA.id, role: "INSPECTOR" } });
     expect((await getEssayView(await actorOf(f.tpA), id)).access.myTurn).toBe(true);
   });
+
+  it("Cấp 1 không thấy cột / điểm BKS (máy chủ không gửi), BKS vẫn thấy đủ", async () => {
+    const f = await buildFixture();
+    const [cht, viewer] = await Promise.all([actorOf(f.cht), actorOf(f.viewer)]);
+    const { id } = await proposeEssay(cht, f.period.id, "USER", f.emp.id);
+    const v0 = (await getEssayView(cht, id)).version;
+    await saveEssaySheet(cht, id, v0, { answers: { 1: { text: "Cấp 1", score: 10 } } });
+    await prisma.essaySheet.update({ where: { id }, data: { status: "IN_REVIEW" } });
+    const v1 = (await getEssayView(viewer, id)).version;
+    await saveEssaySheet(viewer, id, v1, { answers: { 1: { text: "BKS sửa", score: 40 } } });
+
+    const mine = await getEssayView(cht, id);
+    expect(mine.visibleStages).toEqual([0]);
+    expect(mine.stages[1].input).toBeNull();
+    expect(JSON.stringify(mine)).not.toContain("BKS sửa");
+    expect((await listEssaySheets(cht)).find((x) => x.id === id)?.total).toBe(10);
+    expect((await essaySummary(cht, f.period.id)).rows.find((x) => x.id === id)?.total).toBe(10);
+
+    const bks = await getEssayView(viewer, id);
+    expect(bks.visibleStages).toEqual([0, 1]);
+    expect(bks.stages[1].input).not.toBeNull();
+  });
+
+  it("Người đánh giá trùng tên với 1 bản ghi CBNV (danh sách ①) → ưu tiên tài khoản đánh giá, không báo trùng", async () => {
+    const f = await buildFixture();
+    await prisma.user.create({ data: { code: "TPB-CBNV", fullName: "TPB", evaluator: false, positionId: f.empB.positionId, gradeId: f.empB.gradeId, departmentId: f.empB.departmentId, locationId: f.empB.locationId } });
+    const p = await previewAssignments(f.adminA, "ds.xlsx", await fileOf([["EMPB", "TPB"]]));
+    expect(p.errors).toEqual([]);
+    expect(p.evaluators.map((e) => e.id)).toEqual([f.tpB.id]);
+  });
 });

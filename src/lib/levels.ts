@@ -37,6 +37,14 @@ const STAGE: Record<string, number | undefined> = { DRAFT: 0, RETURNED: 0, IN_RE
 /** Người chấm Cấp 1 của phiếu: người lập phiếu hoặc người được phân công (kiêm nhiệm 2–3 người chấm chung) */
 export const isAssessor = (a: { id: string }, s: { assessorId: string; assessorIds?: string[] | null }) => s.assessorId === a.id || !!s.assessorIds?.includes(a.id);
 
+/**
+ * Người CHỈ là Cấp 1 trên phiếu (không giữ ô Cấp 2/3, không được xem toàn bộ kết quả):
+ * không được thấy cột / điểm BKS kiểm tra và BLĐ chốt — máy chủ không gửi số liệu các cột đó.
+ */
+export function level1Only(a: A, s: { assessorId: string; assessorIds?: string[] | null; reviewerId: string; approverId: string | null }, seesAll: boolean) {
+  return isAssessor(a, s) && !holdsLevel(a, s.reviewerId, 2) && !holdsLevel(a, s.approverId, 3) && !seesAll;
+}
+
 /** Điều kiện Prisma: phiếu mà người này là người chấm Cấp 1 */
 export const assessorWhere = (id: string) => ({ assessorIds: { has: id } });
 

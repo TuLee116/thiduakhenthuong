@@ -11,7 +11,7 @@ type View = {
   id: string; version: number; status: keyof typeof EVAL_STATUS; stage: number; returnReason: string | null;
   period: { id: string; name: string; status: string };
   snapshot: { code: string; name: string; location: string; template: { code: string; name: string } };
-  config: SiteKpiConfig; stages: Stage[]; changes: { count: number; cells: string[] }[];
+  config: SiteKpiConfig; stages: Stage[]; visibleStages: number[]; changes: { count: number; cells: string[] }[];
   access: { edit: boolean; editStage: number | null; canSubmit: boolean; canApprove: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
   people: { preparer: string; checker: string; finalizer: string };
 };
@@ -46,7 +46,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
     return () => mq.removeEventListener("change", on);
   }, []);
   const focus = es ?? (view.status === "FINALIZED" ? 2 : view.stage);
-  const ks = mobile ? [focus] : [0, 1, 2];
+  const ks = mobile ? [view.visibleStages.includes(focus) ? focus : 0] : view.visibleStages;
   const meta = !mobile;
   useEffect(() => {
     if (!dirty) return;
@@ -173,7 +173,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
         ))}
       </div>
 
-      {mobile && <p className="muted text-xs">Điện thoại: hiện cột <b>{COLS[focus]}</b>. Mở trên máy tính để xem đủ 3 cột BCH – BKS – BLĐ.</p>}
+      {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{COLS[focus]}</b>. Mở trên máy tính để xem đủ 3 cột BCH – BKS – BLĐ.</p>}
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">Đã bị trả lại: {view.returnReason}</div>}
       {es !== null
         ? <div className="ok">Bạn đang nhập cột <b>{COLS[es]}</b>{es > 0 && " — số liệu bên trước đã được điền sẵn, chỉ sửa ô cần điều chỉnh (ô khác bên trước hiện chữ đỏ)"}. Tỷ lệ nhập theo %, tiêu chí đếm số lần không phát sinh nhập 0.</div>

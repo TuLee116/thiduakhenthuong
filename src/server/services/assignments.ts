@@ -125,6 +125,8 @@ export async function previewAssignments(actor: Actor, fileName: string, buf: Bu
   const parsed = await parseAssignmentFile(buf);
   const users = await prisma.user.findMany({ where: { isDemo: false, deletedAt: null }, select: { id: true, fullName: true, code: true, email: true, evaluator: true, active: true } });
   const find = matcher(users);
+  // Người đánh giá: ưu tiên TÀI KHOẢN ĐÁNH GIÁ (đăng nhập được) — tránh khớp nhầm bản ghi CBNV cùng tên ở danh sách ①
+  const findEval = (() => { const m = matcher(users.filter((u) => u.evaluator && u.active)); return (n: string) => { const x = m(n); return x.u ? x : find(n); }; })();
   const errors: AssignPreview["errors"] = [], warnings: AssignPreview["warnings"] = [];
   const pairs: [string, string][] = [];
   const seen = new Map<string, number>();
@@ -139,7 +141,7 @@ export async function previewAssignments(actor: Actor, fileName: string, buf: Bu
     let n = 0;
     for (const en of p.evaluators) {
       const k = normName(en);
-      if (!evalCache.has(k)) evalCache.set(k, find(en));
+      if (!evalCache.has(k)) evalCache.set(k, findEval(en));
       const e = evalCache.get(k)!;
       if (!e.u) { errors.push({ row: p.row, message: `Người đánh giá “${en}”: ${e.why}` }); continue; }
       if (e.u.id === s.u.id) warnings.push({ row: p.row, message: `“${p.name}” tự chấm chính mình (Hội đồng chấm) — vẫn phân công; BKS/Lãnh đạo duyệt như thường` });

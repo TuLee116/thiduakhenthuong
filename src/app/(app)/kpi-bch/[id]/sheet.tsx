@@ -12,7 +12,7 @@ type View = {
   id: string; version: number; status: keyof typeof EVAL_STATUS; stage: number; returnReason: string | null;
   period: { name: string };
   snapshot: { code: string; fullName: string; position: string; grade: string; department: string; site: { code: string; name: string; location: string } | null; projects?: { code: string; name: string }[]; title: { no: number; name: string; section: string; grade: string }; template: { name: string } };
-  config: Cfg; dkkc: BchDkkc; stages: { stage: number; label: string; input: Input | null; result: BchResult | null }[];
+  config: Cfg; dkkc: BchDkkc; visibleStages: number[]; stages: { stage: number; label: string; input: Input | null; result: BchResult | null }[];
   award: { eligible: boolean; text: string } | null; changed: string[];
   cluster: { code: string; name: string; a: number | null; classification: string | null; flag: string; official: boolean } | null;
   access: { view: boolean; edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
@@ -52,7 +52,7 @@ export default function BchSheet({ view }: { view: View }) {
   const [mobile, setMobile] = useState(false);
   useEffect(() => { const mq = window.matchMedia("(max-width: 639px)"); const on = () => setMobile(mq.matches); on(); mq.addEventListener("change", on); return () => mq.removeEventListener("change", on); }, []);
   const focus = es ?? (view.status === "FINALIZED" ? 1 : view.stage);
-  const ks = mobile ? [focus] : [0, 1];
+  const ks = mobile ? [view.visibleStages.includes(focus) ? focus : 0] : view.visibleStages;
 
   // Kết quả tính ngay khi gõ (cột đang nhập dùng bản nháp; BKS dùng chung diễn giải cấp 1)
   const l1Notes = useMemo(() => (es === 0 ? draft?.notes : view.stages[0].input?.notes) ?? {}, [es, draft?.notes, view.stages]);
@@ -159,7 +159,7 @@ export default function BchSheet({ view }: { view: View }) {
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">BKS trả lại: {view.returnReason}</div>}
       {es === 0 && <div className="ok">Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> (số, ngày văn bản; 0 lỗi ghi “Không phát sinh”; N/A ghi lý do). Ô trống: 0 điểm · thiếu diễn giải: 50% điểm · N/A không ghi lý do: 0 điểm. Lỗi chỉ đếm khi có bằng chứng.</div>}
       {es === 1 && <div className="ok">BKS đối chiếu nguồn số liệu: số liệu cấp 1 đã điền sẵn, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Ghi nhận <b>ĐKKC</b> ở khung bên dưới. Điểm cột BKS là điểm chính thức.</div>}
-      {mobile && <p className="muted text-xs">Điện thoại: hiện cột <b>{COLS[focus]}</b>. Mở trên máy tính để xem đủ 2 cột.</p>}
+      {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{COLS[focus]}</b>. Mở trên máy tính để xem đủ 2 cột.</p>}
       {es !== null && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <label className="btn btn-sm cursor-pointer">⬆ Nhập từ file Excel mẫu KPI cá nhân
