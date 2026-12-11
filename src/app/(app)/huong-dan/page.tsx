@@ -103,7 +103,7 @@ export default async function Page() {
         <Sec id="quan-tri" title="Quản trị: triển khai đợt xét">
           <ol className="list-decimal space-y-1.5 pl-5">
             <li><Link href="/quan-tri/to-chuc">Tổ chức</Link>: Khối/Ban, phòng ban, cụm công trình và danh sách công trình, chức vụ. <b>Chọn đại diện</b> cho từng cụm và Khối/Ban.</li>
-            <li><Link href="/quan-tri/nhap-excel">Nhập Excel</Link>: danh sách CBNV, kèm cột công trình kiêm nhiệm.</li>
+            <li><Link href="/quan-tri/nhap-excel">Nhập dữ liệu đánh giá</Link>: ① danh sách được đánh giá (CBNV, không đăng nhập) · ② danh sách người đánh giá (phân công chấm, kiêm nhiệm 2–3 người).</li>
             <li><Link href="/quan-tri/tai-khoan">Tài khoản</Link>: cấp vai trò Cấp 1 (đại diện), Cấp 2 (Ban Kiểm soát), Cấp 3 (Ban Lãnh đạo), Xem báo cáo, HĐQT. Có thể xoá nhiều tài khoản cùng lúc.</li>
             <li><Link href="/quan-tri/tieu-chi">Hệ quy chiếu</Link>: 33 bộ KPI theo chức danh (gắn chức vụ), mẫu phiếu tự luận, mẫu KPI cụm.</li>
             <li><Link href="/quan-tri/dot-xet">Đợt xét</Link>: Thông tin, rồi Nội dung (mẫu KPI chức danh, KPI cụm, phiếu tự luận), rồi Kiểm tra &amp; mở đợt.</li>

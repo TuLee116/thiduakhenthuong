@@ -5,7 +5,7 @@
 export const ADMIN_MODULES = [
   { key: "tong-quan", label: "Tổng quan", href: "/quan-tri", paths: [] as string[] },
   { key: "tai-khoan", label: "Tài khoản", href: "/quan-tri/tai-khoan", paths: ["/api/admin/accounts"] },
-  { key: "nhap-excel", label: "Nhập Excel", href: "/quan-tri/nhap-excel", paths: ["/api/admin/import"] },
+  { key: "nhap-excel", label: "Nhập dữ liệu đánh giá", href: "/quan-tri/nhap-excel", paths: ["/api/admin/import"] },
   { key: "to-chuc", label: "Tổ chức", href: "/quan-tri/to-chuc", paths: ["/api/admin/org"] },
   { key: "tieu-chi", label: "Hệ quy chiếu", href: "/quan-tri/tieu-chi", paths: ["/api/admin/criteria", "/api/admin/bch-titles"] },
   { key: "dot-xet", label: "Đợt xét", href: "/quan-tri/dot-xet", paths: ["/api/admin/periods"] },

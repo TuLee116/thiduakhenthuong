@@ -47,7 +47,7 @@ export function AssignUpload() {
           )}
           {p.warnings.length > 0 && (
             <details className="card text-sm" open={p.warnings.length <= 15}>
-              <summary className="cursor-pointer"><b>Cảnh báo ({p.warnings.length})</b> — các dòng này bị bỏ qua, không chặn ghi</summary>
+              <summary className="cursor-pointer"><b>Cảnh báo ({p.warnings.length})</b> — rà soát lại, không chặn ghi</summary>
               <ul className="ml-5 mt-1 list-disc">{p.warnings.map((x, i) => <li key={i}>{x.row ? `Dòng ${x.row}: ` : ""}{x.message}</li>)}</ul>
             </details>
           )}

@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 import { api, ApiError, ErrorBox } from "@/components/client";
+import { ImportTabs } from "./tabs";
 
 type Row = { row: number; data: Record<string, string>; errors: string[]; action?: "create" | "update" | "same"; changes?: string[] };
 type Preview = { batchId: string; total: number; errorCount: number; summary: { create: number; update: number; same: number }; rows: Row[] };
 type Filter = "all" | "err" | "create" | "update" | "same";
-const ACT = { create: { label: "Tạo mới", cls: "bg-emerald-100 text-emerald-800" }, update: { label: "Cập nhật", cls: "bg-sky-100 text-sky-800" }, same: { label: "Không đổi", cls: "bg-slate-100 text-slate-600" } } as const;
+const ACT = { create: { label: "Thêm mới", cls: "bg-emerald-100 text-emerald-800" }, update: { label: "Cập nhật", cls: "bg-sky-100 text-sky-800" }, same: { label: "Không đổi", cls: "bg-slate-100 text-slate-600" } } as const;
 type Done = { created: number; updated: number; unchanged: number; expires: string; credentials: { id: string; email: string; loginId: string; fullName: string; tempPassword: string }[] };
 
 export default function ImportPage() {
@@ -23,7 +24,7 @@ export default function ImportPage() {
   }
   async function commit() {
     if (!p) return;
-    const parts = [p.summary.create && `tạo ${p.summary.create} tài khoản mới (cấp mật khẩu tạm)`, p.summary.update && `cập nhật ${p.summary.update} người`].filter(Boolean);
+    const parts = [p.summary.create && `thêm ${p.summary.create} người mới`, p.summary.update && `cập nhật ${p.summary.update} người`].filter(Boolean);
     if (!parts.length) { window.alert("File không có thay đổi nào so với dữ liệu hiện có."); return; }
     if (!window.confirm(`Ghi dữ liệu: ${parts.join(" và ")}?`)) return;
     setBusy(true); setErr(null);
@@ -33,20 +34,18 @@ export default function ImportPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="!mb-0">Nhập / cập nhật CBNV từ Excel</h1>
-        <a className="btn btn-sm btn-primary no-underline" href="/quan-tri/nhap-excel/phan-cong">Phân công chấm cá nhân →</a>
-      </div>
+      <ImportTabs active="duoc" />
       <div className="card space-y-2 text-sm">
-        <p><b>Danh sách người được đánh giá</b> — chỉ cần đổ tên vào, <b>không liên quan đến đăng nhập</b> (để trống cột ID đăng nhập). Người chấm chọn tên trong số người được phân công cho mình ở trang <b>Đề xuất &amp; đánh giá</b>; phân công nhập riêng ở <a href="/quan-tri/nhap-excel/phan-cong">Phân công chấm cá nhân</a>.</p>
-        <p className="text-slate-600"><b>Nhận ra người đã có:</b> theo email nếu có; không có email → theo <b>Mã CBNV</b>, không có mã → theo <b>Họ và tên</b>. Có → <b>cập nhật</b>; chưa có → <b>tạo mới</b>. Người không có trong file không bị ảnh hưởng. Hai người trùng tên: ghi thêm Mã CBNV để phân biệt.</p>
+        <h2 className="!mb-0">① Danh sách người ĐƯỢC đánh giá</h2>
+        <p>Đổ tên CBNV cần chấm điểm vào — <b>không liên quan đến đăng nhập</b> (để trống cột ID đăng nhập). Chức vụ gắn với chức danh KPI để chấm. Ai chấm ai thì nhập ở <b>② Danh sách người đánh giá</b>.</p>
+        <p className="text-slate-600"><b>Nhận ra người đã có:</b> theo email nếu có; không có email → theo <b>Mã CBNV</b>, không có mã → theo <b>Họ và tên</b>. Có → <b>cập nhật</b>; chưa có → <b>thêm mới</b>. Người không có trong file không bị ảnh hưởng. Hai người trùng tên: ghi thêm Mã CBNV để phân biệt.</p>
         <div className="flex flex-wrap gap-2">
           <a className="btn btn-sm no-underline" href="/api/admin/import/template">⬇ File mẫu trống (khai lần đầu)</a>
           <a className="btn btn-sm btn-primary no-underline" href="/api/admin/import/template?ds=1">⬇ Danh sách hiện có (để cập nhật)</a>
         </div>
-        <p className="text-slate-600">Cột: <b>Họ và tên · ID đăng nhập · Chức vụ · Cấp bậc · Phòng ban · Vai trò · Ghi chú · Nơi làm việc</b>. Ghi <b>tên</b> (hoặc mã) đúng danh mục — file kèm sẵn các trang danh mục. Cập nhật hàng loạt: lọc / kéo thả trong Excel (vd đổi cả Ban chỉ huy sang Cụm mới) rồi nhập lại.</p>
+        <p className="text-slate-600">Cột bắt buộc: <b>Họ và tên · Chức vụ · Phòng ban</b>; thêm: Cấp bậc · Nơi làm việc · Công trình kiêm nhiệm · Ghi chú (ID đăng nhập, Vai trò: để trống). Ghi <b>tên</b> (hoặc mã) đúng danh mục — file kèm sẵn các trang danh mục. Cập nhật hàng loạt: lọc / kéo thả trong Excel (vd đổi cả Ban chỉ huy sang Cụm mới) rồi nhập lại.</p>
         <p className="text-slate-600"><b>Tự động:</b> Cấp bậc bỏ trống = cấp mặc định của chức vụ; Nơi làm việc bỏ trống = Văn phòng; Vai trò mặc định của chức vụ (khai ở <a href="/quan-tri/to-chuc">Tổ chức → Chức vụ</a>) luôn được cộng thêm; Vai trò bỏ trống khi cập nhật = giữ nguyên, ghi <b>CBNV</b> = gỡ hết.</p>
-        <p>Tải file lên để <b>xem trước</b> (chưa ghi gì), kiểm tra cột <b>Thao tác</b> rồi bấm <b>Ghi dữ liệu</b>. Tài khoản mới nhận mật khẩu tạm hiển thị <b>một lần</b>.</p>
+        <p>Tải file lên để <b>xem trước</b> (chưa ghi gì), kiểm tra cột <b>Thao tác</b> rồi bấm <b>Ghi dữ liệu</b>.</p>
         <input type="file" accept=".xlsx" disabled={busy} onChange={(e) => e.target.files?.[0] && preview(e.target.files[0])} />
         {busy && <p className="muted">Đang xử lý…</p>}
       </div>
@@ -58,7 +57,7 @@ export default function ImportPage() {
           </div>
           <div className="flex gap-2">
             <div className="flex flex-wrap gap-1">
-              {([["all", `Tất cả (${p.total})`], ["update", `Cập nhật (${p.summary.update})`], ["create", `Tạo mới (${p.summary.create})`], ["same", `Không đổi (${p.summary.same})`], ["err", `Lỗi (${p.errorCount})`]] as [Filter, string][]).map(([k, l]) => (
+              {([["all", `Tất cả (${p.total})`], ["update", `Cập nhật (${p.summary.update})`], ["create", `Thêm mới (${p.summary.create})`], ["same", `Không đổi (${p.summary.same})`], ["err", `Lỗi (${p.errorCount})`]] as [Filter, string][]).map(([k, l]) => (
                 <button key={k} type="button" className={`btn btn-sm ${filter === k ? "btn-primary" : ""}`} onClick={() => setFilter(k)}>{l}</button>
               ))}
             </div>

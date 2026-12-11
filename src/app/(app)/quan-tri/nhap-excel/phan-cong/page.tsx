@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { guard } from "@/lib/page";
 import { requireAdmin } from "@/lib/auth";
 import { assignmentOverview } from "@/server/services/assignments";
 import { AssignUpload } from "./upload";
+import { ImportTabs } from "../tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -12,15 +12,13 @@ export default async function Page() {
   const o = await assignmentOverview(a);
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="!mb-0">Phân công chấm cá nhân</h1>
-        <Link href="/quan-tri/nhap-excel" className="btn btn-sm">← Nhập Excel CBNV</Link>
-      </div>
+      <ImportTabs active="danh-gia" />
       <div className="card space-y-1 text-sm">
+        <h2 className="!mb-0">② Danh sách NGƯỜI đánh giá (phân công chấm)</h2>
         <p>Mỗi <b>người chấm</b> chỉ thấy và chấm đúng các CBNV được phân công cho mình (trang Đề xuất & đánh giá, danh sách phiếu, tổng hợp, báo cáo).</p>
         <p><b>Kiêm nhiệm</b>: ô “Người đánh giá” ghi 2–3 người (mỗi người 1 dòng trong ô) → cả 2–3 người cùng thấy và <b>chấm chung 1 phiếu</b>.</p>
         <p>Ghi <b>Lãnh đạo</b> hoặc <b>Không xét</b> → người đó <b>không đánh giá</b>. Người chấm cần là <b>tài khoản đánh giá</b> đang hoạt động để đăng nhập.</p>
-        <p className="text-slate-600">Khớp người theo <b>Họ và tên</b> đúng như danh sách tài khoản. Ghi dữ liệu sẽ <b>thay toàn bộ</b> phân công cũ; phiếu chưa chốt trong đợt đang chạy được cập nhật người chấm theo phân công mới.</p>
+        <p className="text-slate-600">Khớp người theo <b>Họ và tên</b> đúng như danh sách ở ①. Người đánh giá tự chấm chính mình (Hội đồng chấm) vẫn được phân công. Ghi dữ liệu sẽ <b>thay toàn bộ</b> phân công cũ; phiếu chưa chốt trong đợt đang chạy được cập nhật người chấm theo phân công mới.</p>
       </div>
       <AssignUpload />
       <section className="space-y-2">
