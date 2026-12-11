@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
 import { commitAssignments, parseAssignmentFile, previewAssignments, splitEvaluators } from "@/server/services/assignments";
 import { proposalBoard } from "@/server/services/proposals";
-import { getEssayView, listEssaySheets, proposeEssay, saveEssaySheet, essaySummary } from "@/server/services/essay";
+import { getEssayView, listEssaySheets, myEssayTasks, proposeEssay, saveEssaySheet, essaySummary } from "@/server/services/essay";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
 /** File giống mẫu "DANH SÁCH CBNV": vài dòng tiêu đề công ty, dòng tiêu đề cột ở dòng 10, dòng nhóm (không có người đánh giá) xen giữa */
@@ -34,13 +34,13 @@ describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
       ["Nguyễn Văn B", "TPB"], // bỏ hậu tố (GS) khi chỉ 1 người trùng
       ["FIN", "Lãnh đạo"],
       ["GD", "Không xét"],
-      ["TPA", "TPA"], // tự chấm mình → bỏ, cảnh báo
+      ["TPA", "TPA"], // tự chấm mình (Hội đồng chấm) → vẫn phân công, cảnh báo
       ["Người lạ", "CHT"], // không có tài khoản → bỏ, cảnh báo
     ]);
     const p = await previewAssignments(f.adminA, "ds.xlsx", buf);
-    expect(p).toMatchObject({ rows: 7, subjects: 4, pairs: 4, multi: 1, skipped: 2, errors: [] });
-    expect(p.warnings.map((w) => w.row)).toEqual([18, 18, 19]);
-    expect(p.evaluators.map((e) => [e.name, e.count, e.multi]).sort()).toEqual([["CHT", 1, 1], ["TPA", 2, 1], ["TPB", 1, 0]]);
+    expect(p).toMatchObject({ rows: 7, subjects: 4, pairs: 5, multi: 1, skipped: 2, errors: [] });
+    expect(p.warnings.map((w) => w.row)).toEqual([18, 19]);
+    expect(p.evaluators.map((e) => [e.name, e.count, e.multi]).sort()).toEqual([["CHT", 1, 1], ["TPA", 3, 1], ["TPB", 1, 0]]);
 
     const bad = await previewAssignments(f.adminA, "ds.xlsx", await fileOf([["EMP", "Không Có Ai"]]));
     expect(bad.errors[0].message).toContain("Không Có Ai");
@@ -49,7 +49,7 @@ describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
     await commitAssignments(f.adminA, p.batchId);
     await expectCode(commitAssignments(f.adminA, p.batchId), "CONFLICT"); // không ghi 2 lần
     const pairs = await prisma.evalAssign.findMany({ include: { evaluator: true, user: true } });
-    expect(pairs.map((x) => `${x.evaluator.code}>${x.user.code}`).sort()).toEqual(["CHT>EMP", "TPA>EMP", "TPA>EMPVP", "TPB>EMPB"]);
+    expect(pairs.map((x) => `${x.evaluator.code}>${x.user.code}`).sort()).toEqual(["CHT>EMP", "TPA>EMP", "TPA>EMPVP", "TPA>TPA", "TPB>EMPB"]);
     await expectCode(previewAssignments(await actorOf(f.emp), "ds.xlsx", buf), "FORBIDDEN"); // chỉ quản trị
   });
 
@@ -87,5 +87,27 @@ describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
     expect((await getEssayView(tpB, id)).access.edit).toBe(true);
     const log = await prisma.auditLog.findFirst({ where: { action: "assign.imported" }, orderBy: { at: "desc" } });
     expect(log?.after).toMatchObject({ pairs: 2, sheetsUpdated: 1 });
+  });
+
+  it("tự chấm (Hội đồng chấm): được chấm Cấp 1 phiếu của mình khi file ghi vậy, nhưng không tự duyệt Cấp 2", async () => {
+    const f = await buildFixture();
+    const [tpA, viewer, tpB] = await Promise.all([actorOf(f.tpA), actorOf(f.viewer), actorOf(f.tpB)]);
+    await expectCode(proposeEssay(tpB, f.period.id, "USER", f.tpB.id), "FORBIDDEN"); // không có trong file → không tự chấm
+    await prisma.evalAssign.createMany({ data: [{ evaluatorId: f.viewer.id, userId: f.viewer.id }, { evaluatorId: f.tpA.id, userId: f.tpA.id }] });
+    expect((await proposalBoard(tpA)).periods.flatMap((p) => p.blocks.flatMap((b) => b.members.map((m) => m.name)))).toContain("TPA");
+
+    // Người chấm kiêm thành viên BKS (VIEW): Cấp 1 tự chấm được
+    const { id } = await proposeEssay(viewer, f.period.id, "USER", f.viewer.id);
+    const v = await getEssayView(viewer, id);
+    expect(v.access).toMatchObject({ edit: true, canSubmit: true });
+    await saveEssaySheet(viewer, id, v.version, { answers: { 1: { text: "Tự chấm", score: 30 } } });
+    expect((await myEssayTasks(viewer)).map((x) => x.id)).toContain(id);
+
+    // Sang Cấp 2: BKS khác duyệt được, bản thân không tự duyệt
+    await prisma.essaySheet.update({ where: { id }, data: { status: "IN_REVIEW" } });
+    expect((await getEssayView(viewer, id)).access).toMatchObject({ myTurn: false, edit: false, canFinalize: false, canForward: false });
+    expect((await myEssayTasks(viewer)).map((x) => x.id)).not.toContain(id);
+    await prisma.userRole.create({ data: { userId: f.tpA.id, role: "INSPECTOR" } });
+    expect((await getEssayView(await actorOf(f.tpA), id)).access.myTurn).toBe(true);
   });
 });

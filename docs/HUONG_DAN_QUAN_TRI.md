@@ -46,7 +46,8 @@ CBNV nhập vào chỉ là **danh sách được đánh giá** (không đăng nh
 - Mỗi người chấm **chỉ thấy và chấm** CBNV được phân công cho mình: trang Đề xuất & đánh giá, danh sách phiếu, tổng hợp, báo cáo, xuất Excel.
 - **Kiêm nhiệm**: ô Người đánh giá ghi 2–3 người (mỗi người 1 dòng trong ô) → các người này cùng thấy và **chấm chung 1 phiếu** (ai lập phiếu trước, người kia vẫn sửa tiếp được; hai người sửa cùng lúc thì người sau được báo tải lại, không ghi đè).
 - Ghi **Lãnh đạo** hoặc **Không xét** → người đó **không đánh giá**.
-- Khớp theo **họ và tên** đúng như danh sách tài khoản (không phân biệt hoa thường; tên có hậu tố như “(GS)” khớp đúng hậu tố, hoặc bỏ hậu tố nếu chỉ 1 người trùng). Người đánh giá không khớp tài khoản → **lỗi, không ghi được**; CBNV không khớp, người tự chấm chính mình → **cảnh báo, bỏ qua dòng đó**.
+- Khớp theo **họ và tên** đúng như danh sách tài khoản (không phân biệt hoa thường; tên có hậu tố như “(GS)” khớp đúng hậu tố, hoặc bỏ hậu tố nếu chỉ 1 người trùng). Người đánh giá không khớp tài khoản → **lỗi, không ghi được**; CBNV không khớp → **cảnh báo, bỏ qua dòng đó**.
+- Người đánh giá **tự chấm chính mình** (14 người chấm là đại diện Hội đồng chấm) → vẫn phân công, chỉ hiện cảnh báo để rà soát. Người đó chấm Cấp 1 phiếu của mình; BKS (Cấp 2) và Lãnh đạo (Cấp 3) duyệt như thường, và không ai được tự duyệt/chốt phiếu của chính mình ở Cấp 2/3.
 - Ghi phân công **thay toàn bộ** phân công cũ. Phiếu **chưa chốt** của đợt đang chạy được đổi người chấm theo phân công mới (phiếu đã chốt giữ nguyên). Mọi lần ghi lưu ở Nhật ký (`assign.imported`).
 - Người chấm cần là **tài khoản đánh giá** đang hoạt động để đăng nhập (bảng xem trước báo nếu chưa).
 - Phiếu **tập thể** (KPI cụm, tập thể phòng ban) vẫn do **đại diện đơn vị** lập như cũ.

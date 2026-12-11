@@ -189,7 +189,6 @@ export async function proposeEssay(actor: Actor, periodId: string, subjectType: 
   const tpl = await prisma.essayTemplate.findUniqueOrThrow({ where: { id: tplId } });
   let blockId: string, snapshot: Snap, assessorIds = [actor.id];
   if (subjectType === "USER") {
-    if (subjectId === actor.id) throw invalid("Không tự đề xuất & chấm chính mình");
     // Cá nhân: chỉ người được PHÂN CÔNG chấm người này (kiêm nhiệm: 2–3 người chấm chung 1 phiếu)
     if (!(await isAssigned(actor.id, subjectId))) throw forbidden("Bạn không được phân công chấm người này");
     assessorIds = await sheetAssessors(subjectId, actor.id);
@@ -244,8 +243,8 @@ export async function listEssaySheets(actor: Actor, periodId?: string) {
 
 /** Phiếu tự luận đến lượt mình (cấp 1 điền / cấp 2 duyệt / cấp 3 xác nhận) */
 export async function myEssayTasks(actor: Actor) {
-  const rows = await prisma.essaySheet.findMany({ select: { id: true, status: true, snapshot: true, subjectType: true }, where: { OR: [{ ...assessorWhere(actor.id), status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }, { approverId: actor.id, status: EvalStatus.PENDING_FINAL },
-    ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE, status: EvalStatus.IN_REVIEW }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE, status: EvalStatus.PENDING_FINAL }] : [])], NOT: { subjectType: "USER", subjectId: actor.id }, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } } });
+  const rows = await prisma.essaySheet.findMany({ select: { id: true, status: true, snapshot: true, subjectType: true }, where: { OR: [{ ...assessorWhere(actor.id), status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { NOT: { subjectType: "USER", subjectId: actor.id }, OR: [{ reviewerId: actor.id, status: EvalStatus.IN_REVIEW }, { approverId: actor.id, status: EvalStatus.PENDING_FINAL },
+    ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE, status: EvalStatus.IN_REVIEW }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE, status: EvalStatus.PENDING_FINAL }] : [])] }], period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } } });
   return rows.map((r) => ({ id: r.id, status: r.status, name: (r.snapshot as unknown as Snap).name, unit: r.subjectType === "BLOCK" }));
 }
 export async function hasEssayAccess(actor: Actor) {

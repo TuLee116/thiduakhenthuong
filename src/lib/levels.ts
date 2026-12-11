@@ -43,12 +43,13 @@ export const assessorWhere = (id: string) => ({ assessorIds: { has: id } });
 /**
  * Quyền thao tác chung cho phiếu 3 cấp (KPI cá nhân theo chức danh, phiếu tự luận):
  *  cấp 1 = assessorIds (người chấm theo phân công) · cấp 2 = reviewerId (hoặc BY_ROLE) · cấp 3 = approverId (BY_ROLE / id; null = không có cấp 3, BKS chốt).
- *  live = đợt đang mở/đóng nộp và không tạm dừng; isSubject = chính người được đánh giá (không tự xử lý phiếu của mình).
+ *  live = đợt đang mở/đóng nộp và không tạm dừng; isSubject = chính người được đánh giá:
+ *  được chấm Cấp 1 phiếu của mình khi file phân công ghi tự chấm (Hội đồng chấm), nhưng KHÔNG tự duyệt Cấp 2 / chốt Cấp 3.
  */
 export function flowAccess(a: A, s: { status: string; assessorId: string; assessorIds?: string[] | null; reviewerId: string; approverId: string | null }, opts: { live: boolean; isSubject: boolean }) {
   const stage = STAGE[s.status] ?? null;
   const mine = stage === 0 ? isAssessor(a, s) : stage === 1 ? holdsLevel(a, s.reviewerId, 2) : stage === 2 ? holdsLevel(a, s.approverId, 3) : false;
-  const turn = stage !== null && mine && opts.live && !opts.isSubject;
+  const turn = stage !== null && mine && opts.live && (!opts.isSubject || stage === 0);
   return {
     stage, involved: isAssessor(a, s) || holdsLevel(a, s.reviewerId, 2) || holdsLevel(a, s.approverId, 3),
     myTurn: turn, edit: turn && stage !== 2, editStage: turn && stage !== 2 ? stage : null,

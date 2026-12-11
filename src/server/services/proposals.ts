@@ -38,7 +38,7 @@ export async function proposalBoard(actor: Actor) {
   const units = await myRepUnits(actor);
   const periods = await activePeriods(actor);
   // CBNV được phân công cho mình: công trường (có cụm) → nhóm theo cụm; văn phòng → nhóm theo Khối/Ban
-  const mineIds = (await assignedUserIds(actor.id)).filter((id) => id !== actor.id);
+  const mineIds = await assignedUserIds(actor.id); // gồm cả chính mình nếu file phân công ghi tự chấm
   const assigned = await prisma.user.findMany({ where: { id: { in: mineIds }, active: true, deletedAt: null }, select: { id: true, isDemo: true, siteId: true, department: { select: { blockId: true } } } });
   const siteIdsAll = [...new Set([...units.sites.map((s) => s.id), ...assigned.filter((u) => u.siteId).map((u) => u.siteId!)])];
   const blockIdsAll = [...new Set([...units.blocks.map((b) => b.id), ...assigned.map((u) => u.department.blockId)])];
@@ -110,7 +110,6 @@ export async function proposeBch(actor: Actor, periodId: string, userId: string)
   if (!p) throw notFound();
   if (p.status !== PeriodStatus.OPEN || p.paused) throw invalid("Đợt không mở để đề xuất");
   if (!p.bchKpiTemplateId) throw invalid("Đợt chưa cấu hình KPI cá nhân theo chức danh — liên hệ quản trị");
-  if (userId === actor.id) throw invalid("Không tự đề xuất & chấm chính mình");
   const u = await prisma.user.findUnique({ where: { id: userId }, include: { position: true } });
   if (!u || !u.active || u.isDemo !== isSimPeriod(p)) throw notFound();
   await assertAssignedTo(actor, userId);

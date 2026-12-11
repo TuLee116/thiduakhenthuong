@@ -142,7 +142,7 @@ export async function previewAssignments(actor: Actor, fileName: string, buf: Bu
       if (!evalCache.has(k)) evalCache.set(k, find(en));
       const e = evalCache.get(k)!;
       if (!e.u) { errors.push({ row: p.row, message: `Người đánh giá “${en}”: ${e.why}` }); continue; }
-      if (e.u.id === s.u.id) { warnings.push({ row: p.row, message: `“${p.name}” tự đánh giá chính mình — bỏ phân công này (không tự chấm)` }); continue; }
+      if (e.u.id === s.u.id) warnings.push({ row: p.row, message: `“${p.name}” tự chấm chính mình (Hội đồng chấm) — vẫn phân công; BKS/Lãnh đạo duyệt như thường` });
       pairs.push([e.u.id, s.u.id]); n++;
     }
     if (n > 1) multi++;
