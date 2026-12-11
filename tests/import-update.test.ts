@@ -98,5 +98,9 @@ describe("Nhập Excel — cập nhật theo email + vai trò mặc định theo
     await prisma.user.create({ data: { code: "TRUNG1", fullName: "Trần Thị Hai", positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId } });
     const r4 = await previewImport(f.adminA, "ds4.xlsx", await xlsx([[1, "Trần Thị Hai", "", "KS", "B1", "KT", "", "", ""]]));
     expect(r4.rows[0].errors.join()).toContain("cùng tên");
+
+    // Khác dấu là KHÁC người (Vĩnh ≠ Vinh, Thường ≠ Thương, Thành ≠ Thanh)
+    const r5 = await previewImport(f.adminA, "ds5.xlsx", await xlsx([[1, "Nhan Đình Vĩnh", "", "KS", "B1", "KT", "", "", ""], [2, "Nhan Đình Vinh", "", "KS", "B1", "KT", "", "", ""], [3, "Nguyễn Văn Thường", "", "KS", "B1", "KT", "", "", ""], [4, "Nguyễn Văn Thương", "", "KS", "B1", "KT", "", "", ""]]));
+    expect(r5).toMatchObject({ errorCount: 0, summary: { create: 4 } });
   });
 });

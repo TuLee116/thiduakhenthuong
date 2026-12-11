@@ -5,7 +5,7 @@ import { invalid, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { EMAIL_RE, normalizeEmail } from "@/lib/email";
-import { fold } from "@/lib/text";
+import { fold, nameKey } from "@/lib/text";
 import { CREATABLE_ROLES, createUsers, parseRoles, POSITION_DEFAULT_ROLES, ROLE_EXCEL } from "./userCreate";
 import { revokeUserSessions } from "@/lib/session";
 
@@ -190,7 +190,7 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
   const live = existing.filter((u) => !u.deletedAt && !u.isDemo);
   const byCode = new Map(live.map((u) => [u.code, u]));
   const byName = new Map<string, typeof live>();
-  live.forEach((u) => byName.set(fold(u.fullName), [...(byName.get(fold(u.fullName)) ?? []), u]));
+  live.forEach((u) => byName.set(nameKey(u.fullName), [...(byName.get(nameKey(u.fullName)) ?? []), u]));
   const seen = new Map<string, number>();
   const seenEmail = new Map<string, number>();
   const seenName = new Map<string, number>();
@@ -208,7 +208,7 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     else if (data.code) seen.set(data.code, Number(r.__row));
     let cur = data.email ? byEmail.get(data.email) : undefined;
     if (!data.email && data.fullName) {
-      const k = fold(data.fullName);
+      const k = nameKey(data.fullName); // giữ dấu: Vĩnh ≠ Vinh
       if (seenName.has(k)) errors.push(`Họ tên trùng với dòng ${seenName.get(k)} — ghi Mã CBNV hoặc email để phân biệt`);
       else seenName.set(k, Number(r.__row));
       if (data.code) cur = byCode.get(data.code);
