@@ -8,7 +8,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { env } from "./env";
+import { env, flag } from "./env";
 
 export const ALLOWED_TYPES: Record<string, string[]> = {
   "application/pdf": [".pdf"],
@@ -34,7 +34,7 @@ function client() {
   s3 ??= new S3Client({
     endpoint: process.env.S3_ENDPOINT || undefined,
     region: process.env.S3_REGION || "auto",
-    forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
+    forcePathStyle: flag(process.env.S3_FORCE_PATH_STYLE),
     credentials: {
       accessKeyId: process.env.S3_ACCESS_KEY_ID ?? "",
       secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "",
