@@ -74,7 +74,7 @@ export async function planBchParts(db: Pick<Tx, "user" | "unitRep" | "evalAssign
 
 // ───────── Đọc file Excel ─────────
 
-type Parsed = { row: number; name: string; evaluators: string[]; skip: string | null };
+type Parsed = { row: number; name: string; evaluators: string[]; skip: string | null; userId?: string };
 
 function cellText(v: ExcelJS.CellValue): string {
   if (v === null || v === undefined) return "";
@@ -148,7 +148,35 @@ export type AssignPreview = {
 
 export async function previewAssignments(actor: Actor, fileName: string, buf: Buffer): Promise<AssignPreview> {
   assertAdmin(actor);
-  const parsed = await parseAssignmentFile(buf);
+  return previewParsed(actor, fileName, await parseAssignmentFile(buf));
+}
+
+/** Đọc “NĐG: …” trong Ghi chú: phần sau “NĐG:” đến dấu ; hoặc xuống dòng */
+export function evaluatorsFromNote(note: string | null | undefined): { evaluators: string[]; skip: string | null } | null {
+  const m = (note ?? "").normalize("NFC").match(/N[ĐD]G\s*:\s*([^;\n]*)/i);
+  if (!m) return null;
+  const list = splitEvaluators(m[1]);
+  const skip = list.find((e) => SKIP_LABELS.includes(normName(e))) ?? null;
+  return { evaluators: skip ? [] : list, skip };
+}
+
+/**
+ * Phân công từ GHI CHÚ của danh sách ① (“NĐG: Người A, Người B”) — không cần tải file.
+ * Khớp CBNV theo đúng bản ghi (không theo tên) nên không lo trùng tên.
+ */
+export async function previewAssignmentsFromNotes(actor: Actor): Promise<AssignPreview> {
+  assertAdmin(actor);
+  const people = await prisma.user.findMany({ where: { isDemo: false, deletedAt: null, active: true, note: { contains: "G:" } }, select: { id: true, fullName: true, note: true }, orderBy: { fullName: "asc" } });
+  const parsed: Parsed[] = [];
+  for (const u of people) {
+    const x = evaluatorsFromNote(u.note);
+    if (x) parsed.push({ row: 0, name: u.fullName, userId: u.id, ...x });
+  }
+  if (!parsed.length) throw invalid("Danh sách ① chưa có ghi chú “NĐG: …” nào");
+  return previewParsed(actor, "ghi chú NĐG (danh sách ①)", parsed);
+}
+
+async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): Promise<AssignPreview> {
   const users = await prisma.user.findMany({ where: { isDemo: false, deletedAt: null }, select: { id: true, fullName: true, code: true, email: true, evaluator: true, active: true } });
   const find = matcher(users);
   // Người đánh giá: ưu tiên TÀI KHOẢN ĐÁNH GIÁ (đăng nhập được) — tránh khớp nhầm bản ghi CBNV cùng tên ở danh sách ①
@@ -160,7 +188,7 @@ export async function previewAssignments(actor: Actor, fileName: string, buf: Bu
   let skipped = 0, multi = 0;
   for (const p of parsed) {
     if (p.skip) { skipped++; continue; }
-    const s = find(p.name);
+    const s = p.userId ? { u: users.find((x) => x.id === p.userId) ?? null, why: "không có trong danh sách" } : find(p.name);
     if (!s.u) { warnings.push({ row: p.row, message: `CBNV “${p.name}”: ${s.why} — bỏ qua` }); continue; }
     if (seen.has(s.u.id)) { errors.push({ row: p.row, message: `CBNV “${p.name}” lặp lại (đã có ở dòng ${seen.get(s.u.id)})` }); continue; }
     seen.set(s.u.id, p.row);
@@ -169,7 +197,7 @@ export async function previewAssignments(actor: Actor, fileName: string, buf: Bu
       const k = normName(en);
       if (!evalCache.has(k)) evalCache.set(k, findEval(en));
       const e = evalCache.get(k)!;
-      if (!e.u) { errors.push({ row: p.row, message: `Người đánh giá “${en}”: ${e.why}` }); continue; }
+      if (!e.u) { errors.push({ row: p.row, message: `${p.userId ? `${p.name} — ` : ""}Người đánh giá “${en}”: ${e.why}` }); continue; }
       if (e.u.id === s.u.id) warnings.push({ row: p.row, message: `“${p.name}” tự chấm chính mình (Hội đồng chấm) — vẫn phân công; BKS/Lãnh đạo duyệt như thường` });
       pairs.push([e.u.id, s.u.id]); n++;
     }

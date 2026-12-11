@@ -17,6 +17,10 @@ export function AssignUpload() {
     form.append("file", f);
     try { setP(await api<AssignPreview>("/api/admin/import/assign/preview", { form })); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
+  async function fromNotes() {
+    setErr(null); setP(null); setDone(null); setBusy(true);
+    try { setP(await api<AssignPreview>("/api/admin/import/assign/from-notes", { body: {} })); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  }
   async function commit() {
     if (!p) return;
     if (!window.confirm(`Ghi ${p.pairs} phân công cho ${p.subjects} CBNV (thay toàn bộ phân công cũ)?`)) return;
@@ -27,8 +31,11 @@ export function AssignUpload() {
   return (
     <div className="space-y-3">
       <div className="card space-y-2 text-sm">
-        <p>Tải file danh sách CBNV (.xlsx) có cột <b>HỌ VÀ TÊN</b> và <b>NGƯỜI ĐÁNH GIÁ</b> để <b>xem trước</b> (chưa ghi gì).</p>
+        <p><b>Cách 1 — lấy từ Ghi chú của danh sách ①</b> (không cần file): đọc phần <b>“NĐG: Người A, Người B”</b> trong Ghi chú từng CBNV.</p>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={fromNotes}>Lấy phân công từ ghi chú NĐG</button>
+        <p className="pt-2"><b>Cách 2 — tải file</b> danh sách CBNV (.xlsx) có cột <b>HỌ VÀ TÊN</b> và <b>NGƯỜI ĐÁNH GIÁ</b>.</p>
         <input type="file" accept=".xlsx" disabled={busy} onChange={(e) => e.target.files?.[0] && preview(e.target.files[0])} />
+        <p className="text-slate-600">Cả hai cách đều <b>xem trước</b> (chưa ghi gì); bấm Ghi mới thay toàn bộ phân công cũ.</p>
         {busy && <p className="muted">Đang xử lý…</p>}
       </div>
       <ErrorBox error={err} />

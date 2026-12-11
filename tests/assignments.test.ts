@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
-import { commitAssignments, parseAssignmentFile, previewAssignments, splitEvaluators } from "@/server/services/assignments";
+import { commitAssignments, evaluatorsFromNote, parseAssignmentFile, previewAssignments, previewAssignmentsFromNotes, splitEvaluators } from "@/server/services/assignments";
 import { proposalBoard } from "@/server/services/proposals";
 import { getEssayView, listEssaySheets, myEssayTasks, proposeEssay, saveEssaySheet, essaySummary } from "@/server/services/essay";
 import { actorOf, buildFixture, expectCode } from "./helpers";
@@ -139,5 +139,21 @@ describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
     const p = await previewAssignments(f.adminA, "ds.xlsx", await fileOf([["EMPB", "TPB"]]));
     expect(p.errors).toEqual([]);
     expect(p.evaluators.map((e) => e.id)).toEqual([f.tpB.id]);
+  });
+
+  it("Lấy phân công từ Ghi chú “NĐG: …” của danh sách ① (kiêm nhiệm, Lãnh đạo, phần sau dấu ; bỏ qua)", async () => {
+    expect(evaluatorsFromNote("NĐG: Đặng Truyền, Đinh Thành Luân; CV gốc: Giám sát")).toEqual({ evaluators: ["Đặng Truyền", "Đinh Thành Luân"], skip: null });
+    expect(evaluatorsFromNote("NĐG: Lãnh đạo")).toEqual({ evaluators: [], skip: "Lãnh đạo" });
+    expect(evaluatorsFromNote("Đã báo book vé")).toBeNull();
+    const f = await buildFixture();
+    await prisma.evalAssign.deleteMany({});
+    await prisma.user.update({ where: { id: f.emp.id }, data: { note: "NĐG: CHT, TPA; CT gốc: Cụm A" } });
+    await prisma.user.update({ where: { id: f.empVP.id }, data: { note: "NĐG: TPA" } });
+    await prisma.user.update({ where: { id: f.empB.id }, data: { note: "NĐG: Lãnh đạo" } });
+    const p = await previewAssignmentsFromNotes(f.adminA);
+    expect(p).toMatchObject({ subjects: 2, pairs: 3, multi: 1, skipped: 1, errors: [] });
+    await commitAssignments(f.adminA, p.batchId);
+    const tpA = await actorOf(f.tpA);
+    expect((await proposalBoard(tpA)).periods.flatMap((x) => x.blocks.flatMap((b) => b.members.map((m) => m.name)).concat(x.sites.flatMap((st) => st.members.map((m) => m.name)))).sort()).toEqual(["EMP", "EMPVP"]);
   });
 });

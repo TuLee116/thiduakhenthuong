@@ -37,7 +37,7 @@ export default function ImportPage() {
       <ImportTabs active="duoc" />
       <div className="card space-y-2 text-sm">
         <h2 className="!mb-0">① Danh sách người ĐƯỢC đánh giá</h2>
-        <p>Đổ tên CBNV cần chấm điểm vào — <b>không liên quan đến đăng nhập</b> (để trống cột ID đăng nhập). Chức vụ gắn với chức danh KPI để chấm. Ai chấm ai thì nhập ở <b>② Danh sách người đánh giá</b>.</p>
+        <p>Đổ tên CBNV cần chấm điểm vào — <b>không liên quan đến đăng nhập</b> (để trống cột ID đăng nhập). Chức vụ gắn với chức danh KPI để chấm. Ai chấm ai: ghi <b>“NĐG: Người A, Người B”</b> ở cột Ghi chú rồi sang <b>②</b> bấm <b>Lấy phân công từ ghi chú NĐG</b> (ghi chú chưa tự tạo phân công).</p>
         <p className="text-slate-600"><b>Nhận ra người đã có:</b> theo email nếu có; không có email → theo <b>Mã CBNV</b>, không có mã → theo <b>Họ và tên</b>. Có → <b>cập nhật</b>; chưa có → <b>thêm mới</b>. Người không có trong file không bị ảnh hưởng. Hai người trùng tên: ghi thêm Mã CBNV để phân biệt.</p>
         <div className="flex flex-wrap gap-2">
           <a className="btn btn-sm no-underline" href="/api/admin/import/template">⬇ File mẫu trống (khai lần đầu)</a>
