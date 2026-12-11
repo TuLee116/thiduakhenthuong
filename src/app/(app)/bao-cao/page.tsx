@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const bch = r.bch?.rows.filter((x) => keep(x.status, x.snapshot.fullName)) ?? [];
   const titles = [...new Set(bch.map((x) => x.snapshot.title.no))].sort((x, y) => x - y);
   const essays = [...(r.essayUnit?.rows ?? []), ...(r.essayInd?.rows ?? [])].filter((x) => keep(x.status, x.snapshot.name));
-  const scope = r.all ? "Toàn công ty" : [...(r.units?.sites ?? []).map((s) => `${s.code} – ${s.name}`), ...(r.units?.blocks ?? []).map((b) => b.name)].join(" · ");
+  const scope = r.all ? "Toàn công ty" : [...(r.units?.assigned ? [`${r.units.assigned} CBNV được phân công chấm`] : []), ...(r.units?.sites ?? []).map((s) => `${s.code} – ${s.name}`), ...(r.units?.blocks ?? []).map((b) => b.name)].join(" · ");
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">

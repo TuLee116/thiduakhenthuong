@@ -1,0 +1,70 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { api, ApiError, ErrorBox } from "@/components/client";
+import type { AssignPreview } from "@/server/services/assignments";
+
+export function AssignUpload() {
+  const router = useRouter();
+  const [p, setP] = useState<AssignPreview | null>(null);
+  const [done, setDone] = useState<{ pairs: number; sheetsUpdated: number } | null>(null);
+  const [err, setErr] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function preview(f: File) {
+    setErr(null); setP(null); setDone(null); setBusy(true);
+    const form = new FormData();
+    form.append("file", f);
+    try { setP(await api<AssignPreview>("/api/admin/import/assign/preview", { form })); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  }
+  async function commit() {
+    if (!p) return;
+    if (!window.confirm(`Ghi ${p.pairs} phân công cho ${p.subjects} CBNV (thay toàn bộ phân công cũ)?`)) return;
+    setBusy(true); setErr(null);
+    try { setDone(await api("/api/admin/import/assign/commit", { body: { batchId: p.batchId } })); setP(null); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="card space-y-2 text-sm">
+        <p>Tải file danh sách CBNV (.xlsx) có cột <b>HỌ VÀ TÊN</b> và <b>NGƯỜI ĐÁNH GIÁ</b> để <b>xem trước</b> (chưa ghi gì).</p>
+        <input type="file" accept=".xlsx" disabled={busy} onChange={(e) => e.target.files?.[0] && preview(e.target.files[0])} />
+        {busy && <p className="muted">Đang xử lý…</p>}
+      </div>
+      <ErrorBox error={err} />
+      {done && <div className="ok">Đã ghi {done.pairs} phân công. {done.sheetsUpdated ? `Cập nhật người chấm cho ${done.sheetsUpdated} phiếu chưa chốt.` : ""}</div>}
+      {p && (
+        <div className="space-y-2">
+          <div className={p.errors.length ? "err" : "ok"}>
+            {p.rows} dòng có Người đánh giá · {p.subjects} CBNV được phân công ({p.multi} kiêm nhiệm) · {p.skipped} không đánh giá (Lãnh đạo / Không xét) · {p.pairs} phân công
+            {" · "}so với hiện tại: +{p.diff.added} / −{p.diff.removed} / giữ {p.diff.unchanged}
+            {p.errors.length ? ` · ${p.errors.length} lỗi — sửa file và tải lại` : " · sẵn sàng ghi"}
+          </div>
+          {p.errors.length > 0 && (
+            <div className="card text-sm"><b>Lỗi (phải sửa):</b>
+              <ul className="ml-5 list-disc">{p.errors.map((x, i) => <li key={i}>{x.row ? `Dòng ${x.row}: ` : ""}{x.message}</li>)}</ul>
+            </div>
+          )}
+          {p.warnings.length > 0 && (
+            <details className="card text-sm" open={p.warnings.length <= 15}>
+              <summary className="cursor-pointer"><b>Cảnh báo ({p.warnings.length})</b> — các dòng này bị bỏ qua, không chặn ghi</summary>
+              <ul className="ml-5 mt-1 list-disc">{p.warnings.map((x, i) => <li key={i}>{x.row ? `Dòng ${x.row}: ` : ""}{x.message}</li>)}</ul>
+            </details>
+          )}
+          <div className="tbl-wrap">
+            <table className="tbl text-sm">
+              <thead><tr><th>Người chấm</th><th>ID đăng nhập</th><th className="text-right">Số CBNV</th><th className="text-right">Trong đó kiêm nhiệm</th><th /></tr></thead>
+              <tbody>
+                {p.evaluators.map((e) => (
+                  <tr key={e.id}><td>{e.name}</td><td className="font-mono text-xs">{e.login}</td><td className="text-right">{e.count}</td><td className="text-right">{e.multi || ""}</td>
+                    <td>{!e.canLogin && <span className="badge bg-amber-100 text-amber-800">chưa là tài khoản đánh giá</span>}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button className="btn btn-primary" disabled={busy || p.errors.length > 0} onClick={commit}>Ghi phân công</button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import ExcelJS from "exceljs";
+import { prisma } from "@/lib/db";
+import { commitAssignments, parseAssignmentFile, previewAssignments, splitEvaluators } from "@/server/services/assignments";
+import { proposalBoard } from "@/server/services/proposals";
+import { getEssayView, listEssaySheets, proposeEssay, saveEssaySheet, essaySummary } from "@/server/services/essay";
+import { actorOf, buildFixture, expectCode } from "./helpers";
+
+/** File giống mẫu "DANH SÁCH CBNV": vài dòng tiêu đề công ty, dòng tiêu đề cột ở dòng 10, dòng nhóm (không có người đánh giá) xen giữa */
+async function fileOf(rows: [string, string][]) {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("CBNV");
+  ws.getCell("A1").value = "CÔNG TY …";
+  ws.getRow(10).values = ["SĐ", "STT", "HỌ VÀ TÊN", "NGÀY SINH", "GIỚI TÍNH", "CHỨC VỤ", "CÔNG TRÌNH", "KHU VỰC", "TÊN CỤM CÔNG TRÌNH", "NGƯỜI ĐÁNH GIÁ"];
+  ws.getRow(11).values = [null, null, "TỔNG CỘNG"];
+  ws.getRow(12).values = [null, "I", "KHU VỰC 1"];
+  rows.forEach(([name, ev], i) => { ws.getRow(13 + i).values = [i + 1, i + 1, name, null, null, "Kỹ sư", null, null, null, ev]; });
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
+  it("đọc file: tách 2–3 người chấm, bỏ Lãnh đạo / Không xét, bỏ dòng nhóm", async () => {
+    expect(splitEvaluators("Đinh Thành Luân\nNguyễn Hưng\n")).toEqual(["Đinh Thành Luân", "Nguyễn Hưng"]);
+    const rows = await parseAssignmentFile(await fileOf([["A", "X\nY"], ["B", "Lãnh đạo"], ["C", "Không xét"], ["D", "X"]]));
+    expect(rows.map((r) => [r.row, r.name, r.evaluators, r.skip])).toEqual([[13, "A", ["X", "Y"], null], [14, "B", [], "Lãnh đạo"], [15, "C", [], "Không xét"], [16, "D", ["X"], null]]);
+  });
+
+  it("xem trước → ghi: khớp theo họ tên, cảnh báo / lỗi rõ; thay toàn bộ phân công cũ", async () => {
+    const f = await buildFixture();
+    await prisma.user.update({ where: { id: f.empB.id }, data: { fullName: "Nguyễn Văn B (GS)" } });
+    const buf = await fileOf([
+      ["EMP", "CHT\nTPA"], // kiêm nhiệm 2 người chấm
+      ["EMPVP", "tpa"], // không phân biệt hoa thường
+      ["Nguyễn Văn B", "TPB"], // bỏ hậu tố (GS) khi chỉ 1 người trùng
+      ["FIN", "Lãnh đạo"],
+      ["GD", "Không xét"],
+      ["TPA", "TPA"], // tự chấm mình → bỏ, cảnh báo
+      ["Người lạ", "CHT"], // không có tài khoản → bỏ, cảnh báo
+    ]);
+    const p = await previewAssignments(f.adminA, "ds.xlsx", buf);
+    expect(p).toMatchObject({ rows: 7, subjects: 4, pairs: 4, multi: 1, skipped: 2, errors: [] });
+    expect(p.warnings.map((w) => w.row)).toEqual([18, 18, 19]);
+    expect(p.evaluators.map((e) => [e.name, e.count, e.multi]).sort()).toEqual([["CHT", 1, 1], ["TPA", 2, 1], ["TPB", 1, 0]]);
+
+    const bad = await previewAssignments(f.adminA, "ds.xlsx", await fileOf([["EMP", "Không Có Ai"]]));
+    expect(bad.errors[0].message).toContain("Không Có Ai");
+    await expectCode(commitAssignments(f.adminA, bad.batchId), "VALIDATION");
+
+    await commitAssignments(f.adminA, p.batchId);
+    await expectCode(commitAssignments(f.adminA, p.batchId), "CONFLICT"); // không ghi 2 lần
+    const pairs = await prisma.evalAssign.findMany({ include: { evaluator: true, user: true } });
+    expect(pairs.map((x) => `${x.evaluator.code}>${x.user.code}`).sort()).toEqual(["CHT>EMP", "TPA>EMP", "TPA>EMPVP", "TPB>EMPB"]);
+    await expectCode(previewAssignments(await actorOf(f.emp), "ds.xlsx", buf), "FORBIDDEN"); // chỉ quản trị
+  });
+
+  it("chỉ thấy CBNV mình chấm; kiêm nhiệm chấm chung 1 phiếu; nhập lại → cập nhật người chấm phiếu chưa chốt", async () => {
+    const f = await buildFixture();
+    const [cht, tpA, tpB] = await Promise.all([actorOf(f.cht), actorOf(f.tpA), actorOf(f.tpB)]);
+    // Bảng đề xuất: TPB chỉ thấy EMPB; TPA thấy EMP + EMPVP; không ai thấy người ngoài phân công
+    const names = async (a: typeof tpB) => (await proposalBoard(a)).periods.flatMap((p) => p.blocks.flatMap((b) => b.members.map((m) => m.name))).sort();
+    expect(await names(tpB)).toEqual(["EMPB"]);
+    expect(await names(tpA)).toEqual(["EMP", "EMPVP"]);
+    await expectCode(proposeEssay(tpB, f.period.id, "USER", f.empVP.id), "FORBIDDEN");
+
+    // EMP kiêm nhiệm: CHT lập phiếu, TPA cùng thấy và sửa được; TPB không thấy
+    const { id } = await proposeEssay(cht, f.period.id, "USER", f.emp.id);
+    await expectCode(proposeEssay(tpA, f.period.id, "USER", f.emp.id), "CONFLICT");
+    const s = await prisma.essaySheet.findUniqueOrThrow({ where: { id } });
+    expect(s.assessorIds.sort()).toEqual([f.cht.id, f.tpA.id].sort());
+    const v1 = (await saveEssaySheet(cht, id, s.version, { answers: { 1: { text: "CHT ghi", score: 30 } } })).version;
+    const v2 = (await saveEssaySheet(tpA, id, v1, { answers: { 1: { text: "TPA bổ sung", score: 40 }, 2: { score: 20 } } })).version;
+    await expectCode(saveEssaySheet(cht, id, v1, { answers: { 1: { text: "CHT ghi đè", score: 10 } } }), "CONFLICT"); // 2 người sửa cùng lúc → không ghi đè
+    expect(v2).toBe(v1 + 1);
+    expect((await getEssayView(tpA, id)).people.assessor).toContain("CHT");
+    await expectCode(getEssayView(tpB, id), "FORBIDDEN");
+    expect((await listEssaySheets(tpB)).map((x) => x.id)).not.toContain(id);
+    expect((await essaySummary(tpB, f.period.id)).rows.map((r) => r.id)).not.toContain(id);
+    expect((await essaySummary(tpA, f.period.id)).rows.map((r) => r.id)).toContain(id);
+
+    // Nhập lại: EMP chỉ còn TPB chấm → phiếu chưa chốt đổi người chấm; CHT, TPA mất quyền
+    const p = await previewAssignments(f.adminA, "ds2.xlsx", await fileOf([["EMP", "TPB"], ["EMPVP", "TPA"]]));
+    expect(p.diff).toEqual({ added: 1, removed: 3, unchanged: 1 });
+    expect(await commitAssignments(f.adminA, p.batchId)).toEqual({ pairs: 2, sheetsUpdated: 1 });
+    expect(await prisma.essaySheet.findUniqueOrThrow({ where: { id } })).toMatchObject({ assessorIds: [f.tpB.id], assessorId: f.tpB.id });
+    await expectCode(getEssayView(cht, id), "FORBIDDEN");
+    await expectCode(getEssayView(tpA, id), "FORBIDDEN");
+    expect((await getEssayView(tpB, id)).access.edit).toBe(true);
+    const log = await prisma.auditLog.findFirst({ where: { action: "assign.imported" }, orderBy: { at: "desc" } });
+    expect(log?.after).toMatchObject({ pairs: 2, sheetsUpdated: 1 });
+  });
+});

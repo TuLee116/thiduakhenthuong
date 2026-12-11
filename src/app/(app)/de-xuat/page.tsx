@@ -7,7 +7,7 @@ import { EssayButton, EssayWithdraw, ProposeButton, WithdrawButton } from "./but
 
 export const dynamic = "force-dynamic";
 
-/** Đại diện đơn vị: chọn người đề xuất trong cụm và chấm cấp 1 theo bộ KPI chức danh */
+/** Người chấm: chọn người đề xuất trong số CBNV được phân công và chấm cấp 1 */
 export default async function Page() {
   const a = await guard(requireActor());
   const b = await proposalBoard(a);
@@ -15,8 +15,9 @@ export default async function Page() {
   return (
     <>
       <h1>Đề xuất & đánh giá</h1>
-      <p className="muted text-sm">Đại diện đơn vị chọn <b>người đề xuất</b> rồi chấm <b>Cấp 1</b> theo bộ KPI của chức danh người đó → <b>Cấp 2 – BKS</b> (giữ nguyên hoặc điều chỉnh) → <b>Cấp 3 – Lãnh đạo</b> xác nhận (kết quả = cấp 2).</p>
-      {none && <div className="card text-sm">Bạn chưa là đại diện đơn vị nào. Quản trị chọn đại diện ở <b>Tổ chức → Cụm công trình / Khối-Ban → Đại diện đánh giá</b>.</div>}
+      <p className="muted text-sm">Người chấm chọn <b>người đề xuất</b> trong danh sách được phân công rồi chấm <b>Cấp 1</b> theo bộ KPI của chức danh người đó → <b>Cấp 2 – BKS</b> (giữ nguyên hoặc điều chỉnh) → <b>Cấp 3 – Lãnh đạo</b> xác nhận (kết quả = cấp 2).</p>
+      {none && <div className="card text-sm">Bạn chưa được phân công chấm CBNV nào. Quản trị phân công ở <b>Quản trị → Nhập Excel → Phân công chấm</b>.</div>}
+      {!none && <p className="text-sm">Bạn được phân công chấm <b>{b.assignedCount}</b> CBNV — chỉ những người này hiển thị bên dưới. Người <b>kiêm nhiệm</b> có 2–3 người chấm <b>chung một phiếu</b>.</p>}
       {!none && !b.periods.length && <div className="card text-sm">Chưa có đợt đang mở cho phần việc của bạn.</div>}
       {b.periods.map((pp) => (
         <section key={pp.period.id} className="space-y-3">

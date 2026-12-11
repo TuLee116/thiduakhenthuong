@@ -110,8 +110,10 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
     expect((await getBchView(bks, sheet.id)).status).toBe("IN_REVIEW");
     const s = await bchSummary(f.adminA, f.period.id);
     expect(s.rows[0]).toMatchObject({ titleNo: 4, rank: 1 });
-    expect((await bchSummary(l1, f.period.id)).rows.length).toBe(1); // đại diện cụm: xem tổng hợp cụm mình
-    await expectCode(bchSummary(await actorOf(f.tpB), f.period.id), "FORBIDDEN"); // không đại diện, không vai trò xem
+    expect((await bchSummary(l1, f.period.id)).rows.length).toBe(1); // người chấm: phiếu CBNV mình chấm
+    expect((await bchSummary(await actorOf(f.tpA), f.period.id)).rows.length).toBe(1); // kiêm nhiệm: người chấm thứ 2 cũng thấy
+    expect((await bchSummary(await actorOf(f.tpB), f.period.id)).rows.length).toBe(0); // được phân công người khác → không thấy
+    await expectCode(bchSummary(await actorOf(f.empB), f.period.id), "FORBIDDEN"); // không phân công, không vai trò xem
 
   });
 });

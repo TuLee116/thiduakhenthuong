@@ -36,18 +36,19 @@ export async function reportPeriods(actor: Actor) {
 
 export async function periodReport(actor: Actor, periodId: string) {
   const vs = await viewScope(actor);
-  if (!vs.all && !vs.siteIds.length && !vs.blockIds.length) throw forbidden("Bạn chưa được giao đơn vị nào để xem báo cáo");
+  if (!vs.all && !vs.siteIds.length && !vs.blockIds.length && !vs.assigned) throw forbidden("Bạn chưa được giao đơn vị hay CBNV nào để xem báo cáo");
   const period = await prisma.period.findUnique({ where: { id: periodId } });
   if (!period) throw notFound("Đợt xét không tồn tại");
   assertSeePeriod(actor, period);
   const [site, bch, essay] = await Promise.all([
     period.siteKpiTemplateId && (vs.all || vs.siteIds.length) ? periodSummary(actor, periodId) : Promise.resolve(null),
-    period.bchKpiTemplateId && (vs.all || vs.siteIds.length) ? bchSummary(actor, periodId) : Promise.resolve(null),
+    period.bchKpiTemplateId && (vs.all || vs.assigned) ? bchSummary(actor, periodId) : Promise.resolve(null),
     period.essayIndividualTemplateId || period.essayUnitTemplateId ? essaySummary(actor, periodId) : Promise.resolve(null),
   ]);
   const units = vs.all ? null : {
     sites: await prisma.site.findMany({ where: { id: { in: vs.siteIds } }, select: { code: true, name: true } }),
     blocks: await prisma.block.findMany({ where: { id: { in: vs.blockIds } }, select: { name: true } }),
+    assigned: vs.assigned,
   };
   const essayInd = essay?.rows.filter((r) => r.subjectType === "USER") ?? [];
   const essayUnit = essay?.rows.filter((r) => r.subjectType === "BLOCK") ?? [];

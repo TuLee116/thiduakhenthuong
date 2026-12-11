@@ -34,17 +34,23 @@ export async function levelHolders(demo = false) {
 
 const STAGE: Record<string, number | undefined> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1, PENDING_FINAL: 2 };
 
+/** Người chấm Cấp 1 của phiếu: người lập phiếu hoặc người được phân công (kiêm nhiệm 2–3 người chấm chung) */
+export const isAssessor = (a: { id: string }, s: { assessorId: string; assessorIds?: string[] | null }) => s.assessorId === a.id || !!s.assessorIds?.includes(a.id);
+
+/** Điều kiện Prisma: phiếu mà người này là người chấm Cấp 1 */
+export const assessorWhere = (id: string) => ({ assessorIds: { has: id } });
+
 /**
  * Quyền thao tác chung cho phiếu 3 cấp (KPI cá nhân theo chức danh, phiếu tự luận):
- *  cấp 1 = assessorId · cấp 2 = reviewerId (hoặc BY_ROLE) · cấp 3 = approverId (BY_ROLE / id; null = không có cấp 3, BKS chốt).
+ *  cấp 1 = assessorIds (người chấm theo phân công) · cấp 2 = reviewerId (hoặc BY_ROLE) · cấp 3 = approverId (BY_ROLE / id; null = không có cấp 3, BKS chốt).
  *  live = đợt đang mở/đóng nộp và không tạm dừng; isSubject = chính người được đánh giá (không tự xử lý phiếu của mình).
  */
-export function flowAccess(a: A, s: { status: string; assessorId: string; reviewerId: string; approverId: string | null }, opts: { live: boolean; isSubject: boolean }) {
+export function flowAccess(a: A, s: { status: string; assessorId: string; assessorIds?: string[] | null; reviewerId: string; approverId: string | null }, opts: { live: boolean; isSubject: boolean }) {
   const stage = STAGE[s.status] ?? null;
-  const mine = stage === 0 ? s.assessorId === a.id : stage === 1 ? holdsLevel(a, s.reviewerId, 2) : stage === 2 ? holdsLevel(a, s.approverId, 3) : false;
+  const mine = stage === 0 ? isAssessor(a, s) : stage === 1 ? holdsLevel(a, s.reviewerId, 2) : stage === 2 ? holdsLevel(a, s.approverId, 3) : false;
   const turn = stage !== null && mine && opts.live && !opts.isSubject;
   return {
-    stage, involved: a.id === s.assessorId || holdsLevel(a, s.reviewerId, 2) || holdsLevel(a, s.approverId, 3),
+    stage, involved: isAssessor(a, s) || holdsLevel(a, s.reviewerId, 2) || holdsLevel(a, s.approverId, 3),
     myTurn: turn, edit: turn && stage !== 2, editStage: turn && stage !== 2 ? stage : null,
     canSubmit: turn && stage === 0,
     /** Cấp 2 gửi cấp 3 xác nhận */

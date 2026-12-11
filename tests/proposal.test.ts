@@ -88,7 +88,8 @@ describe("Đại diện cụm đề xuất & đánh giá — 3 cấp", () => {
     expect(await canSeeOverview(f.adminA)).toBe(true); // chủ hệ thống
     expect(await canSeeOverview(rep)).toBe(true);
     expect(await homeFor(rep)).toBe("/tong-quan");
-    expect(await homeFor(other)).toBe("/huong-dan");
+    expect(await homeFor(other)).toBe("/tong-quan"); // có CBNV được phân công chấm
+    expect(await homeFor(await actorOf(f.empB))).toBe("/huong-dan"); // không phân công, không vai trò
     const board = await prisma.user.findFirst({ where: { roles: { some: { role: "BOARD" } } } });
     if (board) expect(await canSeeOverview(await actorOf(board))).toBe(true);
     await openPeriod(f.adminA, f.period.id);

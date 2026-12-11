@@ -33,7 +33,10 @@ export default function ImportPage() {
 
   return (
     <div className="space-y-4">
-      <h1>Nhập / cập nhật CBNV từ Excel</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="!mb-0">Nhập / cập nhật CBNV từ Excel</h1>
+        <a className="btn btn-sm btn-primary no-underline" href="/quan-tri/nhap-excel/phan-cong">Phân công chấm cá nhân →</a>
+      </div>
       <div className="card space-y-2 text-sm">
         <p><b>Email (ID đăng nhập) là khóa định danh</b>: email chưa có → <b>tạo mới</b>; email đã có → <b>cập nhật</b> người đó theo file. Người không có trong file không bị ảnh hưởng.</p>
         <div className="flex flex-wrap gap-2">

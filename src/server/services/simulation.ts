@@ -303,6 +303,8 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     for (const [si, s] of sites.entries()) {
       await progress(`KPI cá nhân theo chức danh – ${s.name}`, 25 + (si / sites.length) * 35);
       const staff = all.filter((u) => u.siteId === s.id && u.id !== siteRep[si].id && titleNoOf.has(u.positionId)).slice(0, 6);
+      // Phân công chấm (mô phỏng): đại diện cụm chấm người trong cụm
+      await prisma.evalAssign.createMany({ data: staff.map((u) => ({ evaluatorId: siteRep[si].id, userId: u.id })), skipDuplicates: true });
       for (const u of staff) {
         const i = idx++;
         const rep = actorOf(siteRep[si].id);
@@ -348,6 +350,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     const rep = actorOf(blockRep[bi].id);
     const deptIds = new Set(depts.filter((d) => d.blockId === b.id).map((d) => d.id));
     const people = all.filter((u) => !u.siteId && deptIds.has(u.departmentId) && u.id !== blockRep[bi].id && !u.roles.length).slice(0, 4);
+    await prisma.evalAssign.createMany({ data: people.map((u) => ({ evaluatorId: blockRep[bi].id, userId: u.id })), skipDuplicates: true });
     const subjects: ["USER" | "BLOCK", string, boolean][] = [["BLOCK", b.id, true], ...people.map((u) => ["USER", u.id, false] as ["USER", string, boolean])];
     for (const [type, subjectId, unit] of subjects) {
       const i = eIdx++;

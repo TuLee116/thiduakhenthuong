@@ -63,6 +63,11 @@ export async function purgeUsers(admin: Actor, ids: string[], reason: string) {
       await tx.bchKpiSheet.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
       await tx.essaySheet.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
     }
+    // Danh sách người chấm Cấp 1 (phân công): thay người bị xoá bằng "Tài khoản đã xoá"
+    for (const id of ids) {
+      await tx.$executeRaw`UPDATE "BchKpiSheet" SET "assessorIds" = array_replace("assessorIds", ${id}, ${ph.id}) WHERE ${id} = ANY("assessorIds")`;
+      await tx.$executeRaw`UPDATE "EssaySheet" SET "assessorIds" = array_replace("assessorIds", ${id}, ${ph.id}) WHERE ${id} = ANY("assessorIds")`;
+    }
     await tx.essayEntry.updateMany({ where: { byUserId: IN }, data: { byUserId: null } });
     await tx.siteKpiEntry.updateMany({ where: { byUserId: IN }, data: { byUserId: null } });
     await tx.bchKpiEntry.updateMany({ where: { byUserId: IN }, data: { byUserId: null } });

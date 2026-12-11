@@ -39,6 +39,18 @@ CBNV nhập vào chỉ là **danh sách được đánh giá** (không đăng nh
 - **Lần đầu đăng nhập**: nhập ID, để trống mật khẩu → tự đặt mật khẩu (≥ 6 ký tự, đủ chữ thường, chữ hoa, số, ký tự đặc biệt).
 - **Quên mật khẩu**: quản trị **cấp lại mã tạm** (Tài khoản → Cấp mã tạm); hoặc tự đặt lại qua email nếu đã cấu hình `MAIL_FROM` + `RESEND_API_KEY`.
 
+## 2a. Phân công chấm cá nhân
+
+**Quản trị → Nhập Excel → Phân công chấm cá nhân.** Tải file danh sách CBNV có cột **HỌ VÀ TÊN** và **NGƯỜI ĐÁNH GIÁ** → xem trước → **Ghi phân công**.
+
+- Mỗi người chấm **chỉ thấy và chấm** CBNV được phân công cho mình: trang Đề xuất & đánh giá, danh sách phiếu, tổng hợp, báo cáo, xuất Excel.
+- **Kiêm nhiệm**: ô Người đánh giá ghi 2–3 người (mỗi người 1 dòng trong ô) → các người này cùng thấy và **chấm chung 1 phiếu** (ai lập phiếu trước, người kia vẫn sửa tiếp được; hai người sửa cùng lúc thì người sau được báo tải lại, không ghi đè).
+- Ghi **Lãnh đạo** hoặc **Không xét** → người đó **không đánh giá**.
+- Khớp theo **họ và tên** đúng như danh sách tài khoản (không phân biệt hoa thường; tên có hậu tố như “(GS)” khớp đúng hậu tố, hoặc bỏ hậu tố nếu chỉ 1 người trùng). Người đánh giá không khớp tài khoản → **lỗi, không ghi được**; CBNV không khớp, người tự chấm chính mình → **cảnh báo, bỏ qua dòng đó**.
+- Ghi phân công **thay toàn bộ** phân công cũ. Phiếu **chưa chốt** của đợt đang chạy được đổi người chấm theo phân công mới (phiếu đã chốt giữ nguyên). Mọi lần ghi lưu ở Nhật ký (`assign.imported`).
+- Người chấm cần là **tài khoản đánh giá** đang hoạt động để đăng nhập (bảng xem trước báo nếu chưa).
+- Phiếu **tập thể** (KPI cụm, tập thể phòng ban) vẫn do **đại diện đơn vị** lập như cũ.
+
 ## 3. Tài khoản & vai trò
 
 **Quản trị → Tài khoản**: lọc theo họ tên/ID, phòng ban, trạng thái; chọn nhiều dòng để **xoá hàng loạt** (có lý do, bản sao lưu vào kho GitHub riêng tư hoặc Nhật ký).

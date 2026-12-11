@@ -130,34 +130,37 @@ enum Role {
 }
 
 model User {
-  id           String        @id @default(cuid())
+  id              String        @id @default(cuid())
   /// Dữ liệu MÔ PHỎNG (Quản trị → Mô phỏng đợt xét) — cách ly với dữ liệu thật, xóa được toàn bộ
-  isDemo       Boolean       @default(false)
-  code         String        @unique // Mã nội bộ (tự sinh nếu không có mã CBNV)
-  fullName     String
+  isDemo          Boolean       @default(false)
+  code            String        @unique // Mã nội bộ (tự sinh nếu không có mã CBNV)
+  fullName        String
   /// Email đăng nhập — lưu chữ thường, không trùng
-  email        String?       @unique
+  email           String?       @unique
   /// Ghi chú của quản trị về tài khoản
-  note         String?
-  positionId   String
-  position     Position      @relation(fields: [positionId], references: [id])
-  gradeId      String
-  grade        Grade         @relation(fields: [gradeId], references: [id])
-  departmentId String
-  department   Department    @relation(fields: [departmentId], references: [id])
-  locationId   String
-  location     Location      @relation(fields: [locationId], references: [id])
-  siteId       String?
-  site         Site?         @relation(fields: [siteId], references: [id])
+  note            String?
+  positionId      String
+  position        Position      @relation(fields: [positionId], references: [id])
+  gradeId         String
+  grade           Grade         @relation(fields: [gradeId], references: [id])
+  departmentId    String
+  department      Department    @relation(fields: [departmentId], references: [id])
+  locationId      String
+  location        Location      @relation(fields: [locationId], references: [id])
+  siteId          String?
+  site            Site?         @relation(fields: [siteId], references: [id])
   /// Công trình (thuộc cụm siteId): 1 công trình, hoặc nhiều công trình KIÊM NHIỆM trong cùng cụm (cụm đánh giá)
-  projects     SiteProject[] @relation("UserProjects")
-  active       Boolean       @default(true)
+  projects        SiteProject[] @relation("UserProjects")
+  active          Boolean       @default(true)
   /// Tài khoản đánh giá (~20 người: đại diện đơn vị, BKS, HĐQT, quản trị) — CHỈ những tài khoản này được đăng nhập; CBNV còn lại chỉ là danh sách được đánh giá
-  evaluator    Boolean       @default(false)
+  evaluator       Boolean       @default(false)
   /// Chức danh / cấp bậc tự nhập của tài khoản đánh giá (hiển thị thay cho danh mục)
-  titleText    String?
-  rankText     String?
-  unitReps     UnitRep[]
+  titleText       String?
+  rankText        String?
+  unitReps        UnitRep[]
+  /// Phân công chấm: CBNV mình chấm / người chấm mình
+  assignsGiven    EvalAssign[]  @relation("AssignEvaluator")
+  assignsReceived EvalAssign[]  @relation("AssignSubject")
 
   // Xác thực — chỉ lưu băm Argon2id
   passwordHash        String?
@@ -528,6 +531,8 @@ model BchKpiSheet {
   /// 0 = người đánh giá cấp 1 · 1 = BKS duyệt
   stage        Int           @default(0)
   assessorId   String
+  /// Người chấm Cấp 1 (theo bảng phân công; kiêm nhiệm 2–3 người cùng chấm 1 phiếu). Luôn chứa assessorId.
+  assessorIds  String[]      @default([])
   reviewerId   String
   /// Cấp 3 – Lãnh đạo xác nhận/chốt (kết quả = cấp 2 BKS); trống = BKS duyệt là chốt
   approverId   String?
@@ -544,6 +549,7 @@ model BchKpiSheet {
   @@unique([periodId, userId])
   @@index([assessorId])
   @@index([reviewerId])
+  @@index([assessorIds], type: Gin)
 }
 
 model BchKpiEntry {
@@ -556,6 +562,19 @@ model BchKpiEntry {
   updatedAt DateTime    @updatedAt
 
   @@unique([sheetId, stage])
+}
+
+/// PHÂN CÔNG CHẤM CÁ NHÂN: người chấm (Cấp 1) → CBNV được chấm. Người chấm CHỈ thấy CBNV được phân công.
+/// CBNV kiêm nhiệm có 2–3 người chấm (cùng chấm chung 1 phiếu). Nhập từ Excel (cột "Người đánh giá").
+model EvalAssign {
+  evaluatorId String
+  evaluator   User     @relation("AssignEvaluator", fields: [evaluatorId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation("AssignSubject", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@id([evaluatorId, userId])
+  @@index([userId])
 }
 
 /// Đại diện đánh giá của đơn vị: Cụm công trình (SITE) hoặc Khối/Ban – phòng ban văn phòng (BLOCK)
@@ -600,6 +619,8 @@ model EssaySheet {
   status       EvalStatus   @default(DRAFT)
   stage        Int          @default(0)
   assessorId   String
+  /// Người chấm Cấp 1 (theo bảng phân công; kiêm nhiệm 2–3 người cùng chấm 1 phiếu). Luôn chứa assessorId.
+  assessorIds  String[]     @default([])
   reviewerId   String
   approverId   String?
   returnReason String?
@@ -612,6 +633,7 @@ model EssaySheet {
 
   @@unique([periodId, subjectType, subjectId])
   @@index([assessorId])
+  @@index([assessorIds], type: Gin)
   @@index([reviewerId])
   @@index([approverId])
 }

@@ -31,7 +31,8 @@ export const ESSAY_CFG: EssayConfig = {
 /**
  * Tổ chức nhỏ (quy trình đại diện đơn vị – 3 cấp):
  *  Khối TC → Phòng KT (A), Phòng QL (B) · VP · Cụm MT → Công trình A
- *  cht = đại diện cụm CT-A (Cấp 1) · tpA = đại diện Khối TC (Cấp 1)
+ *  cht = đại diện cụm CT-A · tpA = đại diện Khối TC (phiếu tập thể)
+ *  Phân công chấm cá nhân (Cấp 1): cht → emp · tpA → emp (kiêm nhiệm), empVP · tpB → empB
  *  viewer = Cấp 2 – BKS (+ Xem báo cáo) · fin, fin2, gd = Cấp 3 – Ban Lãnh đạo
  *  emp: CBNV tại CT-A · empVP, empB: CBNV văn phòng
  *  Đợt T1: phiếu tự luận cá nhân + tập thể (mở đợt khi open ≠ false)
@@ -67,6 +68,8 @@ export async function buildFixture(opts: { open?: boolean } = {}) {
   const adminA = await actorOf({ ...admin, isOwner: true });
   await saveUnitReps(adminA, "SITE", site.id, [cht.id]);
   await saveUnitReps(adminA, "BLOCK", block.id, [tpA.id]);
+  // Phân công chấm cá nhân: CHT chấm EMP (công trình) · TPA chấm EMP (kiêm nhiệm: 2 người chấm chung) + EMPVP · TPB chấm EMPB
+  await prisma.evalAssign.createMany({ data: [[cht.id, emp.id], [tpA.id, emp.id], [tpA.id, empVP.id], [tpB.id, empB.id]].map(([evaluatorId, userId]) => ({ evaluatorId, userId })) });
   const essayInd = await saveEssayTemplate(adminA, null, { code: "TL-CN", name: "Tự luận cá nhân", kind: "INDIVIDUAL", config: ESSAY_CFG });
   const essayUnit = await saveEssayTemplate(adminA, null, { code: "TL-TT", name: "Tự luận tập thể", kind: "UNIT", config: ESSAY_CFG });
   const now = Date.now();

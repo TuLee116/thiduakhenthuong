@@ -13,6 +13,7 @@ import { isSimPeriod } from "@/lib/demo";
 import { fold } from "@/lib/text";
 import { bchConfigSchema, type BchConfig } from "@/server/kpi/bch-kpi";
 import type { Issue } from "@/server/services/periods";
+import { evaluatorsOf } from "./assignments";
 
 export const bchSetupSchema = z.object({ templateId: z.string().nullable() });
 export type BchSetup = z.infer<typeof bchSetupSchema>;
@@ -68,12 +69,13 @@ export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId:
   const asg = await tx.bchKpiAssignment.findMany({ where: { periodId: p.id, ...(onlyUserIds ? { userId: { in: onlyUserIds } } : {}) } });
   const users = await tx.user.findMany({ where: { id: { in: asg.map((a) => a.userId) } }, include: { department: true, position: true, grade: true, location: true, site: true, projects: { orderBy: { order: "asc" } } } });
   const sites = await tx.site.findMany({ where: { id: { in: asg.map((a) => a.siteId).filter((x): x is string => !!x) } }, include: { location: true } });
+  const assigned = await evaluatorsOf(asg.map((a) => a.userId), tx); // người chấm theo phân công (kiêm nhiệm: chấm chung)
   const rows: Prisma.BchKpiSheetCreateManyInput[] = asg.map((a) => {
     const u = users.find((x) => x.id === a.userId)!;
     const t = cfg.titles.find((x) => x.no === a.titleNo)!;
     const s = a.siteId ? sites.find((x) => x.id === a.siteId) : null;
     return {
-      id: randomUUID(), periodId: p.id, userId: a.userId, titleNo: a.titleNo, siteId: a.siteId, assessorId: a.assessorId, reviewerId: a.reviewerId, approverId: a.approverId,
+      id: randomUUID(), periodId: p.id, userId: a.userId, titleNo: a.titleNo, siteId: a.siteId, assessorId: a.assessorId, assessorIds: [...new Set([a.assessorId, ...(assigned.get(a.userId) ?? [])])], reviewerId: a.reviewerId, approverId: a.approverId,
       config: { grading: cfg.grading, fallback: cfg.fallback, dkkcCap: cfg.dkkcCap, dkkc: cfg.dkkc, title: t } as unknown as Prisma.InputJsonValue,
       snapshot: {
         code: u.code, fullName: u.fullName, position: u.position.name, grade: u.grade.code, department: u.department.name, location: u.location.name,

@@ -38,7 +38,8 @@ describe("Phiếu tự luận văn phòng – 3 cấp", () => {
     const board = await proposalBoard(rep);
     const bl = board.periods[0].blocks[0];
     expect(bl.block.id).toBe(f.block.id);
-    expect(bl.members.some((m) => m.id === f.emp.id)).toBe(true);
+    expect(bl.members.map((m) => m.id).sort()).toEqual([f.emp.id, f.empVP.id].sort()); // CHỈ CBNV được phân công (đợt không có KPI chức danh → EMP công trình chấm tự luận)
+    expect(board.periods[0].sites).toEqual([]);
     expect(bl.members.some((m) => m.id === f.tpA.id)).toBe(false); // không tự đề xuất mình
     await expectCode(proposeEssay(other, f.period.id, "USER", f.emp.id), "FORBIDDEN");
     const { id: unitSheet } = await proposeEssay(rep, f.period.id, "BLOCK", f.block.id);

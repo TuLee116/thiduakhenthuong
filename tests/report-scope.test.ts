@@ -39,8 +39,8 @@ async function setup() {
 describe("Báo cáo & tổng quan theo phạm vi (đại diện: đơn vị được giao; BKS/Lãnh đạo/HĐQT: toàn bộ)", () => {
   it("phạm vi xem, trang chủ, xếp hạng toàn công ty nhưng chỉ hiện đơn vị mình", async () => {
     const { f, bKH, repA, repB, bks, lead, board, outsider } = await setup();
-    expect(await viewScope(repA)).toEqual({ all: false, siteIds: [], blockIds: [f.block.id] });
-    expect(await viewScope(repB)).toEqual({ all: false, siteIds: [], blockIds: [bKH.id] });
+    expect(await viewScope(repA)).toEqual({ all: false, siteIds: [], blockIds: [f.block.id], assigned: 2 });
+    expect(await viewScope(repB)).toEqual({ all: false, siteIds: [], blockIds: [bKH.id], assigned: 1 });
     for (const a of [bks, lead, board]) expect(await viewScope(a)).toEqual({ all: true });
     expect(await canSeeOverview(outsider)).toBe(false);
     expect(await homeFor(outsider)).toBe("/huong-dan");

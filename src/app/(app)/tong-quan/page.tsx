@@ -18,7 +18,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const sp = await searchParams;
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
   const r = pid ? await periodReport(a, pid) : null;
-  const scope = r ? (r.all ? "Toàn công ty" : [...(r.units?.sites ?? []).map((s) => s.name), ...(r.units?.blocks ?? []).map((b) => b.name)].join(" · ")) : "";
+  const scope = r ? (r.all ? "Toàn công ty" : [...(r.units?.assigned ? [`${r.units.assigned} CBNV được phân công chấm`] : []), ...(r.units?.sites ?? []).map((s) => s.name), ...(r.units?.blocks ?? []).map((b) => b.name)].join(" · ")) : "";
   const top = <T,>(rows: T[], n = 5) => rows.slice(0, n);
   return (
     <div className="space-y-4">
