@@ -24,7 +24,7 @@ async function setup() {
   await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id, evaluator: false } });
   await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
   await saveUnitReps(f.adminA, "SITE", f.site.id, [f.tpA.id]);
-  await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id, assignments: [] });
+  await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id });
   return { f, rep: await actorOf(f.tpA), bks: await actorOf(f.viewer), lead: await actorOf(f.gd), other: await actorOf(f.tpB) };
 }
 
@@ -83,11 +83,11 @@ describe("Đại diện cụm đề xuất & đánh giá — 3 cấp", () => {
     await expectCode(setEvaluator(f.adminA, f.admin.id, { evaluator: false }), "VALIDATION");
   });
 
-  it("chỉ BKS / HĐQT / chủ hệ thống xem Tổng quan; đại diện về Đề xuất & đánh giá, chỉ thấy cụm của mình", async () => {
+  it("đại diện xem Tổng quan khu vực mình, chỉ đề xuất trong cụm của mình; người không vai trò về Hướng dẫn", async () => {
     const { f, rep, other } = await setup();
     expect(await canSeeOverview(f.adminA)).toBe(true); // chủ hệ thống
-    expect(await canSeeOverview(rep)).toBe(false);
-    expect(await homeFor(rep)).toBe("/de-xuat");
+    expect(await canSeeOverview(rep)).toBe(true);
+    expect(await homeFor(rep)).toBe("/tong-quan");
     expect(await homeFor(other)).toBe("/huong-dan");
     const board = await prisma.user.findFirst({ where: { roles: { some: { role: "BOARD" } } } });
     if (board) expect(await canSeeOverview(await actorOf(board))).toBe(true);
@@ -100,11 +100,11 @@ describe("Đại diện cụm đề xuất & đánh giá — 3 cấp", () => {
   it("vai trò 3 cấp: Cấp 1 kèm đơn vị phụ trách → đại diện; Cấp 2 BKS xem tổng quan; bỏ Cấp 1 → gỡ đại diện", async () => {
     const { f } = await setup();
     const u = await prisma.user.create({ data: { code: "NEW1", fullName: "Người mới", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, locationId: f.vp.id } });
-    await setRoles(f.adminA, u.id, { roles: ["MANAGER"], scopes: [], repUnits: [`SITE:${f.site.id}`, `BLOCK:${f.block.id}`] }, "Giao đại diện");
+    await setRoles(f.adminA, u.id, { roles: ["MANAGER"], repUnits: [`SITE:${f.site.id}`, `BLOCK:${f.block.id}`] }, "Giao đại diện");
     expect((await prisma.unitRep.findMany({ where: { userId: u.id } })).map((r) => r.unit).sort()).toEqual(["BLOCK", "SITE"]);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).evaluator).toBe(true);
-    expect(await homeFor(await actorOf(u))).toBe("/de-xuat");
-    await setRoles(f.adminA, u.id, { roles: ["INSPECTOR"], scopes: [] }, "Chuyển BKS");
+    expect(await homeFor(await actorOf(u))).toBe("/tong-quan");
+    await setRoles(f.adminA, u.id, { roles: ["INSPECTOR"] }, "Chuyển BKS");
     expect(await prisma.unitRep.count({ where: { userId: u.id } })).toBe(0);
     const bks = await actorOf(await prisma.user.findUniqueOrThrow({ where: { id: u.id } }));
     expect(await canSeeOverview(bks)).toBe(true);

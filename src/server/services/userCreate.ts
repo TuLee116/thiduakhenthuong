@@ -10,14 +10,14 @@ import { fold } from "@/lib/text";
 import { generateTempPassword, hashPassword } from "@/lib/password";
 
 /** Vai trò được cấp khi tạo tài khoản (quyền quản trị chỉ cấp qua “Vai trò”, có lý do) */
-export const CREATABLE_ROLES = [Role.BOARD, Role.MANAGER, Role.INSPECTOR, Role.FUNCTIONAL_BOARD, Role.FINALIZER, Role.REPORT_VIEWER] as const;
+export const CREATABLE_ROLES = [Role.BOARD, Role.MANAGER, Role.INSPECTOR, Role.FINALIZER, Role.REPORT_VIEWER] as const;
 
 /** Vai trò được gắn mặc định theo Chức vụ — chỉ vai trò không cần phạm vi phòng ban */
 export const POSITION_DEFAULT_ROLES = [Role.BOARD, Role.MANAGER, Role.FINALIZER] as const;
 
 /** Tên vai trò ghi trong Excel (đọc lại được bằng parseRoles) */
 export const ROLE_EXCEL: Partial<Record<Role, string>> = {
-  BOARD: "HĐQT", MANAGER: "Cấp 1", INSPECTOR: "Cấp 2 BKS", FUNCTIONAL_BOARD: "BĐH chức năng", FINALIZER: "Cấp 3", REPORT_VIEWER: "Xem báo cáo",
+  BOARD: "HĐQT", MANAGER: "Cấp 1", INSPECTOR: "Cấp 2 BKS", FINALIZER: "Cấp 3", REPORT_VIEWER: "Xem báo cáo",
 };
 
 /** Cấp bổ sung vai trò mặc định của chức vụ cho mọi người đang giữ chức vụ (chỉ thêm, không gỡ). Trả số vai trò đã thêm. */
@@ -34,7 +34,6 @@ export async function applyPositionDefaults(tx: Pick<typeof prisma, "user" | "us
 const ROLE_ALIASES: Record<string, Role | null> = {
   hdqt: Role.BOARD, "hoi dong quan tri": Role.BOARD,
   ql: Role.MANAGER, cbql: Role.MANAGER, bch: Role.MANAGER, "cbql/bch": Role.MANAGER, "quan ly": Role.MANAGER,
-  bdh: Role.FUNCTIONAL_BOARD, "bdh chuc nang": Role.FUNCTIONAL_BOARD,
   chot: Role.FINALIZER, "nguoi chot": Role.FINALIZER,
   "cap 1": Role.MANAGER, "cap 2": Role.INSPECTOR, "cap 2 bks": Role.INSPECTOR, bks: Role.INSPECTOR, "ban kiem soat": Role.INSPECTOR,
   "cap 3": Role.FINALIZER, "ban lanh dao": Role.FINALIZER, bld: Role.FINALIZER,

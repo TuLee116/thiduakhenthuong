@@ -1,26 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
+import { proposeBch } from "@/server/services/proposals";
 import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
 import { bchSummary, finalizeBch, forwardBch, mySubjectBchSheets, getBchView, listBchSheets, myBchTasks, reopenBch, returnBch, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
 import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
 import ExcelJS from "exceljs";
-import { savePolicy } from "@/server/services/access";
 import { exportBchSheet } from "@/server/services/bch-kpi-excel";
-import { followUp } from "@/server/services/followup";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
-/** CHT (cấp quản lý cụm) ở Công trình A, người đánh giá cấp 1 = TP A, BKS duyệt = viewer */
+/** EMP (Chỉ huy trưởng – chức danh 4) ở Công trình A; đại diện cụm CHT đề xuất & chấm cấp 1; BKS = viewer; Lãnh đạo = fin */
 async function opened() {
   const f = await buildFixture({ open: false });
   const tpl = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B4" } });
   const pos = await prisma.position.create({ data: { code: "CHT", name: "Chỉ huy trưởng (hiện trường)" } });
-  await prisma.user.update({ where: { id: f.cht.id }, data: { positionId: pos.id } });
+  await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id } });
   await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
-  await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id, assignments: [{ userId: f.cht.id, titleNo: 4, siteId: f.site.id, assessorId: f.tpA.id, reviewerId: f.viewer.id }] });
+  await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id });
   await openPeriod(f.adminA, f.period.id);
-  const sheet = await prisma.bchKpiSheet.findFirstOrThrow({ where: { periodId: f.period.id } });
-  return { f, sheet, l1: await actorOf(f.tpA), bks: await actorOf(f.viewer), lead: await actorOf(f.fin), subject: await actorOf(f.cht), other: await actorOf(f.emp) };
+  const l1 = await actorOf(f.cht);
+  const { id } = await proposeBch(l1, f.period.id, f.emp.id);
+  const sheet = await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id } });
+  return { f, sheet, l1, bks: await actorOf(f.viewer), lead: await actorOf(f.fin), subject: await actorOf(f.emp), other: await actorOf(f.empB) };
 }
 const t4 = BCH_KPI_B4.titles.find((t) => t.no === 4)!;
 const fullInput = () => ({
@@ -30,17 +31,13 @@ const fullInput = () => ({
 
 describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
   it("nhập → gửi (thiếu thì chặn) → BKS sửa ô, ghi ĐKKC → duyệt; điểm A, số ô điều chỉnh; quyền xem", async () => {
-    const { f, sheet, l1, bks, lead, subject, other } = await opened();
+    const { sheet, l1, bks, lead, subject, other } = await opened();
     expect((await myBchTasks(l1)).length).toBe(1);
     expect((await mySubjectBchSheets(subject))[0]).toMatchObject({ official: false, a: null }); // chưa duyệt → không lộ điểm
-    // Đôn đốc: phiếu BCH đang ở cấp 1
-    await savePolicy(f.adminA, "BKS", { gradeIds: [f.grade.id], positionIds: [] });
-    const fu = await followUp(await actorOf(f.gd), f.period.id);
-    expect(fu.bch?.map((x) => [x.step, x.holder])).toEqual([["Cấp 1 chấm", f.tpA.fullName]]);
     await expectCode(getBchView(other, sheet.id), "FORBIDDEN");
     await expectCode(getBchView(subject, sheet.id), "FORBIDDEN"); // người được đánh giá chỉ xem sau khi duyệt
-    await expectCode(saveBchSheet(bks, sheet.id, 1, fullInput()), "FORBIDDEN"); // chưa tới lượt BKS
-    let v = (await saveBchSheet(l1, sheet.id, 1, { ...fullInput(), values: {} })).version;
+    await expectCode(saveBchSheet(bks, sheet.id, sheet.version, fullInput()), "FORBIDDEN"); // chưa tới lượt BKS
+    let v = (await saveBchSheet(l1, sheet.id, sheet.version, { ...fullInput(), values: {} })).version;
     await expectCode(submitBch(l1, sheet.id, v), "VALIDATION");
     v = (await saveBchSheet(l1, sheet.id, v, fullInput())).version;
     await submitBch(l1, sheet.id, v);
@@ -87,7 +84,7 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
 
   it("trả lại về cấp 1 (bắt buộc lý do); quản trị mở lại; xét thi đua theo xếp loại KPI cụm của đợt", async () => {
     const { f, sheet, l1, bks, lead } = await opened();
-    const v = (await saveBchSheet(l1, sheet.id, 1, fullInput())).version;
+    const v = (await saveBchSheet(l1, sheet.id, sheet.version, fullInput())).version;
     await submitBch(l1, sheet.id, v);
     await expectCode(returnBch(bks, sheet.id, v + 1, " "), "VALIDATION");
     await returnBch(bks, sheet.id, v + 1, "Bổ sung văn bản tiêu chí 1");
@@ -113,6 +110,8 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
     expect((await getBchView(bks, sheet.id)).status).toBe("IN_REVIEW");
     const s = await bchSummary(f.adminA, f.period.id);
     expect(s.rows[0]).toMatchObject({ titleNo: 4, rank: 1 });
-    await expectCode(bchSummary(l1, f.period.id), "FORBIDDEN");
+    expect((await bchSummary(l1, f.period.id)).rows.length).toBe(1); // đại diện cụm: xem tổng hợp cụm mình
+    await expectCode(bchSummary(await actorOf(f.tpB), f.period.id), "FORBIDDEN"); // không đại diện, không vai trò xem
+
   });
 });

@@ -17,8 +17,10 @@ describe("Phân quyền quản trị theo mục", () => {
     expect(moduleForPath("/quan-tri/tai-khoan")).toBe("tai-khoan");
     expect(moduleForPath("/api/admin/accounts/abc/temp")).toBe("tai-khoan");
     expect(moduleForPath("/quan-tri/dot-xet/xyz")).toBe("dot-xet");
-    expect(moduleForPath("/api/admin/evaluations/1/reassign")).toBe("dot-xet");
-    expect(moduleForPath("/api/admin/criteria-sets")).toBe("tieu-chi");
+    expect(moduleForPath("/api/admin/periods/1/essay")).toBe("dot-xet");
+    expect(moduleForPath("/api/admin/evaluations/1/reassign")).toBe("owner"); // API luồng cũ đã gỡ
+    expect(moduleForPath("/api/admin/criteria/essay")).toBe("tieu-chi");
+    expect(moduleForPath("/api/admin/bch-titles")).toBe("tieu-chi");
     expect(moduleForPath("/api/admin/users")).toBe("any");
     expect(moduleForPath("/quan-tri/phan-quyen")).toBe("owner");
     expect(moduleForPath("/api/admin/permissions")).toBe("owner");
@@ -49,9 +51,9 @@ describe("Phân quyền quản trị theo mục", () => {
   });
 
   it("Hộp Vai trò không cấp/gỡ quyền quản trị", async () => {
-    await setRoles(f.adminA, f.emp.id, { roles: [Role.ADMIN, Role.MANAGER], scopes: [] }, "thử");
+    await setRoles(f.adminA, f.emp.id, { roles: [Role.ADMIN, Role.MANAGER] }, "thử");
     expect((await prisma.userRole.findMany({ where: { userId: f.emp.id } })).map((r) => r.role)).toEqual([Role.MANAGER]);
-    await setRoles(f.adminA, f.admin.id, { roles: [], scopes: [] }, "thử");
+    await setRoles(f.adminA, f.admin.id, { roles: [] }, "thử");
     expect((await prisma.userRole.findMany({ where: { userId: f.admin.id } })).map((r) => r.role)).toEqual([Role.ADMIN]);
   });
 });
@@ -88,25 +90,20 @@ describe("Xoá cụm sau khi xoá tài khoản", () => {
   });
 });
 
-describe("Xoá sạch chức vụ / phòng ban: gỡ tham chiếu trong cấu hình", () => {
-  it("chức vụ không còn người: gỡ khỏi bộ tiêu chí (appliesTo), phân quyền, đối tượng đợt rồi xoá", async () => {
+describe("Xoá sạch chức vụ / Khối: gỡ tham chiếu trong cấu hình", () => {
+  it("chức vụ không còn người: gỡ khỏi đối tượng bình chọn rồi xoá; Khối/Ban: gỡ đại diện, phiếu tự luận", async () => {
     const f = await buildFixture({ open: false });
+    const { createCampaign, updateCampaign } = await import("@/server/services/votes");
     const pos = await prisma.position.create({ data: { code: "TAMCV", name: "Chức vụ tạm" } });
-    const v = await prisma.criteriaVersion.findUniqueOrThrow({ where: { id: f.vI } });
-    const ap = v.appliesTo as { positionIds?: string[] };
-    await prisma.criteriaVersion.update({ where: { id: v.id }, data: { appliesTo: { ...ap, positionIds: [...(ap.positionIds ?? []), pos.id] } } });
-    await prisma.accessPolicy.upsert({ where: { key: "BKS" }, create: { key: "BKS", gradeIds: [], positionIds: [pos.id] }, update: { positionIds: [pos.id] } });
-    await prisma.period.update({ where: { id: f.period.id }, data: { audience: { positionIds: [pos.id, f.emp.positionId], departmentIds: [f.dA.id] } } });
+    const c = await createCampaign(f.adminA, f.period.id);
+    await updateCampaign(f.adminA, c.id, c.version, { name: "BC", rules: "", scoreMin: 0, scoreMax: 10, decimals: 0, targetTypes: ["DEPARTMENT"], departmentIds: [], blockIds: [], requireAll: true, minTargets: 1, excludeOwnUnit: false, voterGradeIds: [], voterPositionIds: [pos.id, f.emp.positionId] });
     await deleteOrgItem(f.adminA, "position", pos.id);
     expect(await prisma.position.count({ where: { id: pos.id } })).toBe(0);
-    expect(JSON.stringify((await prisma.criteriaVersion.findUniqueOrThrow({ where: { id: v.id } })).appliesTo)).not.toContain(pos.id);
-    expect((await prisma.accessPolicy.findUniqueOrThrow({ where: { key: "BKS" } })).positionIds).toEqual([]);
-    const aud = (await prisma.period.findUniqueOrThrow({ where: { id: f.period.id } })).audience as { positionIds: string[]; departmentIds: string[] };
-    expect(aud.positionIds).toEqual([f.emp.positionId]);
-    // phòng ban không còn người: gỡ khỏi đối tượng đợt
-    const d = await prisma.department.create({ data: { code: "TAMPB", name: "Phòng tạm", blockId: f.block.id } });
-    await prisma.period.update({ where: { id: f.period.id }, data: { audience: { departmentIds: [d.id, f.dA.id] } } });
-    await deleteOrgItem(f.adminA, "department", d.id);
-    expect(((await prisma.period.findUniqueOrThrow({ where: { id: f.period.id } })).audience as { departmentIds: string[] }).departmentIds).toEqual([f.dA.id]);
+    expect((await prisma.voteCampaign.findUniqueOrThrow({ where: { id: c.id } })).voterPositionIds).toEqual([f.emp.positionId]);
+    // Khối không còn người: gỡ đại diện Khối
+    const b = await prisma.block.create({ data: { code: "TAMK", name: "Khối tạm" } });
+    await prisma.unitRep.create({ data: { unit: "BLOCK", unitId: b.id, userId: f.tpB.id } });
+    await deleteOrgItem(f.adminA, "block", b.id);
+    expect(await prisma.unitRep.count({ where: { unitId: b.id } })).toBe(0);
   });
 });

@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { fmtDateTime } from "@/lib/labels";
 
 type SP = Record<string, string | undefined>;
+const BIG = 200_000; // byte
 
 export default async function Page({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -20,7 +21,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     where.actorId = u?.id ?? "__none__";
   }
   const take = 100;
-  const [rows, total] = await Promise.all([prisma.auditLog.findMany({ where, orderBy: { at: "desc" }, skip: (page - 1) * take, take }), prisma.auditLog.count({ where })]);
+  const [list, total] = await Promise.all([
+    prisma.auditLog.findMany({ where, orderBy: { at: "desc" }, skip: (page - 1) * take, take, select: { id: true, at: true, actorId: true, action: true, entityType: true, entityId: true, reason: true } }),
+    prisma.auditLog.count({ where }),
+  ]);
+  // Bản ghi lớn (vd bản sao dữ liệu luồng cũ): không nạp vào trang, chỉ cho tải JSON
+  const ids = list.map((r) => r.id);
+  const sizes = ids.length ? await prisma.$queryRaw<{ id: string; size: number }[]>`SELECT id, (COALESCE(pg_column_size(before), 0) + COALESCE(pg_column_size(after), 0))::int AS size FROM "AuditLog" WHERE id = ANY(${ids})` : [];
+  const big = new Map(sizes.filter((x) => x.size > BIG).map((x) => [x.id, x.size]));
+  const data = new Map((await prisma.auditLog.findMany({ where: { id: { in: ids.filter((x) => !big.has(x)) } }, select: { id: true, before: true, after: true } })).map((r) => [r.id, r]));
+  const rows = list.map((r) => ({ ...r, before: data.get(r.id)?.before ?? null, after: data.get(r.id)?.after ?? null, big: big.get(r.id) ?? 0 }));
   const actors = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.actorId).filter(Boolean) as string[])] } }, select: { id: true, code: true, email: true, fullName: true } });
   const am = new Map(actors.map((a) => [a.id, `${a.fullName} (${a.email ? loginId(a.email) : a.code})`]));
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
@@ -31,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       <Form action="/quan-tri/nhat-ky" className="card grid gap-2 sm:grid-cols-4">
         <select name="action" defaultValue={sp.action ?? ""} className="input">
           <option value="">Mọi thao tác</option>
-          {["auth", "account", "import", "period", "criteria", "evaluation", "evidence", "report", "org"].map((x) => <option key={x} value={x}>{x}.*</option>)}
+          {["auth", "account", "admin", "import", "org", "period", "proposal", "sitekpi", "bch", "essay", "vote", "report", "simulation", "legacy"].map((x) => <option key={x} value={x}>{x}.*</option>)}
         </select>
         <input name="actor" defaultValue={sp.actor ?? ""} placeholder="ID đăng nhập người thao tác" className="input" />
         <input name="entityId" defaultValue={sp.entityId ?? ""} placeholder="ID đối tượng (hồ sơ, đợt…)" className="input" />
@@ -49,6 +59,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td className="text-xs">{r.entityType}{r.entityId && <><br /><Link href={`?entityId=${r.entityId}`} className="font-mono">{r.entityId.slice(0, 12)}…</Link></>}</td>
                 <td className="text-xs">{r.reason}</td>
                 <td className="max-w-md text-xs">
+                  {r.big > 0 && <a href={`/api/admin/audit/${r.id}`} className="text-brand-700">⬇ Tải JSON (dữ liệu lớn)</a>}
                   {(r.before || r.after) && (
                     <details><summary className="cursor-pointer text-brand-700">Xem</summary>
                       {r.before != null && <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-red-50 p-1">Trước: {JSON.stringify(r.before, null, 1)}</pre>}

@@ -86,7 +86,7 @@ describe("Tài khoản và đăng nhập", () => {
   it("Tách quyền: chỉ ADMIN mới cấp mã/đổi vai trò; không qua MFA khi bắt buộc thì bị chặn", async () => {
     const tp = await actorOf(f.tpA);
     await expectCode(issueTempCredential(tp, f.emp.id), "FORBIDDEN");
-    await expectCode(setRoles(tp, f.emp.id, { roles: [Role.ADMIN], scopes: [] }, "x"), "FORBIDDEN");
+    await expectCode(setRoles(tp, f.emp.id, { roles: [Role.ADMIN] }, "x"), "FORBIDDEN");
     process.env.ADMIN_MFA_REQUIRED = "true";
     const { env } = await import("@/lib/env");
     env.adminMfaRequired = true;

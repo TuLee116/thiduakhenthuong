@@ -59,7 +59,7 @@ export async function readSession(token?: string | null) {
   // Một truy vấn: phiên + người dùng + vai trò + phạm vi
   const s = await prisma.session.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { include: { roles: true, scopes: true, adminGrants: true } } },
+    include: { user: { include: { roles: true, adminGrants: true } } },
   });
   if (!s || s.revokedAt) return null;
   const now = Date.now();

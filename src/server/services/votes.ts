@@ -7,7 +7,7 @@ import { loginId } from "@/lib/email";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
-import { assertCanOpen, matchesGradePosition, POLICY_KEYS } from "./access";
+import { matchesGradePosition } from "./access";
 
 /**
  * Bình chọn phòng/ban/khối của cấp BĐH – BTGĐ.
@@ -21,7 +21,6 @@ export const VOTE_STATUS: Record<VoteStatus, { label: string; cls: string }> = {
   OPEN: { label: "Đang bình chọn", cls: "bg-emerald-100 text-emerald-800" },
   CLOSED: { label: "Đã đóng", cls: "bg-blue-100 text-blue-800" },
 };
-export const TARGET_LABEL: Record<VoteTargetType, string> = { DEPARTMENT: "Phòng/ban", BLOCK: "Khối" };
 
 export const voteConfigSchema = z.object({
   name: z.string().trim().min(3).max(200),
@@ -329,7 +328,7 @@ export function rankTargets(targets: Omit<RankRow, "votes" | "avg" | "min" | "ma
 }
 
 export async function voteResults(actor: Actor, campaignId: string) {
-  await assertCanOpen(actor, POLICY_KEYS.BKS);
+  if (!actor.seesAllResults) throw forbidden("Kết quả bình chọn dành cho BKS, Ban Lãnh đạo, HĐQT và người xem báo cáo");
   const c = await prisma.voteCampaign.findUnique({ where: { id: campaignId } });
   if (!c) throw notFound("Không tìm thấy cuộc bình chọn");
   if (c.status !== VoteStatus.CLOSED) throw forbidden("Kết quả chỉ công bố sau khi đóng bình chọn");

@@ -1,40 +1,42 @@
 import { Role, LocationType, type User } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { computeSeesAllResults, resetBksPolicyCache, type Actor } from "@/lib/auth";
+import { computeSeesAllResults, type Actor } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
-import { createPeriod, openPeriod, publishCriteriaVersion, saveCriteriaVersion, saveDeptAssignments, saveRouteRules } from "@/server/services/periods";
+import { createPeriod, openPeriod } from "@/server/services/periods";
+import { saveUnitReps } from "@/server/services/org";
+import { saveEssayTemplate, savePeriodEssay } from "@/server/services/essay";
+import type { EssayConfig } from "@/server/kpi/essay";
 
 export async function resetDb() {
-  const tables = ["AdminGrant", "SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AccessPolicy", "AuditLog", "ImportBatch", "Evidence", "ItemScore", "EvaluationItem", "EvaluationStep", "Evaluation", "SiteKpiEntry", "SiteKpiSheet", "SiteKpiAssignment", "BchKpiEntry", "BchKpiSheet", "BchKpiAssignment", "DeptAssignment", "RouteRule", "Period", "Criterion", "CriteriaVersion", "CriteriaSet", "LoginThrottle", "PasswordReset", "Session", "UserScope", "UserRole", "EssayEntry", "EssaySheet", "EssayTemplate", "UnitRep", "_UserProjects", "User", "SiteProject", "Site", "Location", "Position", "Grade", "Department", "Block"];
+  const tables = ["AdminGrant", "SiteSetting", "VoteEntry", "VoteBallot", "VoteCampaign", "AuditLog", "ImportBatch", "SiteKpiEntry", "SiteKpiSheet", "SiteKpiAssignment", "BchKpiEntry", "BchKpiSheet", "BchKpiAssignment", "Period", "LoginThrottle", "PasswordReset", "Session", "UserRole", "EssayEntry", "EssaySheet", "EssayTemplate", "UnitRep", "_UserProjects", "User", "SiteProject", "Site", "Location", "Position", "Grade", "Department", "Block"];
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t}"`).join(",")} CASCADE`);
 }
 
 export async function actorOf(u: User, sessionId = "test"): Promise<Actor> {
-  const [roles, scopes] = await Promise.all([prisma.userRole.findMany({ where: { userId: u.id } }), prisma.userScope.findMany({ where: { userId: u.id } })]);
-  const m = new Map<Role, "ALL" | Set<string>>();
-  for (const s of scopes) {
-    if (s.allDepartments) m.set(s.role, "ALL");
-    else if (m.get(s.role) !== "ALL") {
-      const set = (m.get(s.role) as Set<string>) ?? new Set<string>();
-      set.add(s.departmentId!);
-      m.set(s.role, set);
-    }
-  }
+  const roles = await prisma.userRole.findMany({ where: { userId: u.id } });
   const roleSet = new Set([Role.EMPLOYEE, ...roles.map((r) => r.role)]);
-  resetBksPolicyCache();
-  const seesAllResults = await computeSeesAllResults(u, roleSet, scopes);
-  return { seesAllResults, id: u.id, code: u.code, email: u.email, fullName: u.fullName, roles: roleSet, scopes: m, sessionId, mustChangePassword: u.isTempPassword, mfaVerified: true, mfaEnabled: false, isOwner: u.isOwner, adminModules: new Set((await prisma.adminGrant.findMany({ where: { userId: u.id } })).map((g) => g.module)) };
+  return {
+    seesAllResults: computeSeesAllResults(u, roleSet), id: u.id, code: u.code, email: u.email, fullName: u.fullName, roles: roleSet, sessionId,
+    mustChangePassword: u.isTempPassword, mfaVerified: true, mfaEnabled: false, isOwner: u.isOwner,
+    adminModules: new Set((await prisma.adminGrant.findMany({ where: { userId: u.id } })).map((g) => g.module)),
+  };
 }
 
+export const ESSAY_CFG: EssayConfig = {
+  sections: [{ title: "Kết quả", questions: [{ id: "1", text: "Kết quả nổi bật", type: "TEXT_SCORE", max: 60 }, { id: "2", text: "Hoàn thành kế hoạch", type: "SCORE", max: 40 }] }],
+  grading: [{ label: "Xuất sắc", min: 90 }, { label: "Tốt", min: 80 }, { label: "Khá", min: 0 }],
+  fallback: "",
+};
+
 /**
- * Tổ chức nhỏ:
- *  Khối TC → Phòng KT (A), Phòng QL (B)
- *  VP, Cụm MT → Công trình A
- *  emp: KS Phòng KT làm tại CT-A — tuyến CHT → TP_A → FIN (nối tiếp)
- *  empVP: CV Phòng KT tại VP — tuyến TP_A → FIN
- *  empB: CV Phòng QL tại VP — tuyến TP_B → FIN
+ * Tổ chức nhỏ (quy trình đại diện đơn vị – 3 cấp):
+ *  Khối TC → Phòng KT (A), Phòng QL (B) · VP · Cụm MT → Công trình A
+ *  cht = đại diện cụm CT-A (Cấp 1) · tpA = đại diện Khối TC (Cấp 1)
+ *  viewer = Cấp 2 – BKS (+ Xem báo cáo) · fin, fin2, gd = Cấp 3 – Ban Lãnh đạo
+ *  emp: CBNV tại CT-A · empVP, empB: CBNV văn phòng
+ *  Đợt T1: phiếu tự luận cá nhân + tập thể (mở đợt khi open ≠ false)
  */
-export async function buildFixture(opts: { open?: boolean; reviewersForSite?: "seq" | "single" } = {}) {
+export async function buildFixture(opts: { open?: boolean } = {}) {
   await resetDb();
   const block = await prisma.block.create({ data: { code: "TC", name: "Khối Thi công" } });
   const dA = await prisma.department.create({ data: { code: "KT", name: "Phòng Kỹ thuật", blockId: block.id } });
@@ -59,55 +61,22 @@ export async function buildFixture(opts: { open?: boolean; reviewersForSite?: "s
   const tpB = await mk("TPB", dB.id, vp.id, null, [Role.MANAGER]);
   const fin = await mk("FIN", dB.id, vp.id, null, [Role.FINALIZER]);
   const fin2 = await mk("FIN2", dB.id, vp.id, null, [Role.FINALIZER]);
-  const bdh = await mk("BDH", dB.id, vp.id, null, [Role.FUNCTIONAL_BOARD]);
-  await prisma.userScope.create({ data: { userId: bdh.id, role: Role.FUNCTIONAL_BOARD, departmentId: dA.id } });
   const viewer = await mk("VIEW", dB.id, vp.id, null, [Role.REPORT_VIEWER, Role.INSPECTOR]);
-  await prisma.userScope.create({ data: { userId: viewer.id, role: Role.REPORT_VIEWER, allDepartments: true } });
   const gd = await mk("GD", dB.id, vp.id, null, [Role.FINALIZER]);
 
   const adminA = await actorOf({ ...admin, isOwner: true });
-  const setI = await prisma.criteriaSet.create({ data: { code: "CN", name: "Cá nhân", kind: "INDIVIDUAL" } });
-  const setD = await prisma.criteriaSet.create({ data: { code: "TT", name: "Tập thể", kind: "DEPARTMENT" } });
-  const vI = await saveCriteriaVersion(adminA, {
-    setId: setI.id,
-    appliesTo: {},
-    criteria: [
-      { code: "DH", name: "Đúng hạn", maxScore: 20, weight: 1, method: "RATIO", params: { zeroDenominator: "NA" }, decimals: 2, naPolicy: "EXCLUDE", allowNa: false, requireEvidence: false },
-      { code: "CL", name: "Chất lượng", maxScore: 80, weight: 1, method: "MANUAL", params: {}, decimals: 1, naPolicy: "EXCLUDE", allowNa: false, requireEvidence: false },
-    ],
-  });
-  const vD = await saveCriteriaVersion(adminA, {
-    setId: setD.id,
-    appliesTo: {},
-    criteria: [{ code: "KH", name: "Kế hoạch", maxScore: 100, weight: 1, method: "MANUAL", params: {}, decimals: 1, naPolicy: "EXCLUDE", allowNa: false, requireEvidence: false }],
-  });
-  await publishCriteriaVersion(adminA, vI);
-  await publishCriteriaVersion(adminA, vD);
+  await saveUnitReps(adminA, "SITE", site.id, [cht.id]);
+  await saveUnitReps(adminA, "BLOCK", block.id, [tpA.id]);
+  const essayInd = await saveEssayTemplate(adminA, null, { code: "TL-CN", name: "Tự luận cá nhân", kind: "INDIVIDUAL", config: ESSAY_CFG });
+  const essayUnit = await saveEssayTemplate(adminA, null, { code: "TL-TT", name: "Tự luận tập thể", kind: "UNIT", config: ESSAY_CFG });
   const now = Date.now();
   const period = await createPeriod(adminA, {
-    code: "T1",
-    name: "Đợt thử",
-    startDate: new Date(now - 86400_000),
-    endDate: new Date(now + 30 * 86400_000),
-    submitDeadline: new Date(now + 10 * 86400_000),
-    individualVersionIds: [vI],
-    departmentVersionId: vD,
-    audience: { departmentIds: [dA.id] },
-    gradingRules: [{ label: "Xuất sắc", minPercent: 90 }, { label: "Tốt", minPercent: 80 }, { label: "Khá", minPercent: 0 }],
-    awardRules: [{ title: "Lao động tiên tiến", kind: "INDIVIDUAL", minPercent: 80 }, { title: "Tập thể tiên tiến", kind: "DEPARTMENT", minPercent: 80 }],
-    deptAggregation: { individualWeight: 0.3 },
-    isDemo: false,
+    code: "T1", name: "Đợt thử", isDemo: false,
+    startDate: new Date(now - 86400_000), endDate: new Date(now + 30 * 86400_000), submitDeadline: new Date(now + 10 * 86400_000),
   });
-  await saveRouteRules(adminA, period.id, [
-    { name: "VP KT", priority: 0, departmentId: dA.id, locationId: vp.id, reviewerIds: [tpA.id], finalizerId: fin.id },
-    { name: "CT-A", priority: 0, siteId: site.id, reviewerIds: opts.reviewersForSite === "single" ? [cht.id] : [cht.id, tpA.id], finalizerId: fin.id },
-    { name: "TP A", priority: 0, employeeId: tpA.id, reviewerIds: [], finalizerId: fin.id },
-    { name: "ADMIN", priority: 0, employeeId: admin.id, reviewerIds: [tpA.id], finalizerId: fin.id },
-  ]);
-  await saveDeptAssignments(adminA, period.id, [{ departmentId: dA.id, evaluatorId: bdh.id, finalizerId: gd.id }]);
+  await savePeriodEssay(adminA, period.id, { individualId: essayInd.id, unitId: essayUnit.id });
   if (opts.open !== false) await openPeriod(adminA, period.id);
-  const evalOf = (u: User) => prisma.evaluation.findFirstOrThrow({ where: { periodId: period.id, subjectUserId: u.id } });
-  return { block, dA, dB, vp, mt, site, pos, grade, admin, emp, empVP, empB, cht, tpA, tpB, fin, fin2, bdh, viewer, gd, period, vI, vD, evalOf, adminA };
+  return { block, dA, dB, vp, mt, site, pos, grade, admin, emp, empVP, empB, cht, tpA, tpB, fin, fin2, viewer, gd, period, essayInd, essayUnit, adminA };
 }
 
 export async function expectCode(p: Promise<unknown>, code: string) {

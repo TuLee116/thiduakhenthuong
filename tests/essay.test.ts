@@ -15,11 +15,8 @@ const full = (a = 55, b = 38) => ({ answers: { "1.1": { text: "Hoàn thành tố
 /** Quy trình mới, đợt không có bộ tiêu chí CBNV thường; đại diện Khối TC = TP A; BKS = viewer; Lãnh đạo = GĐ */
 async function setup() {
   const f = await buildFixture({ open: false });
-  await prisma.period.update({ where: { id: f.period.id }, data: { individualVersionIds: [], departmentVersionId: null } });
-  await prisma.deptAssignment.deleteMany({ where: { periodId: f.period.id } });
-  const ind = await saveEssayTemplate(f.adminA, null, { code: "tl-cn", name: "Tự luận cá nhân", kind: "INDIVIDUAL", config: cfg });
-  const unit = await saveEssayTemplate(f.adminA, null, { code: "TL-TT", name: "Tự luận tập thể", kind: "UNIT", config: cfg });
-  await saveUnitReps(f.adminA, "BLOCK", f.block.id, [f.tpA.id]);
+  const ind = await saveEssayTemplate(f.adminA, null, { code: "tl-cn2", name: "Tự luận cá nhân", kind: "INDIVIDUAL", config: cfg });
+  const unit = await saveEssayTemplate(f.adminA, null, { code: "TL-TT2", name: "Tự luận tập thể", kind: "UNIT", config: cfg });
   await savePeriodEssay(f.adminA, f.period.id, { individualId: ind.id, unitId: unit.id });
   return { f, ind, unit, rep: await actorOf(f.tpA), bks: await actorOf(f.viewer), lead: await actorOf(f.gd), other: await actorOf(f.tpB) };
 }
@@ -32,12 +29,11 @@ describe("Phiếu tự luận văn phòng – 3 cấp", () => {
     await expectCode(saveEssayTemplate(f.adminA, null, { code: "x2", name: "Trùng mã", kind: "INDIVIDUAL", config: cfg }), "VALIDATION");
   });
 
-  it("đợt quy trình mới: không tạo hồ sơ tự đánh giá; đại diện lập phiếu tập thể + đề xuất cá nhân → BKS điều chỉnh → Lãnh đạo xác nhận", async () => {
+  it("đại diện lập phiếu tập thể + đề xuất cá nhân → BKS điều chỉnh → Lãnh đạo xác nhận", async () => {
     const { f, rep, bks, lead, other } = await setup();
     const v = await validatePeriod(f.period.id);
     expect(v.issues.filter((i) => i.severity === "error")).toEqual([]);
-    const r = await openPeriod(f.adminA, f.period.id);
-    expect(r.evaluations).toBe(0);
+    await openPeriod(f.adminA, f.period.id);
 
     const board = await proposalBoard(rep);
     const bl = board.periods[0].blocks[0];
@@ -79,6 +75,7 @@ describe("Phiếu tự luận văn phòng – 3 cấp", () => {
     const { f } = await setup();
     const tpl = await prisma.siteKpiTemplate.findFirstOrThrow();
     await prisma.period.update({ where: { id: f.period.id }, data: { siteKpiTemplateId: tpl.id } });
+    await prisma.unitRep.deleteMany({ where: { unit: "SITE" } });
     const v1 = await validatePeriod(f.period.id);
     expect(v1.issues.some((i) => i.severity === "error" && i.message.includes("chưa cụm nào có đại diện"))).toBe(true);
     await saveUnitReps(f.adminA, "SITE", f.site.id, [f.cht.id]);

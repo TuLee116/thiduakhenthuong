@@ -1,17 +1,18 @@
 import Link from "next/link";
 import { Denied } from "@/components/denied";
 import { requireActor } from "@/lib/auth";
+import { canSeeOverview } from "@/server/services/access";
 import { guard } from "@/lib/page";
 import { prisma } from "@/lib/db";
 import { periodScope } from "@/lib/demo";
-import { bchSummary, canViewAllBch } from "@/server/services/bch-kpi-sheets";
+import { bchSummary } from "@/server/services/bch-kpi-sheets";
 
 export const dynamic = "force-dynamic";
 const f2 = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v.toLocaleString("vi-VN", { maximumFractionDigits: 2 }));
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ periodId?: string; title?: string }> }) {
   const a = await guard(requireActor());
-  if (!canViewAllBch(a)) return <Denied>Bảng tổng hợp KPI cá nhân theo chức danh dành cho HĐQT, BKS/quản trị và người được cấp quyền xem báo cáo toàn công ty.</Denied>;
+  if (!(await canSeeOverview(a))) return <Denied>Bảng tổng hợp dành cho Ban Kiểm soát, Ban Lãnh đạo, HĐQT, người được cấp quyền xem báo cáo và đại diện đơn vị (chỉ thấy đơn vị mình).</Denied>;
   const periods = await prisma.period.findMany({ where: { bchKpiSheets: { some: {} }, ...periodScope(a) }, orderBy: { startDate: "desc" }, select: { id: true, name: true } });
   const sp = await searchParams;
   const periodId = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : periods[0]?.id;
@@ -21,9 +22,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-bch" className="no-underline">← Danh sách phiếu KPI chức danh</Link><Link href="/huong-dan#kpi-bch" className="no-underline">? Hướng dẫn</Link></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-bch" className="no-underline">← Danh sách phiếu KPI chức danh</Link><Link href="/huong-dan#cap-1" className="no-underline">? Hướng dẫn</Link></div>
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="!mb-0">Tổng hợp KPI cá nhân Ban chỉ huy công trường</h1>
+        <h1 className="!mb-0">Tổng hợp KPI cá nhân theo chức danh</h1>
         {s && <span className={`badge ${s.totals.finalized === s.totals.sheets ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{s.totals.finalized === s.totals.sheets ? "Điểm chính thức" : "Tạm tính"}</span>}
       </div>
       {periods.length > 1 && (

@@ -331,7 +331,6 @@ export async function commitImport(admin: Actor, batchId: string) {
         const added = ref.roles.filter((x) => !have.includes(x));
         if (removed.length) {
           await tx.userRole.deleteMany({ where: { userId, role: { in: removed } } });
-          await tx.userScope.deleteMany({ where: { userId, role: { in: removed } } });
           revoke.push(userId);
         }
         if (added.length) await tx.userRole.createMany({ data: added.map((role) => ({ userId, role })), skipDuplicates: true });

@@ -18,7 +18,7 @@ const inputOf = (k: number, st: "BCH" | "BKS" | "BLD"): SiteKpiInput => {
 async function opened() {
   const f = await buildFixture({ open: false });
   const tpl = await prisma.siteKpiTemplate.findUniqueOrThrow({ where: { code: "V8" } });
-  await saveSiteKpiSetup(f.adminA, f.period.id, { templateId: tpl.id, assignments: [{ siteId: f.site.id, preparerId: f.cht.id, checkerId: f.viewer.id, finalizerId: f.gd.id }] });
+  await saveSiteKpiSetup(f.adminA, f.period.id, { templateId: tpl.id });
   await openPeriod(f.adminA, f.period.id);
   const sheet = await prisma.siteKpiSheet.findFirstOrThrow({ where: { periodId: f.period.id } });
   return { f, sheet, bch: await actorOf(f.cht), bks: await actorOf(f.viewer), bld: await actorOf(f.gd), other: await actorOf(f.emp) };
@@ -77,7 +77,8 @@ describe("Phiếu KPI cụm — luồng BCH → BKS → BLĐ", () => {
     // Danh sách & tổng hợp
     expect((await listSheets(bch)).length).toBe(1);
     expect((await listSheets(await actorOf(f.emp))).length).toBe(0);
-    await expectCode(periodSummary(bch, f.period.id), "FORBIDDEN");
+    expect((await periodSummary(bch, f.period.id))!.rows.map((r) => r.siteId)).toEqual([f.site.id]); // đại diện: cụm của mình
+    await expectCode(periodSummary(await actorOf(f.empB), f.period.id), "FORBIDDEN");
     const sum = await periodSummary(f.adminA, f.period.id);
     expect(sum?.rows.length).toBe(1);
     expect(sum?.official).toBe(false);
@@ -96,13 +97,13 @@ describe("KPI cụm — diễn biến qua các đợt", () => {
     await finalizeSheet(bld, sheet.id, v + 1);
     const old = await prisma.period.update({ where: { id: f.period.id }, data: { startDate: new Date("2025-01-01") } });
     // Đợt 2 (mới): sao chép phiếu, chỉ có cột BCH với số liệu cụm khác (CT05) → tạm tính
-    const p2 = await prisma.period.create({ data: { code: "D2", name: "Đợt 2", startDate: new Date("2026-01-01"), endDate: old.endDate, submitDeadline: old.submitDeadline, status: "OPEN", individualVersionIds: old.individualVersionIds } });
+    const p2 = await prisma.period.create({ data: { code: "D2", name: "Đợt 2", startDate: new Date("2026-01-01"), endDate: old.endDate, submitDeadline: old.submitDeadline, status: "OPEN" } });
     const s1 = await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } });
     const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = s1; // eslint-disable-line @typescript-eslint/no-unused-vars
     const s2 = await prisma.siteKpiSheet.create({ data: { ...rest, periodId: p2.id, status: "DRAFT", stage: 0, config: rest.config as object, snapshot: rest.snapshot as object } });
     await prisma.siteKpiEntry.create({ data: { sheetId: s2.id, stage: 0, input: inputOf(4, "BCH") as object } });
 
-    await expectCode(siteKpiHistory(bch), "FORBIDDEN");
+    await expectCode(siteKpiHistory(await actorOf(f.empB)), "FORBIDDEN");
     const h = await siteKpiHistory(bks);
     expect(h.periods.map((p) => p.name)).toEqual(["Đợt 2", old.name]);
     const row = h.rows.find((r) => r.siteId === f.site.id)!;

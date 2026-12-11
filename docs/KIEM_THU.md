@@ -1,5 +1,7 @@
 # Bằng chứng kiểm thử
 
+> **Lưu ý (12/2026):** các mục dưới đây ghi bằng chứng kiểm thử của luồng cũ (tự đánh giá, tuyến duyệt, minh chứng) — luồng này đã gỡ. Kiểm thử hiện hành của quy trình đại diện – 3 cấp nằm trong `tests/` (chạy `npm test`), gồm: đề xuất & chấm 3 cấp (`proposal`, `bch-flow`, `essay`, `site-kpi-flow`), phạm vi báo cáo theo đơn vị (`report-scope`), vận hành đợt (`period-ops`, `period-delete`), mô phỏng (`simulation`).
+
 Thực hiện ngày 03/12/2026 trên môi trường phát triển (container Linux 4 lõi, 15 GB RAM, PostgreSQL 16 cục bộ, Node 22, build production `next start`). **Chưa đo trên Railway** — cần chạy lại các mục 3 và 4 trên staging khi có tài nguyên.
 
 ## 1. Kiểm thử tự động (`npm test`) — 41/41 đạt

@@ -42,8 +42,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     prisma.block.findMany({ where: { active: true, isDemo: sp.demo === "1" }, orderBy: { code: "asc" } }),
   ]);
   const units = [...unitSites.map((x) => ({ key: `SITE:${x.id}`, name: `${x.code} – ${x.name}`, kind: "SITE" as const })), ...unitBlocks.map((x) => ({ key: `BLOCK:${x.id}`, name: x.name, kind: "BLOCK" as const }))];
-  const scopeDepts = depts.filter((d) => d.isDemo === (sp.demo === "1")).map((d) => ({ id: d.id, name: d.name, block: d.block.name }))
-    .sort((x, y) => x.block.localeCompare(y.block, "vi") || x.name.localeCompare(y.name, "vi"));
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -97,7 +95,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td className="text-xs">{u.roles.map((r) => ROLE_LABEL[r]).join(", ") || "CBNV"}</td>
                 <td>{!u.evaluator ? <span className="text-xs text-slate-400">Không đăng nhập</span> : <><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span></>}{u.evaluator && u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
                 <td className="text-xs">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : <span className="text-slate-400">Chưa đăng nhập</span>}</td>
-                <td><AccountActions user={JSON.parse(JSON.stringify(u))} depts={scopeDepts} units={units} /></td>
+                <td><AccountActions user={JSON.parse(JSON.stringify(u))} units={units} /></td>
               </tr>
             ))}
             {!data.rows.length && <tr><td colSpan={10} className="text-center text-slate-500">Không có tài khoản phù hợp.</td></tr>}

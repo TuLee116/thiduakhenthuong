@@ -50,7 +50,7 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
   }
 
   const links = st.periodId ? [
-    ["/tong-quan", "Tổng quan"], [`/bao-cao?periodId=${st.periodId}`, "Báo cáo"], [`/bks?dot=${st.periodId}`, "Màn hình tổng"], [`/bks/don-doc?dot=${st.periodId}`, "Đôn đốc"],
+    ["/tong-quan", "Tổng quan"], [`/bao-cao?periodId=${st.periodId}`, "Báo cáo"], [`/kpi-bch/tong-hop?periodId=${st.periodId}`, "KPI chức danh – tổng hợp"],
     [`/kpi-cum/tong-hop?periodId=${st.periodId}`, "KPI cụm – tổng hợp"], [`/quan-tri/dot-xet/${st.periodId}`, "Cấu hình đợt"], ["/quan-tri/tai-khoan?demo=1", "Tài khoản mô phỏng"],
   ] : [];
 
@@ -70,7 +70,7 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
             <label className="text-sm"><span className="label">Nhập lại mật khẩu</span><PasswordInput value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></label>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            {([[true, "Đợt đang chạy dở (để tự thử từng vai trò)", "Hồ sơ dừng ở mọi bước: nháp, chờ duyệt, chờ chốt, đã chốt; KPI cụm, KPI chức danh, phiếu phòng ban, bình chọn còn việc chờ. Đợt vẫn mở — đăng nhập tài khoản mp.* để duyệt, chốt, chấm."],
+            {([[true, "Đợt đang chạy dở (để tự thử từng vai trò)", "Phiếu dừng ở mọi bước: mới đề xuất, đang chấm, chờ BKS, bị trả lại, chờ Lãnh đạo, đã chốt (KPI cụm, KPI chức danh, phiếu tự luận); bình chọn còn người chưa gửi. Đợt vẫn mở — đăng nhập tài khoản mp.* (đại diện, BKS, Lãnh đạo, HĐQT) để tự thao tác."],
                [false, "Chạy trọn đến công bố", "Mọi bước tự động đến khi công bố — để xem kết quả, báo cáo, xếp hạng cuối cùng."]] as const).map(([v, t, d]) => (
               <label key={String(v)} className={`role-opt cursor-pointer ${liveMode === v ? "role-opt--on" : ""}`}>
                 <span className="flex items-start gap-2"><input type="radio" className="mt-1" checked={liveMode === v} onChange={() => setLiveMode(v)} />
@@ -78,7 +78,7 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
               </label>
             ))}
           </div>
-          <p className="muted text-xs">Mật khẩu tối thiểu 8 ký tự, có chữ thường, chữ hoa, số, ký tự đặc biệt. Đăng nhập tài khoản mô phỏng bằng ID dạng <code>mp.gd01</code> (email <code>mp.gd01@{domain}</code>). ~1.000 người chạy khoảng vài phút, có thể rời trang và quay lại xem.</p>
+          <p className="muted text-xs">Mật khẩu tối thiểu 8 ký tự, có chữ thường, chữ hoa, số, ký tự đặc biệt. Đăng nhập tài khoản mô phỏng bằng ID dạng <code>mp.bks01</code> (email <code>mp.bks01@{domain}</code>); CBNV mô phỏng chỉ là danh sách, không đăng nhập. ~1.000 người chạy khoảng vài phút, có thể rời trang và quay lại xem.</p>
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary" disabled={busy || !pw} onClick={run}>{busy ? "Đang bắt đầu…" : "▶ Tạo & chạy mô phỏng"}</button>
             <button className="btn" disabled={busy} onClick={clean}>Xóa dữ liệu mô phỏng</button>

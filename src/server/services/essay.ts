@@ -14,6 +14,7 @@ import { assertAdmin, canAdmin, type Actor } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { canSeePeriod, isSimPeriod, periodScope } from "@/lib/demo";
 import { BY_ROLE, flowAccess, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
+import { viewScope } from "./access";
 import { computeEssay, essayChanged, essayConfigSchema, essayInputSchema, type EssayConfig, type EssayInput, type EssayKind } from "@/server/kpi/essay";
 
 const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1, PENDING_FINAL: 2 };
@@ -244,4 +245,22 @@ export async function myEssayTasks(actor: Actor) {
 export async function hasEssayAccess(actor: Actor) {
   if (canViewAll(actor)) return (await prisma.essaySheet.count({ where: { period: periodScope(actor) } })) > 0;
   return (await prisma.essaySheet.count({ where: { OR: [{ assessorId: actor.id }, { reviewerId: actor.id }, { approverId: actor.id }, ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE }] : [])] } })) > 0;
+}
+
+/** Tổng hợp phiếu tự luận của đợt (theo phạm vi xem): % điểm, xếp loại, xếp hạng trong từng loại (cá nhân / tập thể) */
+export async function essaySummary(actor: Actor, periodId: string) {
+  const vs = await viewScope(actor);
+  if (!vs.all && !vs.blockIds.length) return { rows: [], totals: { sheets: 0, finalized: 0 } };
+  // Xếp hạng trên toàn công ty (như KPI cụm / KPI chức danh), rồi mới lọc theo đơn vị được giao
+  const sheets = await prisma.essaySheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } } });
+  const rows = sheets.map((s) => {
+    const r = computeEssay(cfgOf(s), entryOf(s, 1) ?? entryOf(s, 0));
+    return { id: s.id, subjectType: s.subjectType, blockId: s.blockId, status: s.status, official: s.status === EvalStatus.FINALIZED, snapshot: s.snapshot as unknown as Snap, total: r.total, max: r.max, percent: r.percent, classification: r.classification, rank: 0 };
+  });
+  for (const t of ["USER", "BLOCK"]) {
+    const list = rows.filter((r) => r.subjectType === t).sort((x, y) => (y.percent ?? -1) - (x.percent ?? -1));
+    list.forEach((r, i) => { r.rank = i > 0 && list[i - 1].percent === r.percent ? list[i - 1].rank : i + 1; });
+  }
+  const mine = rows.filter((r) => vs.all || vs.blockIds.includes(r.blockId));
+  return { rows: mine.sort((x, y) => x.subjectType.localeCompare(y.subjectType) || x.rank - y.rank), totals: { sheets: mine.length, finalized: mine.filter((r) => r.official).length } };
 }

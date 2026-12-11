@@ -5,16 +5,17 @@
  *   Xét thi đua dùng xếp loại KPI cụm của chính đợt (chỉ khi phiếu cụm đã chốt).
  */
 import ExcelJS from "exceljs";
-import { EvalStatus, PeriodStatus, Role, type BchKpiSheet, type Prisma } from "@prisma/client";
+import { EvalStatus, PeriodStatus, type BchKpiSheet, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
-import { canAdmin, deptScope, type Actor } from "@/lib/auth";
+import { canAdmin, type Actor } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 import { awardBch, bchChanged, computeBch, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
 import { siteKpiResultsBySite } from "./site-kpi-sheets";
+import { viewScope } from "./access";
 import { BY_ROLE, flowAccess, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
 
 export const BCH_STAGE = ["Cấp 1 – Đại diện đánh giá", "Cấp 2 – BKS"] as const;
@@ -50,7 +51,7 @@ const entryOf = (s: Loaded, stage: number): (BchInput & { bksNotes?: Record<stri
 
 /** Xem toàn bộ phiếu KPI chức danh: quản trị, HĐQT, người xem báo cáo toàn công ty */
 export function canViewAllBch(a: Actor) {
-  return !!a.seesAllResults || a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
+  return !!a.seesAllResults || canAdmin(a, "any");
 }
 
 export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "reviewerId" | "userId" | "approverId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string; paused?: boolean } }) {
@@ -226,8 +227,11 @@ export async function hasBchAccess(actor: Actor) {
  * Bảng tổng hợp KPI chức danh của đợt + xếp thứ tự trong từng chức danh (cùng chức danh, bằng điểm A — xét lần lượt):
  *  1) điểm A KPI cụm cao hơn · 2) điểm nhóm có trọng số lớn nhất của chức danh cao hơn · 3) ít tiêu chí BKS điều chỉnh hơn · 4) BLĐ quyết định.
  */
+/** Tổng hợp KPI chức danh của đợt — xếp hạng trong từng chức danh tính trên toàn bộ; đại diện chỉ nhận dòng thuộc cụm của mình */
 export async function bchSummary(actor: Actor, periodId: string) {
-  if (!canViewAllBch(actor)) throw forbidden("Chỉ HĐQT, BKS/quản trị và người xem báo cáo toàn công ty xem được tổng hợp KPI chức danh");
+  const vs = await viewScope(actor);
+  const wide = vs.all || canViewAllBch(actor);
+  if (!wide && !vs.siteIds.length) throw forbidden("Bạn không có quyền xem tổng hợp KPI chức danh");
   const per = await prisma.period.findUnique({ where: { id: periodId }, select: { isDemo: true, code: true } });
   if (!per) throw notFound("Đợt xét không tồn tại");
   assertSeePeriod(actor, per);
@@ -265,12 +269,13 @@ export async function bchSummary(actor: Actor, periodId: string) {
       r.tieNote = full ? "Bằng điểm mọi tiêu chí tách — BLĐ quyết định" : "Bằng điểm A — tách theo KPI cụm / nhóm chính / số ô BKS điều chỉnh";
     });
   }
-  const valid = rows.map((r) => r.a).filter((x): x is number => x !== null);
+  const mine = wide ? rows : rows.filter((r) => { const sh = sheets.find((x) => x.id === r.id); return !!sh?.siteId && (vs as { siteIds: string[] }).siteIds.includes(sh.siteId); });
+  const valid = mine.map((r) => r.a).filter((x): x is number => x !== null);
   return {
-    rows, titles: [...byTitle.keys()],
+    rows: mine, titles: [...new Set(mine.map((r) => r.titleNo))],
     totals: {
-      sheets: rows.length, finalized: rows.filter((r) => r.official).length, average: valid.length ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 100) / 100 : null,
-      eligible: rows.filter((r) => r.award?.eligible).length, dkkc: rows.filter((r) => r.cap < 100).length, lt: rows.filter((r) => r.dkkc.LT).length,
+      sheets: mine.length, finalized: mine.filter((r) => r.official).length, average: valid.length ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 100) / 100 : null,
+      eligible: mine.filter((r) => r.award?.eligible).length, dkkc: mine.filter((r) => r.cap < 100).length, lt: mine.filter((r) => r.dkkc.LT).length,
     },
   };
 }

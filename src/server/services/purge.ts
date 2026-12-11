@@ -8,7 +8,6 @@ import type { Prisma } from "@prisma/client";
 import { prisma, type Tx } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { archiveDeleted } from "@/lib/archive";
-import { deleteObject } from "@/lib/storage";
 import type { Actor } from "@/lib/auth";
 
 export const PLACEHOLDER_CODE = "__DA_XOA__";
@@ -39,35 +38,22 @@ export async function purgeUsers(admin: Actor, ids: string[], reason: string) {
   // Bản sao để lưu trữ (trước khi xoá)
   const users = await prisma.user.findMany({
     where: { id: { in: ids } },
-    include: { roles: true, scopes: true, position: { select: { name: true } }, grade: { select: { code: true } }, department: { select: { name: true } },
-      evaluations: { select: { period: { select: { code: true, name: true } }, status: true, selfScore: true, finalScore: true, finalPercent: true, classification: true, snapshot: true, items: { select: { criterion: { select: { code: true, name: true } }, scores: { select: { stage: true, input: true, score: true, note: true } } } } } } },
+    include: { roles: true, position: { select: { name: true } }, grade: { select: { code: true } }, department: { select: { name: true } } },
   });
   const bch = await prisma.bchKpiSheet.findMany({ where: { userId: { in: ids } }, include: { entries: true, period: { select: { code: true } } } });
-  const files = (await prisma.evidence.findMany({ where: { evaluation: { subjectUserId: { in: ids } } }, select: { objectKey: true } })).map((e) => e.objectKey);
-  const snapshot = users.map((u) => ({ ...u, passwordHash: undefined, mfaSecret: undefined, bchKpi: bch.filter((b) => b.userId === u.id) }));
+  const essay = await prisma.essaySheet.findMany({ where: { subjectType: "USER", subjectId: { in: ids } }, include: { entries: true, period: { select: { code: true } } } });
+  const snapshot = users.map((u) => ({ ...u, passwordHash: undefined, mfaSecret: undefined, bchKpi: bch.filter((b) => b.userId === u.id), essay: essay.filter((e) => e.subjectId === u.id) }));
   const archive = await archiveDeleted("tai-khoan", users.map((u) => u.email ?? u.code).join("+").slice(0, 60), snapshot);
 
   await prisma.$transaction(async (tx) => {
     const ph = await placeholderUser(tx);
     const IN = { in: ids };
     // Dữ liệu CỦA người bị xoá
-    await tx.evaluation.deleteMany({ where: { subjectUserId: IN } }); // tiêu chí, điểm, bước duyệt, minh chứng xoá theo
     await tx.bchKpiSheet.deleteMany({ where: { userId: IN } });
     await tx.essaySheet.deleteMany({ where: { subjectType: "USER", subjectId: IN } });
     await tx.bchKpiAssignment.deleteMany({ where: { userId: IN } });
     await tx.voteBallot.deleteMany({ where: { voterId: IN } });
-    await tx.routeRule.deleteMany({ where: { employeeId: IN } });
-    // Vai trò trong hồ sơ/phiếu của NGƯỜI KHÁC → tài khoản hệ thống
-    await tx.evaluationStep.updateMany({ where: { approverId: IN }, data: { approverId: ph.id } });
-    await tx.evaluation.updateMany({ where: { finalizedById: IN }, data: { finalizedById: ph.id } });
-    await tx.itemScore.updateMany({ where: { byUserId: IN }, data: { byUserId: ph.id } });
-    await tx.evidence.updateMany({ where: { uploadedById: IN }, data: { uploadedById: ph.id } });
-    await tx.routeRule.updateMany({ where: { finalizerId: IN }, data: { finalizerId: ph.id } });
-    for (const r of await tx.routeRule.findMany({ where: { reviewerIds: { hasSome: ids } }, select: { id: true, reviewerIds: true } }))
-      await tx.routeRule.update({ where: { id: r.id }, data: { reviewerIds: r.reviewerIds.map((x) => (ids.includes(x) ? ph.id : x)) } });
-    await tx.deptAssignment.updateMany({ where: { evaluatorId: IN }, data: { evaluatorId: ph.id } });
-    await tx.deptAssignment.updateMany({ where: { finalizerId: IN }, data: { finalizerId: ph.id } });
-    await tx.period.updateMany({ where: { deptFinalizerId: IN }, data: { deptFinalizerId: ph.id } });
+    // Vai trò trong phiếu của NGƯỜI KHÁC → tài khoản hệ thống "Tài khoản đã xoá"
     for (const f of ["preparerId", "checkerId", "finalizerId"] as const) {
       await tx.siteKpiAssignment.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
       await tx.siteKpiSheet.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
@@ -81,13 +67,11 @@ export async function purgeUsers(admin: Actor, ids: string[], reason: string) {
     await tx.siteKpiEntry.updateMany({ where: { byUserId: IN }, data: { byUserId: null } });
     await tx.bchKpiEntry.updateMany({ where: { byUserId: IN }, data: { byUserId: null } });
     await tx.importBatch.updateMany({ where: { createdById: IN }, data: { createdById: ph.id } });
-    await tx.accessPolicy.updateMany({ where: { updatedById: IN }, data: { updatedById: null } });
     await tx.siteSetting.updateMany({ where: { updatedById: IN }, data: { updatedById: null } });
-    await tx.user.deleteMany({ where: { id: IN } }); // vai trò, phạm vi, phiên, quyền quản trị, link đặt lại: xoá theo
+    await tx.user.deleteMany({ where: { id: IN } }); // vai trò, đại diện đơn vị, phiên, quyền quản trị, link đặt lại: xoá theo
     await audit({ actorId: admin.id, action: "account.purged", entityType: "User", entityId: null, reason,
-      after: { count: users.length, accounts: users.map((u) => `${u.fullName} <${u.email ?? u.code}>`), evaluations: users.reduce((a, u) => a + u.evaluations.length, 0), archive: archive ?? "chưa cấu hình kho GitHub — bản sao đầy đủ ghi tại đây", ...(archive ? {} : { snapshot: snapshot as unknown as Prisma.InputJsonValue }) } }, tx);
+      after: { count: users.length, accounts: users.map((u) => `${u.fullName} <${u.email ?? u.code}>`), bchKpi: bch.length, essay: essay.length, archive: archive ?? "chưa cấu hình kho GitHub — bản sao đầy đủ ghi tại đây", ...(archive ? {} : { snapshot: snapshot as unknown as Prisma.InputJsonValue }) } }, tx);
   }, { timeout: 180_000 });
-  for (const k of files) await deleteObject(k).catch(() => {});
   return { count: users.length, archive };
 }
 

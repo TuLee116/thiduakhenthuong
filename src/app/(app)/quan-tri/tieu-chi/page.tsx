@@ -1,30 +1,21 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
-import { fmtDate } from "@/lib/labels";
-import { ActionButton } from "@/components/client";
-import NewSet from "./new-set";
 import DeleteCriteria from "./delete-criteria";
 
-const VS = { DRAFT: ["Nháp", "bg-slate-100 text-slate-700"], PUBLISHED: ["Đã ban hành", "bg-blue-100 text-blue-800"], LOCKED: ["Đã khóa (dùng trong đợt)", "bg-emerald-100 text-emerald-800"] } as const;
 
 export default async function Page() {
   const essays = await prisma.essayTemplate.findMany({ where: { active: true }, orderBy: { createdAt: "asc" }, include: { _count: { select: { periodsI: true, periodsU: true } } } });
-  const [sets, positions, grades, bchTpls, mappedPos] = await Promise.all([
-    prisma.criteriaSet.findMany({ where: { deletedAt: null }, orderBy: { code: "asc" }, include: { versions: { orderBy: { version: "desc" }, include: { _count: { select: { criteria: true } } } } } }),
-    prisma.position.findMany(),
-    prisma.grade.findMany(),
+  const [bchTpls, mappedPos] = await Promise.all([
     prisma.bchKpiTemplate.findMany({ where: { active: true }, orderBy: { createdAt: "asc" }, include: { _count: { select: { periods: true } } } }),
     prisma.position.findMany({ where: { active: true, isDemo: false, bchTitleNo: { not: null } }, select: { name: true, bchTitleNo: true, _count: { select: { users: { where: { active: true } } } } } }),
   ]);
-  const pn = new Map([...positions, ...grades].map((x) => [x.id, x.code]));
   return (
     <>
       <h1>Hệ quy chiếu – Bộ tiêu chí</h1>
-      <p className="muted">Mỗi bộ có nhiều phiên bản. Phiên bản được <b>khóa</b> khi mở đợt; kết quả luôn gắn với phiên bản đã dùng. Muốn sửa bộ đã dùng: tạo phiên bản mới.</p>
-      <NewSet />
+      <p className="muted">Bộ KPI cá nhân theo chức danh (Công trình) và mẫu phiếu tự luận (Văn phòng). Mẫu KPI cụm công trình chọn trực tiếp ở Đợt xét.</p>
       <section className="card space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div><h2 className="!mb-0">Mẫu phiếu tự luận – Văn phòng</h2><div className="text-xs text-slate-500">Cá nhân văn phòng (đại diện phòng ban đề xuất & điền) · Tập thể phòng ban — quy trình 3 cấp. Chọn mẫu cho đợt ở Đợt xét → Bước 3.</div></div>
+          <div><h2 className="!mb-0">Mẫu phiếu tự luận – Văn phòng</h2><div className="text-xs text-slate-500">Cá nhân văn phòng (đại diện phòng ban đề xuất & điền) · Tập thể phòng ban — quy trình 3 cấp. Chọn mẫu cho đợt ở Đợt xét → Nội dung.</div></div>
           <div className="flex gap-2"><Link className="btn btn-sm" href="/quan-tri/tieu-chi/tu-luan/moi?kind=INDIVIDUAL">+ Mẫu cá nhân</Link><Link className="btn btn-sm" href="/quan-tri/tieu-chi/tu-luan/moi?kind=UNIT">+ Mẫu tập thể</Link></div>
         </div>
         {essays.length ? (
@@ -76,37 +67,10 @@ export default async function Page() {
                 </tbody>
               </table>
             </div>
-            <p className="text-xs text-slate-500">Lấy nguyên cột B–F file KPI cá nhân. Dùng cho đợt: <b>Đợt xét → Bước 3 · Tiêu chí → KPI cá nhân theo chức danh</b>; người giữ chức vụ đã gắn tự chấm theo đúng bộ của chức danh mình.</p>
+            <p className="text-xs text-slate-500">Lấy nguyên cột B–F file KPI cá nhân. Dùng cho đợt: <b>Đợt xét → Nội dung</b>. Đại diện cụm chấm từng người được đề xuất theo đúng bộ của chức danh người đó.</p>
           </section>
         );
       })}
-      {sets.map((s) => (
-        <section key={s.id} className="card space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h2>{s.name}</h2><div className="text-xs text-slate-500">{s.code} · {s.kind === "INDIVIDUAL" ? "Cá nhân" : "Tập thể phòng ban"}{s.isDemo && " · DỮ LIỆU MINH HỌA"}</div></div>
-            <div className="flex flex-wrap items-start gap-2">
-              <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/moi?set=${s.id}${s.versions[0] ? `&from=${s.versions[0].id}` : ""}`}>+ Phiên bản mới</Link>
-              <DeleteCriteria url={`/api/admin/criteria-sets?id=${s.id}`} label="Xoá bộ" name={s.name} />
-            </div>
-          </div>
-          <ul className="space-y-1 text-sm">
-            {s.versions.map((v) => {
-              const ap = v.appliesTo as { positionIds?: string[]; gradeIds?: string[] };
-              const who = [...(ap.positionIds ?? []).map((x) => pn.get(x)), ...(ap.gradeIds ?? []).map((x) => pn.get(x))].filter(Boolean).join(", ") || "Tất cả";
-              return (
-                <li key={v.id} className="flex flex-wrap items-center gap-2">
-                  <b>v{v.version}</b>
-                  <span className={`badge ${VS[v.status][1]}`}>{VS[v.status][0]}</span>
-                  <span className="text-xs text-slate-500">{v._count.criteria} tiêu chí · Áp dụng: {who} · tạo {fmtDate(v.createdAt)}</span>
-                  <Link className="btn btn-sm" href={`/quan-tri/tieu-chi/${v.id}`}>{v.status === "DRAFT" ? "Sửa" : "Xem"}</Link>
-                  {v.status === "DRAFT" && <ActionButton url={`/api/admin/criteria/${v.id}/publish`} label="Ban hành" confirm="Ban hành phiên bản này? Sau khi ban hành không sửa được." />}
-                  {s.versions.length > 1 && <DeleteCriteria url={`/api/admin/criteria-sets?version=${v.id}`} label="Xoá" name={`${s.name} v${v.version}`} />}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
     </>
   );
 }

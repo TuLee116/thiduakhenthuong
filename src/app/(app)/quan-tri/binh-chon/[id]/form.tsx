@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { fmtDateTime } from "@/lib/labels";
-import { CheckList } from "../../bks/form";
+import { CheckList } from "../check-list";
 
 type Opt = { id: string; label: string; n: number };
 type Campaign = {

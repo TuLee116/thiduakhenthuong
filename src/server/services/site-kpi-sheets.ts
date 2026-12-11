@@ -1,3 +1,4 @@
+import { viewScope } from "./access";
 import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 /**
@@ -5,11 +6,11 @@ import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
  *   BCH (GĐDA/GĐĐH) tự đánh giá [cột 0] → gửi → BKS kiểm tra [cột 1] → xác nhận → BLĐ chốt [cột 2].
  *   Bên sau nhận sẵn số liệu bên trước; BKS trả lại → về BCH; BLĐ trả lại → về BKS. Mọi thao tác ghi nhật ký.
  */
-import { EvalStatus, PeriodStatus, Role, type Prisma, type SiteKpiSheet } from "@prisma/client";
+import { EvalStatus, PeriodStatus, type Prisma, type SiteKpiSheet } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
-import { canAdmin, deptScope, type Actor } from "@/lib/auth";
+import { canAdmin, type Actor } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import {
   changedCells, computeStage, emptySiteKpiInput, siteKpiConfigSchema, siteKpiInputSchema, summarize,
@@ -29,7 +30,7 @@ async function load(id: string): Promise<Loaded> {
 
 /** Ai được xem toàn bộ phiếu KPI cụm: quản trị, HĐQT, người xem báo cáo toàn công ty */
 export function canViewAllSiteKpi(a: Actor) {
-  return !!a.seesAllResults || a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
+  return !!a.seesAllResults || canAdmin(a, "any");
 }
 
 export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparerId" | "checkerId" | "finalizerId"> & { period: { status: PeriodStatus; isDemo?: boolean; code?: string; paused?: boolean } }) {
@@ -193,8 +194,10 @@ export async function hasSiteKpiAccess(actor: Actor) {
 }
 
 /** Bảng tổng hợp các cụm của 1 đợt (dùng cột mới nhất đã có; chính thức khi mọi phiếu đã chốt) */
+/** Bảng tổng hợp KPI cụm của đợt — tính trên TOÀN BỘ cụm (TC2 so bình quân, xếp hạng chung); đại diện chỉ nhận dòng cụm của mình */
 export async function periodSummary(actor: Actor, periodId: string) {
-  if (!canViewAllSiteKpi(actor)) throw forbidden("Chỉ HĐQT, BKS/quản trị và người xem báo cáo toàn công ty xem được bảng tổng hợp");
+  const vs = await viewScope(actor);
+  if (!vs.all && !vs.siteIds.length && !canViewAllSiteKpi(actor)) throw forbidden("Bạn không có quyền xem tổng hợp KPI cụm");
   assertSeePeriod(actor, await prisma.period.findUnique({ where: { id: periodId }, select: { isDemo: true, code: true } }));
   const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
   if (!sheets.length) return null;
@@ -207,7 +210,7 @@ export async function periodSummary(actor: Actor, periodId: string) {
   const sum = summarize(cfg, list);
   return {
     config: cfg, official: sheets.every((s) => s.status === EvalStatus.FINALIZED), ...sum,
-    rows: sum.rows.map((r) => {
+    rows: sum.rows.filter((r) => vs.all || canViewAllSiteKpi(actor) || vs.siteIds.includes(sheets.find((x) => x.id === r.id)!.siteId)).map((r) => {
       const s = sheets.find((x) => x.id === r.id)!;
       const it = list.find((x) => x.id === r.id)!;
       return { ...r, status: s.status, siteId: s.siteId, snapshot: s.snapshot as { code: string; name: string; location: string }, kLabel: it.stage.kTier?.label ?? null, kApplied: it.stage.kApplied, plan: it.input.plan, actualSL: it.input.actualSL, slCum: it.input.slCum, penalty: it.input.penalty, unresolved: it.input.unresolved };
@@ -220,7 +223,8 @@ export async function periodSummary(actor: Actor, periodId: string) {
  * Mỗi ô: điểm A, xếp loại, chính thức hay tạm tính. Cụm nhận diện theo công trình (siteId).
  */
 export async function siteKpiHistory(actor: Actor, limit = 5) {
-  if (!canViewAllSiteKpi(actor)) throw forbidden("Chỉ HĐQT, BKS/quản trị và người xem báo cáo toàn công ty xem được diễn biến KPI cụm");
+  const vs = await viewScope(actor);
+  if (!vs.all && !vs.siteIds.length && !canViewAllSiteKpi(actor)) throw forbidden("Bạn không có quyền xem diễn biến KPI cụm");
   const periods = await prisma.period.findMany({
     where: { siteKpiSheets: { some: {} }, ...periodScope(actor) }, orderBy: { startDate: "desc" }, take: limit, select: { id: true, name: true, startDate: true },
   });

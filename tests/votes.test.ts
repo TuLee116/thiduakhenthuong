@@ -1,9 +1,6 @@
 import Decimal from "decimal.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { canOpen, savePolicy } from "@/server/services/access";
-import { bksOverview } from "@/server/services/overview";
-import { myEvaluations, queue, saveScores, submit } from "@/server/services/evaluations";
 import {
   ballotForm,
   campaignAction,
@@ -23,9 +20,9 @@ let g1A: { id: string };
 
 beforeEach(async () => {
   f = await buildFixture();
-  // Cấp BĐH – BTGĐ: bậc 1A cho GD, FIN, BDH
+  // Cấp BĐH – BTGĐ: bậc 1A cho GD, FIN, FIN2
   g1A = await prisma.grade.create({ data: { code: "1A", name: "Bậc 1A", level: 10 } });
-  await prisma.user.updateMany({ where: { id: { in: [f.gd.id, f.fin.id, f.bdh.id] } }, data: { gradeId: g1A.id } });
+  await prisma.user.updateMany({ where: { id: { in: [f.gd.id, f.fin.id, f.fin2.id] } }, data: { gradeId: g1A.id } });
 });
 
 const cfg = (over: Partial<VoteConfig> = {}): VoteConfig => ({
@@ -58,84 +55,12 @@ const all = (s: (string | number)[]) => [
   { targetType: "DEPARTMENT" as const, targetId: f.dB.id, score: s[2] },
 ];
 
-describe("Phân quyền màn hình tổng /bks theo cấp bậc / chức vụ", () => {
-  it("Chưa cấu hình = không ai mở; mở theo cấp bậc hoặc chức vụ; quản trị không tự động có quyền", async () => {
-    const gd = await actorOf(f.gd);
-    const emp = await actorOf(f.emp);
-    expect(await canOpen(gd, "BKS")).toBe(false);
-    expect(await canOpen(f.adminA, "BKS")).toBe(false);
-
-    await savePolicy(f.adminA, "BKS", { gradeIds: [g1A.id], positionIds: [] });
-    expect(await canOpen(gd, "BKS")).toBe(true);
-    expect(await canOpen(emp, "BKS")).toBe(false);
-    expect(await canOpen(f.adminA, "BKS")).toBe(false);
-    await expectCode(bksOverview(emp), "FORBIDDEN");
-
-    // Theo chức vụ
-    const tp = await prisma.position.create({ data: { code: "TBKS", name: "Trưởng BKS" } });
-    await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: tp.id } });
-    await savePolicy(f.adminA, "BKS", { gradeIds: [], positionIds: [tp.id] });
-    expect(await canOpen(emp, "BKS")).toBe(true);
-    expect(await canOpen(gd, "BKS")).toBe(false);
-
-    // Khóa tài khoản → mất quyền
-    await prisma.user.update({ where: { id: f.emp.id }, data: { active: false } });
-    expect(await canOpen(emp, "BKS")).toBe(false);
-
-    // Chỉ quản trị được đổi phân quyền; id không tồn tại bị chặn
-    await expectCode(savePolicy(gd, "BKS", { gradeIds: [g1A.id], positionIds: [] }), "FORBIDDEN");
-    await expectCode(savePolicy(f.adminA, "BKS", { gradeIds: ["khong-ton-tai"], positionIds: [] }), "VALIDATION");
-  });
-
-  it("Số liệu tổng: tách Văn phòng / Công trình, theo khối", async () => {
-    await savePolicy(f.adminA, "BKS", { gradeIds: [g1A.id], positionIds: [] });
-    const d = await bksOverview(await actorOf(f.gd));
-    if (!d.period) throw new Error("thiếu đợt");
-    // Đối tượng: Phòng KT → ADMIN, EMP (công trình), EMPVP, TPA
-    expect(d.individual.total).toBe(4);
-    expect(d.cluster.total).toBe(1);
-    expect(d.office.total).toBe(3);
-    expect(d.department.total).toBe(1);
-    expect(d.blocks[0].individual.total).toBe(4);
-    expect(d.vote).toBeNull();
-  });
-});
-
-describe("Màn hình đánh giá theo nơi làm việc (/danhgia/bch, /danhgia/vp)", () => {
-  it("Hồ sơ công trình chỉ ở BCH; hồ sơ văn phòng & phiếu phòng ban ở VP", async () => {
-    const emp = await actorOf(f.emp);
-    const empVP = await actorOf(f.empVP);
-    expect((await myEvaluations(emp, "CLUSTER")).length).toBe(1);
-    expect((await myEvaluations(emp, "OFFICE")).length).toBe(0);
-    expect((await myEvaluations(empVP, "OFFICE")).length).toBe(1);
-
-    for (const [a, u] of [[emp, f.emp], [empVP, f.empVP]] as const) {
-      const ev = await f.evalOf(u);
-      const its = await prisma.evaluationItem.findMany({ where: { evaluationId: ev.id }, include: { criterion: true } });
-      const v = (await saveScores(a, ev.id, ev.version, 0, its.map((i) => ({ criterionId: i.criterionId, input: i.criterion.code === "DH" ? { numerator: 18, denominator: 20 } : { value: 70 } })))).version;
-      await submit(a, ev.id, v);
-    }
-    const cht = await actorOf(f.cht);
-    const tpA = await actorOf(f.tpA);
-    expect((await queue(cht, "review", { place: "CLUSTER" })).map((r) => r.snapshot.code)).toEqual(["EMP"]);
-    expect((await queue(cht, "review", { place: "OFFICE" })).length).toBe(0);
-    expect((await queue(tpA, "review", { place: "OFFICE" })).map((r) => r.snapshot.code)).toEqual(["EMPVP"]);
-    expect((await queue(tpA, "review", { place: "CLUSTER" })).length).toBe(0);
-    // Tuyến của tôi (tất cả) — TPA là cấp 2 của hồ sơ công trình
-    expect((await queue(tpA, "review", { place: "CLUSTER", all: true })).map((r) => r.snapshot.code)).toEqual(["EMP"]);
-
-    const bdh = await actorOf(f.bdh);
-    expect((await queue(bdh, "dept", { all: true, place: "OFFICE" })).length).toBe(1);
-    expect((await queue(bdh, "dept", { all: true, place: "CLUSTER" })).length).toBe(0);
-  });
-});
-
 describe("Bình chọn phòng/ban/khối (cấp BĐH – BTGĐ)", () => {
   it("Chỉ đối tượng được bầu; bầu một lần; kiểm tra thang điểm; xếp hạng sau khi đóng", async () => {
     const c = await openCampaign();
     const gd = await actorOf(f.gd);
     const fin = await actorOf(f.fin);
-    const bdh = await actorOf(f.bdh);
+    const fin2 = await actorOf(f.fin2);
     const emp = await actorOf(f.emp);
 
     expect((await myVotes(gd)).map((v) => v.id)).toEqual([c.id]);
@@ -160,14 +85,13 @@ describe("Bình chọn phòng/ban/khối (cấp BĐH – BTGĐ)", () => {
     expect((await myVotes(gd))[0].submittedAt).not.toBeNull();
 
     // Kết quả chưa công bố khi đang mở; cấu hình bị khóa; không quay lại cấu hình khi đã có phiếu
-    await savePolicy(f.adminA, "BKS", { gradeIds: [g1A.id], positionIds: [] });
-    await expectCode(voteResults(gd, c.id), "FORBIDDEN");
+    await expectCode(voteResults(gd, c.id), "FORBIDDEN"); // chưa đóng
     const cur = await prisma.voteCampaign.findUniqueOrThrow({ where: { id: c.id } });
     await expectCode(updateCampaign(f.adminA, c.id, cur.version, cfg()), "VALIDATION");
     await expectCode(campaignAction(f.adminA, c.id, "draft"), "VALIDATION");
 
     await submitBallot(fin, c.id, { entries: all([7, 8, 9]) });
-    await submitBallot(bdh, c.id, { entries: all([8, 8, 9]) });
+    await submitBallot(fin2, c.id, { entries: all([8, 8, 9]) });
     const part = await participation(c.id);
     expect(part).toMatchObject({ eligible: 3, voted: 3 });
 
@@ -179,11 +103,9 @@ describe("Bình chọn phòng/ban/khối (cấp BĐH – BTGĐ)", () => {
     // KT: 8,8,8 = 8.00 ; QL: 7.5,9,9 = 8.50 → QL hạng 1
     expect(dept.map((x) => [x.name, x.avg, x.rank])).toEqual([["Phòng Quản lý", "8.50", 1], ["Phòng Kỹ thuật", "8.00", 2]]);
     expect(r.rows.find((x) => x.targetType === "BLOCK")).toMatchObject({ avg: "8.00", votes: 3, rank: 1, min: "7.00", max: "9.00" });
-    // Người không có quyền /bks không xem được kết quả
+    // Chỉ BKS / Lãnh đạo / HĐQT / Xem báo cáo xem kết quả
     await expectCode(voteResults(emp, c.id), "FORBIDDEN");
-
-    const d = await bksOverview(gd);
-    expect(d.vote?.results?.rows.length).toBe(3);
+    await expectCode(voteResults(await actorOf(f.tpA), c.id), "FORBIDDEN"); // đại diện đơn vị: không
   });
 
   it("Không chấm đơn vị của mình; chấm tối thiểu N; mở cần có người bầu", async () => {
@@ -238,48 +160,25 @@ describe("Xếp hạng", () => {
 });
 
 describe("Vai trò HĐQT (cao nhất)", () => {
-  it("Xem toàn công ty: hồ sơ mọi phòng ban, báo cáo có điểm, /bks không cần cấu hình cấp bậc", async () => {
+  it("Xem toàn bộ báo cáo, không chấm", async () => {
     const { Role } = await import("@prisma/client");
-    const { deptScope } = await import("@/lib/auth");
-    const { reportScope } = await import("@/server/services/reports");
-    const { getEvaluationView } = await import("@/server/services/evaluations");
+    const { viewScope } = await import("@/server/services/access");
+    const { getEssayView, proposeEssay } = await import("@/server/services/essay");
     await prisma.userRole.create({ data: { userId: f.empB.id, role: Role.BOARD } });
     const board = await actorOf(f.empB);
-    expect(deptScope(board, Role.FUNCTIONAL_BOARD, Role.REPORT_VIEWER)).toBe("ALL");
-    expect(reportScope(board).where).toEqual({});
-    expect(await canOpen(board, "BKS")).toBe(true); // chưa cấu hình quyền /bks
-    const ev = await f.evalOf(f.emp); // hồ sơ phòng KT — không thuộc tuyến của HĐQT
-    expect((await getEvaluationView(board, ev.id)).access.canView).toBe(true);
-    expect((await getEvaluationView(board, ev.id)).access.editStage).toBeNull(); // chỉ xem, không chấm
-    expect(await canOpen(await actorOf(f.emp), "BKS")).toBe(false);
+    expect(board.seesAllResults).toBe(true);
+    expect(await viewScope(board)).toEqual({ all: true });
+    const { id } = await proposeEssay(await actorOf(f.tpA), f.period.id, "USER", f.emp.id);
+    const v = await getEssayView(board, id);
+    expect(v.access).toMatchObject({ view: true, edit: false });
+    await expectCode(proposeEssay(board, f.period.id, "USER", f.empVP.id), "FORBIDDEN"); // không phải đại diện
   });
 });
 
 describe("Chuyển trang sau đăng nhập", () => {
   it("Chỉ nhận đường dẫn nội bộ", async () => {
     const { safeNext } = await import("@/lib/next-path");
-    expect(safeNext("/danhgia/ct?tat_ca=1")).toBe("/danhgia/ct?tat_ca=1");
+    expect(safeNext("/bao-cao?periodId=1")).toBe("/bao-cao?periodId=1");
     for (const bad of ["https://evil.com", "//evil.com", "/\\evil.com", "/dang-nhap", "", undefined]) expect(safeNext(bad)).toBe("/");
   });
 });
-
-describe("Quyền vào màn hình theo khối (Văn phòng / Công trình)", () => {
-  it("CBNV chỉ vào khối của mình; người được phân công hồ sơ khối kia vào được; HĐQT vào cả hai", async () => {
-    const { placeAccess } = await import("@/server/services/evaluations");
-    const { Role } = await import("@prisma/client");
-    const chk = async (u: typeof f.emp) => {
-      const a = await actorOf(u);
-      const [vp, ct] = [await placeAccess(a, "OFFICE"), await placeAccess(a, "CLUSTER")];
-      return `${vp.allowed ? "VP:" + vp.reason : "VP:chặn"} ${ct.allowed ? "CT:" + ct.reason : "CT:chặn"}`;
-    };
-    expect(await chk(f.emp)).toBe("VP:chặn CT:own");        // CBNV công trình
-    expect(await chk(f.empVP)).toBe("VP:own CT:chặn");      // CBNV văn phòng
-    expect(await chk(f.cht)).toBe("VP:chặn CT:own");        // BCH tại công trình
-    expect(await chk(f.tpA)).toBe("VP:own CT:assigned");    // TP ở VP, duyệt cấp 2 hồ sơ công trình
-    expect(await chk(f.fin)).toBe("VP:own CT:assigned");    // người chốt hồ sơ công trình
-    expect(await chk(f.gd)).toBe("VP:own CT:chặn");         // không có hồ sơ công trình nào
-    await prisma.userRole.create({ data: { userId: f.gd.id, role: Role.BOARD } });
-    expect(await chk(f.gd)).toBe("VP:board CT:board");      // HĐQT
-  });
-});
-

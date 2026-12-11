@@ -108,16 +108,18 @@ describe("Nơi làm việc chi tiết tới Công trình", () => {
 });
 
 describe("Đợt dùng KPI cá nhân theo chức danh", () => {
-  it("người giữ chức vụ đã gắn chức danh tự tách khỏi hồ sơ thường; chưa phân công → báo lỗi rõ", async () => {
+  it("kiểm tra đợt: cảnh báo cụm chưa có đại diện và chức danh chưa gắn chức vụ (không cần phân công trước)", async () => {
     const { validatePeriod } = await import("@/server/services/periods");
     const f = await buildFixture({ open: false });
     const tpl = await prisma.bchKpiTemplate.findFirstOrThrow({ where: { code: "B4" } });
     const chtPos = await prisma.position.create({ data: { code: "CHT-KPI", name: "Chỉ huy trưởng KPI", bchTitleNo: 4 } });
     await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: chtPos.id } }); // emp thuộc phòng A (đối tượng đợt)
     await prisma.period.update({ where: { id: f.period.id }, data: { bchKpiTemplateId: tpl.id } });
-    const { issues } = await validatePeriod(f.period.id);
+    await prisma.unitRep.deleteMany({ where: { unit: "SITE" } });
+    const { issues, ok } = await validatePeriod(f.period.id);
+    expect(ok).toBe(true); // chỉ cảnh báo
     const msgs = issues.map((i) => `${i.message} ${i.ref ?? ""}`).join("\n");
     expect(msgs).toContain("cụm chưa có đại diện (Cấp 1)"); // đại diện cụm đề xuất trong đợt — không cần phân công trước
-    expect(issues.some((i) => i.ref?.includes(f.emp.fullName) && i.message.includes("Không có bộ tiêu chí"))).toBe(false);
+    expect(msgs).toContain("32 chức danh chưa gắn chức vụ");
   });
 });

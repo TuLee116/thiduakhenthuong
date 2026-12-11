@@ -84,7 +84,7 @@ describe("KPI cụm — Excel", () => {
   it("nhập file vào phiếu → chốt → xuất Excel tổng hợp; công bố đợt yêu cầu mọi phiếu KPI cụm đã chốt", async () => {
     const f = await buildFixture({ open: false });
     const tpl = await prisma.siteKpiTemplate.findUniqueOrThrow({ where: { code: "V8" } });
-    await saveSiteKpiSetup(f.adminA, f.period.id, { templateId: tpl.id, assignments: [{ siteId: f.site.id, preparerId: f.cht.id, checkerId: f.viewer.id, finalizerId: f.gd.id }] });
+    await saveSiteKpiSetup(f.adminA, f.period.id, { templateId: tpl.id });
     await openPeriod(f.adminA, f.period.id);
     const sheet = await prisma.siteKpiSheet.findFirstOrThrow({ where: { periodId: f.period.id } });
     const [bch, bks, bld] = [await actorOf(f.cht), await actorOf(f.viewer), await actorOf(f.gd)];
@@ -105,6 +105,6 @@ describe("KPI cụm — Excel", () => {
     expect(row.getCell(2).value).toBe("CT-A");
     // 1 cụm: bình quân phạt = chính nó → 4.1 = 60 × (1 − 1/2) = 30; TC3/TC1 theo cột BCH của CT01
     expect(typeof row.getCell(11).value).toBe("number");
-    await expectCode(exportSiteKpiSummary(bch, f.period.id), "FORBIDDEN");
+    await expectCode(exportSiteKpiSummary(await actorOf(f.empB), f.period.id), "FORBIDDEN");
   });
 });

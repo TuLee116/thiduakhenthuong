@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
+import { canSeeOverview } from "@/server/services/access";
 import { EVAL_STATUS } from "@/lib/labels";
 import { canViewAllSiteKpi, listSheets } from "@/server/services/site-kpi-sheets";
 
@@ -12,13 +13,14 @@ export default async function Page() {
   const rows = await listSheets(a);
   const periods = [...new Map(rows.map((r) => [r.period.id, r.period])).values()];
   const all = canViewAllSiteKpi(a);
+  const sum = await canSeeOverview(a); // tổng hợp: toàn bộ hoặc đơn vị được giao
   return (
     <div className="space-y-4">
       <div>
         <div className="flex flex-wrap items-center gap-2"><h1 className="!mb-1">KPI tập thể Cụm công trình</h1><Link href="/kpi-cum/huong-dan" className="btn btn-sm ml-auto no-underline">? Hướng dẫn</Link></div>
-        <p className="muted text-sm">Mỗi cụm 1 phiếu: GĐDA/GĐĐH tự đánh giá → BKS kiểm tra → BLĐ chốt (cột BLĐ là điểm chính thức).{all ? " Bạn xem được toàn bộ phiếu." : " Danh sách phiếu bạn được phân công."}</p>
+        <p className="muted text-sm">Mỗi cụm 1 phiếu: Đại diện cụm (cấp 1) chấm → BKS (cấp 2) điều chỉnh nếu có → Lãnh đạo (cấp 3) xác nhận, kết quả = cấp 2.{all ? " Bạn xem được toàn bộ phiếu." : " Danh sách phiếu bạn được phân công."}</p>
       </div>
-      {rows.length === 0 && <div className="card text-sm text-slate-600">Chưa có phiếu KPI cụm nào{all ? "" : " được phân công cho bạn"}. Phiếu được tạo khi mở đợt xét có chấm KPI cụm.</div>}
+      {rows.length === 0 && <div className="card text-sm text-slate-600">Chưa có phiếu KPI cụm nào{all ? "" : " được phân công cho bạn"}. Phiếu được tạo khi mở đợt xét có chấm KPI cụm, cho các cụm đã có đại diện.</div>}
       {periods.map((p) => {
         const list = rows.filter((r) => r.period.id === p.id);
         const done = list.filter((r) => r.status === "FINALIZED").length;
@@ -27,7 +29,7 @@ export default async function Page() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="!mb-0">{p.name}</h2>
               <span className="badge bg-slate-100 text-slate-700">{done}/{list.length} phiếu đã chốt</span>
-              {all && <Link href={`/kpi-cum/tong-hop?periodId=${p.id}`} className="btn btn-sm ml-auto no-underline">Bảng tổng hợp →</Link>}
+              {sum && <Link href={`/kpi-cum/tong-hop?periodId=${p.id}`} className="btn btn-sm ml-auto no-underline">Bảng tổng hợp →</Link>}
             </div>
             <div className="tbl-wrap">
               <table className="tbl">

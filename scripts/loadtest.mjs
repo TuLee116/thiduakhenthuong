@@ -4,7 +4,8 @@
  *
  *   BASE_URL=https://staging... LT_PASSWORD=... LT_USERS=150 LT_SECONDS=60 node scripts/loadtest.mjs
  *
- * Yêu cầu: dữ liệu mô phỏng tạo với SEED_ALL_USERS_PASSWORD=true (chỉ staging).
+ * Yêu cầu: dữ liệu minh họa tạo với SEED_ALL_USERS_PASSWORD=true (chỉ staging, KHÔNG chạy vào production).
+ * Quy trình mới chỉ ~20 tài khoản đánh giá đăng nhập — tải thực tế nhỏ; script giữ để đo các trang xem chính.
  */
 // Nhiều BASE_URL (phân cách dấu phẩy) = mô phỏng nhiều bản chạy song song (replicas)
 const BASES = (process.env.BASE_URL ?? "http://localhost:3000").split(",");
@@ -39,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pct = (a, p) => a[Math.min(a.length - 1, Math.floor((p / 100) * a.length))];
 
 async function user(i, until) {
-  const code = `NV${String(i + 4).padStart(4, "0")}`; // bỏ NV0001–0003 (tài khoản demo thao tác tay)
+  const code = `NV${String(i + 1).padStart(4, "0")}`;
   let cookie = "";
   const B = BASES[i % BASES.length];
   const req = (path, init = {}) =>
@@ -47,23 +48,10 @@ async function user(i, until) {
   const login = await timed("Đăng nhập (Argon2id)", () => req("/api/auth/login", { method: "POST", body: JSON.stringify({ code, password: PW }) }));
   if (!login?.ok) return;
   cookie = (login.headers.get("set-cookie") ?? "").split(";")[0];
-  const html = await (await timed("Trang Tự đánh giá", () => req("/tu-danh-gia")))?.text();
-  const evId = html?.match(/\/ho-so\/([0-9a-f-]{36})/)?.[1];
   while (Date.now() < until) {
-    await timed("Trang Tổng quan", () => req("/"));
-    if (evId) {
-      const r = await timed("API chi tiết hồ sơ", () => req(`/api/evaluations/${evId}`));
-      const v = r?.ok ? await r.json() : null;
-      await timed("Trang hồ sơ (SSR)", () => req(`/ho-so/${evId}`));
-      if (v?.access?.editStage === 0) {
-        const items = v.items.map((it) => ({
-          criterionId: it.criterionId,
-          input: it.method === "RATIO" ? { numerator: 8, denominator: 10 } : { value: Math.min(Number(it.maxScore), 7) },
-        }));
-        const s = await timed("Lưu nháp điểm", () => req(`/api/evaluations/${evId}/scores`, { method: "PUT", body: JSON.stringify({ version: v.version, stage: 0, items }) }));
-        if (s && !s.ok) await s.text();
-      }
-    }
+    await timed("Trang Tổng quan", () => req("/tong-quan"));
+    await timed("Trang KPI cụm", () => req("/kpi-cum"));
+    await timed("Trang Phiếu tự luận", () => req("/phieu-tu-luan"));
     if (i % 10 === 0) await timed("Trang Báo cáo", () => req("/bao-cao"));
     await sleep(THINK_MS * (0.5 + Math.random()));
   }

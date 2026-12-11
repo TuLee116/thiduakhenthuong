@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
+import { canSeeOverview } from "@/server/services/access";
 import { EVAL_STATUS } from "@/lib/labels";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
 
@@ -11,6 +12,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const a = await guard(requireActor());
   const sp = await searchParams;
   const all = canViewAllBch(a);
+  const sum = await canSeeOverview(a); // tổng hợp: toàn bộ hoặc đơn vị được giao
   const rows = (await listBchSheets(a)).filter((r) => (!sp.turn || r.myTurn) && (!sp.q || `${r.snapshot.fullName} ${r.snapshot.code} ${r.snapshot.title.name} ${r.snapshot.site?.name ?? ""}`.toLowerCase().includes(sp.q.toLowerCase())));
   const periods = [...new Map(rows.map((r) => [r.period.id, r.period])).values()];
   const mine = rows.filter((r) => r.myTurn).length;
@@ -18,17 +20,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div>
-          <h1 className="!mb-1">KPI cá nhân Ban chỉ huy công trường</h1>
+          <h1 className="!mb-1">KPI cá nhân theo chức danh</h1>
           <p className="muted text-sm">Mỗi người 1 phiếu theo chức danh: Đại diện (cấp 1) chấm → BKS (cấp 2) điều chỉnh nếu có → Lãnh đạo (cấp 3) xác nhận, kết quả = cấp 2.{all ? " Bạn xem được toàn bộ phiếu." : " Danh sách phiếu bạn được giao."}</p>
         </div>
-        <Link href="/huong-dan#kpi-bch" className="btn btn-sm ml-auto no-underline">? Hướng dẫn</Link>
+        <Link href="/huong-dan#cap-1" className="btn btn-sm ml-auto no-underline">? Hướng dẫn</Link>
       </div>
       <form className="flex flex-wrap gap-2" method="get">
         <input name="q" defaultValue={sp.q ?? ""} className="input max-w-72" placeholder="Tìm tên, mã, chức danh, cụm…" />
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="turn" value="1" defaultChecked={!!sp.turn} /> Chỉ phiếu đến lượt tôi ({mine})</label>
         <button className="btn">Lọc</button>
       </form>
-      {rows.length === 0 && <div className="card text-sm text-slate-600">Chưa có phiếu KPI cá nhân theo chức danh nào{all ? "" : " được giao cho bạn"}. Phiếu được tạo khi mở đợt xét có chấm KPI chức danh.</div>}
+      {rows.length === 0 && <div className="card text-sm text-slate-600">Chưa có phiếu KPI cá nhân theo chức danh nào{all ? "" : " được giao cho bạn"}. Phiếu được tạo khi đại diện cụm đề xuất người ở mục Đề xuất & đánh giá.</div>}
       {periods.map((p) => {
         const list = rows.filter((r) => r.period.id === p.id);
         const done = list.filter((r) => r.status === "FINALIZED").length;
@@ -37,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="!mb-0">{p.name}</h2>
               <span className="badge bg-slate-100 text-slate-700">{done}/{list.length} phiếu đã duyệt</span>
-              {all && <Link href={`/kpi-bch/tong-hop?periodId=${p.id}`} className="btn btn-sm ml-auto no-underline">Bảng tổng hợp →</Link>}
+              {sum && <Link href={`/kpi-bch/tong-hop?periodId=${p.id}`} className="btn btn-sm ml-auto no-underline">Bảng tổng hợp →</Link>}
             </div>
             <div className="tbl-wrap"><table className="tbl">
               <thead><tr><th>Người được đánh giá</th><th>Chức danh</th><th>Cụm</th><th>Bước</th><th>Trạng thái</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th></th></tr></thead>

@@ -153,26 +153,20 @@ export async function setEvaluator(admin: Actor, userId: string, input: { evalua
   await audit({ actorId: admin.id, action: input.evaluator ? "account.evaluator_on" : "account.evaluator_off", entityType: "User", entityId: userId, before, after });
 }
 
-export type RoleScopeInput = { roles: Role[]; scopes: { role: Role; allDepartments: boolean; departmentIds: string[] }[]; /** Cấp 1: đơn vị phụ trách "SITE:<id>" | "BLOCK:<id>" */ repUnits?: string[] };
+export type RoleInput = { roles: Role[]; /** Cấp 1: đơn vị phụ trách "SITE:<id>" | "BLOCK:<id>" */ repUnits?: string[] };
+/** Vai trò gán được trong hộp Vai trò (ADMIN cấp ở Phân quyền quản trị) */
+export const ASSIGNABLE_ROLES = [Role.MANAGER, Role.INSPECTOR, Role.FINALIZER, Role.REPORT_VIEWER, Role.BOARD] as const;
 
-export async function setRoles(admin: Actor, userId: string, input: RoleScopeInput, reason: string) {
+export async function setRoles(admin: Actor, userId: string, input: RoleInput, reason: string) {
   assertAdmin(admin);
-  const user = await prisma.user.findUnique({ where: { id: userId }, include: { roles: true, scopes: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, include: { roles: true, unitReps: true } });
   if (!user) throw notFound();
   // Quyền quản trị cấp tại "Phân quyền quản trị" (chủ hệ thống) — ở đây giữ nguyên trạng thái hiện có
-  const roles: Role[] = [...new Set(input.roles.filter((r) => r !== Role.EMPLOYEE && r !== Role.ADMIN))];
+  const roles: Role[] = [...new Set(input.roles.filter((r) => (ASSIGNABLE_ROLES as readonly Role[]).includes(r)))];
   if (user.roles.some((r) => r.role === Role.ADMIN)) roles.push(Role.ADMIN);
   await prisma.$transaction(async (tx) => {
     await tx.userRole.deleteMany({ where: { userId } });
-    await tx.userScope.deleteMany({ where: { userId } });
     if (roles.length) await tx.userRole.createMany({ data: roles.map((role) => ({ userId, role })) });
-    const scopeRows: Prisma.UserScopeCreateManyInput[] = [];
-    for (const s of input.scopes) {
-      if (!roles.includes(s.role)) continue;
-      if (s.allDepartments) scopeRows.push({ userId, role: s.role, allDepartments: true });
-      else for (const d of new Set(s.departmentIds)) scopeRows.push({ userId, role: s.role, departmentId: d });
-    }
-    if (scopeRows.length) await tx.userScope.createMany({ data: scopeRows });
     // Cấp 1 – Đại diện chấm: đơn vị phụ trách (cụm / Khối-Ban); bỏ Cấp 1 → gỡ khỏi mọi đơn vị
     if (input.repUnits !== undefined || !roles.includes(Role.MANAGER)) {
       await tx.unitRep.deleteMany({ where: { userId } });
@@ -191,8 +185,8 @@ export async function setRoles(admin: Actor, userId: string, input: RoleScopeInp
         action: "account.roles_changed",
         entityType: "User",
         entityId: userId,
-        before: { roles: user.roles.map((r) => r.role), scopes: user.scopes },
-        after: { roles, scopes: scopeRows },
+        before: { roles: user.roles.map((r) => r.role), units: user.unitReps.map((r) => `${r.unit}:${r.unitId}`) },
+        after: { roles, units: roles.includes(Role.MANAGER) ? input.repUnits ?? null : [] },
         reason,
       },
       tx,
@@ -253,7 +247,7 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }, { id: "asc" }],
       skip: (page - 1) * take,
       take,
-      include: { department: true, position: true, grade: true, location: true, site: true, projects: { orderBy: { order: "asc" } }, roles: true, scopes: true, unitReps: true },
+      include: { department: true, position: true, grade: true, location: true, site: true, projects: { orderBy: { order: "asc" } }, roles: true, unitReps: true },
     }),
   ]);
   return {
@@ -278,7 +272,6 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       location: [u.location.name, u.site?.name, u.projects.length === 1 ? `${u.projects[0].name} (${u.projects[0].code})` : u.projects.length > 1 ? `kiêm nhiệm ${u.projects.length} công trình: ${u.projects.map((x) => x.code).join(", ")}` : null].filter(Boolean).join(" → "),
       active: u.active,
       roles: u.roles.map((r) => r.role),
-      scopes: u.scopes.map((s) => ({ role: s.role, allDepartments: s.allDepartments, departmentId: s.departmentId })),
       status: accountStatus(u),
       tempPasswordExpires: u.tempPasswordExpires,
       lastLoginAt: u.lastLoginAt,

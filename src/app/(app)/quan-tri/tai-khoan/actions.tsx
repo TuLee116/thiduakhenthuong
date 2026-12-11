@@ -6,11 +6,9 @@ import { ROLE_LABEL, fmtDateTime } from "@/lib/labels";
 import { CredentialModal, type Cred } from "./credential";
 
 type Role = keyof typeof ROLE_LABEL;
-type U = { id: string; loginId: string; fullName: string; active: boolean; roles: Role[]; scopes: { role: Role; allDepartments: boolean; departmentId: string | null }[]; status: string; evaluator?: boolean; titleText?: string | null; rankText?: string | null; repUnits?: string[] };
+type U = { id: string; loginId: string; fullName: string; active: boolean; roles: Role[]; status: string; evaluator?: boolean; titleText?: string | null; rankText?: string | null; repUnits?: string[] };
 export type Unit = { key: string; name: string; kind: "SITE" | "BLOCK" };
-const SCOPED: Role[] = ["FUNCTIONAL_BOARD", "REPORT_VIEWER"];
 /** Mô tả từng vai trò — nhóm theo việc người đó làm */
-const LEGACY_GROUP = { title: "Vai trò luồng cũ", items: [{ r: "FUNCTIONAL_BOARD" as Role, name: "Ban điều hành chức năng", desc: "Luồng cũ — chỉ hiện khi tài khoản đang có; bỏ tích để gỡ." }] };
 const ROLE_GROUPS: { title: string; items: { r: Role; name: string; desc: string }[] }[] = [
   { title: "Tham gia chấm – duyệt", items: [
     { r: "MANAGER", name: "Cấp 1 – Đại diện chấm (BCH cụm / Lãnh đạo phòng ban)", desc: "Đề xuất & chấm cá nhân, lập phiếu tập thể của đơn vị mình phụ trách — chọn cụm / phòng ban bên dưới. Chỉ thấy đơn vị của mình." },
@@ -18,13 +16,12 @@ const ROLE_GROUPS: { title: string; items: { r: Role; name: string; desc: string
     { r: "FINALIZER", name: "Cấp 3 – Ban Lãnh đạo", desc: "Xác nhận & chốt — kết quả bằng cấp 2 (không sửa số liệu), trả lại BKS nếu cần." },
   ] },
   { title: "Chỉ xem kết quả", items: [
-    { r: "REPORT_VIEWER", name: "Xem báo cáo", desc: "Xem điểm, xếp loại của phạm vi được chọn. Chọn “Toàn công ty” = xem tất cả." },
-    { r: "BOARD", name: "Hội đồng Quản trị", desc: "Xem toàn bộ kết quả công ty, không tham gia chấm." },
+    { r: "REPORT_VIEWER", name: "Xem báo cáo", desc: "Xem Tổng quan & Báo cáo tổng thể (xếp hạng, kết quả) — không tham gia chấm." },
+    { r: "BOARD", name: "Hội đồng Quản trị", desc: "Xem Tổng quan & Báo cáo tổng thể; gán Ban Lãnh đạo (Cấp 3). Không tham gia chấm." },
   ] },
 ];
-type Dept = { id: string; name: string; block: string };
 
-export default function AccountActions({ user, depts, units = [] }: { user: U; depts: Dept[]; units?: Unit[] }) {
+export default function AccountActions({ user, units = [] }: { user: U; units?: Unit[] }) {
   const [repUnits, setRepUnits] = useState<string[]>(user.repUnits ?? []);
   const router = useRouter();
   const [cred, setCred] = useState<Cred | null>(null);
@@ -33,15 +30,6 @@ export default function AccountActions({ user, depts, units = [] }: { user: U; d
   const [edit, setEdit] = useState(false);
   const [roles, setRoles] = useState<Role[]>(user.roles);
   const [reason, setReason] = useState("");
-  const [find, setFind] = useState<Record<string, string>>({});
-  const [scopes, setScopes] = useState<Record<string, { all: boolean; ids: string[] }>>(() => {
-    const m: Record<string, { all: boolean; ids: string[] }> = {};
-    for (const r of SCOPED) {
-      const s = user.scopes.filter((x) => x.role === r);
-      m[r] = { all: s.some((x) => x.allDepartments), ids: s.map((x) => x.departmentId).filter(Boolean) as string[] };
-    }
-    return m;
-  });
 
   async function issue() {
     const reason = window.prompt("Lý do cấp mã tạm (VD: quên mật khẩu):");
@@ -82,12 +70,10 @@ export default function AccountActions({ user, depts, units = [] }: { user: U; d
   async function saveRoles() {
     if (!reason.trim()) { setErr(new Error("Nhập lý do thay đổi (ghi nhật ký)")); return; }
     if (roles.includes("MANAGER") && !repUnits.length) { setErr(new Error("Cấp 1: chọn ít nhất 1 cụm công trình hoặc phòng ban phụ trách")); return; }
-    const empty = SCOPED.find((r) => roles.includes(r) && !scopes[r].all && scopes[r].ids.length === 0);
-    if (empty) { setErr(new Error(`Chọn phạm vi cho vai trò “${ROLE_LABEL[empty]}” (toàn công ty hoặc ít nhất 1 phòng ban)`)); return; }
     setErr(null);
     try {
       await api(`/api/admin/accounts/${user.id}/roles`, {
-        body: { roles, reason, repUnits: roles.includes("MANAGER") ? repUnits : [], scopes: SCOPED.filter((r) => roles.includes(r)).map((r) => ({ role: r, allDepartments: scopes[r].all, departmentIds: scopes[r].ids })) },
+        body: { roles, reason, repUnits: roles.includes("MANAGER") ? repUnits : [] },
       });
       setEdit(false);
       router.refresh();
@@ -130,7 +116,7 @@ export default function AccountActions({ user, depts, units = [] }: { user: U; d
               <h3 className="!mb-0.5">Vai trò – {user.fullName}</h3>
               <div className="text-xs text-slate-500">ID: {user.loginId} · Không chọn vai trò = <b>CBNV</b> (chỉ có trong danh sách được đánh giá, không đăng nhập). Chọn vai trò → thành tài khoản đánh giá (được đăng nhập).</div>
             </div>
-            {[...ROLE_GROUPS, ...(user.roles.includes("FUNCTIONAL_BOARD") ? [LEGACY_GROUP] : [])].map((g) => (
+            {ROLE_GROUPS.map((g) => (
               <div key={g.title} className="space-y-1.5">
                 <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{g.title}</div>
                 {g.items.map(({ r, name, desc }) => {
@@ -142,7 +128,6 @@ export default function AccountActions({ user, depts, units = [] }: { user: U; d
                         <span><span className="block text-sm font-semibold">{name}</span><span className="block text-xs text-slate-500">{desc}</span></span>
                       </label>
                       {on && r === "MANAGER" && <UnitPicker units={units} value={repUnits} onChange={setRepUnits} />}
-                      {on && SCOPED.includes(r) && <ScopePicker depts={depts} value={scopes[r]} q={find[r] ?? ""} onQ={(v) => setFind({ ...find, [r]: v })} onChange={(v) => setScopes({ ...scopes, [r]: v })} />}
                     </div>
                   );
                 })}
@@ -162,46 +147,6 @@ export default function AccountActions({ user, depts, units = [] }: { user: U; d
   );
 }
 
-/** Chọn phạm vi phòng ban: toàn công ty hoặc từng phòng ban, nhóm theo khối, có tìm kiếm và chọn cả khối */
-function ScopePicker({ depts, value, q, onQ, onChange }: { depts: Dept[]; value: { all: boolean; ids: string[] }; q: string; onQ: (v: string) => void; onChange: (v: { all: boolean; ids: string[] }) => void }) {
-  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
-  const hit = depts.filter((d) => !q.trim() || norm(`${d.name} ${d.block}`).includes(norm(q)));
-  const blocks = [...new Set(hit.map((d) => d.block))];
-  const set = new Set(value.ids);
-  const toggle = (ids: string[], on: boolean) => onChange({ all: false, ids: on ? [...new Set([...value.ids, ...ids])] : value.ids.filter((x) => !ids.includes(x)) });
-  return (
-    <div className="mt-2 space-y-2 pl-6">
-      <div className="flex flex-wrap gap-3 text-sm">
-        <label className="flex items-center gap-1.5"><input type="radio" checked={value.all} onChange={() => onChange({ ...value, all: true })} /> Toàn công ty</label>
-        <label className="flex items-center gap-1.5"><input type="radio" checked={!value.all} onChange={() => onChange({ ...value, all: false })} /> Chọn phòng ban <span className="text-xs text-slate-500">({value.ids.length} đã chọn)</span></label>
-      </div>
-      {!value.all && (
-        <div className="rounded-lg border border-[var(--shell-line)]">
-          <input className="input !rounded-b-none !border-0 !border-b" placeholder="Tìm phòng ban, khối…" value={q} onChange={(e) => onQ(e.target.value)} />
-          <div className="max-h-56 overflow-auto p-2">
-            {blocks.length === 0 && <p className="muted p-2 text-xs">Không có phòng ban phù hợp.</p>}
-            {blocks.map((b) => {
-              const list = hit.filter((d) => d.block === b);
-              const all = list.every((d) => set.has(d.id));
-              return (
-                <div key={b} className="mb-2">
-                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    <input type="checkbox" checked={all} onChange={(e) => toggle(list.map((d) => d.id), e.target.checked)} /> {b} <span className="font-normal normal-case">· {list.length}</span>
-                  </label>
-                  <div className="mt-1 grid grid-cols-1 gap-x-4 gap-y-0.5 pl-5 text-sm sm:grid-cols-2">
-                    {list.map((d) => (
-                      <label key={d.id} className="flex items-center gap-1.5"><input type="checkbox" checked={set.has(d.id)} onChange={(e) => toggle([d.id], e.target.checked)} /> {d.name}</label>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** Cấp 1: chọn cụm công trình / Khối-Ban phụ trách */
 function UnitPicker({ units, value, onChange }: { units: Unit[]; value: string[]; onChange: (v: string[]) => void }) {

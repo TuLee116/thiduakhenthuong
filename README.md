@@ -1,8 +1,14 @@
 # Hệ thống thi đua – khen thưởng
 
-Web app nội bộ tiếng Việt cho khoảng 1.000 CBNV, dùng tốt trên máy tính và điện thoại: tự đánh giá, duyệt nhiều cấp, chốt kết quả, phiếu đánh giá phòng ban, báo cáo và đề xuất khen thưởng.
+Web app nội bộ tiếng Việt, dùng tốt trên máy tính và điện thoại. Quy trình **đại diện đơn vị – 3 cấp** (không có tự đánh giá):
 
-> ⚠️ **Dữ liệu trong `prisma/seed.ts` là MÔ PHỎNG** (gắn nhãn `[MINH HỌA]`). Bộ tiêu chí, trọng số, ngưỡng xếp loại, điều kiện danh hiệu, tuyến duyệt và người chốt **phải được xác nhận theo quy chế** trước khi mở đợt thật. Xem [Nội dung chờ xác nhận](#nội-dung-chờ-xác-nhận).
+- **Công trình (cụm):** đại diện cụm (Cấp 1) chấm **KPI tập thể cụm** (mẫu V8) và đề xuất & chấm từng cá nhân theo **bộ KPI của chức danh** (33 bộ, mẫu B4).
+- **Văn phòng (Khối/Ban):** đại diện lập **phiếu tự luận tập thể** và đề xuất & điền **phiếu tự luận cá nhân**.
+- **Cấp 2 – Ban Kiểm soát** rà soát mọi khu vực (giữ nguyên / điều chỉnh / trả lại) → **Cấp 3 – Ban Lãnh đạo** xác nhận & chốt (kết quả = cấp 2).
+- **Báo cáo:** đại diện xem khu vực mình; BKS, Ban Lãnh đạo, HĐQT và người được cấp *Xem báo cáo* xem toàn bộ — có xếp hạng, xếp loại, xuất Excel.
+- Chỉ ~20 **tài khoản đánh giá** đăng nhập; CBNV là danh sách được đánh giá.
+
+> ⚠️ **Dữ liệu trong `prisma/seed.ts` là MINH HỌA** (mã `DM-…`, nhãn `[MH]`/`[MINH HỌA]`) — chỉ dùng cho máy dev/staging, tự từ chối chạy khi `APP_ENV=production`.
 
 ## Công nghệ
 
@@ -11,20 +17,20 @@ Web app nội bộ tiếng Việt cho khoảng 1.000 CBNV, dùng tốt trên má
 | Ứng dụng | Next.js 15 (App Router) + TypeScript, Tailwind CSS 4 |
 | CSDL | PostgreSQL 16 + Prisma 6 (migrations trong `prisma/migrations`) |
 | Mật khẩu | Argon2id (`@node-rs/argon2`, tham số OWASP) |
-| Minh chứng | Kho S3-compatible riêng tư (Railway Bucket / R2 / MinIO / AWS S3), liên kết tải ký ngắn hạn |
-| Excel | ExcelJS (nhập CBNV, xuất kết quả) |
+| Excel | ExcelJS (nhập CBNV, nhập/xuất phiếu KPI, xuất báo cáo) |
 | Kiểm thử | Vitest (tích hợp với PostgreSQL thật), Playwright (đầu-cuối), script tải `scripts/loadtest.mjs` |
 
 ## Cấu trúc
 
 ```
-prisma/schema.prisma        Mô hình dữ liệu (tổ chức, tài khoản, hệ quy chiếu, đợt, hồ sơ, nhật ký)
-prisma/seed.ts              Dữ liệu mô phỏng 1.000 CBNV (chỉ staging)
-src/lib/                    Lõi: phiên, phân quyền, tính điểm, lưu trữ, nhật ký, logger che thông tin
-src/server/services/        Nghiệp vụ: accounts, importExcel, periods, evaluations, evidence, reports
+prisma/schema.prisma        Mô hình dữ liệu (tổ chức, tài khoản, đại diện đơn vị, mẫu KPI/tự luận, đợt, phiếu, nhật ký)
+prisma/seed.ts              Dữ liệu minh họa (chỉ dev/staging)
+src/lib/                    Lõi: phiên, phân quyền, quy trình 3 cấp (levels.ts), nhật ký, logger che thông tin
+src/server/kpi/             Công thức tính điểm: KPI cụm (V8), KPI chức danh (B4), phiếu tự luận
+src/server/services/        Nghiệp vụ: accounts, org, periods, proposals, site-kpi*, bch-kpi*, essay, votes, reports, simulation
 src/app/api/                API — MỌI API kiểm tra quyền tại máy chủ
 src/app/(app)/              Giao diện theo vai trò
-tests/                      Kiểm thử nghiệm thu (52 ca)
+tests/                      Kiểm thử tích hợp (PostgreSQL thật)
 scripts/                    loadtest.mjs, backup.sh, restore.sh, make-template.ts
 docs/                       Hướng dẫn quản trị, bằng chứng kiểm thử, file mẫu Excel
 ```
@@ -33,11 +39,14 @@ docs/                       Hướng dẫn quản trị, bằng chứng kiểm t
 
 | Đường dẫn | Dành cho |
 |---|---|
-| `/bks` | Màn hình tổng hệ thống — chỉ cấp bậc/chức vụ được phân quyền (Quản trị → Quyền màn hình tổng) |
-| `/danhgia/ct` | Cấp đánh giá Công trình (Khu vực / Cụm công trình) |
-| `/danhgia/vp` | Cấp đánh giá trong văn phòng + bình chọn phòng/ban/khối cho cấp BĐH – BTGĐ |
+| `/tong-quan`, `/bao-cao` | Tổng quan, báo cáo chi tiết (xếp hạng, xếp loại, xuất Excel) — đại diện: khu vực mình; BKS / Lãnh đạo / HĐQT / Xem báo cáo: toàn bộ |
+| `/de-xuat` | Đại diện đơn vị: đề xuất người & mở phiếu chấm |
+| `/kpi-cum`, `/kpi-bch`, `/phieu-tu-luan` | Phiếu KPI cụm, KPI cá nhân theo chức danh, phiếu tự luận — theo lượt Cấp 1 → 2 → 3 |
+| `/binh-chon` | Bình chọn phòng/ban/khối (nếu đợt có) |
+| `/ban-lanh-dao` | Chủ tịch HĐQT / quản trị chọn người giữ vai trò Cấp 3 |
+| `/quan-tri/…` | Tổ chức, tài khoản & vai trò, hệ quy chiếu, đợt xét, bình chọn, mô phỏng, nhật ký |
 
-Chi tiết cấu hình bình chọn: [docs/HUONG_DAN_QUAN_TRI.md](docs/HUONG_DAN_QUAN_TRI.md) mục 6a, 6b.
+Chi tiết vận hành: [docs/HUONG_DAN_QUAN_TRI.md](docs/HUONG_DAN_QUAN_TRI.md).
 
 ## Chạy trên máy (phát triển)
 
@@ -47,25 +56,21 @@ Yêu cầu: Node.js ≥ 20.18, PostgreSQL 16.
 cp .env.example .env    # sửa DATABASE_URL; đặt STORAGE_DRIVER=local, LOCAL_STORAGE_SECRET (≥32 ký tự), SEED_DEMO_PASSWORD
 npm install
 npx prisma migrate deploy
-npm run db:seed          # dữ liệu mô phỏng 1.000 CBNV (~45 giây)
+npm run db:seed          # dữ liệu minh họa (vài giây)
 npm run dev              # http://localhost:3000
 ```
 
-Tài khoản demo sau khi seed — đăng nhập bằng email `<mã chữ thường>@demo.vn`, vd `qt0001@demo.vn` (mật khẩu = `SEED_DEMO_PASSWORD`):
+Tài khoản demo sau khi seed — đăng nhập bằng ID (phần trước `@demo.vn`), mật khẩu = `SEED_DEMO_PASSWORD`:
 
-| Mã | Vai trò demo |
+| ID | Vai trò demo |
 |---|---|
-| `QT0001` | Chủ quản trị |
-| `GD0001` | Giám đốc — chốt phiếu phòng ban, xem báo cáo toàn công ty |
-| `BDH01` | BĐH Khối Thi công — chấm phiếu phòng ban, chốt hồ sơ cá nhân của khối |
-| `TP01` | Trưởng phòng Kỹ thuật (CBQL) |
-| `TP08` | Trưởng phòng Nhân sự — xem báo cáo toàn công ty |
-| `CHT05` | Chỉ huy trưởng (BCH) Công trình A |
-| `NV0001` | Kỹ sư Phòng Kỹ thuật làm tại Cụm miền Trung → Công trình A (tuyến BCH → TP → chốt) |
-| `NV0002` | Chuyên viên văn phòng (tuyến TP → chốt) |
-| `NV0003` | Kỹ sư kiêm nhiệm 2 công trình (đầu mối theo đợt) |
+| `qt0001` | Chủ quản trị |
+| `tp01` | Cấp 1 – đại diện Cụm Hà Nội và Khối Thi công |
+| `bks01` | Cấp 2 – Ban Kiểm soát |
+| `gd0001` | Cấp 3 – Ban Lãnh đạo |
+| `hdqt01` | HĐQT — xem báo cáo tổng thể |
 
-Các tài khoản khác ở trạng thái “chưa cấp” — quản trị cấp mã tạm trong **Quản trị → Tài khoản**.
+CBNV (`nv…`) chỉ là danh sách được đánh giá, không đăng nhập.
 
 ## Kiểm tra chất lượng
 
@@ -90,11 +95,11 @@ Xem đầy đủ trong [`.env.example`](.env.example). Quan trọng:
 | `APP_URL` | URL công khai (dùng kiểm tra Origin chống CSRF) |
 | `APP_ENV` | `staging` (hiện băng rôn “dữ liệu minh họa”) hoặc `production` |
 | `ADMIN_MFA_REQUIRED` | `true` khi vận hành thật — bắt buộc TOTP cho chức năng quản trị |
-| `STORAGE_DRIVER` | `s3` trên staging/production |
-| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Kho minh chứng riêng tư |
-| `EVIDENCE_MAX_MB`, `EVIDENCE_URL_TTL_SECONDS` | Giới hạn dung lượng tệp, thời hạn liên kết tải (mặc định 10 MB, 60 giây) |
+| `STORAGE_DRIVER`, `S3_*` | Kho tệp riêng tư (giữ cho kiểm tra sức khoẻ; luồng minh chứng cũ đã gỡ) |
+| `ARCHIVE_GITHUB_REPO`, `ARCHIVE_GITHUB_TOKEN` | Kho GitHub **riêng tư** lưu bản sao dữ liệu khi quản trị xoá |
+| `MAIL_FROM` + `RESEND_API_KEY` | Gửi email đặt lại mật khẩu |
 | `SESSION_IDLE_HOURS`, `SESSION_MAX_HOURS`, `TEMP_PASSWORD_HOURS` | Phiên và hạn mật khẩu tạm |
-| `SEED_DEMO_PASSWORD`, `SEED_ALL_USERS_PASSWORD` | Chỉ dùng khi tạo dữ liệu mô phỏng (staging) |
+| `SEED_DEMO_PASSWORD`, `SEED_ALL_USERS_PASSWORD` | Chỉ dùng khi tạo dữ liệu minh họa (dev/staging) |
 
 Không commit `.env` hay bất kỳ bí mật nào. GitHub chỉ lưu mã nguồn và dữ liệu mẫu.
 
@@ -137,17 +142,6 @@ TARGET_DATABASE_URL=<CSDL rỗng để thử> TARGET_S3_BUCKET=<bucket thử> ..
 - Kiểm tra Origin cho mọi yêu cầu thay đổi dữ liệu (chống CSRF); header bảo mật (`X-Frame-Options`, `nosniff`…).
 - MFA (TOTP) cho chức năng quản trị khi `ADMIN_MFA_REQUIRED=true`.
 - Logger và nhật ký tự che các trường mật khẩu/token/secret.
-- Tách quyền quản trị tài khoản và quyền chấm/chốt: quản trị **không** xem nội dung chấm, điểm hay minh chứng (chỉ xem tiến độ) trừ khi được giao thêm vai trò chấm/xem.
-- Chặn tự duyệt, tự chốt (kiểm tra khi mở đợt và khi chuyển người duyệt).
-- Minh chứng: giới hạn loại (PDF, JPG, PNG, XLSX, DOCX) + kiểm tra chữ ký tệp chống đổi đuôi, tối đa 10 MB, lưu riêng tư, chỉ cấp liên kết 60 giây sau kiểm tra quyền.
-- Chống ghi đè/nộp trùng: transaction + ràng buộc duy nhất `(đợt, CBNV)` + khóa lạc quan theo `version`.
-
-## Nội dung chờ xác nhận
-
-Bản demo hỗ trợ cấu hình cả hai phương án; cần lãnh đạo/Hội đồng TĐKT chốt trước đợt thật:
-
-1. **Tuyến duyệt CBNV công trường thuộc phòng ban**: BCH và Trưởng phòng duyệt **nối tiếp** (demo: Cụm miền Trung) hay chỉ định **một người duyệt chính** (demo: Cụm miền Bắc/Nam).
-2. **Ai chốt phiếu cá nhân, ai chốt phiếu tập thể** (demo: BĐH khối chốt cá nhân; Giám đốc chốt phòng ban).
-3. **Phạm vi từng BĐH chức năng**, bộ tiêu chí chính thức, trọng số, ngưỡng xếp loại, điều kiện danh hiệu, tỷ lệ đưa điểm cá nhân vào điểm tập thể (demo 30%).
-4. Quy tắc khi **không có đầu việc đến hạn** (demo: “không áp dụng”, quy đổi thang điểm; có thể đổi sang đủ điểm hoặc 0 điểm).
-5. Có cần kiểm thử **1.000 phiên đồng thời** hay không (hiện đã đo 150–200).
+- Phạm vi xem tính tại máy chủ: đại diện chỉ thấy/chấm đơn vị được giao; Cấp 2/Cấp 3 theo vai trò; không tự đề xuất & chấm chính mình.
+- Chống ghi đè/nộp trùng: transaction + ràng buộc duy nhất (một phiếu/người/đợt) + khóa lạc quan theo `version`.
+- Xoá tài khoản, danh mục, đợt: lưu bản sao (kho GitHub riêng tư hoặc Nhật ký) trước khi xoá.

@@ -2,10 +2,11 @@ import { periodScope } from "@/lib/demo";
 import Link from "next/link";
 import { Denied } from "@/components/denied";
 import { requireActor } from "@/lib/auth";
+import { canSeeOverview } from "@/server/services/access";
 import { guard } from "@/lib/page";
 import { prisma } from "@/lib/db";
 import { EVAL_STATUS } from "@/lib/labels";
-import { canViewAllSiteKpi, periodSummary, siteKpiHistory } from "@/server/services/site-kpi-sheets";
+import { periodSummary, siteKpiHistory } from "@/server/services/site-kpi-sheets";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ const pct = (v: number | "NA" | null | undefined, d = 2) => (v === null || v ===
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ periodId?: string }> }) {
   const a = await guard(requireActor());
-  if (!canViewAllSiteKpi(a)) return <Denied>Bảng tổng hợp KPI cụm dành cho HĐQT, BKS/quản trị và người được cấp quyền xem báo cáo toàn công ty.</Denied>;
+  if (!(await canSeeOverview(a))) return <Denied>Bảng tổng hợp dành cho Ban Kiểm soát, Ban Lãnh đạo, HĐQT, người được cấp quyền xem báo cáo và đại diện đơn vị (chỉ thấy đơn vị mình).</Denied>;
   const periods = await prisma.period.findMany({ where: { siteKpiSheets: { some: {} }, ...periodScope(a) }, orderBy: { startDate: "desc" }, select: { id: true, name: true } });
   const { periodId: q } = await searchParams;
   const periodId = q && periods.some((p) => p.id === q) ? q : periods[0]?.id;

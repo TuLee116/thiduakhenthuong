@@ -1,8 +1,6 @@
 /**
- * KPI cá nhân Ban chỉ huy công trường (33 chức danh) — cấu hình theo đợt và tạo phiếu khi mở đợt.
+ * KPI cá nhân theo chức danh (33 bộ, mẫu B4) — chọn mẫu cho đợt; phiếu tạo khi đại diện cụm đề xuất người (proposals.ts).
  *  - Chức danh KPI lấy theo Chức vụ (ánh xạ 1 lần: Position.bchTitleNo); cụm theo nơi làm việc (Site).
- *  - Người đánh giá cấp 1 gợi ý theo quy chế của chức danh (ưu tiên cùng cụm → cùng khu vực → duy nhất), sửa được.
- *  - Người có phiếu KPI chức danh KHÔNG làm hồ sơ cá nhân thường của đợt (thay thế).
  */
 import { randomUUID } from "crypto";
 import { PeriodStatus, type Prisma } from "@prisma/client";
@@ -13,21 +11,10 @@ import { invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { isSimPeriod } from "@/lib/demo";
 import { fold } from "@/lib/text";
-import { bchConfigSchema, type BchConfig, type BchTitle } from "@/server/kpi/bch-kpi";
+import { bchConfigSchema, type BchConfig } from "@/server/kpi/bch-kpi";
 import type { Issue } from "@/server/services/periods";
-import { BY_ROLE } from "@/lib/levels";
 
-export const bchSetupSchema = z.object({
-  templateId: z.string().nullable(),
-  assignments: z.array(z.object({
-    userId: z.string().min(1),
-    titleNo: z.number().int().min(1),
-    siteId: z.string().nullable(),
-    assessorId: z.string().min(1, "Chọn người đánh giá cấp 1"),
-    reviewerId: z.string().min(1, "Chọn người BKS duyệt"),
-    approverId: z.string().nullable().optional(),
-  })).max(3000),
-});
+export const bchSetupSchema = z.object({ templateId: z.string().nullable() });
 export type BchSetup = z.infer<typeof bchSetupSchema>;
 
 export async function listBchTemplates() {
@@ -49,113 +36,28 @@ export function suggestTitleNo(cfg: BchConfig, positionName: string): number | n
   return exact?.no ?? null;
 }
 
-/** Tách mô tả người đánh giá cấp 1 thành [chức danh chính, chức danh thay thế khi BCH không có] */
-function assessorTitles(cfg: BchConfig, t: BchTitle): number[][] {
-  const text = t.assessor ?? "";
-  const main = text.split("(")[0].trim();
-  const alt = /không có[^:]*:\s*([^)]+)\)/i.exec(text)?.[1]?.trim();
-  const find = (phrase: string) => cfg.titles.filter((x) => fold(x.name).startsWith(fold(phrase))).map((x) => x.no);
-  return [find(main), ...(alt ? [find(alt)] : [])].filter((x) => x.length);
-}
-
-type Cand = { id: string; titleNo: number; siteId: string | null; locationId: string };
-/** Người đánh giá cấp 1 gợi ý: theo thứ tự chức danh quy định; cùng cụm → cùng khu vực → duy nhất toàn công ty */
-export function pickAssessor(cfg: BchConfig, me: Cand, all: Cand[]): string | null {
-  const t = cfg.titles.find((x) => x.no === me.titleNo);
-  if (!t) return null;
-  for (const nos of assessorTitles(cfg, t)) {
-    for (const no of nos) {
-      const pool = all.filter((u) => u.titleNo === no && u.id !== me.id);
-      const bySite = me.siteId ? pool.filter((u) => u.siteId === me.siteId) : [];
-      if (bySite.length === 1) return bySite[0].id;
-      const byLoc = pool.filter((u) => u.locationId === me.locationId);
-      if (bySite.length === 0 && byLoc.length === 1) return byLoc[0].id;
-      if (bySite.length === 0 && byLoc.length === 0 && pool.length === 1) return pool[0].id;
-    }
-  }
-  return null;
-}
-
-/** Danh sách gợi ý phân công cho đợt (chưa lưu): người có chức vụ đã ánh xạ, đang hoạt động, cùng loại dữ liệu với đợt */
-export async function suggestBchAssignments(admin: Actor, periodId: string, opts: { templateId: string; reviewerId?: string | null }) {
-  assertAdmin(admin);
-  const p = await prisma.period.findUnique({ where: { id: periodId } });
-  if (!p) throw notFound();
-  const tpl = await prisma.bchKpiTemplate.findUnique({ where: { id: opts.templateId } });
-  if (!tpl) throw invalid("Mẫu KPI chức danh không tồn tại");
-  const cfg = parseBchConfig(tpl.config);
-  const users = await prisma.user.findMany({
-    where: { active: true, isDemo: isSimPeriod(p), position: { bchTitleNo: { not: null } } },
-    select: { id: true, code: true, email: true, fullName: true, siteId: true, locationId: true, position: { select: { bchTitleNo: true, name: true } } },
-    orderBy: [{ position: { bchTitleNo: "asc" } }, { fullName: "asc" }],
-  });
-  const cands: Cand[] = users.filter((u) => cfg.titles.some((t) => t.no === u.position.bchTitleNo)).map((u) => ({ id: u.id, titleNo: u.position.bchTitleNo!, siteId: u.siteId, locationId: u.locationId }));
-  const rows = cands.map((c) => ({ userId: c.id, titleNo: c.titleNo, siteId: c.siteId, assessorId: pickAssessor(cfg, c, cands) ?? "", reviewerId: opts.reviewerId ?? "" }));
-  const labels = await userLabels([...rows.flatMap((r) => [r.userId, r.assessorId, r.reviewerId])].filter(Boolean));
-  return { rows, labels };
-}
-
-/** Nhãn hiển thị người dùng: "Họ tên (ID)" */
-export async function userLabels(ids: string[]) {
-  const us = await prisma.user.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, code: true, email: true, fullName: true } });
-  return Object.fromEntries(us.map((u) => [u.id, `${u.fullName} (${u.email ? u.email.split("@")[0] : u.code})`]));
-}
-
-/** Lưu mẫu + phân công cho đợt đang cấu hình */
+/** Chọn mẫu KPI chức danh cho đợt đang cấu hình */
 export async function saveBchSetup(admin: Actor, periodId: string, input: BchSetup) {
   assertAdmin(admin);
   const data = bchSetupSchema.parse(input);
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
-  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt đã mở: không đổi được cấu hình KPI chức danh");
+  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt đã mở: không đổi được mẫu KPI chức danh");
   if (data.templateId && !(await prisma.bchKpiTemplate.findUnique({ where: { id: data.templateId } }))) throw invalid("Mẫu KPI chức danh không tồn tại");
-  const ids = data.assignments.map((a) => a.userId);
-  if (new Set(ids).size !== ids.length) throw invalid("Một người được phân công 2 lần");
-  // Phân công tay (không bắt buộc): cấp 3 theo vai trò Ban Lãnh đạo
-  const rows = (data.templateId ? data.assignments : []).map((r) => ({ ...r, approverId: r.approverId ?? BY_ROLE }));
-  await prisma.$transaction([
-    prisma.period.update({ where: { id: periodId }, data: { bchKpiTemplateId: data.templateId, version: { increment: 1 } } }),
-    // người được phân công chấm / duyệt được đăng nhập
-    prisma.user.updateMany({ where: { id: { in: rows.flatMap((r) => [r.assessorId, r.reviewerId, r.approverId]).filter((x): x is string => !!x) } }, data: { evaluator: true } }),
-    prisma.bchKpiAssignment.deleteMany({ where: { periodId } }),
-    prisma.bchKpiAssignment.createMany({ data: rows.map((r) => ({ ...r, periodId })) }),
-  ]);
-  await audit({ actorId: admin.id, action: "period.bch_kpi_saved", entityType: "Period", entityId: periodId, after: { templateId: data.templateId, people: rows.length } });
+  await prisma.period.update({ where: { id: periodId }, data: { bchKpiTemplateId: data.templateId, version: { increment: 1 } } });
+  await audit({ actorId: admin.id, action: "period.bch_kpi_saved", entityType: "Period", entityId: periodId, after: { templateId: data.templateId } });
 }
 
-/** Người có phiếu KPI chức danh trong đợt (loại khỏi hồ sơ cá nhân thường) */
-export async function bchUserIds(p: { id: string; bchKpiTemplateId: string | null }) {
-  if (!p.bchKpiTemplateId) return new Set<string>();
-  return new Set((await prisma.bchKpiAssignment.findMany({ where: { periodId: p.id }, select: { userId: true } })).map((a) => a.userId));
-}
-
-export async function validateBch(p: { id: string; bchKpiTemplateId: string | null; isDemo: boolean; code: string }): Promise<Issue[]> {
+/** Kiểm tra mẫu KPI chức danh trước khi mở đợt; cảnh báo chức danh chưa gắn chức vụ (đại diện không đề xuất được người đó) */
+export async function validateBch(p: { bchKpiTemplateId: string | null; isDemo: boolean; code: string }): Promise<Issue[]> {
   if (!p.bchKpiTemplateId) return [];
-  const issues: Issue[] = [];
   const tpl = await prisma.bchKpiTemplate.findUnique({ where: { id: p.bchKpiTemplateId } });
   if (!tpl) return [{ severity: "error", message: "Mẫu KPI chức danh không tồn tại" }];
   const cfg = bchConfigSchema.safeParse(tpl.config);
   if (!cfg.success) return [{ severity: "error", message: `Mẫu KPI chức danh chưa hợp lệ: ${cfg.error.issues[0]?.message}` }];
-  const asg = await prisma.bchKpiAssignment.findMany({ where: { periodId: p.id } });
-  // Đại diện cụm tự đề xuất trong đợt: không cần phân công trước, nhưng phải có BKS (cấp 2) mặc định
-  const ids = [...new Set(asg.flatMap((a) => [a.userId, a.assessorId, a.reviewerId]))];
-  const users = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, fullName: true, active: true, isDemo: true } })).map((u) => [u.id, u]));
-  const sim = isSimPeriod(p);
-  for (const a of asg) {
-    const u = users.get(a.userId);
-    const ref = u ? `${u.fullName} (${u.code})` : "Người đã xoá";
-    if (!u?.active) issues.push({ severity: "error", message: "KPI chức danh: người được đánh giá không tồn tại hoặc đã khoá", ref });
-    if (!cfg.data.titles.some((t) => t.no === a.titleNo)) issues.push({ severity: "error", message: `KPI chức danh: chức danh số ${a.titleNo} không có trong mẫu`, ref });
-    for (const [uid, what] of [[a.assessorId, "Người đánh giá cấp 1"], [a.reviewerId, "Người BKS duyệt"]] as const) {
-      const x = users.get(uid);
-      if (!x?.active) issues.push({ severity: "error", message: `KPI chức danh: ${what} không tồn tại hoặc đã khoá`, ref });
-      if (uid === a.userId) issues.push({ severity: "error", message: `KPI chức danh: ${what} trùng người được đánh giá`, ref });
-    }
-    if ([a.userId, a.assessorId, a.reviewerId].some((id) => users.get(id) && users.get(id)!.isDemo !== sim))
-      issues.push({ severity: "error", message: `KPI chức danh: có người không thuộc dữ liệu ${sim ? "mô phỏng" : "thật"} của đợt`, ref });
-    if (a.assessorId === a.reviewerId) issues.push({ severity: "warning", message: "KPI chức danh: người đánh giá cấp 1 đồng thời là BKS duyệt", ref });
-  }
-  return issues;
+  const mapped = new Set((await prisma.position.findMany({ where: { active: true, isDemo: isSimPeriod(p), bchTitleNo: { not: null } }, select: { bchTitleNo: true } })).map((x) => x.bchTitleNo));
+  const missing = cfg.data.titles.filter((t) => !mapped.has(t.no));
+  return missing.length ? [{ severity: "warning", message: `KPI chức danh: ${missing.length} chức danh chưa gắn chức vụ — người giữ các chức vụ đó chưa đề xuất được (Hệ quy chiếu → Gắn chức vụ)`, ref: missing.map((t) => `${t.no}. ${t.name}`).join("; ") }] : [];
 }
 
 /** Tạo phiếu KPI chức danh khi mở đợt (trong giao dịch mở đợt); chụp cấu hình chức danh + thông tin người */

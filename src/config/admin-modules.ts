@@ -7,12 +7,11 @@ export const ADMIN_MODULES = [
   { key: "tai-khoan", label: "Tài khoản", href: "/quan-tri/tai-khoan", paths: ["/api/admin/accounts"] },
   { key: "nhap-excel", label: "Nhập Excel", href: "/quan-tri/nhap-excel", paths: ["/api/admin/import"] },
   { key: "to-chuc", label: "Tổ chức", href: "/quan-tri/to-chuc", paths: ["/api/admin/org"] },
-  { key: "tieu-chi", label: "Hệ quy chiếu", href: "/quan-tri/tieu-chi", paths: ["/api/admin/criteria", "/api/admin/criteria-sets", "/api/admin/bch-titles"] },
-  { key: "dot-xet", label: "Đợt xét", href: "/quan-tri/dot-xet", paths: ["/api/admin/periods", "/api/admin/evaluations"] },
+  { key: "tieu-chi", label: "Hệ quy chiếu", href: "/quan-tri/tieu-chi", paths: ["/api/admin/criteria", "/api/admin/bch-titles"] },
+  { key: "dot-xet", label: "Đợt xét", href: "/quan-tri/dot-xet", paths: ["/api/admin/periods"] },
   { key: "binh-chon", label: "Bình chọn", href: "/quan-tri/binh-chon", paths: ["/api/admin/votes"] },
-  { key: "bks", label: "Phân quyền xem", href: "/quan-tri/bks", paths: ["/api/admin/access-policy"] },
   { key: "giao-dien", label: "Giao diện", href: "/quan-tri/giao-dien", paths: ["/api/admin/ui-settings"] },
-  { key: "nhat-ky", label: "Nhật ký", href: "/quan-tri/nhat-ky", paths: [] as string[] },
+  { key: "nhat-ky", label: "Nhật ký", href: "/quan-tri/nhat-ky", paths: ["/api/admin/audit"] },
 ] as const;
 export type AdminModule = (typeof ADMIN_MODULES)[number]["key"];
 export const ADMIN_MODULE_KEYS = ADMIN_MODULES.map((m) => m.key) as AdminModule[];

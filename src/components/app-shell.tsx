@@ -80,7 +80,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
 
   const on = (href: string, exact = false) => path === href || (!exact && path.startsWith(href + "/"));
   const flat = useMemo(() => groups.flatMap((g) => g.items.flatMap((i) => [{ href: i.href, label: i.label, exact: !!i.children || !!i.exact }, ...(i.children ?? []).map((c) => ({ href: c.href, label: c.label, exact: c.href === i.href }))])), [groups]);
-  const title = [...flat].sort((a, b) => b.href.length - a.href.length).find((x) => on(x.href, x.exact))?.label ?? (path.startsWith("/ho-so/") ? "Hồ sơ đánh giá" : path.startsWith("/doi-mat-khau") ? "Đổi mật khẩu" : "Thi đua – Khen thưởng");
+  const title = [...flat].sort((a, b) => b.href.length - a.href.length).find((x) => on(x.href, x.exact))?.label ?? (path.startsWith("/doi-mat-khau") ? "Đổi mật khẩu" : "Thi đua – Khen thưởng");
   const results = q.trim() ? flat.filter((x) => x.label.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
   const submitSearch = () => {
     const trimmed = q.trim();
