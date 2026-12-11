@@ -1,7 +1,8 @@
 /**
  * PHÂN CÔNG CHẤM CÁ NHÂN (người chấm Cấp 1 → CBNV được chấm)
  *  - Nguồn: file danh sách CBNV, cột "NGƯỜI ĐÁNH GIÁ" (kiêm nhiệm: 2–3 người, mỗi người 1 dòng trong ô).
- *  - Người chấm CHỈ thấy & chấm CBNV được phân công cho mình; kiêm nhiệm thì 2–3 người cùng chấm CHUNG 1 phiếu.
+ *  - Người chấm CHỈ thấy & chấm CBNV được phân công cho mình; kiêm nhiệm trong 1 cụm thì 2–3 người cùng chấm CHUNG 1 phiếu;
+ *    kiêm nhiệm nhiều cụm thì mỗi cụm 1 phần phiếu có trọng số (planBchParts).
  *  - Nhóm "Lãnh đạo" và "Không xét" → không đánh giá (không phân công).
  *  - Khớp người theo HỌ VÀ TÊN (không phân biệt hoa thường / khoảng trắng; tên có hậu tố "(GS)", "(QS)" khớp đúng hậu tố,
  *    nếu không có thì thử bỏ hậu tố khi chỉ có đúng 1 người trùng).
@@ -12,6 +13,7 @@ import { prisma, type Tx } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
+import { workParts } from "@/lib/work-parts";
 
 /** Nhãn trong cột Người đánh giá nghĩa là KHÔNG đánh giá */
 export const SKIP_LABELS = ["lãnh đạo", "lanh dao", "không xét", "khong xet"];
@@ -44,6 +46,30 @@ export async function evaluatorsOf(userIds: string[], db: Pick<Tx, "evalAssign">
 /** Danh sách người chấm Cấp 1 của 1 phiếu: người lập phiếu + mọi người được phân công cho CBNV đó */
 export async function sheetAssessors(userId: string, firstId: string, db: Pick<Tx, "evalAssign"> = prisma) {
   return [...new Set([firstId, ...((await evaluatorsOf([userId], db)).get(userId) ?? [])])];
+}
+
+type WorkUser = { id: string; siteId: string | null; projectWeights: unknown; projects: { id: string; code: string; name: string; siteId: string }[] };
+/**
+ * Chia phần phiếu KPI chức danh của 1 người + người chấm từng phần.
+ *  - 1 cụm: 1 phiếu, mọi người được phân công cùng chấm (trọng số null = 100%).
+ *  - Nhiều cụm: mỗi cụm 1 phần; người chấm phần = người được phân công làm / đại diện ở cụm đó;
+ *    không ai khớp → đại diện cụm; vẫn không → mọi người được phân công. Người được phân công không khớp cụm nào → chấm phần chính.
+ */
+export async function planBchParts(db: Pick<Tx, "user" | "unitRep" | "evalAssign">, u: WorkUser) {
+  const parts = workParts(u);
+  const assigned = (await evaluatorsOf([u.id], db)).get(u.id) ?? [];
+  if (parts.length <= 1) return parts.map((x) => ({ siteId: x.siteId, weight: null as number | null, assessorIds: assigned }));
+  const reps = await db.unitRep.findMany({ where: { unit: "SITE", unitId: { in: parts.map((x) => x.siteId) } }, orderBy: { id: "asc" } });
+  const evs = await db.user.findMany({ where: { id: { in: assigned } }, select: { id: true, siteId: true, projects: { select: { siteId: true } } } });
+  const at = (e: (typeof evs)[number], siteId: string) => e.siteId === siteId || e.projects.some((x) => x.siteId === siteId) || reps.some((r) => r.unitId === siteId && r.userId === e.id);
+  const plan = parts.map((x) => ({ siteId: x.siteId, weight: x.weight as number | null, assessorIds: assigned.filter((id) => { const e = evs.find((y) => y.id === id); return !!e && at(e, x.siteId); }) }));
+  const loose = assigned.filter((id) => !plan.some((x) => x.assessorIds.includes(id)));
+  if (loose.length) plan[0].assessorIds = [...plan[0].assessorIds, ...loose];
+  for (const x of plan) {
+    if (!x.assessorIds.length) x.assessorIds = reps.filter((r) => r.unitId === x.siteId).map((r) => r.userId).slice(0, 1);
+    if (!x.assessorIds.length) x.assessorIds = assigned;
+  }
+  return plan;
 }
 
 // ───────── Đọc file Excel ─────────
@@ -198,17 +224,23 @@ export async function commitAssignments(actor: Actor, batchId: string) {
  */
 async function syncOpenSheets(tx: Tx) {
   const periodWhere = { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, isDemo: false };
-  const bch = await tx.bchKpiSheet.findMany({ where: { status: { not: EvalStatus.FINALIZED }, period: periodWhere }, select: { id: true, userId: true, assessorId: true, assessorIds: true } });
+  const bch = await tx.bchKpiSheet.findMany({ where: { status: { not: EvalStatus.FINALIZED }, period: periodWhere }, select: { id: true, userId: true, siteId: true, assessorId: true, assessorIds: true } });
   const essay = await tx.essaySheet.findMany({ where: { subjectType: "USER", status: { not: EvalStatus.FINALIZED }, period: periodWhere }, select: { id: true, subjectId: true, assessorId: true, assessorIds: true } });
   const ev = await evaluatorsOf([...bch.map((s) => s.userId), ...essay.map((s) => s.subjectId)], tx);
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
   let n = 0;
-  for (const s of bch) {
-    const ids = ev.get(s.userId);
-    if (!ids?.length || same(ids, s.assessorIds)) continue;
-    await tx.bchKpiSheet.update({ where: { id: s.id }, data: { assessorIds: ids, assessorId: ids.includes(s.assessorId) ? s.assessorId : ids[0], version: { increment: 1 } } });
-    await tx.bchKpiAssignment.updateMany({ where: { userId: s.userId, assessorId: { notIn: ids } }, data: { assessorId: ids[0] } });
-    n++;
+  // KPI chức danh: theo từng người (kiêm nhiệm nhiều cụm → người chấm từng phần theo cụm)
+  const people = await tx.user.findMany({ where: { id: { in: [...new Set(bch.map((s) => s.userId))] } }, select: { id: true, siteId: true, projectWeights: true, projects: { select: { id: true, code: true, name: true, siteId: true } } } });
+  for (const u of people) {
+    if (!ev.get(u.id)?.length) continue;
+    const plan = await planBchParts(tx, u);
+    const mine = bch.filter((s) => s.userId === u.id);
+    for (const s of mine) {
+      const ids = (mine.length === 1 && plan.length <= 1 ? plan[0]?.assessorIds : plan.find((x) => x.siteId === s.siteId)?.assessorIds) ?? ev.get(u.id)!;
+      if (!ids.length || same(ids, s.assessorIds)) continue;
+      await tx.bchKpiSheet.update({ where: { id: s.id }, data: { assessorIds: ids, assessorId: ids.includes(s.assessorId) ? s.assessorId : ids[0], version: { increment: 1 } } });
+      n++;
+    }
   }
   for (const s of essay) {
     const ids = ev.get(s.subjectId);

@@ -24,14 +24,12 @@ describe("KPI cá nhân theo chức danh — cấu hình đợt", () => {
     expect(w.message).toContain(`${BCH_KPI_B4.titles.length - 1} chức danh chưa gắn chức vụ`);
   });
 
-  it("mở đợt không tạo phiếu cá nhân (chỉ tạo khi đại diện đề xuất); bỏ phân công cũ còn sót; đã mở thì không đổi mẫu", async () => {
+  it("mở đợt không tạo phiếu cá nhân (chỉ tạo khi đại diện đề xuất); đã mở thì không đổi mẫu", async () => {
     const f = await buildFixture({ open: false });
     const tpl = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B4" } });
     await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id });
-    await prisma.bchKpiAssignment.create({ data: { periodId: f.period.id, userId: f.emp.id, titleNo: 4, assessorId: f.cht.id, reviewerId: "" } });
     await openPeriod(f.adminA, f.period.id);
     expect(await prisma.bchKpiSheet.count({ where: { periodId: f.period.id } })).toBe(0);
-    expect(await prisma.bchKpiAssignment.count({ where: { periodId: f.period.id } })).toBe(0);
     await expectCode(saveBchSetup(f.adminA, f.period.id, { templateId: null }), "VALIDATION");
   });
 });

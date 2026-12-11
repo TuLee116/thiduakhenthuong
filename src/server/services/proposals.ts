@@ -2,7 +2,9 @@
  * ĐỀ XUẤT & ĐÁNH GIÁ:
  *  - CÁ NHÂN: người chấm chỉ thấy & chấm CBNV được PHÂN CÔNG cho mình (Quản trị → Nhập Excel → Phân công chấm).
  *    CBNV công trường (có cụm) → phiếu KPI cá nhân theo chức danh; CBNV văn phòng → phiếu tự luận cá nhân.
- *    Kiêm nhiệm: 2–3 người chấm cùng chấm CHUNG 1 phiếu (ai lập phiếu trước, người kia vẫn thấy và chấm tiếp).
+ *    Kiêm nhiệm trong 1 cụm: 2–3 người chấm cùng chấm CHUNG 1 phiếu (ai lập phiếu trước, người kia vẫn thấy và chấm tiếp).
+ *    Kiêm nhiệm NHIỀU CỤM: mỗi cụm 1 phần phiếu có trọng số theo thời gian làm việc (lib/work-parts); người chấm từng phần =
+ *    người được phân công làm / đại diện ở cụm đó → không ai khớp: đại diện cụm → vẫn không: mọi người được phân công.
  *  - TẬP THỂ: đại diện Cụm (phiếu KPI cụm) / đại diện Khối-Ban (phiếu tập thể phòng ban) như cũ.
  *  - Cấp 2 = Ban Kiểm soát, Cấp 3 = Ban Lãnh đạo (theo vai trò).
  */
@@ -12,9 +14,10 @@ import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import type { Actor } from "@/lib/auth";
 import { isSimPeriod, periodScope } from "@/lib/demo";
-import { createBchSheets, parseBchConfig } from "./bch-kpi";
-import { BY_ROLE, isAssessor } from "@/lib/levels";
-import { assignedUserIds, isAssigned } from "./assignments";
+import { createBchSheets, parseBchConfig, syncBchWeights, type BchPart } from "./bch-kpi";
+import { isAssessor } from "@/lib/levels";
+import { assignedUserIds, isAssigned, planBchParts } from "./assignments";
+import { workParts } from "@/lib/work-parts";
 
 /** Đơn vị mà người dùng là đại diện */
 export async function myRepUnits(actor: Actor) {
@@ -60,19 +63,24 @@ export async function proposalBoard(actor: Actor) {
       if (!ids.length && !repSite.has(s.id)) continue;
       const members = await prisma.user.findMany({
         where: { id: { in: ids } },
-        select: { id: true, fullName: true, code: true, email: true, titleText: true, position: { select: { name: true, bchTitleNo: true } }, projects: { select: { code: true } } },
+        select: { id: true, fullName: true, code: true, email: true, titleText: true, siteId: true, projectWeights: true, position: { select: { name: true, bchTitleNo: true } }, projects: { select: { id: true, code: true, name: true, siteId: true, site: { select: { code: true } } }, orderBy: { order: "asc" } } },
         orderBy: [{ position: { bchTitleNo: "asc" } }, { fullName: "asc" }],
       });
-      const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId: p.id, userId: { in: members.map((m) => m.id) } }, select: { id: true, userId: true, status: true, assessorId: true, assessorIds: true, entries: { select: { stage: true } } } });
+      const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId: p.id, userId: { in: members.map((m) => m.id) } }, select: { id: true, userId: true, siteId: true, status: true, assessorId: true, assessorIds: true, entries: { select: { stage: true } } } });
       const siteSheet = repSite.has(s.id) ? await prisma.siteKpiSheet.findFirst({ where: { periodId: p.id, siteId: s.id }, select: { id: true, status: true } }) : null;
       siteRows.push({
         site: { id: s.id, code: s.code, name: s.name, location: s.location.name }, siteSheet,
         members: members.map((m) => {
-          const sh = sheets.find((x) => x.userId === m.id);
+          const all = sheets.filter((x) => x.userId === m.id);
+          const sh = all.find((x) => isAssessor(actor, x)) ?? all.find((x) => x.siteId === s.id) ?? all[0];
+          const parts = workParts(m);
+          const code = (siteId: string) => m.projects.find((x) => x.siteId === siteId)?.site.code ?? "";
           return {
             id: m.id, name: m.fullName, position: m.titleText || m.position.name, projects: m.projects.map((x) => x.code),
             titleNo: m.position.bchTitleNo, title: titleName(m.position.bchTitleNo),
-            sheet: sh ? { id: sh.id, status: sh.status, mine: isAssessor(actor, sh), canWithdraw: isAssessor(actor, sh) && sh.status === EvalStatus.DRAFT && !sh.entries.length } : null,
+            // Kiêm nhiệm nhiều cụm: các phần (cụm · trọng số · trạng thái); "mine" = phần mình chấm
+            parts: parts.length > 1 ? parts.map((x) => { const y = all.find((z) => z.siteId === x.siteId); return { site: code(x.siteId), weight: x.weight, status: y?.status ?? null, mine: !!y && isAssessor(actor, y) }; }) : [],
+            sheet: sh ? { id: sh.id, status: sh.status, mine: isAssessor(actor, sh), canWithdraw: isAssessor(actor, sh) && all.every((x) => x.status === EvalStatus.DRAFT && !x.entries.length) } : null,
           };
         }),
       });
@@ -104,47 +112,53 @@ async function assertAssignedTo(actor: Actor, userId: string) {
   if (!(await isAssigned(actor.id, userId))) throw forbidden("Bạn không được phân công chấm người này");
 }
 
-/** Đề xuất 1 người: tạo phiếu KPI chức danh (đại diện = cấp 1) */
 export async function proposeBch(actor: Actor, periodId: string, userId: string) {
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
   if (p.status !== PeriodStatus.OPEN || p.paused) throw invalid("Đợt không mở để đề xuất");
   if (!p.bchKpiTemplateId) throw invalid("Đợt chưa cấu hình KPI cá nhân theo chức danh — liên hệ quản trị");
-  const u = await prisma.user.findUnique({ where: { id: userId }, include: { position: true } });
+  const u = await prisma.user.findUnique({ where: { id: userId }, include: { position: true, projects: { select: { id: true, code: true, name: true, siteId: true }, orderBy: { order: "asc" } } } });
   if (!u || !u.active || u.isDemo !== isSimPeriod(p)) throw notFound();
   await assertAssignedTo(actor, userId);
-  if (!u.siteId) throw invalid("Người này làm ở văn phòng — chấm bằng phiếu tự luận cá nhân");
+  if (!u.siteId && !u.projects.length) throw invalid("Người này làm ở văn phòng — chấm bằng phiếu tự luận cá nhân");
   if (await prisma.essaySheet.findFirst({ where: { periodId, subjectType: "USER", subjectId: userId } })) throw conflict("Người này đã có phiếu tự luận trong đợt");
   const tpl = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { id: p.bchKpiTemplateId } });
   const no = u.position.bchTitleNo;
   if (!no || !parseBchConfig(tpl.config).titles.some((t) => t.no === no)) throw invalid(`Chức vụ “${u.position.name}” chưa gắn chức danh KPI — quản trị gắn ở Hệ quy chiếu → KPI cá nhân theo chức danh`);
-  const sheetId = await prisma.$transaction(async (tx) => {
-    if (await tx.bchKpiSheet.findFirst({ where: { periodId, userId } })) throw conflict("Người này đã có phiếu trong đợt");
-    await tx.bchKpiAssignment.upsert({
-      where: { periodId_userId: { periodId, userId } },
-      // Cấp 2 / Cấp 3 theo vai trò (Ban Kiểm soát / Ban Lãnh đạo)
-      create: { periodId, userId, titleNo: no, siteId: u.siteId, assessorId: actor.id, reviewerId: BY_ROLE, approverId: BY_ROLE },
-      update: { titleNo: no, siteId: u.siteId, assessorId: actor.id, reviewerId: BY_ROLE, approverId: BY_ROLE },
-    });
-    await createBchSheets(tx, p, [userId]);
-    const s = await tx.bchKpiSheet.findFirstOrThrow({ where: { periodId, userId }, select: { id: true } });
-    await audit({ actorId: actor.id, action: "proposal.bch_created", entityType: "BchKpiSheet", entityId: s.id, after: { userId, titleNo: no } }, tx);
-    return s.id;
+  const ids = await prisma.$transaction(async (tx) => {
+    const plan = await planBchParts(tx, u);
+    if (!plan.length) throw invalid("Người này chưa có cụm / công trình làm việc");
+    const have = await tx.bchKpiSheet.findMany({ where: { periodId, userId }, select: { id: true, siteId: true, titleNo: true } }); // phần đã đề xuất
+    const todo = plan.filter((x) => !have.some((h) => h.siteId === x.siteId));
+    if (!todo.length) throw conflict("Người này đã có phiếu trong đợt");
+    const created = await createBchSheets(tx, p, userId, have[0]?.titleNo ?? no, todo.map((x): BchPart => {
+      const ids = x.assessorIds.length ? x.assessorIds : [actor.id];
+      return { siteId: x.siteId, weight: x.weight, assessorId: ids.includes(actor.id) ? actor.id : ids[0], assessorIds: ids };
+    }));
+    if (have.length) {
+      await syncBchWeights(tx, [userId]); // trước đây 1 phần (100%) → nay chia theo trọng số
+      // Phần đã có (chưa chốt): người chấm theo cụm của phần
+      for (const h of await tx.bchKpiSheet.findMany({ where: { id: { in: have.map((x) => x.id) }, status: { not: EvalStatus.FINALIZED } } })) {
+        const ids = plan.find((x) => x.siteId === h.siteId)?.assessorIds;
+        if (ids?.length && ids.join() !== h.assessorIds.join()) await tx.bchKpiSheet.update({ where: { id: h.id }, data: { assessorIds: ids, assessorId: ids.includes(h.assessorId) ? h.assessorId : ids[0] } });
+      }
+    }
+    const all = await tx.bchKpiSheet.findMany({ where: { periodId, userId }, select: { id: true, assessorId: true, assessorIds: true, siteId: true, weight: true } });
+    await audit({ actorId: actor.id, action: "proposal.bch_created", entityType: "BchKpiSheet", entityId: created[0], after: { userId, titleNo: no, parts: all.map((x) => ({ siteId: x.siteId, weight: x.weight === null ? null : Number(x.weight) })) } }, tx);
+    return all;
   });
-  return { id: sheetId };
+  return { id: (ids.find((x) => isAssessor(actor, x)) ?? ids[0]).id, parts: ids.length };
 }
 
-/** Bỏ đề xuất: chỉ phiếu của mình, còn nháp, chưa nhập gì */
+/** Bỏ đề xuất: người đề xuất bỏ cả các phần kiêm nhiệm — chỉ khi mọi phần còn nháp, chưa nhập gì */
 export async function withdrawBch(actor: Actor, sheetId: string) {
-  const s = await prisma.bchKpiSheet.findUnique({ where: { id: sheetId }, include: { entries: true } });
+  const s = await prisma.bchKpiSheet.findUnique({ where: { id: sheetId } });
   if (!s) throw notFound();
   if (!isAssessor(actor, s)) throw forbidden();
-  if (s.status !== EvalStatus.DRAFT || s.entries.length) throw invalid("Phiếu đã nhập số liệu hoặc đã gửi — không bỏ đề xuất được");
-  await prisma.$transaction([
-    prisma.bchKpiSheet.delete({ where: { id: sheetId } }),
-    prisma.bchKpiAssignment.deleteMany({ where: { periodId: s.periodId, userId: s.userId } }),
-  ]);
-  await audit({ actorId: actor.id, action: "proposal.bch_withdrawn", entityType: "BchKpiSheet", entityId: sheetId, before: { userId: s.userId } });
+  const all = await prisma.bchKpiSheet.findMany({ where: { periodId: s.periodId, userId: s.userId }, include: { entries: { select: { id: true } } } });
+  if (all.some((x) => x.status !== EvalStatus.DRAFT || x.entries.length)) throw invalid("Phiếu (hoặc phần kiêm nhiệm ở cụm khác) đã nhập số liệu hoặc đã gửi — không bỏ đề xuất được");
+  await prisma.bchKpiSheet.deleteMany({ where: { id: { in: all.map((x) => x.id) } } });
+  await audit({ actorId: actor.id, action: "proposal.bch_withdrawn", entityType: "BchKpiSheet", entityId: sheetId, before: { userId: s.userId, parts: all.length } });
 }
 
 export async function isRepresentative(actor: Actor) {

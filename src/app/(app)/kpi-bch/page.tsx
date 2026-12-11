@@ -47,7 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
                 <tr key={r.id} className={r.myTurn ? "bg-amber-50/60" : ""}>
                   <td><div className="font-medium">{r.snapshot.fullName}</div><div className="text-xs text-slate-500">{r.snapshot.code}{r.role && ` · Bạn: ${r.role}`}</div></td>
                   <td className="text-sm">{r.snapshot.title.no}. {r.snapshot.title.name}</td>
-                  <td className="whitespace-nowrap text-sm">{r.snapshot.site ? r.snapshot.site.code : "—"}</td>
+                  <td className="whitespace-nowrap text-sm">{r.snapshot.site ? r.snapshot.site.code : "—"}{r.weight !== null && <div className="text-xs text-indigo-700">kiêm nhiệm · phần {r.weight}%</div>}</td>
                   <td className="text-sm">{r.status === "FINALIZED" ? "Đã duyệt" : STEP[r.stage]}{r.myTurn && <span className="badge ml-1 bg-amber-100 text-amber-800">Đến lượt bạn</span>}</td>
                   <td><span className={`badge ${EVAL_STATUS[r.status].cls}`}>{EVAL_STATUS[r.status].label}</span></td>
                   <td className="text-right tabular-nums">{r.a?.toLocaleString("vi-VN", { maximumFractionDigits: 2 }) ?? "—"}</td>

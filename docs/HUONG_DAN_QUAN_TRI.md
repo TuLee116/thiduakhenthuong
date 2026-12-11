@@ -44,13 +44,20 @@ CBNV nhập vào chỉ là **danh sách được đánh giá** (không đăng nh
 **Quản trị → Nhập Excel → Phân công chấm cá nhân.** Tải file danh sách CBNV có cột **HỌ VÀ TÊN** và **NGƯỜI ĐÁNH GIÁ** → xem trước → **Ghi phân công**.
 
 - Mỗi người chấm **chỉ thấy và chấm** CBNV được phân công cho mình: trang Đề xuất & đánh giá, danh sách phiếu, tổng hợp, báo cáo, xuất Excel.
-- **Kiêm nhiệm**: ô Người đánh giá ghi 2–3 người (mỗi người 1 dòng trong ô) → các người này cùng thấy và **chấm chung 1 phiếu** (ai lập phiếu trước, người kia vẫn sửa tiếp được; hai người sửa cùng lúc thì người sau được báo tải lại, không ghi đè).
+- **Kiêm nhiệm cùng 1 cụm**: ô Người đánh giá ghi 2–3 người (mỗi người 1 dòng trong ô) → các người này cùng thấy và **chấm chung 1 phiếu** (ai lập phiếu trước, người kia vẫn sửa tiếp được; hai người sửa cùng lúc thì người sau được báo tải lại, không ghi đè).
 - Ghi **Lãnh đạo** hoặc **Không xét** → người đó **không đánh giá**.
 - Khớp theo **họ và tên** đúng như danh sách tài khoản (không phân biệt hoa thường; tên có hậu tố như “(GS)” khớp đúng hậu tố, hoặc bỏ hậu tố nếu chỉ 1 người trùng). Người đánh giá không khớp tài khoản → **lỗi, không ghi được**; CBNV không khớp → **cảnh báo, bỏ qua dòng đó**.
 - Người đánh giá **tự chấm chính mình** (14 người chấm là đại diện Hội đồng chấm) → vẫn phân công, chỉ hiện cảnh báo để rà soát. Người đó chấm Cấp 1 phiếu của mình; BKS (Cấp 2) và Lãnh đạo (Cấp 3) duyệt như thường, và không ai được tự duyệt/chốt phiếu của chính mình ở Cấp 2/3.
 - Ghi phân công **thay toàn bộ** phân công cũ. Phiếu **chưa chốt** của đợt đang chạy được đổi người chấm theo phân công mới (phiếu đã chốt giữ nguyên). Mọi lần ghi lưu ở Nhật ký (`assign.imported`).
 - Người chấm cần là **tài khoản đánh giá** đang hoạt động để đăng nhập (bảng xem trước báo nếu chưa).
 - Phiếu **tập thể** (KPI cụm, tập thể phòng ban) vẫn do **đại diện đơn vị** lập như cũ.
+
+### Kiêm nhiệm nhiều công trình / nhiều cụm
+
+- Excel cột **Công trình kiêm nhiệm**: `Mã CT:%` cách nhau dấu chấm phẩy (vd `KV1.1-14:60; KV2.3-05:40`); cột Nơi làm việc = cụm chính. Không ghi % = **chia đều**.
+- **Trọng số cung cấp sau**: nhập lại Excel (danh sách hiện có) hoặc **Tài khoản → Công trình / kiêm nhiệm** (ghi lý do). Phiếu KPI chức danh của các đợt chưa công bố tự cập nhật trọng số.
+- Đánh giá: mỗi **cụm** là 1 phần phiếu (Cấp 1 → BKS → Lãnh đạo). Người chấm từng phần: người được **phân công** cho CBNV đó mà làm/đại diện ở cụm đó; không ai khớp → đại diện cụm; vẫn không có → mọi người được phân công cùng chấm. Trọng số phần = tổng % các công trình trong cụm. **Điểm chung = Σ trọng số × điểm A từng phần** (≤ 100), chỉ tính khi đủ 100% các phần; chính thức khi mọi phần đã chốt. Xét thi đua: phần nào vi phạm ĐKKC / lỗi KPI công trình / cụm “Cần cải thiện” → cả người không xét.
+- Đề xuất: người được phân công bấm 1 lần → tạo đủ các phần.
 
 ## 3. Tài khoản & vai trò
 

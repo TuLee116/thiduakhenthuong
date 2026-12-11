@@ -29,6 +29,13 @@ describe("Mô phỏng đợt xét (quy trình đại diện – 3 cấp)", () =>
     expect(Number(s.summary!["Tài khoản đánh giá"]) + Number(s.summary!["CBNV (danh sách)"])).toBe(80);
     expect(Number(s.summary!["Phiếu KPI chức danh (đề xuất)"])).toBeGreaterThan(0);
     expect(Number(s.summary!["Phiếu tự luận"])).toBeGreaterThan(0);
+    // Kiêm nhiệm 2 cụm: mỗi phần do đại diện cụm đó chấm, đều đã chốt
+    expect(Number(s.summary!["CBNV kiêm nhiệm 2 cụm"])).toBeGreaterThan(0);
+    const multi = await prisma.bchKpiSheet.groupBy({ by: ["userId"], where: { periodId: s.periodId! }, _count: true, having: { userId: { _count: { gt: 1 } } } });
+    expect(multi.length).toBeGreaterThan(0);
+    const parts = await prisma.bchKpiSheet.findMany({ where: { periodId: s.periodId!, userId: multi[0].userId } });
+    expect(new Set(parts.map((x) => x.assessorId)).size).toBe(parts.length);
+    expect(parts.reduce((t, x) => t + Number(x.weight), 0)).toBeCloseTo(100, 1);
     const demo = await prisma.period.findUniqueOrThrow({ where: { id: s.periodId! } });
     expect(demo.status).toBe("PUBLISHED");
     const where = { periodId: demo.id, status: { not: "FINALIZED" as const } };

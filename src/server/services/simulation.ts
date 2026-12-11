@@ -217,6 +217,18 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     });
   }
   await prisma.user.createMany({ data: batch });
+  // Công trình mỗi cụm; ~1/4 CBNV công trường đầu danh sách kiêm nhiệm thêm 1 công trình ở cụm kế bên (trọng số 70/30 hoặc chưa có → chia đều)
+  const projs = [];
+  for (const st of sites) projs.push(await prisma.siteProject.create({ data: { code: `${st.code}-01`, name: `${st.name.replace("[MP] ", "[MP] CT ")}`, siteId: st.id } }));
+  const siteStaff = await prisma.user.findMany({ where: { isDemo: true, siteId: { not: null }, evaluator: false }, orderBy: { code: "asc" } });
+  let concurrentCount = 0;
+  for (const [i, u] of siteStaff.entries()) {
+    const k = sites.findIndex((x) => x.id === u.siteId);
+    const own = projs[k], other = projs[(k + 1) % projs.length];
+    const multi = i % 4 === 0;
+    if (multi) concurrentCount++;
+    await prisma.user.update({ where: { id: u.id }, data: { projects: { set: multi ? [{ id: own.id }, { id: other.id }] : [{ id: own.id }] }, projectWeights: multi && i % 8 === 0 ? { [own.id]: 70, [other.id]: 30 } : {} } });
+  }
   const all = await prisma.user.findMany({ where: { isDemo: true }, include: { roles: true } });
   const userById = new Map(all.map((u) => [u.id, u]));
   const actorCache = new Map<string, Actor>();
@@ -308,32 +320,38 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
       for (const u of staff) {
         const i = idx++;
         const rep = actorOf(siteRep[si].id);
-        const { id } = await proposeBch(rep, period.id, u.id);
-        bchCount++;
-        const target = targetOf(i);
-        if (target === "draft") continue;
-        const t = bchCfg.titles.find((x) => x.no === titleNoOf.get(u.positionId))!;
-        const values: Record<string, number | "Đạt" | "Không đạt" | "N/A" | null> = {}, notes: Record<string, string> = {};
-        for (const c of t.criteria) {
-          const k = String(c.no);
-          values[k] = c.method === "PASS" ? (rnd() < 0.9 ? "Đạt" : "Không đạt")
-            : c.method === "RATIO" || c.method === "DOWN" ? Math.round((typeof c.norm === "number" ? c.norm : 1) * (0.85 + rnd() * 0.2) * 1000) / 1000
-            : rnd() < 0.7 ? 0 : int(1, 2);
-          if (rnd() < 0.9) notes[k] = "Theo báo cáo tháng (mô phỏng)";
+        if (await prisma.bchKpiSheet.count({ where: { periodId: period.id, userId: u.id } })) continue; // đã đề xuất ở cụm khác (kiêm nhiệm)
+        await proposeBch(rep, period.id, u.id);
+        // Kiêm nhiệm nhiều cụm: mỗi phần do đại diện cụm của phần đó chấm
+        for (const part of await prisma.bchKpiSheet.findMany({ where: { periodId: period.id, userId: u.id } })) {
+          const id = part.id;
+          const prep = actorOf(part.assessorId);
+          bchCount++;
+          const target = targetOf(i);
+          if (target === "draft") break;
+          const t = bchCfg.titles.find((x) => x.no === titleNoOf.get(u.positionId))!;
+          const values: Record<string, number | "Đạt" | "Không đạt" | "N/A" | null> = {}, notes: Record<string, string> = {};
+          for (const c of t.criteria) {
+            const k = String(c.no);
+            values[k] = c.method === "PASS" ? (rnd() < 0.9 ? "Đạt" : "Không đạt")
+              : c.method === "RATIO" || c.method === "DOWN" ? Math.round((typeof c.norm === "number" ? c.norm : 1) * (0.85 + rnd() * 0.2) * 1000) / 1000
+              : rnd() < 0.7 ? 0 : int(1, 2);
+            if (rnd() < 0.9) notes[k] = "Theo báo cáo tháng (mô phỏng)";
+          }
+          const subs = Object.fromEntries(t.criteria.filter((c) => c.sub).map((c) => [String(c.no), 0]));
+          await saveBchSheet(prep, id, await bchVer(id), { values, notes, subs, projects: t.projects ? int(1, 3) : null });
+          if (target === "saved") continue;
+          await submitBch(prep, id, await bchVer(id));
+          if (returnOnce(i)) {
+            await returnBch(L2(), id, await bchVer(id), "Bổ sung diễn giải tiêu chí (mô phỏng)");
+            if (target === "returned") continue;
+            await submitBch(prep, id, await bchVer(id));
+          }
+          if (target === "submitted") continue;
+          await forwardBch(L2(), id, await bchVer(id), rnd() < 0.3 ? "Thống nhất kết quả cấp 1" : undefined);
+          if (target === "forwarded") continue;
+          await finalizeBch(L3(), id, await bchVer(id), "Đồng ý");
         }
-        const subs = Object.fromEntries(t.criteria.filter((c) => c.sub).map((c) => [String(c.no), 0]));
-        await saveBchSheet(rep, id, await bchVer(id), { values, notes, subs, projects: t.projects ? int(1, 3) : null });
-        if (target === "saved") continue;
-        await submitBch(rep, id, await bchVer(id));
-        if (returnOnce(i)) {
-          await returnBch(L2(), id, await bchVer(id), "Bổ sung diễn giải tiêu chí (mô phỏng)");
-          if (target === "returned") continue;
-          await submitBch(rep, id, await bchVer(id));
-        }
-        if (target === "submitted") continue;
-        await forwardBch(L2(), id, await bchVer(id), rnd() < 0.3 ? "Thống nhất kết quả cấp 1" : undefined);
-        if (target === "forwarded") continue;
-        await finalizeBch(L3(), id, await bchVer(id), "Đồng ý");
       }
     }
   }
@@ -405,7 +423,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     state: "done", step: "Hoàn tất", pct: 100, startedAt, finishedAt: new Date().toISOString(), periodId: period.id, live: LIVE,
     summary: {
       "Tài khoản đánh giá": all.filter((u) => u.evaluator).length, "CBNV (danh sách)": all.filter((u) => !u.evaluator).length,
-      "Phiếu KPI cụm": siteSheets.length, "Phiếu KPI chức danh (đề xuất)": bchCount, "Phiếu tự luận": essayCount, "Phiếu bình chọn": ballots,
+      "Phiếu KPI cụm": siteSheets.length, "Phiếu KPI chức danh (đề xuất)": bchCount, "CBNV kiêm nhiệm 2 cụm": concurrentCount, "Phiếu tự luận": essayCount, "Phiếu bình chọn": ballots,
       "KPI cụm theo trạng thái": await count("siteKpiSheet"), "KPI chức danh theo trạng thái": await count("bchKpiSheet"), "Tự luận theo trạng thái": await count("essaySheet"),
       "Thời gian (giây)": Math.round((Date.now() - t0) / 1000),
     },

@@ -17,13 +17,12 @@ export default async function Page() {
       <h1>Đề xuất & đánh giá</h1>
       <p className="muted text-sm">Người chấm chọn <b>người đề xuất</b> trong danh sách được phân công rồi chấm <b>Cấp 1</b> theo bộ KPI của chức danh người đó → <b>Cấp 2 – BKS</b> (giữ nguyên hoặc điều chỉnh) → <b>Cấp 3 – Lãnh đạo</b> xác nhận (kết quả = cấp 2).</p>
       {none && <div className="card text-sm">Bạn chưa được phân công chấm CBNV nào. Quản trị phân công ở <b>Quản trị → Nhập Excel → Phân công chấm</b>.</div>}
-      {!none && <p className="text-sm">Bạn được phân công chấm <b>{b.assignedCount}</b> CBNV — chỉ những người này hiển thị bên dưới. Người <b>kiêm nhiệm</b> có 2–3 người chấm <b>chung một phiếu</b>.</p>}
+      {!none && <p className="text-sm">Bạn được phân công chấm <b>{b.assignedCount}</b> CBNV — chỉ những người này hiển thị bên dưới. Người <b>kiêm nhiệm</b> trong 1 cụm: 2–3 người chấm <b>chung một phiếu</b>; kiêm nhiệm <b>nhiều cụm</b>: mỗi cụm 1 phần có trọng số, điểm chung = Σ trọng số × điểm từng phần.</p>}
       {!none && !b.periods.length && <div className="card text-sm">Chưa có đợt đang mở cho phần việc của bạn.</div>}
       {b.periods.map((pp) => (
         <section key={pp.period.id} className="space-y-3">
           <h2 className="!mb-0">{pp.period.name} <span className="text-sm font-normal text-slate-500">· {pp.period.code}{pp.period.paused ? " · ĐANG TẠM DỪNG" : ""}</span></h2>
-          {!pp.period.ready && <div className="warn text-sm">Đợt chưa chọn BKS (cấp 2) mặc định — quản trị cấu hình ở Đợt xét → Bước 3 → KPI cá nhân theo chức danh.</div>}
-          {pp.sites.map((s) => {
+                    {pp.sites.map((s) => {
             const proposed = s.members.filter((m) => m.sheet).length;
             return (
               <div key={s.site.id} className="card space-y-2">
@@ -37,7 +36,14 @@ export default async function Page() {
                     <tbody>
                       {s.members.filter((m) => m.titleNo || m.sheet).map((m) => (
                         <tr key={m.id} className={m.sheet ? "" : "text-slate-600"}>
-                          <td>{m.name}{m.projects.length > 1 && <div className="text-xs text-slate-500">kiêm nhiệm: {m.projects.join(", ")}</div>}</td>
+                          <td>{m.name}
+                            {m.projects.length > 1 && <div className="text-xs text-slate-500">công trình: {m.projects.join(", ")}</div>}
+                            {m.parts.length > 0 && (
+                              <div className="text-xs text-indigo-700 dark:text-indigo-300">
+                                Kiêm nhiệm nhiều cụm:{m.parts.map((o) => <span key={o.site} className={o.mine ? "font-semibold" : ""}> {o.site} {o.weight}%{o.status ? ` (${EVAL_STATUS[o.status as keyof typeof EVAL_STATUS]?.label ?? o.status})` : " (chưa có phiếu)"}{o.mine ? " ← bạn chấm" : ""} ·</span>)}
+                              </div>
+                            )}
+                          </td>
                           <td>{m.position}</td>
                           <td>{m.titleNo ? `${String(m.titleNo).padStart(2, "0")}. ${m.title}` : <span className="text-xs text-amber-700">chức vụ chưa gắn chức danh KPI</span>}</td>
                           <td>{m.sheet ? <span className={`badge ${EVAL_STATUS[m.sheet.status as keyof typeof EVAL_STATUS]?.cls ?? ""}`}>{EVAL_STATUS[m.sheet.status as keyof typeof EVAL_STATUS]?.label ?? m.sheet.status}</span> : <span className="text-xs text-slate-400">Chưa đề xuất</span>}</td>
@@ -45,7 +51,7 @@ export default async function Page() {
                             {m.sheet ? (
                               <>
                                 <Link className={`btn btn-sm no-underline ${m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "btn-primary" : ""}`} href={`/kpi-bch/${m.sheet.id}`}>{m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "Chấm" : "Xem"}</Link>
-                                {m.sheet.canWithdraw && <WithdrawButton sheetId={m.sheet.id} name={m.name} />}
+                                {m.sheet.canWithdraw && <WithdrawButton sheetId={m.sheet.id} name={m.name} parts={Math.max(1, m.parts.filter((o) => o.status).length)} />}
                               </>
                             ) : m.titleNo && pp.period.bch && pp.period.ready && pp.period.status === "OPEN" && !pp.period.paused ? <ProposeButton periodId={pp.period.id} userId={m.id} /> : null}
                           </td>

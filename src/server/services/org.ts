@@ -89,7 +89,6 @@ export async function deleteOrgItem(admin: Actor, type: OrgType, id: string) {
       await tx.siteKpiSheet.deleteMany({ where: { siteId: { in: siteIds } } });
       await tx.siteKpiAssignment.deleteMany({ where: { siteId: { in: siteIds } } });
       await tx.bchKpiSheet.updateMany({ where: { siteId: { in: siteIds } }, data: { siteId: null } });
-      await tx.bchKpiAssignment.updateMany({ where: { siteId: { in: siteIds } }, data: { siteId: null } });
     }
     if (type === "position" || type === "grade") {
       if (type === "grade") await tx.position.updateMany({ where: { defaultGradeId: id }, data: { defaultGradeId: null } });

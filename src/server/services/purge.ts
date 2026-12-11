@@ -51,7 +51,6 @@ export async function purgeUsers(admin: Actor, ids: string[], reason: string) {
     // Dữ liệu CỦA người bị xoá
     await tx.bchKpiSheet.deleteMany({ where: { userId: IN } });
     await tx.essaySheet.deleteMany({ where: { subjectType: "USER", subjectId: IN } });
-    await tx.bchKpiAssignment.deleteMany({ where: { userId: IN } });
     await tx.voteBallot.deleteMany({ where: { voterId: IN } });
     // Vai trò trong phiếu của NGƯỜI KHÁC → tài khoản hệ thống "Tài khoản đã xoá"
     for (const f of ["preparerId", "checkerId", "finalizerId"] as const) {
@@ -59,7 +58,6 @@ export async function purgeUsers(admin: Actor, ids: string[], reason: string) {
       await tx.siteKpiSheet.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
     }
     for (const f of ["assessorId", "reviewerId", "approverId"] as const) {
-      await tx.bchKpiAssignment.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
       await tx.bchKpiSheet.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
       await tx.essaySheet.updateMany({ where: { [f]: IN }, data: { [f]: ph.id } });
     }

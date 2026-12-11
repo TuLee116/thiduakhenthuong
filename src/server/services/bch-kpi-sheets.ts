@@ -13,7 +13,8 @@ import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { canAdmin, type Actor } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
-import { awardBch, bchChanged, computeBch, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
+import { awardBch, bchChanged, classifyBch, computeBch, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
+import { weightedScore } from "@/lib/work-parts";
 import { siteKpiResultsBySite } from "./site-kpi-sheets";
 import { viewScope } from "./access";
 import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, level1Only, levelLabel } from "@/lib/levels";
@@ -21,6 +22,8 @@ import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, i
 export const BCH_STAGE = ["Cấp 1 – Đại diện đánh giá", "Cấp 2 – BKS"] as const;
 /** Cấp 3 (Lãnh đạo) chỉ xác nhận: kết quả = cấp 2, không nhập số liệu riêng */
 const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1, PENDING_FINAL: 2 };
+/** Trạng thái chung của người kiêm nhiệm = phần chậm nhất */
+const STATUS_ORDER: EvalStatus[] = [EvalStatus.DRAFT, EvalStatus.RETURNED, EvalStatus.IN_REVIEW, EvalStatus.PENDING_FINAL, EvalStatus.FINALIZED];
 
 type SheetCfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc"> & { title: BchTitle };
 type Snap = { code: string; fullName: string; position: string; grade: string; department: string; location: string; site: { code: string; name: string; location: string } | null; title: { no: number; name: string; section: string; grade: string }; template: { code: string; name: string } };
@@ -89,7 +92,26 @@ export async function getBchView(actor: Actor, id: string) {
   // Cấp 1 không thấy cột / điểm BKS duyệt
   const l1 = level1Only(actor, s, canViewAllBch(actor) && canSeePeriod(actor, s.period));
   const visibleStages = l1 ? [0] : [0, 1];
+  // Kiêm nhiệm nhiều cụm: các phần cùng người cùng đợt + điểm chung có trọng số
+  const sibs = await prisma.bchKpiSheet.findMany({ where: { periodId: s.periodId, userId: s.userId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
+  let group = null;
+  if (sibs.length > 1 || s.weight !== null) {
+    const w = (x: { weight: Prisma.Decimal | null }) => (x.weight === null ? 100 / sibs.length : Number(x.weight));
+    const parts = sibs.map((x) => {
+      const rr = results(x, null);
+      const own = level1Only(actor, x, canViewAllBch(actor) && canSeePeriod(actor, x.period)); // Cấp 1: chỉ điểm cột của mình
+      return { id: x.id, current: x.id === s.id, site: (x.snapshot as unknown as Snap).site, weight: Math.round(w(x) * 100) / 100, status: x.status, a: (own ? rr.res[0]?.a : rr.latest?.a) ?? null, canOpen: bchAccess(actor, x).view, assessor: x.assessorId };
+    });
+    const coverage = Math.round(parts.reduce((t, x) => t + x.weight, 0) * 100) / 100;
+    const a = coverage >= 99.99 ? weightedScore(parts) : null;
+    const names = await prisma.user.findMany({ where: { id: { in: parts.map((x) => x.assessor) } }, select: { id: true, fullName: true } });
+    group = {
+      parts: parts.map(({ assessor, ...x }) => ({ ...x, assessor: names.find((n) => n.id === assessor)?.fullName ?? "—" })),
+      coverage, a, classification: a === null ? null : classifyBch(r.cfg, a), weight: Math.round(w(s) * 100) / 100,
+    };
+  }
   return {
+    group,
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period,
     snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, visibleStages,
     stages: [0, 1].map((k) => (visibleStages.includes(k) ? { stage: k, label: BCH_STAGE[k], input: r.inputs[k], result: r.res[k] } : { stage: k, label: BCH_STAGE[k], input: null, result: null })),
@@ -187,32 +209,9 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
     const r = results(s, null);
     const shown = l1 ? r.res[0] : r.latest; // Cấp 1 chỉ thấy điểm cột của mình
     const snap = s.snapshot as unknown as Snap;
-    return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, a: shown?.a ?? null, classification: shown?.classification ?? null,
+    return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, weight: s.weight === null ? null : Number(s.weight), a: shown?.a ?? null, classification: shown?.classification ?? null,
       myTurn: acc.myTurn, role: isAssessor(actor, s) ? "Cấp 1" : holdsLevel(actor, s.reviewerId, 2) ? "Cấp 2 – BKS" : holdsLevel(actor, s.approverId, 3) ? "Cấp 3 – Lãnh đạo" : s.userId === actor.id ? "Phiếu của bạn" : null };
   });
-}
-
-/** Phiếu KPI chức danh mà mình là người được đánh giá (trang Tự đánh giá) — chỉ lộ điểm khi BKS đã duyệt */
-export async function mySubjectBchSheets(actor: Actor) {
-  const sheets = await prisma.bchKpiSheet.findMany({
-    where: { userId: actor.id, period: { status: { not: PeriodStatus.DRAFT } } },
-    include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
-    orderBy: { period: { startDate: "desc" } },
-  });
-  const clusters = new Map<string, Awaited<ReturnType<typeof siteKpiResultsBySite>>>();
-  const out = [];
-  for (const s of sheets) {
-    const official = s.status === EvalStatus.FINALIZED && s.period.status === PeriodStatus.PUBLISHED;
-    let cluster = null;
-    if (official && s.siteId) {
-      if (!clusters.has(s.periodId)) clusters.set(s.periodId, await siteKpiResultsBySite(s.periodId));
-      cluster = clusters.get(s.periodId)!.get(s.siteId) ?? null;
-    }
-    const r = official ? results(s, cluster) : null;
-    const snap = s.snapshot as unknown as Snap;
-    out.push({ id: s.id, period: s.period.name, status: s.status, official, approved: s.status === EvalStatus.FINALIZED, title: `${snap.title.no}. ${snap.title.name}`, a: r?.official?.a ?? null, classification: r?.official?.classification ?? null, award: r?.award?.text ?? null });
-  }
-  return out;
 }
 
 export async function myBchTasks(actor: Actor) {
@@ -243,7 +242,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
   assertSeePeriod(actor, per);
   const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: [{ titleNo: "asc" }, { createdAt: "asc" }] });
   const clusters = await siteKpiResultsBySite(periodId);
-  const rows = sheets.map((s) => {
+  const partRows = sheets.map((s) => {
     const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
     const full = results(s, cluster);
     // Cấp 1 (không xem toàn bộ): chỉ thấy điểm cột của mình — không lộ điểm / điều chỉnh của BKS
@@ -253,12 +252,44 @@ export async function bchSummary(actor: Actor, periodId: string) {
     const gw = Object.fromEntries(t.groups.map((g) => [g.code, t.criteria.filter((c) => c.group === g.code).reduce((a, c) => a + c.weight, 0)]));
     const mainGroup = [...t.groups].sort((x, y) => gw[y.code] - gw[x.code])[0]?.code;
     const g = r.latest?.groups[mainGroup ?? ""];
-    const snap = s.snapshot as unknown as Snap;
     return {
-      id: s.id, status: s.status, official: s.status === EvalStatus.FINALIZED, snapshot: snap, titleNo: s.titleNo, a: r.latest?.a ?? null, total: r.latest?.total ?? null, cap: r.latest?.cap ?? 100,
-      classification: r.latest?.classification ?? null, award: r.award, dkkc: r.dk, changed: r.changed.length, missing: r.latest?.missing.length ?? t.criteria.length,
-      cluster: cluster && !l1 ? { code: cluster.code, name: cluster.name, a: cluster.a, classification: cluster.classification, official: cluster.official } : null,
-      tie: { clusterA: l1 ? -1 : cluster?.a ?? -1, mainGroup: mainGroup ?? "", mainGroupScore: typeof g === "number" ? g : -1 },
+      sheet: s, l1, cfg: r.cfg, cluster: l1 ? null : cluster, award: r.award, a: r.latest?.a ?? null, total: r.latest?.total ?? null, cap: r.latest?.cap ?? 100, classification: r.latest?.classification ?? null,
+      dkkc: r.dk, changed: r.changed.length, missing: r.latest?.missing.length ?? t.criteria.length, mainGroup: mainGroup ?? "", mainGroupScore: typeof g === "number" ? g : -1,
+    };
+  });
+  // Gộp theo người: kiêm nhiệm nhiều cụm → điểm chung = Σ trọng số × điểm phần
+  const byUser = new Map<string, typeof partRows>();
+  partRows.forEach((x) => byUser.set(x.sheet.userId, [...(byUser.get(x.sheet.userId) ?? []), x]));
+  const rows = [...byUser.values()].map((list0) => {
+    const n = list0.length;
+    const w = (x: (typeof partRows)[number]) => (x.sheet.weight === null ? 100 / n : Number(x.sheet.weight));
+    const list = [...list0].sort((x, y) => w(y) - w(x));
+    const main = list[0];
+    const coverage = Math.round(list.reduce((s, x) => s + w(x), 0) * 100) / 100;
+    const complete = coverage >= 99.99;
+    const multi = n > 1 || !complete;
+    const a = !multi ? main.a : complete ? weightedScore(list.map((x) => ({ weight: w(x), a: x.a }))) : null;
+    const total = !multi ? main.total : complete ? weightedScore(list.map((x) => ({ weight: w(x), a: x.total }))) : null;
+    const classification = !multi ? main.classification : a === null ? null : classifyBch(main.cfg, a);
+    const dkkc = list.reduce((d, x) => ({ ...d, ...Object.fromEntries(Object.entries(x.dkkc).filter(([, v]) => v)) }), {} as BchDkkc);
+    const cap = Math.min(...list.map((x) => x.cap));
+    // Xét thi đua: phần nào bị loại (lỗi KPI CT, ĐKKC, cụm Cần cải thiện) / chờ xếp loại cụm → cả người; còn lại theo xếp loại chung
+    const block = list.map((x) => x.award).find((x) => x && !x.eligible && !x.text.startsWith("KHÔNG XÉT – xếp loại"));
+    const award = !multi || list.some((x) => x.l1) ? main.award : block ?? (classification === null ? null : main.cfg.grading.find((g) => g.label === classification)?.award ? { eligible: true, text: "ĐƯỢC XÉT THI ĐUA" } : { eligible: false, text: `KHÔNG XÉT – xếp loại ${classification}` });
+    const status = list.map((x) => x.sheet.status).sort((x, y) => STATUS_ORDER.indexOf(x) - STATUS_ORDER.indexOf(y))[0];
+    const cl = list.filter((x) => x.cluster?.a !== null && x.cluster?.a !== undefined);
+    const snap = main.sheet.snapshot as unknown as Snap;
+    return {
+      id: main.sheet.id, userId: main.sheet.userId, status, official: complete && list.every((x) => x.sheet.status === EvalStatus.FINALIZED), snapshot: snap, titleNo: main.sheet.titleNo,
+      a, total, cap, classification, award: award as ReturnType<typeof awardBch> | null, dkkc, changed: list.reduce((s, x) => s + x.changed, 0), missing: list.reduce((s, x) => s + x.missing, 0),
+      cluster: main.cluster ? { code: main.cluster.code, name: main.cluster.name, a: main.cluster.a, classification: main.cluster.classification, official: main.cluster.official } : null,
+      /** Kiêm nhiệm: các phần theo cụm (rỗng khi 1 phiếu) · coverage < 100 = còn phần chưa đề xuất */
+      parts: multi ? list.map((x) => ({ id: x.sheet.id, siteId: x.sheet.siteId, site: (x.sheet.snapshot as unknown as Snap).site, weight: Math.round(w(x) * 100) / 100, a: x.a, classification: x.classification, status: x.sheet.status })) : [],
+      coverage,
+      tie: {
+        clusterA: cl.length ? cl.reduce((s, x) => s + w(x) * (x.cluster!.a as number), 0) / cl.reduce((s, x) => s + w(x), 0) : -1,
+        mainGroup: main.mainGroup, mainGroupScore: list.every((x) => x.mainGroupScore >= 0) ? list.reduce((s, x) => s + (w(x) * x.mainGroupScore) / 100, 0) : -1,
+      },
       rank: 0, tieNote: null as string | null,
     };
   });
@@ -278,8 +309,11 @@ export async function bchSummary(actor: Actor, periodId: string) {
       r.tieNote = full ? "Bằng điểm mọi tiêu chí tách — BLĐ quyết định" : "Bằng điểm A — tách theo KPI cụm / nhóm chính / số ô BKS điều chỉnh";
     });
   }
-  // Người chấm: CHỈ phiếu của CBNV được phân công cho mình (xếp hạng vẫn tính trên toàn bộ)
-  const mine = wide ? rows : rows.filter((r) => { const sh = sheets.find((x) => x.id === r.id); return !!sh && isAssessor(actor, sh); });
+  // Người chấm: CHỈ CBNV được phân công cho mình (xếp hạng vẫn tính trên toàn bộ); kiêm nhiệm → liên kết mở phần mình chấm
+  const mine = wide ? rows : rows.flatMap((r) => {
+    const own = sheets.find((x) => x.userId === r.userId && isAssessor(actor, x));
+    return own ? [{ ...r, id: own.id }] : [];
+  });
   const valid = mine.map((r) => r.a).filter((x): x is number => x !== null);
   return {
     rows: mine, titles: [...new Set(mine.map((r) => r.titleNo))],
@@ -306,7 +340,7 @@ export async function exportBchSummary(actor: Actor, periodId: string) {
   ws.getRow(1).font = { bold: true };
   ws.views = [{ state: "frozen", ySplit: 1 }];
   s.rows.forEach((r, i) => ws.addRow({
-    stt: i + 1, title: `${r.titleNo}. ${r.snapshot.title.name}`, rank: r.rank, name: r.snapshot.fullName, code: r.snapshot.code, cluster: r.cluster ? `${r.cluster.code} – ${r.cluster.name}` : r.snapshot.site ? `${r.snapshot.site.code} – ${r.snapshot.site.name}` : "",
+    stt: i + 1, title: `${r.titleNo}. ${r.snapshot.title.name}`, rank: r.rank, name: r.snapshot.fullName, code: r.snapshot.code, cluster: r.parts.length ? `Kiêm nhiệm: ${r.parts.map((x) => `${x.site?.code ?? "—"} ${x.weight}% (A ${x.a ?? "—"})`).join("; ")}${r.coverage < 99.99 ? " — thiếu phần" : ""}` : r.cluster ? `${r.cluster.code} – ${r.cluster.name}` : r.snapshot.site ? `${r.snapshot.site.code} – ${r.snapshot.site.name}` : "",
     a: r.a, cls: r.classification, dk: r.cap < 100 ? `Vi phạm (≤ ${r.cap})` : r.dkkc.LT ? "Lỗi KPI công trình" : "", ccls: r.cluster?.official ? r.cluster.classification : r.cluster ? "Chưa chốt" : "",
     ca: r.cluster?.a ?? null, award: r.award?.text ?? "", changed: r.changed, tie: r.tieNote ?? "", status: r.official ? "BKS đã duyệt" : "Tạm tính",
   }));

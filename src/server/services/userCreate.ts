@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { env } from "@/lib/env";
 import { audit } from "@/lib/audit";
 import { z } from "zod";
+import { projectShares } from "@/lib/work-parts";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { invalid } from "@/lib/errors";
 import { EMAIL_RE, loginId, normalizeEmail } from "@/lib/email";
@@ -63,8 +64,10 @@ export type NewUser = {
   departmentId: string;
   locationId: string;
   siteId: string | null;
-  /** Công trình (thuộc cụm siteId): 1 công trình hoặc nhiều công trình kiêm nhiệm cùng cụm */
+  /** Công trình: 1 công trình hoặc nhiều công trình kiêm nhiệm (có thể khác cụm) */
   projectIds?: string[];
+  /** Trọng số % thời gian từng công trình kiêm nhiệm (thiếu = chia đều) */
+  projectWeights?: Record<string, number>;
   /** Tài khoản đánh giá (được đăng nhập); CBNV nhập Excel = false */
   evaluator?: boolean;
   titleText?: string | null;
@@ -106,7 +109,7 @@ export async function createUsers(adminId: string, users: NewUser[], log: { acti
         const created = await tx.user.create({
           data: {
             code: codes[i], fullName: u.fullName, email: u.email, note: u.note || null,
-            positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId, siteId: u.siteId, evaluator: u.evaluator ?? false, titleText: u.titleText || null, rankText: u.rankText || null, ...(u.projectIds?.length ? { projects: { connect: u.projectIds.map((id) => ({ id })) } } : {}),
+            positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId, siteId: u.siteId, evaluator: u.evaluator ?? false, titleText: u.titleText || null, rankText: u.rankText || null, ...(u.projectIds?.length ? { projects: { connect: u.projectIds.map((id) => ({ id })) }, projectWeights: u.projectWeights ?? {} } : {}),
             passwordHash: temps[i].hash, isTempPassword: true, tempPasswordExpires: u.email ? expires : null, credentialIssuedAt: u.email ? new Date() : null,
           },
         });
@@ -142,8 +145,9 @@ export const manualAccountSchema = z.object({
   evaluator: z.boolean().optional(),
   titleText: z.string().trim().max(120).nullable().optional(),
   rankText: z.string().trim().max(60).nullable().optional(),
-  /** Công trình: 1 hoặc nhiều (kiêm nhiệm) trong CÙNG cụm; cụm/khu vực theo công trình */
+  /** Công trình: 1 hoặc nhiều (kiêm nhiệm, có thể khác cụm); cụm chính = cụm đã chọn hoặc cụm của công trình đầu */
   projectIds: z.array(z.string()).max(100).optional(),
+  projectWeights: z.record(z.string(), z.number().positive().max(100)).optional(),
   roles: z.array(z.enum(CREATABLE_ROLES)).default([]),
   note: z.string().trim().max(1000).nullable().optional(),
 });
@@ -156,9 +160,11 @@ export async function createAccount(admin: Actor, input: z.infer<typeof manualAc
   const pids = [...new Set(input.projectIds ?? [])];
   const projects = pids.length ? await prisma.siteProject.findMany({ where: { id: { in: pids } } }) : [];
   if (projects.length !== pids.length) throw invalid("Công trình không hợp lệ");
-  if (new Set(projects.map((x) => x.siteId)).size > 1) throw invalid("Kiêm nhiệm chỉ trong CÙNG một cụm công trình");
-  if (projects[0] && input.siteId && projects[0].siteId !== input.siteId) throw invalid("Công trình không thuộc cụm đã chọn");
-  const siteId = projects[0]?.siteId ?? input.siteId ?? null;
+  if (projects.length && input.siteId && !projects.some((x) => x.siteId === input.siteId)) throw invalid("Không có công trình nào thuộc cụm đã chọn");
+  const weights = Object.fromEntries(Object.entries(input.projectWeights ?? {}).filter(([id]) => pids.includes(id)));
+  const shareErr = projectShares(projects, weights).error;
+  if (shareErr) throw invalid(shareErr);
+  const siteId = input.siteId ?? projects[0]?.siteId ?? null;
   const [pos, grade, dept, site, locs] = await Promise.all([
     prisma.position.findFirst({ where: { id: input.positionId, active: true } }),
     prisma.grade.findFirst({ where: { id: input.gradeId, active: true } }),
@@ -178,7 +184,7 @@ export async function createAccount(admin: Actor, input: z.infer<typeof manualAc
   }
   const r = await createUsers(
     admin.id,
-    [{ fullName: input.fullName, email, positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId: site?.id ?? null, projectIds: pids, evaluator: input.evaluator ?? true, titleText: input.titleText ?? null, rankText: input.rankText ?? null, roles: input.roles, note: input.note ?? null }],
+    [{ fullName: input.fullName, email, positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId: site?.id ?? null, projectIds: pids, projectWeights: weights, evaluator: input.evaluator ?? true, titleText: input.titleText ?? null, rankText: input.rankText ?? null, roles: input.roles, note: input.note ?? null }],
     { action: "account.created_manual", entityType: "User" },
   );
   return { ...r.credentials[0], expires: r.expires };
