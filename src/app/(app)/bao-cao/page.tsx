@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const clsLabel = (l: string) => (l === "__none" ? "Chưa xếp loại" : l);
   /** Link tới danh sách người: cùng bộ lọc hiện tại + điều kiện thêm */
   const listHref = (extra: SP) => `/bao-cao?${qs({ page: "", ...extra })}#danh-sach`;
-  // KPI cá nhân BCH: cùng bộ lọc cụm / trạng thái / họ tên (lọc khối, phòng ban, loại PB không áp dụng)
+  // KPI cá nhân theo chức danh: cùng bộ lọc cụm / trạng thái / họ tên (lọc khối, phòng ban, loại PB không áp dụng)
   const siteCode = sp.siteId ? sites.find((x) => x.id === sp.siteId)?.code : null;
   const bch = sp.kind === "DEPARTMENT" || sp.blockId || sp.departmentId ? [] : bchAll.filter((r) =>
     (!siteCode || r.snapshot.site?.code === siteCode) && (!sp.status || r.status === sp.status) && (!f.search || r.snapshot.fullName.toLowerCase().includes(f.search.toLowerCase())));
@@ -238,7 +238,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
             <h2 className="!mb-0">KPI cá nhân Ban chỉ huy công trường ({bch.length})</h2>
             {canViewAllBch(a) && <Link href={`/kpi-bch/tong-hop?periodId=${periodId}`} className="btn btn-sm ml-auto no-underline">Bảng tổng hợp, xếp hạng →</Link>}
           </div>
-          <p className="muted text-xs">Người giữ 33 chức danh BCH được chấm theo phiếu KPI BCH thay cho hồ sơ cá nhân ở bảng trên. Điểm BKS duyệt là điểm chính thức.</p>
+          <p className="muted text-xs">Người giữ 33 chức danh BCH được chấm theo phiếu KPI chức danh thay cho hồ sơ cá nhân ở bảng trên. Điểm BKS duyệt là điểm chính thức.</p>
           <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>Họ tên</th><th>Chức danh</th><th className="hidden lg:table-cell">Cụm</th><th>Trạng thái</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th></th></tr></thead>

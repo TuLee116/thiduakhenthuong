@@ -108,13 +108,7 @@ export async function requireActor(opts: { allowTemp?: boolean } = {}) {
   return a;
 }
 
-export function hasRole(a: Actor, r: Role) {
-  return a.roles.has(r);
-}
 
-export function assertRole(a: Actor, ...rs: Role[]) {
-  if (!rs.some((r) => a.roles.has(r))) throw forbidden();
-}
 
 /** Quyền quản trị: vai trò ADMIN + MFA (khi bật ADMIN_MFA_REQUIRED) */
 export function assertAdmin(a: Actor) {

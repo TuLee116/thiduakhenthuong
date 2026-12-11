@@ -384,10 +384,6 @@ model Period {
   essayUnitTemplateId       String?
   essayUnitTemplate         EssayTemplate?      @relation("EssayUnit", fields: [essayUnitTemplateId], references: [id])
   essaySheets               EssaySheet[]
-  /// BKS duyệt (chốt) mặc định cho phiếu KPI chức danh do đại diện cụm đề xuất trong đợt
-  bchReviewerId             String?
-  /// Lãnh đạo xác nhận (cấp 3) mặc định cho phiếu do đại diện đề xuất
-  bchApproverId             String?
   bchKpiTemplateId          String?
   bchKpiTemplate            BchKpiTemplate?     @relation(fields: [bchKpiTemplateId], references: [id])
   bchKpiAssignments         BchKpiAssignment[]

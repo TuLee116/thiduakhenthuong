@@ -15,7 +15,7 @@ import { loginId } from "@/lib/email";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 import { awardBch, bchChanged, computeBch, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
 import { siteKpiResultsBySite } from "./site-kpi-sheets";
-import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
+import { BY_ROLE, flowAccess, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
 
 export const BCH_STAGE = ["Cấp 1 – Đại diện đánh giá", "Cấp 2 – BKS"] as const;
 /** Cấp 3 (Lãnh đạo) chỉ xác nhận: kết quả = cấp 2, không nhập số liệu riêng */
@@ -39,7 +39,7 @@ const emptyInput = (): BchInput => ({ values: {}, notes: {} });
 
 async function load(id: string): Promise<Loaded> {
   const s = await prisma.bchKpiSheet.findUnique({ where: { id }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } } });
-  if (!s) throw notFound("Không tìm thấy phiếu KPI BCH");
+  if (!s) throw notFound("Không tìm thấy phiếu KPI chức danh");
   return s;
 }
 const cfgOf = (s: { config: Prisma.JsonValue }) => s.config as unknown as SheetCfg;
@@ -48,31 +48,18 @@ const entryOf = (s: Loaded, stage: number): (BchInput & { bksNotes?: Record<stri
   return e ? (bchInputSchema.parse(e.input) as BchInput & { bksNotes?: Record<string, string> }) : null;
 };
 
-/** Xem toàn bộ phiếu KPI BCH: quản trị, HĐQT, người xem báo cáo toàn công ty */
+/** Xem toàn bộ phiếu KPI chức danh: quản trị, HĐQT, người xem báo cáo toàn công ty */
 export function canViewAllBch(a: Actor) {
   return !!a.seesAllResults || a.isOwner || canAdmin(a, "any") || a.roles.has(Role.BOARD) || deptScope(a, Role.REPORT_VIEWER) === "ALL";
 }
 
 export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "reviewerId" | "userId" | "approverId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string; paused?: boolean } }) {
-  const involved = a.id === s.assessorId || holdsLevel(a, s.reviewerId, 2) || holdsLevel(a, s.approverId, 3);
-  // Người được đánh giá xem phiếu khi BKS đã duyệt VÀ đợt đã công bố (cùng quy tắc với hồ sơ thường)
-  const self = a.id === s.userId && s.status === EvalStatus.FINALIZED && s.period.status === PeriodStatus.PUBLISHED;
-  const view = involved || self || (canViewAllBch(a) && canSeePeriod(a, s.period));
-  const stage = STAGE_OF[s.status] ?? null;
-  const mine = stage === 0 ? s.assessorId === a.id : stage === 1 ? holdsLevel(a, s.reviewerId, 2) : stage === 2 ? holdsLevel(a, s.approverId, 3) : false;
   const live = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused; // tạm dừng: chặn mọi thao tác
-  const turn = stage !== null && mine && live && a.id !== s.userId;
-  const edit = turn && stage !== 2; // cấp 3 không sửa số liệu
-  return {
-    view, edit, editStage: edit ? stage : null, myTurn: turn,
-    canSubmit: turn && stage === 0,
-    /** BKS gửi Lãnh đạo xác nhận (khi phiếu có cấp 3) */
-    canForward: turn && stage === 1 && s.approverId !== null,
-    /** Chốt: Lãnh đạo (cấp 3) xác nhận; phiếu không có cấp 3 (luồng cũ) thì BKS duyệt là chốt */
-    canFinalize: turn && ((stage === 1 && s.approverId === null) || stage === 2),
-    canReturn: turn && (stage === 1 || stage === 2),
-    canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet"),
-  };
+  const f = flowAccess(a, s, { live, isSubject: a.id === s.userId });
+  // Người được đánh giá xem phiếu khi đã chốt VÀ đợt đã công bố (cùng quy tắc với hồ sơ thường)
+  const self = a.id === s.userId && s.status === EvalStatus.FINALIZED && s.period.status === PeriodStatus.PUBLISHED;
+  const view = f.involved || self || (canViewAllBch(a) && canSeePeriod(a, s.period));
+  return { ...f, view, canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet") };
 }
 
 /** Kết quả 1 phiếu: cấp 1, BKS, điểm chính thức (BKS), xét thi đua theo xếp loại cụm */
@@ -92,7 +79,7 @@ function results(s: Loaded, cluster: { classification: string | null; official: 
 export async function getBchView(actor: Actor, id: string) {
   const s = await load(id);
   const acc = bchAccess(actor, s);
-  if (!acc.view) throw forbidden("Bạn không có quyền xem phiếu KPI BCH này");
+  if (!acc.view) throw forbidden("Bạn không có quyền xem phiếu KPI chức danh này");
   const clusters = s.siteId ? await siteKpiResultsBySite(s.periodId) : new Map();
   const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
   const r = results(s, cluster);
@@ -198,7 +185,7 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
   });
 }
 
-/** Phiếu KPI BCH mà mình là người được đánh giá (trang Tự đánh giá) — chỉ lộ điểm khi BKS đã duyệt */
+/** Phiếu KPI chức danh mà mình là người được đánh giá (trang Tự đánh giá) — chỉ lộ điểm khi BKS đã duyệt */
 export async function mySubjectBchSheets(actor: Actor) {
   const sheets = await prisma.bchKpiSheet.findMany({
     where: { userId: actor.id, period: { status: { not: PeriodStatus.DRAFT } } },
@@ -236,11 +223,11 @@ export async function hasBchAccess(actor: Actor) {
 }
 
 /**
- * Bảng tổng hợp KPI BCH của đợt + xếp thứ tự trong từng chức danh (cùng chức danh, bằng điểm A — xét lần lượt):
+ * Bảng tổng hợp KPI chức danh của đợt + xếp thứ tự trong từng chức danh (cùng chức danh, bằng điểm A — xét lần lượt):
  *  1) điểm A KPI cụm cao hơn · 2) điểm nhóm có trọng số lớn nhất của chức danh cao hơn · 3) ít tiêu chí BKS điều chỉnh hơn · 4) BLĐ quyết định.
  */
 export async function bchSummary(actor: Actor, periodId: string) {
-  if (!canViewAllBch(actor)) throw forbidden("Chỉ HĐQT, BKS/quản trị và người xem báo cáo toàn công ty xem được tổng hợp KPI BCH");
+  if (!canViewAllBch(actor)) throw forbidden("Chỉ HĐQT, BKS/quản trị và người xem báo cáo toàn công ty xem được tổng hợp KPI chức danh");
   const per = await prisma.period.findUnique({ where: { id: periodId }, select: { isDemo: true, code: true } });
   if (!per) throw notFound("Đợt xét không tồn tại");
   assertSeePeriod(actor, per);
@@ -288,12 +275,12 @@ export async function bchSummary(actor: Actor, periodId: string) {
   };
 }
 
-/** Xuất Excel tổng hợp KPI BCH */
+/** Xuất Excel tổng hợp KPI chức danh */
 export async function exportBchSummary(actor: Actor, periodId: string) {
   const s = await bchSummary(actor, periodId);
   const period = await prisma.period.findUniqueOrThrow({ where: { id: periodId }, select: { name: true } });
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("KPI cá nhân BCH");
+  const ws = wb.addWorksheet("KPI cá nhân theo chức danh");
   ws.columns = [
     { header: "STT", key: "stt", width: 5 }, { header: "Chức danh", key: "title", width: 30 }, { header: "Hạng trong chức danh", key: "rank", width: 10 },
     { header: "Họ và tên", key: "name", width: 26 }, { header: "Mã", key: "code", width: 12 }, { header: "Cụm công trình", key: "cluster", width: 28 },
@@ -313,7 +300,7 @@ export async function exportBchSummary(actor: Actor, periodId: string) {
 }
 
 /**
- * Nhập phiếu từ file mẫu KPI cá nhân BCH (B4): sheet của chức danh ("NN. …"), cột G = Thực tế cấp 1, I = Diễn giải, J = BKS.
+ * Nhập phiếu từ file mẫu KPI cá nhân theo chức danh (B4): sheet của chức danh ("NN. …"), cột G = Thực tế cấp 1, I = Diễn giải, J = BKS.
  * Trả số liệu để xem lại rồi mới Lưu.
  */
 export async function importBchForSheet(actor: Actor, id: string, buffer: Buffer) {

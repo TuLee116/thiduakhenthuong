@@ -13,11 +13,10 @@ import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, canAdmin, type Actor } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { canSeePeriod, isSimPeriod, periodScope } from "@/lib/demo";
-import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
+import { BY_ROLE, flowAccess, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
 import { computeEssay, essayChanged, essayConfigSchema, essayInputSchema, type EssayConfig, type EssayInput, type EssayKind } from "@/server/kpi/essay";
 
 const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1, PENDING_FINAL: 2 };
-export const ESSAY_STAGE = ["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"] as const;
 
 // ───────── Mẫu ─────────
 export const essayTemplateSchema = z.object({
@@ -27,10 +26,6 @@ export const essayTemplateSchema = z.object({
   config: essayConfigSchema,
 });
 
-export async function listEssayTemplates(kind?: EssayKind) {
-  const rows = await prisma.essayTemplate.findMany({ where: { active: true, ...(kind ? { kind } : {}) }, orderBy: { createdAt: "asc" }, include: { _count: { select: { periodsI: true, periodsU: true } } } });
-  return rows.map((t) => ({ ...t, used: t._count.periodsI + t._count.periodsU }));
-}
 
 /** Mẫu đã dùng ở đợt đã mở → khóa (phiếu đã chụp cấu hình), muốn sửa: lưu thành mẫu mới */
 async function lockedBy(id: string) {
@@ -78,21 +73,6 @@ export async function savePeriodEssay(admin: Actor, periodId: string, input: { i
   await audit({ actorId: admin.id, action: "period.essay_saved", entityType: "Period", entityId: periodId, after: input });
 }
 
-/** Người duyệt 3 cấp mặc định của đợt (dùng chung KPI chức danh, KPI cụm tự phân công, phiếu tự luận) */
-export async function savePeriodApprovers(admin: Actor, periodId: string, input: { reviewerId: string | null; approverId: string | null }) {
-  assertAdmin(admin);
-  const p = await prisma.period.findUnique({ where: { id: periodId } });
-  if (!p) throw notFound();
-  if (p.status === PeriodStatus.PUBLISHED) throw invalid("Đợt đã công bố");
-  if (input.reviewerId && input.reviewerId === input.approverId) throw invalid("BKS (cấp 2) và Lãnh đạo (cấp 3) phải là 2 người khác nhau");
-  for (const uid of [input.reviewerId, input.approverId].filter((x): x is string => !!x))
-    if (!(await prisma.user.findFirst({ where: { id: uid, active: true } }))) throw invalid("Người duyệt không tồn tại hoặc đang khóa");
-  await prisma.$transaction([
-    prisma.period.update({ where: { id: periodId }, data: { bchReviewerId: input.reviewerId, bchApproverId: input.approverId, version: { increment: 1 } } }),
-    prisma.user.updateMany({ where: { id: { in: [input.reviewerId, input.approverId].filter((x): x is string => !!x) } }, data: { evaluator: true } }),
-  ]);
-  await audit({ actorId: admin.id, action: "period.approvers_saved", entityType: "Period", entityId: periodId, before: { reviewerId: p.bchReviewerId, approverId: p.bchApproverId }, after: input });
-}
 
 // ───────── Phiếu ─────────
 type Loaded = EssaySheet & { entries: { stage: number; input: Prisma.JsonValue; byUserId: string | null }[]; period: { id: string; name: string; status: PeriodStatus; paused: boolean; isDemo: boolean; code: string } };
@@ -108,18 +88,9 @@ const entryOf = (s: Loaded, stage: number): EssayInput | null => { const e = s.e
 const canViewAll = (a: Actor) => !!a.seesAllResults || a.isOwner || canAdmin(a, "any");
 
 export function essayAccess(a: Actor, s: Pick<EssaySheet, "status" | "assessorId" | "reviewerId" | "approverId" | "subjectType" | "subjectId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string; paused?: boolean } }) {
-  const involved = a.id === s.assessorId || holdsLevel(a, s.reviewerId, 2) || holdsLevel(a, s.approverId, 3);
-  const view = involved || (canViewAll(a) && canSeePeriod(a, s.period));
-  const stage = STAGE_OF[s.status] ?? null;
-  const mine = stage === 0 ? s.assessorId === a.id : stage === 1 ? holdsLevel(a, s.reviewerId, 2) : stage === 2 ? holdsLevel(a, s.approverId, 3) : false;
   const live = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused;
-  const turn = stage !== null && mine && live && !(s.subjectType === "USER" && s.subjectId === a.id);
-  return {
-    view, myTurn: turn, edit: turn && stage !== 2, editStage: turn && stage !== 2 ? stage : null,
-    canSubmit: turn && stage === 0, canForward: turn && stage === 1 && s.approverId !== null,
-    canFinalize: turn && ((stage === 1 && s.approverId === null) || stage === 2), canReturn: turn && (stage === 1 || stage === 2),
-    canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet"),
-  };
+  const f = flowAccess(a, s, { live, isSubject: s.subjectType === "USER" && s.subjectId === a.id });
+  return { ...f, view: f.involved || (canViewAll(a) && canSeePeriod(a, s.period)), canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet") };
 }
 
 export async function getEssayView(actor: Actor, id: string) {
@@ -264,9 +235,11 @@ export async function listEssaySheets(actor: Actor, periodId?: string) {
   });
 }
 
+/** Phiếu tự luận đến lượt mình (cấp 1 điền / cấp 2 duyệt / cấp 3 xác nhận) */
 export async function myEssayTasks(actor: Actor) {
-  return prisma.essaySheet.count({ where: { OR: [{ assessorId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }, { approverId: actor.id, status: EvalStatus.PENDING_FINAL },
+  const rows = await prisma.essaySheet.findMany({ select: { id: true, status: true, snapshot: true, subjectType: true }, where: { OR: [{ assessorId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { reviewerId: actor.id, status: EvalStatus.IN_REVIEW }, { approverId: actor.id, status: EvalStatus.PENDING_FINAL },
     ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE, status: EvalStatus.IN_REVIEW }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE, status: EvalStatus.PENDING_FINAL }] : [])], NOT: { subjectType: "USER", subjectId: actor.id }, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } } });
+  return rows.map((r) => ({ id: r.id, status: r.status, name: (r.snapshot as unknown as Snap).name, unit: r.subjectType === "BLOCK" }));
 }
 export async function hasEssayAccess(actor: Actor) {
   if (canViewAll(actor)) return (await prisma.essaySheet.count({ where: { period: periodScope(actor) } })) > 0;

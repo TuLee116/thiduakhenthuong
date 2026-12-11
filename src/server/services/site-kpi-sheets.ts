@@ -249,7 +249,7 @@ export async function siteKpiHistory(actor: Actor, limit = 5) {
 }
 
 /**
- * Kết quả KPI cụm theo từng công trình của 1 đợt (dùng nội bộ cho KPI cá nhân BCH — không kiểm quyền xem tổng hợp).
+ * Kết quả KPI cụm theo từng công trình của 1 đợt (dùng nội bộ cho KPI cá nhân theo chức danh — không kiểm quyền xem tổng hợp).
  * official = phiếu cụm đã được BLĐ chốt; chỉ khi đó xếp loại cụm mới dùng để xét thi đua cá nhân.
  */
 export async function siteKpiResultsBySite(periodId: string) {

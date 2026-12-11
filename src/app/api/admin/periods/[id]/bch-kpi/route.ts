@@ -4,7 +4,7 @@ import { jsonBody } from "@/lib/body";
 import { requireAdmin } from "@/lib/auth";
 import { bchSetupSchema, saveBchSetup, suggestBchAssignments } from "@/server/services/bch-kpi";
 
-/** Lưu mẫu KPI cá nhân BCH + phân công cho đợt đang cấu hình */
+/** Lưu mẫu KPI cá nhân theo chức danh + phân công cho đợt đang cấu hình */
 export const PUT = route<{ id: string }>(async (req, { id }) => {
   const a = await requireAdmin();
   await saveBchSetup(a, id, await jsonBody(req, bchSetupSchema));

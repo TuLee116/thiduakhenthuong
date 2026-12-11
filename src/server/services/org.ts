@@ -49,7 +49,7 @@ async function usage(type: OrgType, id: string): Promise<string[]> {
       add(await prisma.evaluation.count({ where: { snapSiteId: id } }), "hồ sơ đánh giá");
       add(await prisma.routeRule.count({ where: { siteId: id } }), "tuyến duyệt");
       add(await prisma.siteKpiSheet.count({ where: { siteId: id } }), "phiếu KPI cụm");
-      add(await prisma.bchKpiSheet.count({ where: { siteId: id } }), "phiếu KPI cá nhân BCH");
+      add(await prisma.bchKpiSheet.count({ where: { siteId: id } }), "phiếu KPI cá nhân theo chức danh");
       break;
     case "position":
       add(await prisma.user.count({ where: { positionId: id, deletedAt: null } }), "tài khoản");

@@ -2,7 +2,7 @@
  * KPI cá nhân Ban chỉ huy công trường (33 chức danh) — cấu hình theo đợt và tạo phiếu khi mở đợt.
  *  - Chức danh KPI lấy theo Chức vụ (ánh xạ 1 lần: Position.bchTitleNo); cụm theo nơi làm việc (Site).
  *  - Người đánh giá cấp 1 gợi ý theo quy chế của chức danh (ưu tiên cùng cụm → cùng khu vực → duy nhất), sửa được.
- *  - Người có phiếu KPI BCH KHÔNG làm hồ sơ cá nhân thường của đợt (thay thế).
+ *  - Người có phiếu KPI chức danh KHÔNG làm hồ sơ cá nhân thường của đợt (thay thế).
  */
 import { randomUUID } from "crypto";
 import { PeriodStatus, type Prisma } from "@prisma/client";
@@ -15,12 +15,10 @@ import { isSimPeriod } from "@/lib/demo";
 import { fold } from "@/lib/text";
 import { bchConfigSchema, type BchConfig, type BchTitle } from "@/server/kpi/bch-kpi";
 import type { Issue } from "@/server/services/periods";
+import { BY_ROLE } from "@/lib/levels";
 
 export const bchSetupSchema = z.object({
   templateId: z.string().nullable(),
-  /** Mặc định của đợt: BKS (cấp 2) và Lãnh đạo xác nhận (cấp 3) — dùng cho phiếu đại diện cụm tự đề xuất */
-  reviewerId: z.string().nullable().optional(),
-  approverId: z.string().nullable().optional(),
   assignments: z.array(z.object({
     userId: z.string().min(1),
     titleNo: z.number().int().min(1),
@@ -37,7 +35,7 @@ export async function listBchTemplates() {
 }
 export const parseBchConfig = (v: unknown) => bchConfigSchema.parse(v);
 
-/** Ánh xạ Chức vụ → chức danh KPI BCH (dùng chung mọi đợt) */
+/** Ánh xạ Chức vụ → chức danh KPI chức danh (dùng chung mọi đợt) */
 export async function savePositionTitles(admin: Actor, rows: { positionId: string; titleNo: number | null }[]) {
   assertAdmin(admin);
   await prisma.$transaction(rows.map((r) => prisma.position.update({ where: { id: r.positionId }, data: { bchTitleNo: r.titleNo } })));
@@ -84,7 +82,7 @@ export async function suggestBchAssignments(admin: Actor, periodId: string, opts
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
   const tpl = await prisma.bchKpiTemplate.findUnique({ where: { id: opts.templateId } });
-  if (!tpl) throw invalid("Mẫu KPI BCH không tồn tại");
+  if (!tpl) throw invalid("Mẫu KPI chức danh không tồn tại");
   const cfg = parseBchConfig(tpl.config);
   const users = await prisma.user.findMany({
     where: { active: true, isDemo: isSimPeriod(p), position: { bchTitleNo: { not: null } } },
@@ -109,37 +107,35 @@ export async function saveBchSetup(admin: Actor, periodId: string, input: BchSet
   const data = bchSetupSchema.parse(input);
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
-  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt đã mở: không đổi được cấu hình KPI BCH");
-  if (data.templateId && !(await prisma.bchKpiTemplate.findUnique({ where: { id: data.templateId } }))) throw invalid("Mẫu KPI BCH không tồn tại");
+  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt đã mở: không đổi được cấu hình KPI chức danh");
+  if (data.templateId && !(await prisma.bchKpiTemplate.findUnique({ where: { id: data.templateId } }))) throw invalid("Mẫu KPI chức danh không tồn tại");
   const ids = data.assignments.map((a) => a.userId);
   if (new Set(ids).size !== ids.length) throw invalid("Một người được phân công 2 lần");
-  const rows = (data.templateId ? data.assignments : []).map((r) => ({ ...r, approverId: r.approverId ?? data.approverId ?? null }));
-  for (const uid of [data.reviewerId, data.approverId].filter((x): x is string => !!x))
-    if (!(await prisma.user.findFirst({ where: { id: uid, active: true } }))) throw invalid("Người duyệt (BKS / Lãnh đạo) không tồn tại hoặc đang khóa");
-  if (data.reviewerId && data.reviewerId === data.approverId) throw invalid("BKS (cấp 2) và Lãnh đạo (cấp 3) phải là 2 người khác nhau");
+  // Phân công tay (không bắt buộc): cấp 3 theo vai trò Ban Lãnh đạo
+  const rows = (data.templateId ? data.assignments : []).map((r) => ({ ...r, approverId: r.approverId ?? BY_ROLE }));
   await prisma.$transaction([
-    prisma.period.update({ where: { id: periodId }, data: { bchKpiTemplateId: data.templateId, ...(data.reviewerId !== undefined ? { bchReviewerId: data.reviewerId } : {}), ...(data.approverId !== undefined ? { bchApproverId: data.approverId } : {}), version: { increment: 1 } } }),
-    // người duyệt mặc định được đăng nhập
-    prisma.user.updateMany({ where: { id: { in: [data.reviewerId, data.approverId, ...rows.flatMap((r) => [r.assessorId, r.reviewerId, r.approverId])].filter((x): x is string => !!x) } }, data: { evaluator: true } }),
+    prisma.period.update({ where: { id: periodId }, data: { bchKpiTemplateId: data.templateId, version: { increment: 1 } } }),
+    // người được phân công chấm / duyệt được đăng nhập
+    prisma.user.updateMany({ where: { id: { in: rows.flatMap((r) => [r.assessorId, r.reviewerId, r.approverId]).filter((x): x is string => !!x) } }, data: { evaluator: true } }),
     prisma.bchKpiAssignment.deleteMany({ where: { periodId } }),
     prisma.bchKpiAssignment.createMany({ data: rows.map((r) => ({ ...r, periodId })) }),
   ]);
   await audit({ actorId: admin.id, action: "period.bch_kpi_saved", entityType: "Period", entityId: periodId, after: { templateId: data.templateId, people: rows.length } });
 }
 
-/** Người có phiếu KPI BCH trong đợt (loại khỏi hồ sơ cá nhân thường) */
+/** Người có phiếu KPI chức danh trong đợt (loại khỏi hồ sơ cá nhân thường) */
 export async function bchUserIds(p: { id: string; bchKpiTemplateId: string | null }) {
   if (!p.bchKpiTemplateId) return new Set<string>();
   return new Set((await prisma.bchKpiAssignment.findMany({ where: { periodId: p.id }, select: { userId: true } })).map((a) => a.userId));
 }
 
-export async function validateBch(p: { id: string; bchKpiTemplateId: string | null; bchReviewerId?: string | null; isDemo: boolean; code: string }): Promise<Issue[]> {
+export async function validateBch(p: { id: string; bchKpiTemplateId: string | null; isDemo: boolean; code: string }): Promise<Issue[]> {
   if (!p.bchKpiTemplateId) return [];
   const issues: Issue[] = [];
   const tpl = await prisma.bchKpiTemplate.findUnique({ where: { id: p.bchKpiTemplateId } });
-  if (!tpl) return [{ severity: "error", message: "Mẫu KPI BCH không tồn tại" }];
+  if (!tpl) return [{ severity: "error", message: "Mẫu KPI chức danh không tồn tại" }];
   const cfg = bchConfigSchema.safeParse(tpl.config);
-  if (!cfg.success) return [{ severity: "error", message: `Mẫu KPI BCH chưa hợp lệ: ${cfg.error.issues[0]?.message}` }];
+  if (!cfg.success) return [{ severity: "error", message: `Mẫu KPI chức danh chưa hợp lệ: ${cfg.error.issues[0]?.message}` }];
   const asg = await prisma.bchKpiAssignment.findMany({ where: { periodId: p.id } });
   // Đại diện cụm tự đề xuất trong đợt: không cần phân công trước, nhưng phải có BKS (cấp 2) mặc định
   const ids = [...new Set(asg.flatMap((a) => [a.userId, a.assessorId, a.reviewerId]))];
@@ -148,21 +144,21 @@ export async function validateBch(p: { id: string; bchKpiTemplateId: string | nu
   for (const a of asg) {
     const u = users.get(a.userId);
     const ref = u ? `${u.fullName} (${u.code})` : "Người đã xoá";
-    if (!u?.active) issues.push({ severity: "error", message: "KPI BCH: người được đánh giá không tồn tại hoặc đã khoá", ref });
-    if (!cfg.data.titles.some((t) => t.no === a.titleNo)) issues.push({ severity: "error", message: `KPI BCH: chức danh số ${a.titleNo} không có trong mẫu`, ref });
+    if (!u?.active) issues.push({ severity: "error", message: "KPI chức danh: người được đánh giá không tồn tại hoặc đã khoá", ref });
+    if (!cfg.data.titles.some((t) => t.no === a.titleNo)) issues.push({ severity: "error", message: `KPI chức danh: chức danh số ${a.titleNo} không có trong mẫu`, ref });
     for (const [uid, what] of [[a.assessorId, "Người đánh giá cấp 1"], [a.reviewerId, "Người BKS duyệt"]] as const) {
       const x = users.get(uid);
-      if (!x?.active) issues.push({ severity: "error", message: `KPI BCH: ${what} không tồn tại hoặc đã khoá`, ref });
-      if (uid === a.userId) issues.push({ severity: "error", message: `KPI BCH: ${what} trùng người được đánh giá`, ref });
+      if (!x?.active) issues.push({ severity: "error", message: `KPI chức danh: ${what} không tồn tại hoặc đã khoá`, ref });
+      if (uid === a.userId) issues.push({ severity: "error", message: `KPI chức danh: ${what} trùng người được đánh giá`, ref });
     }
     if ([a.userId, a.assessorId, a.reviewerId].some((id) => users.get(id) && users.get(id)!.isDemo !== sim))
-      issues.push({ severity: "error", message: `KPI BCH: có người không thuộc dữ liệu ${sim ? "mô phỏng" : "thật"} của đợt`, ref });
-    if (a.assessorId === a.reviewerId) issues.push({ severity: "warning", message: "KPI BCH: người đánh giá cấp 1 đồng thời là BKS duyệt", ref });
+      issues.push({ severity: "error", message: `KPI chức danh: có người không thuộc dữ liệu ${sim ? "mô phỏng" : "thật"} của đợt`, ref });
+    if (a.assessorId === a.reviewerId) issues.push({ severity: "warning", message: "KPI chức danh: người đánh giá cấp 1 đồng thời là BKS duyệt", ref });
   }
   return issues;
 }
 
-/** Tạo phiếu KPI BCH khi mở đợt (trong giao dịch mở đợt); chụp cấu hình chức danh + thông tin người */
+/** Tạo phiếu KPI chức danh khi mở đợt (trong giao dịch mở đợt); chụp cấu hình chức danh + thông tin người */
 export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId: string | null }, onlyUserIds?: string[]) {
   if (!p.bchKpiTemplateId) return 0;
   const tpl = await tx.bchKpiTemplate.findUniqueOrThrow({ where: { id: p.bchKpiTemplateId } });

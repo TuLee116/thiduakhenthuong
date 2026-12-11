@@ -126,11 +126,11 @@ export default async function Page() {
         <Sec id="kpi-bch" title="KPI cá nhân Ban chỉ huy công trường">
           <p>Áp dụng cho 33 chức danh BCH (mẫu B4) — <b>thay cho</b> phiếu tự đánh giá cá nhân thông thường của những người này.</p>
           <ol className="list-decimal space-y-1.5 pl-5">
-            <li><b>Người đánh giá cấp 1</b> (theo quy chế, ví dụ GĐĐH/CHT) mở <Link href="/kpi-bch">KPI cá nhân BCH</Link> → phiếu “Đến lượt bạn”. Nhập cột <i>Thực tế</i> từng tiêu chí (số lần, tỷ lệ, Đạt/Không đạt hoặc N/A) kèm <i>Diễn giải</i>. Thiếu diễn giải: chỉ được 50% điểm; N/A không diễn giải: 0 điểm. Có thể <b>Nhập Excel</b> từ file mẫu B4.</li>
+            <li><b>Người đánh giá cấp 1</b> (theo quy chế, ví dụ GĐĐH/CHT) mở <Link href="/kpi-bch">KPI cá nhân theo chức danh</Link> → phiếu “Đến lượt bạn”. Nhập cột <i>Thực tế</i> từng tiêu chí (số lần, tỷ lệ, Đạt/Không đạt hoặc N/A) kèm <i>Diễn giải</i>. Thiếu diễn giải: chỉ được 50% điểm; N/A không diễn giải: 0 điểm. Có thể <b>Nhập Excel</b> từ file mẫu B4.</li>
             <li>Chức danh có định mức theo số dự án (GĐĐH, ATLĐ…): nhập <b>Số dự án phụ trách</b> trước. Tiêu chí có dòng phụ (6a – QA/QC) phải điền để tính tiêu chí chính.</li>
             <li><b>Gửi BKS duyệt</b> khi đã nhập đủ. BKS chỉnh cột của mình (ghi căn cứ), đánh dấu <b>ĐKKC</b> nếu vi phạm (nhóm bị 0 điểm, tổng bị giới hạn 64/74), rồi <b>Duyệt</b> — điểm BKS là chính thức; hoặc <b>Trả lại</b> kèm lý do.</li>
             <li>Xét thi đua: lỗi KPI công trình → không xét; vi phạm ĐKKC → không xét; chỉ huy cụm mà cụm xếp loại “Cần cải thiện” → không xét; còn lại theo xếp loại. Cụm chưa chốt → “Chưa xét”.</li>
-            <li><b>Xem lại sau khi duyệt</b>: người được đánh giá xem ở <Link href="/tu-danh-gia">Tự đánh giá</Link> (mục KPI cá nhân BCH); người chấm và người xem báo cáo xem ở <Link href="/kpi-bch">KPI cá nhân BCH</Link> hoặc <Link href="/bao-cao">Báo cáo</Link>. Nút <b>⬇ Xuất Excel phiếu</b> tải phiếu chi tiết theo mẫu B4 (cột cấp 1 + cột BKS, ô BKS sửa tô đỏ, kết luận, khối ký) để lưu hồ sơ.</li>
+            <li><b>Xem lại sau khi duyệt</b>: người được đánh giá xem ở <Link href="/tu-danh-gia">Tự đánh giá</Link> (mục KPI cá nhân theo chức danh); người chấm và người xem báo cáo xem ở <Link href="/kpi-bch">KPI cá nhân theo chức danh</Link> hoặc <Link href="/bao-cao">Báo cáo</Link>. Nút <b>⬇ Xuất Excel phiếu</b> tải phiếu chi tiết theo mẫu B4 (cột cấp 1 + cột BKS, ô BKS sửa tô đỏ, kết luận, khối ký) để lưu hồ sơ.</li>
             {bks && <li><Link href="/kpi-bch/tong-hop">Bảng tổng hợp</Link>: xếp hạng trong từng chức danh, tách điểm khi bằng nhau, xuất Excel.</li>}
           </ol>
         </Sec>
@@ -155,7 +155,7 @@ export default async function Page() {
             <li><Link href="/quan-tri/nhap-excel">Nhập Excel</Link>: khai danh sách CBNV lần đầu; các lần sau tải <b>Danh sách hiện có</b>, sửa rồi nhập lại — email là khóa, đã có thì cập nhật.</li>
             <li><Link href="/quan-tri/tai-khoan">Tài khoản</Link>: lọc <i>Chưa đăng nhập lần nào</i> → <b>Cấp mật khẩu tạm</b> hàng loạt, tải CSV giao từng người (chỉ hiện một lần).</li>
             <li><Link href="/quan-tri/tieu-chi">Hệ quy chiếu</Link>: soạn và phát hành bộ tiêu chí.</li>
-            <li><Link href="/quan-tri/dot-xet">Đợt xét</Link>: 5 bước Thông tin → Đối tượng → Tiêu chí &amp; xếp loại (kèm KPI cụm, KPI cá nhân BCH: gắn chức vụ ↔ chức danh, gợi ý phân công rồi sửa) → Tuyến duyệt → Kiểm tra &amp; mở đợt.</li>
+            <li><Link href="/quan-tri/dot-xet">Đợt xét</Link>: 5 bước Thông tin → Đối tượng → Tiêu chí &amp; xếp loại (kèm KPI cụm, KPI cá nhân theo chức danh: gắn chức vụ ↔ chức danh, gợi ý phân công rồi sửa) → Tuyến duyệt → Kiểm tra &amp; mở đợt.</li>
             <li>Trong đợt (khung <b>Vận hành đợt</b> ở trang đợt xét): theo dõi ở <b>Đôn đốc</b>; hết hạn → <b>Đóng nộp</b> (các cấp vẫn duyệt/chốt); cần rà soát giữa chừng → <b>Tạm dừng</b> (mọi người chỉ xem, có thanh thông báo), xong bấm <b>Tiếp tục</b>; đến hạn mà còn hồ sơ chưa xong → <b>Chốt đợt</b> (quản trị chốt thay: đã gửi lấy điểm cấp gần nhất, chưa gửi ghi “Không nộp hồ sơ”, có lý do và nhật ký); mọi thứ đã chốt → <b>Công bố</b>.</li>
             <li>Mọi thao tác quan trọng được ghi tại <Link href="/quan-tri/nhat-ky">Nhật ký</Link>.</li>
           </ol>

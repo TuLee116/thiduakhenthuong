@@ -59,7 +59,7 @@ export function BindAll({ templateId, missing, unmappedSuggest }: { templateId: 
         <button className="btn btn-sm" disabled={busy || !unmappedSuggest} onClick={() => go("auto")}>Tự gắn theo tên chức vụ{unmappedSuggest ? ` (${unmappedSuggest})` : ""}</button>
         <button className="btn btn-sm btn-primary" disabled={busy || !missing} onClick={() => go("create")}>Tạo chức vụ cho chức danh còn thiếu</button>
       </div>
-      <p className="text-xs text-slate-500">Người giữ chức vụ đã gắn → khi mở đợt có KPI cá nhân BCH, phiếu của người đó <b>chỉ gồm bộ KPI của chức danh này</b>. Gán chức vụ cho từng người ở Tài khoản / Nhập Excel.</p>
+      <p className="text-xs text-slate-500">Người giữ chức vụ đã gắn → khi mở đợt có KPI cá nhân theo chức danh, phiếu của người đó <b>chỉ gồm bộ KPI của chức danh này</b>. Gán chức vụ cho từng người ở Tài khoản / Nhập Excel.</p>
       {msg && <div className="ok">{msg}</div>}
       <ErrorBox error={err} />
     </div>

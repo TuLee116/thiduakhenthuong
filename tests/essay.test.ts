@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { openPeriod, validatePeriod } from "@/server/services/periods";
 import { saveUnitReps } from "@/server/services/org";
-import { finalizeEssay, forwardEssay, getEssayView, proposeEssay, returnEssay, saveEssaySheet, saveEssayTemplate, savePeriodApprovers, savePeriodEssay, submitEssay, withdrawEssay } from "@/server/services/essay";
+import { finalizeEssay, forwardEssay, getEssayView, proposeEssay, returnEssay, saveEssaySheet, saveEssayTemplate, savePeriodEssay, submitEssay, withdrawEssay } from "@/server/services/essay";
 import { proposalBoard } from "@/server/services/proposals";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
@@ -20,7 +20,6 @@ async function setup() {
   const ind = await saveEssayTemplate(f.adminA, null, { code: "tl-cn", name: "Tự luận cá nhân", kind: "INDIVIDUAL", config: cfg });
   const unit = await saveEssayTemplate(f.adminA, null, { code: "TL-TT", name: "Tự luận tập thể", kind: "UNIT", config: cfg });
   await saveUnitReps(f.adminA, "BLOCK", f.block.id, [f.tpA.id]);
-  await savePeriodApprovers(f.adminA, f.period.id, { reviewerId: f.viewer.id, approverId: f.gd.id });
   await savePeriodEssay(f.adminA, f.period.id, { individualId: ind.id, unitId: unit.id });
   return { f, ind, unit, rep: await actorOf(f.tpA), bks: await actorOf(f.viewer), lead: await actorOf(f.gd), other: await actorOf(f.tpB) };
 }

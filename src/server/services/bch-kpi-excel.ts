@@ -1,5 +1,5 @@
 /**
- * Xuất 1 phiếu KPI cá nhân BCH ra Excel theo bố cục mẫu B4: cột Người đánh giá cấp 1 + cột BKS duyệt,
+ * Xuất 1 phiếu KPI cá nhân theo chức danh ra Excel theo bố cục mẫu B4: cột Người đánh giá cấp 1 + cột BKS duyệt,
  * tổng điểm / ĐKKC / điểm A / xếp loại / xét thi đua, khối ký — để lưu hồ sơ, in ký.
  */
 import ExcelJS from "exceljs";

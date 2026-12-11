@@ -7,7 +7,7 @@ type Title = { no: number; name: string; section: string; assessor: string };
 type Tpl = { id: string; label: string; titles: Title[] };
 type Row = { userId: string; titleNo: number; siteId: string | null; assessorId: string; reviewerId: string; approverId?: string | null };
 type Pos = { id: string; label: string; name: string; titleNo: number | null; suggest: number | null };
-export type BchProps = { templateId: string | null; templates: Tpl[]; assignments: Row[]; labels: Record<string, string>; positions: Pos[]; sites: { id: string; label: string }[]; sheetCount: number; reviewerId: string | null; approverId: string | null };
+export type BchProps = { templateId: string | null; templates: Tpl[]; assignments: Row[]; labels: Record<string, string>; positions: Pos[]; sites: { id: string; label: string }[]; sheetCount: number };
 
 /** Cấu hình KPI cá nhân Ban chỉ huy công trường (33 chức danh) cho đợt xét — lưu riêng, báo thay đổi chưa lưu cho trang cha */
 export default function BchSetup({ periodId, draft, data, onDirtyChange }: { periodId: string; draft: boolean; data: BchProps; onDirtyChange: (d: boolean) => void }) {
@@ -16,7 +16,7 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
   const [rows, setRows] = useState<Row[]>(data.assignments);
   const [labels, setLabels] = useState<Record<string, string>>(data.labels);
   const [map, setMap] = useState<Record<string, number | null>>(Object.fromEntries(data.positions.map((p) => [p.id, p.titleNo])));
-  const [reviewer, setReviewer] = useState<string>(data.reviewerId ?? "");
+  const [reviewer, setReviewer] = useState<string>("");
 
   const [q, setQ] = useState("");
   const [saved, setSaved] = useState(JSON.stringify({ tpl: data.templateId, rows: data.assignments }));
@@ -37,7 +37,7 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
   const shown = rows.map((r, i) => ({ r, i })).filter(({ r }) => !q || `${lab(r.userId) ?? ""} ${tname(r.titleNo)}`.toLowerCase().includes(q.toLowerCase()));
   const titleSelect = (value: number | null, onChange: (v: number | null) => void, disabled = false) => (
     <select className="input !py-1 text-sm" disabled={disabled} value={value ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
-      <option value="">— Không thuộc KPI BCH —</option>
+      <option value="">— Không thuộc KPI chức danh —</option>
       {sections.map((s) => <optgroup key={s} label={s}>{titles.filter((t) => t.section === s).map((t) => <option key={t.no} value={t.no}>{t.no}. {t.name}</option>)}</optgroup>)}
     </select>
   );
@@ -51,7 +51,7 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
     setSavedMap(JSON.stringify(map));
   }, "Đã lưu ánh xạ chức vụ → chức danh KPI");
   const suggest = () => run(async () => {
-    if (!tpl) throw new ApiError("Chọn mẫu KPI BCH trước", "VALIDATION");
+    if (!tpl) throw new ApiError("Chọn mẫu KPI chức danh trước", "VALIDATION");
     if (mapDirty) throw new ApiError("Lưu ánh xạ chức vụ trước khi gợi ý", "VALIDATION");
     if (rows.length && !window.confirm("Thay danh sách phân công hiện tại bằng gợi ý tự động?")) return;
     const r = await api<{ rows: Row[]; labels: Record<string, string> }>(`/api/admin/periods/${periodId}/bch-kpi`, { body: { templateId: tpl, reviewerId: reviewer || null } });
@@ -61,22 +61,22 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
   const save = () => run(async () => {
     const bad = tpl ? rows.find((r) => !r.assessorId || !r.reviewerId) : null;
     if (bad) throw new ApiError(`Còn ${missing} người chưa có người đánh giá cấp 1 / BKS duyệt (vd ${lab(bad.userId) ?? bad.userId})`, "VALIDATION");
-    await api(`/api/admin/periods/${periodId}/bch-kpi`, { method: "PUT", body: { templateId: tpl, assignments: tpl ? rows.map((r) => ({ ...r, approverId: data.approverId })) : [] } });
+    await api(`/api/admin/periods/${periodId}/bch-kpi`, { method: "PUT", body: { templateId: tpl, assignments: tpl ? rows : [] } });
     setSaved(JSON.stringify({ tpl, rows }));
-  }, "Đã lưu cấu hình KPI BCH");
+  }, "Đã lưu cấu hình KPI chức danh");
 
   return (
     <div className="space-y-3 border-t border-[var(--shell-line)] pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="!mb-0">KPI cá nhân theo chức danh (33 bộ – mẫu B4)</h3>
-        {draft && (dirty || mapDirty) && <span className="text-xs font-semibold text-amber-700">● Có thay đổi chưa lưu ở phần KPI BCH</span>}
+        {draft && (dirty || mapDirty) && <span className="text-xs font-semibold text-amber-700">● Có thay đổi chưa lưu ở phần KPI chức danh</span>}
       </div>
       <p className="text-xs text-slate-500">Mỗi chức danh là <b>1 bộ KPI riêng</b>. Có chọn thì người giữ chức vụ đã gắn chức danh được chấm theo <b>bộ KPI của chức danh mình</b> (người đánh giá cấp 1 nhập → BKS duyệt) <b>thay cho</b> hồ sơ tự đánh giá thường. Gắn chức vụ ↔ chức danh: Bước A dưới đây hoặc Hệ quy chiếu.</p>
       <select className="input max-w-xl" disabled={!draft} value={tpl ?? ""} onChange={(e) => setTpl(e.target.value || null)}>
         <option value="">— Không dùng KPI cá nhân theo chức danh —</option>
         {data.templates.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
       </select>
-      {!draft && data.sheetCount > 0 && <p className="text-xs text-slate-500">Đã tạo {data.sheetCount} phiếu KPI BCH khi mở đợt.</p>}
+      {!draft && data.sheetCount > 0 && <p className="text-xs text-slate-500">Đã tạo {data.sheetCount} phiếu KPI chức danh khi mở đợt.</p>}
       <ErrorBox error={err} />
       {msg && !err && <div className="ok">{msg}</div>}
 
@@ -89,7 +89,7 @@ export default function BchSetup({ periodId, draft, data, onDirtyChange }: { per
               <button type="button" className="btn btn-sm btn-primary" disabled={!draft || !mapDirty || busy} onClick={saveMap}>Lưu ánh xạ</button>
             </div>
             <div className="tbl-wrap mt-2 max-h-[50vh] overflow-auto"><table className="tbl">
-              <thead><tr><th>Chức vụ</th><th>Chức danh KPI BCH</th></tr></thead>
+              <thead><tr><th>Chức vụ</th><th>Chức danh KPI chức danh</th></tr></thead>
               <tbody>{data.positions.map((p) => <tr key={p.id}><td className="text-sm">{p.label}</td><td>{titleSelect(map[p.id] ?? null, (v) => setMap({ ...map, [p.id]: v }), !draft)}</td></tr>)}</tbody>
             </table></div>
           </details>

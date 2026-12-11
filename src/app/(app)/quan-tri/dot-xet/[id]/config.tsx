@@ -198,7 +198,7 @@ export default function PeriodConfig(props: Props) {
     setBusy(true); setErr(null); setMsg(null);
     try {
       const r = await api<{ scored?: number; notSubmitted?: number; siteKpi?: number; bchKpi?: number }>(`/api/admin/periods/${p.id}/action`, { body: { action: a, reason } });
-      setMsg(a === "finalize" && r ? `Đã chốt đợt: ${r.scored ?? 0} hồ sơ chốt theo điểm cấp gần nhất, ${r.notSubmitted ?? 0} hồ sơ “Không nộp hồ sơ”, ${r.siteKpi ?? 0} phiếu KPI cụm, ${r.bchKpi ?? 0} phiếu KPI BCH. Có thể Công bố.` : "Đã thực hiện");
+      setMsg(a === "finalize" && r ? `Đã chốt đợt: ${r.scored ?? 0} hồ sơ chốt theo điểm cấp gần nhất, ${r.notSubmitted ?? 0} hồ sơ “Không nộp hồ sơ”, ${r.siteKpi ?? 0} phiếu KPI cụm, ${r.bchKpi ?? 0} phiếu KPI chức danh. Có thể Công bố.` : "Đã thực hiện");
       router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };
@@ -241,7 +241,7 @@ export default function PeriodConfig(props: Props) {
             {!p.paused && <button type="button" className="btn" disabled={busy} onClick={() => action("pause", "Tạm dừng đợt? Mọi thao tác chấm, duyệt, chốt, bình chọn, KPI bị chặn cho tới khi bấm Tiếp tục.", "Lý do tạm dừng (hiện cho quản trị, ghi nhật ký):")}>⏸ Tạm dừng</button>}
             {p.paused && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => action("resume", "Tiếp tục đợt? Mọi người thao tác lại bình thường.")}>▶ Tiếp tục</button>}
             <button type="button" className="btn border-red-200 text-red-700 hover:bg-red-50" disabled={busy}
-              onClick={() => action("finalize", `CHỐT ĐỢT — quản trị chốt thay ${unfinished} hồ sơ/phiếu chưa chốt?\n\n• Đã gửi (đang duyệt / chờ chốt): chốt theo điểm của cấp gần nhất.\n• Chưa gửi (nháp / bị trả): ghi “Không nộp hồ sơ”, không xếp loại.\n• Phiếu KPI cụm, KPI BCH chưa xong: chốt theo số liệu mới nhất.\n• Đợt chuyển sang Đã đóng nộp. Không hoàn tác được.`, "Lý do chốt đợt (bắt buộc, ghi nhật ký từng hồ sơ):")}>🔒 Chốt đợt{unfinished ? ` (${unfinished} chưa chốt)` : ""}</button>
+              onClick={() => action("finalize", `CHỐT ĐỢT — quản trị chốt thay ${unfinished} hồ sơ/phiếu chưa chốt?\n\n• Đã gửi (đang duyệt / chờ chốt): chốt theo điểm của cấp gần nhất.\n• Chưa gửi (nháp / bị trả): ghi “Không nộp hồ sơ”, không xếp loại.\n• Phiếu KPI cụm, KPI chức danh chưa xong: chốt theo số liệu mới nhất.\n• Đợt chuyển sang Đã đóng nộp. Không hoàn tác được.`, "Lý do chốt đợt (bắt buộc, ghi nhật ký từng hồ sơ):")}>🔒 Chốt đợt{unfinished ? ` (${unfinished} chưa chốt)` : ""}</button>
             {p.status === "CLOSED" && <button type="button" className="btn btn-primary" disabled={busy || unfinished > 0} title={unfinished ? "Còn hồ sơ chưa chốt — dùng Chốt đợt hoặc chờ người chốt" : undefined} onClick={() => action("publish", "Công bố kết quả? Người được đánh giá thấy điểm, xếp loại.")}>📣 Công bố kết quả</button>}
           </div>
           <p className="muted text-xs">Đóng nộp: hết hạn tự đánh giá, các cấp vẫn duyệt/chốt · Tạm dừng: chặn mọi thao tác, bấm Tiếp tục để mở lại · Chốt đợt: quản trị chốt thay phần còn lại để công bố đúng hạn · Công bố: khi mọi hồ sơ đã chốt.</p>
@@ -335,6 +335,7 @@ export default function PeriodConfig(props: Props) {
             {!draft && props.siteKpi.sheetCount > 0 && <p className="text-xs text-slate-500">Đã tạo {props.siteKpi.sheetCount} phiếu KPI cụm khi mở đợt.</p>}
           </div>
 
+          {legacy && (<>
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="label !mb-0">Ngưỡng xếp loại (% điểm đạt được) <span className="text-red-600">*</span></div>
@@ -389,6 +390,7 @@ export default function PeriodConfig(props: Props) {
             ))}
             <button type="button" className="btn btn-sm" onClick={() => setAwards([...awards, { title: "", kind: "INDIVIDUAL", minPercent: 80, classifications: [] }])}>+ Thêm danh hiệu</button>
           </div>
+          </>)}
         </section>
       )}
 

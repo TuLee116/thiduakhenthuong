@@ -4,7 +4,7 @@ import { jsonBody } from "@/lib/body";
 import { requireAdmin } from "@/lib/auth";
 import { bindTitlesToPositions, savePositionTitles } from "@/server/services/bch-kpi";
 
-/** Gắn Chức vụ ↔ chức danh KPI BCH: rows = gắn tay; auto/create = tự gắn theo tên / tạo chức vụ còn thiếu */
+/** Gắn Chức vụ ↔ chức danh KPI chức danh: rows = gắn tay; auto/create = tự gắn theo tên / tạo chức vụ còn thiếu */
 export const POST = route(async (req) => {
   const a = await requireAdmin();
   const b = await jsonBody(req, z.union([

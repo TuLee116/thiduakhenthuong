@@ -17,7 +17,7 @@ export default function DeletePeriod({ id, name, code, simple }: { id: string; n
         if (simple) {
           if (!confirm(`Xoá đợt “${name}”?\n\nCấu hình tuyến duyệt, phân công phòng ban và bình chọn (nếu có) của đợt này sẽ bị xoá. Không thể hoàn tác.`)) return;
         } else {
-          const typed = prompt(`XOÁ VĨNH VIỄN đợt “${name}”?\n\nToàn bộ hồ sơ, điểm, bước duyệt, minh chứng (cả file), KPI cụm, KPI BCH, tuyến duyệt, bình chọn của đợt sẽ bị xoá và KHÔNG khôi phục được.\n\nGõ lại mã đợt để xác nhận: ${code}`);
+          const typed = prompt(`XOÁ VĨNH VIỄN đợt “${name}”?\n\nToàn bộ hồ sơ, điểm, bước duyệt, minh chứng (cả file), KPI cụm, KPI chức danh, tuyến duyệt, bình chọn của đợt sẽ bị xoá và KHÔNG khôi phục được.\n\nGõ lại mã đợt để xác nhận: ${code}`);
           if (typed === null) return;
           if (typed.trim().toUpperCase() !== code.toUpperCase()) { alert("Mã đợt không khớp — chưa xoá."); return; }
           const reason = prompt("Lý do xoá (ghi nhật ký):");

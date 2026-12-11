@@ -90,7 +90,7 @@ export async function followUp(actor: Actor, periodId?: string) {
     };
   });
 
-  // 4. Phiếu KPI cá nhân BCH chưa duyệt — cấp 1 đang giữ (nháp/bị trả) hoặc BKS đang duyệt
+  // 4. Phiếu KPI cá nhân theo chức danh chưa duyệt — cấp 1 đang giữ (nháp/bị trả) hoặc BKS đang duyệt
   const bchSheets = await prisma.bchKpiSheet.findMany({
     where: { periodId: period.id, status: { not: EvalStatus.FINALIZED } },
     select: { id: true, status: true, snapshot: true, updatedAt: true, assessorId: true, reviewerId: true },
@@ -153,7 +153,7 @@ export async function exportFollowUp(actor: Actor, periodId?: string) {
       { header: "Khu vực", key: "location", width: 20 }, { header: "Đang ở bước", key: "step", width: 16 }, { header: "Người đang giữ", key: "holder", width: 26 },
       { header: "ID đăng nhập", key: "holderEmail", width: 30 }, { header: "Không thao tác (ngày)", key: "idleDays", width: 20 },
     ], d.kpi.map((x, i) => ({ ...x, stt: i + 1 })));
-    if (d.bch.length) sheet("4. KPI BCH chưa duyệt", [
+    if (d.bch.length) sheet("4. KPI chức danh chưa duyệt", [
       { header: "STT", key: "stt", width: 6 }, { header: "Người được đánh giá", key: "fullName", width: 26 }, { header: "Mã", key: "code", width: 12 },
       { header: "Chức danh", key: "title", width: 32 }, { header: "Cụm", key: "site", width: 10 }, { header: "Đang ở bước", key: "step", width: 14 },
       { header: "Người đang giữ", key: "holder", width: 26 }, { header: "ID đăng nhập", key: "holderEmail", width: 30 }, { header: "Không thao tác (ngày)", key: "idleDays", width: 20 },

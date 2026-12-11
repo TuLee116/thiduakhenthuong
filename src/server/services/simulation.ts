@@ -22,7 +22,7 @@ import { approveSheet, finalizeSheet, saveSheet, submitSheet } from "./site-kpi-
 import { campaignAction, campaignTargets, createCampaign, submitBallot, updateCampaign } from "./votes";
 import type { SiteKpiConfig, SiteKpiInput } from "@/server/kpi/site-kpi";
 import { saveBchSetup, savePositionTitles, parseBchConfig } from "./bch-kpi";
-import { finalizeBch, saveBchSheet, submitBch } from "./bch-kpi-sheets";
+import { finalizeBch, forwardBch, saveBchSheet, submitBch } from "./bch-kpi-sheets";
 
 const KEY = "simulation";
 export const SIM_CODE = SIM_PREFIX;
@@ -255,7 +255,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     voterGradeIds: [], voterPositionIds: [P.GD, P.PGD, P.TP],
   });
   await campaignAction(admin, camp.id, "open");
-  // KPI cá nhân BCH: Chỉ huy trưởng chấm theo phiếu B4 (chức danh 4) — TP Quản lý thi công đánh giá cấp 1, BKS duyệt
+  // KPI cá nhân theo chức danh: Chỉ huy trưởng chấm theo phiếu B4 (chức danh 4) — TP Quản lý thi công đánh giá cấp 1, BKS duyệt
   const bchTpl = await prisma.bchKpiTemplate.findFirst({ where: { code: "B4" } });
   const bchCfg = bchTpl ? parseBchConfig(bchTpl.config) : null;
   const bchTitle = bchCfg?.titles.find((t) => t.no === 4) ?? null;
@@ -385,8 +385,8 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     await finalizeSheet(actorOf(sh.finalizerId), sh.id, cur.version, "BLĐ chốt (mô phỏng)");
   }
 
-  // ── 9. KPI cá nhân BCH: cấp 1 chấm → BKS duyệt ──
-  await progress("KPI cá nhân BCH", 92);
+  // ── 9. KPI cá nhân theo chức danh: cấp 1 chấm → BKS duyệt ──
+  await progress("KPI cá nhân theo chức danh", 92);
   const bchSheets = await prisma.bchKpiSheet.findMany({ where: { periodId: period.id }, orderBy: { createdAt: "asc" } });
   if (bchTitle) for (const [bi, sh] of bchSheets.entries()) {
     if (LIVE && bi % 3 === 0) continue; // để người đánh giá cấp 1 tự chấm
@@ -402,9 +402,11 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     const input = { values, notes, subs, projects: bchTitle.projects ? int(1, 3) : null };
     const v = (await saveBchSheet(actorOf(sh.assessorId), sh.id, sh.version, input)).version;
     await submitBch(actorOf(sh.assessorId), sh.id, v);
-    if (LIVE && bi % 3 === 1) continue; // chờ BKS duyệt
+    if (LIVE && bi % 3 === 1) continue; // chờ BKS (cấp 2)
     const cur = await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sh.id } });
-    await finalizeBch(actorOf(sh.reviewerId), sh.id, cur.version);
+    await forwardBch(actorOf(sh.reviewerId), sh.id, cur.version);
+    if (LIVE && bi % 3 === 2) continue; // chờ Ban Lãnh đạo (cấp 3) xác nhận
+    await finalizeBch(actorOf(gd.id), sh.id, cur.version + 1);
   }
 
   // ── 10. Đóng & công bố (chế độ đang chạy dở: giữ đợt mở để tự thao tác) ──
@@ -424,7 +426,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     state: "done", step: "Hoàn tất", pct: 100, startedAt, finishedAt: new Date().toISOString(), periodId: period.id, live: LIVE,
     summary: {
       "Tài khoản": all.length, "Cấp bậc có người": `${usedGrades.length}/${grades.length}`, "Hồ sơ cá nhân": evals.length, "Phiếu phòng ban": deptEvals.length,
-      "Lượt duyệt": approvals, "Lượt trả bổ sung": returned, "Hồ sơ đã chốt": finalized, "Phiếu bình chọn": voters.length, "Phiếu KPI cụm": sheets.length, "Phiếu KPI BCH": bchSheets.length,
+      "Lượt duyệt": approvals, "Lượt trả bổ sung": returned, "Hồ sơ đã chốt": finalized, "Phiếu bình chọn": voters.length, "Phiếu KPI cụm": sheets.length, "Phiếu KPI chức danh": bchSheets.length,
       ...Object.fromEntries(byClass.map((c) => [`Xếp loại: ${c.classification ?? "—"}`, c._count])),
       "Hồ sơ/phiếu khi mở đợt": opened.evaluations, "Thời gian (giây)": Math.round((Date.now() - t0) / 1000),
     },
@@ -434,7 +436,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
       { role: "BKS — kiểm tra KPI cụm, xem báo cáo", loginId: loginId(bks), fullName: bks.fullName },
       { role: "BĐH Khối Thi công — chấm phòng ban, chốt hồ sơ", loginId: loginId(bdh[0]), fullName: bdh[0].fullName },
       { role: "Trưởng phòng Kỹ thuật — duyệt", loginId: loginId(tp[0]), fullName: tp[0].fullName },
-      { role: "TP Quản lý thi công — duyệt, chấm KPI cá nhân BCH cấp 1", loginId: loginId(tp[1]), fullName: tp[1].fullName },
+      { role: "TP Quản lý thi công — duyệt, chấm KPI cá nhân theo chức danh cấp 1", loginId: loginId(tp[1]), fullName: tp[1].fullName },
       { role: "Chỉ huy trưởng — duyệt, lập KPI cụm", loginId: loginId(cht[4]), fullName: cht[4].fullName },
       ...(siteStaff ? [{ role: "CBNV công trường", loginId: loginId(siteStaff), fullName: siteStaff.fullName }] : []),
       ...(officeStaff ? [{ role: "CBNV văn phòng", loginId: loginId(officeStaff), fullName: officeStaff.fullName }] : []),

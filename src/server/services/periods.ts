@@ -96,7 +96,7 @@ export async function updatePeriod(admin: Actor, id: string, version: number, in
  * Xoá đợt.
  *  - Đợt đang cấu hình, chưa có hồ sơ / phiếu bình chọn: xoá ngay.
  *  - Đợt đã mở / đã đóng / đã công bố (quản trị): XOÁ VĨNH VIỄN toàn bộ dữ liệu của đợt — hồ sơ, điểm, bước duyệt, minh chứng (cả file),
- *    KPI cụm, KPI BCH, tuyến duyệt, phân công, bình chọn. Bắt buộc gõ lại đúng mã đợt + lý do; nhật ký giữ dòng ghi nhận việc xoá.
+ *    KPI cụm, KPI chức danh, tuyến duyệt, phân công, bình chọn. Bắt buộc gõ lại đúng mã đợt + lý do; nhật ký giữ dòng ghi nhận việc xoá.
  */
 export async function deletePeriod(admin: Actor, id: string, opts: { confirmCode?: string; reason?: string } = {}) {
   assertAdmin(admin);
@@ -246,7 +246,7 @@ async function loadAudience(p: { id: string; audience: Prisma.JsonValue; isDemo:
   // Quy trình mới: không chọn bộ tiêu chí CBNV thường = không có hồ sơ tự đánh giá (đại diện đơn vị đề xuất & chấm)
   if (!p.individualVersionIds.length) return [];
   const a = (p.audience ?? {}) as z.infer<typeof audienceSchema>;
-  // Người có phiếu KPI cá nhân BCH không làm hồ sơ cá nhân thường (thay thế)
+  // Người có phiếu KPI cá nhân theo chức danh không làm hồ sơ cá nhân thường (thay thế)
   const bch = [...(await bchUserIds(p))];
   return prisma.user.findMany({
     // Đợt có KPI cá nhân theo chức danh: người giữ chức vụ đã gắn chức danh chấm theo bộ KPI chức danh, không làm hồ sơ thường
@@ -275,8 +275,8 @@ export async function validatePeriod(periodId: string) {
   if (mixUsers) issues.push({ severity: "error", message: `Tuyến duyệt / phân công có ${mixUsers} người không thuộc dữ liệu ${kind} của đợt` });
   const mixDepts = await prisma.department.count({ where: { isDemo: !sim, id: { in: p.deptAssignments.map((d) => d.departmentId) } } });
   if (mixDepts) issues.push({ severity: "error", message: `Phiếu phòng ban có ${mixDepts} phòng không thuộc dữ liệu ${kind} của đợt` });
-  // Bộ tiêu chí cá nhân chỉ cần khi đợt còn CBNV làm hồ sơ cá nhân thường (người có phiếu KPI BCH dùng mẫu BCH)
-  if (!p.individualVersionIds.length && emps.length) issues.push({ severity: "error", message: `Chưa chọn bộ tiêu chí cá nhân (${emps.length} CBNV thuộc đối tượng làm hồ sơ cá nhân thường${bchCount ? "; người có phiếu KPI BCH không cần" : ""}) — hoặc thu hẹp Đối tượng nếu đợt chỉ chấm KPI BCH / KPI cụm` });
+  // Bộ tiêu chí cá nhân chỉ cần khi đợt còn CBNV làm hồ sơ cá nhân thường (người có phiếu KPI chức danh dùng mẫu BCH)
+  if (!p.individualVersionIds.length && emps.length) issues.push({ severity: "error", message: `Chưa chọn bộ tiêu chí cá nhân (${emps.length} CBNV thuộc đối tượng làm hồ sơ cá nhân thường${bchCount ? "; người có phiếu KPI chức danh không cần" : ""}) — hoặc thu hẹp Đối tượng nếu đợt chỉ chấm KPI chức danh / KPI cụm` });
   for (const v of versions) if (v.status === VersionStatus.DRAFT) issues.push({ severity: "error", message: `Bộ tiêu chí phiên bản ${v.version} chưa ban hành` });
   if (!(p.gradingRules as unknown[]).length) issues.push({ severity: "warning", message: "Chưa thiết lập ngưỡng xếp loại" });
   if (p.submitDeadline > p.endDate) issues.push({ severity: "warning", message: "Hạn nộp sau ngày kết thúc đợt" });
@@ -462,7 +462,7 @@ export async function resumePeriod(admin: Actor, periodId: string) {
 
 /**
  * Quản trị CHỐT ĐỢT: đóng nộp (nếu đang mở) → chốt thay mọi hồ sơ/phiếu chưa chốt
- * (đã gửi: điểm cấp gần nhất; chưa gửi: "Không nộp hồ sơ"), chốt các phiếu KPI cụm / KPI BCH theo số liệu mới nhất.
+ * (đã gửi: điểm cấp gần nhất; chưa gửi: "Không nộp hồ sơ"), chốt các phiếu KPI cụm / KPI chức danh theo số liệu mới nhất.
  * Sau đó công bố được ngay. Bắt buộc lý do, ghi nhật ký từng hồ sơ.
  */
 export async function adminFinalizePeriod(admin: Actor, periodId: string, reason: string) {

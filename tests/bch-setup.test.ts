@@ -36,7 +36,7 @@ describe("KPI cá nhân BCH — cấu hình đợt", () => {
     await expectCode(saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id, assignments: [...fixed, fixed[0]] }), "VALIDATION"); // trùng người
     await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id, assignments: fixed });
     const v = await validatePeriod(f.period.id);
-    expect(v.issues.filter((i) => i.severity === "error" && i.message.includes("KPI BCH"))).toEqual([]);
+    expect(v.issues.filter((i) => i.severity === "error" && i.message.includes("KPI chức danh"))).toEqual([]);
     const r = await openPeriod(f.adminA, f.period.id);
     expect(r.bchKpiSheets).toBe(2);
     const sheet = await prisma.bchKpiSheet.findFirstOrThrow({ where: { userId: f.emp.id } });

@@ -69,7 +69,7 @@ export async function autoSiteAssignments(db: Pick<Tx, "unitRep" | "site">, p: {
   return { rows, noRep };
 }
 
-export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id: string; isDemo?: boolean; code?: string; bchReviewerId?: string | null; bchApproverId?: string | null }): Promise<Issue[]> {
+export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id: string; isDemo?: boolean; code?: string }): Promise<Issue[]> {
   if (!p.siteKpiTemplateId) return [];
   const issues: Issue[] = [];
   const tpl = await prisma.siteKpiTemplate.findUnique({ where: { id: p.siteKpiTemplateId } });
@@ -103,7 +103,7 @@ export async function validateSiteKpi(p: { siteKpiTemplateId: string | null; id:
 }
 
 /** Tạo phiếu KPI cho từng cụm khi mở đợt (trong cùng giao dịch mở đợt); chụp lại cấu hình mẫu */
-export async function createSiteKpiSheets(tx: Tx, p: { id: string; siteKpiTemplateId: string | null; isDemo?: boolean; code?: string; bchReviewerId?: string | null; bchApproverId?: string | null }) {
+export async function createSiteKpiSheets(tx: Tx, p: { id: string; siteKpiTemplateId: string | null; isDemo?: boolean; code?: string }) {
   if (!p.siteKpiTemplateId) return 0;
   const tpl = await tx.siteKpiTemplate.findUniqueOrThrow({ where: { id: p.siteKpiTemplateId } });
   const config = siteKpiConfigSchema.parse(tpl.config);

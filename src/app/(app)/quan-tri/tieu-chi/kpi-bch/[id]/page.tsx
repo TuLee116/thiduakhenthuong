@@ -7,7 +7,7 @@ import { suggestTitleNo } from "@/server/services/bch-kpi";
 import { BindAll, TitleBinding } from "./binding";
 
 /**
- * Xem bộ tiêu chí KPI cá nhân BCH (mẫu B4): đúng cột B–F của file Excel (STT · Tiêu chí · ĐVT · Định mức/Mục tiêu · Trọng số),
+ * Xem bộ tiêu chí KPI cá nhân theo chức danh (mẫu B4): đúng cột B–F của file Excel (STT · Tiêu chí · ĐVT · Định mức/Mục tiêu · Trọng số),
  * phần chấm điểm (Thực tế · Điểm · Diễn giải) để trống — nhập khi đánh giá thực tế trong phiếu của đợt.
  */
 const GROUP_NAME: Record<string, string> = { I: "AN TOÀN", II: "CHẤT LƯỢNG", III: "TIẾN ĐỘ", IV: "HIỆU QUẢ" };
@@ -23,7 +23,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const tpl = await prisma.bchKpiTemplate.findUnique({ where: { id } });
   if (!tpl) notFound();
   const parsed = bchConfigSchema.safeParse(tpl.config);
-  if (!parsed.success) return <div className="card text-red-700">Mẫu KPI BCH chưa hợp lệ: {parsed.error.issues[0]?.message}</div>;
+  if (!parsed.success) return <div className="card text-red-700">Mẫu KPI chức danh chưa hợp lệ: {parsed.error.issues[0]?.message}</div>;
   const cfg = parsed.data;
   const t = cfg.titles.find((x) => String(x.no) === sp.t) ?? cfg.titles[0];
   const sections = [...new Set(cfg.titles.map((x) => x.section))];
@@ -46,7 +46,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
       <p className="muted">
         Mã {tpl.code} · {cfg.titles.length} chức danh · {cfg.titles.reduce((s, x) => s + x.criteria.length, 0)} tiêu chí · đang dùng ở {used} đợt.
-        <b>Mỗi chức danh là 1 bộ KPI riêng</b> (33 bộ, lấy nguyên từ file cá nhân): người giữ chức vụ gắn với chức danh nào thì phiếu của người đó chỉ gồm bộ KPI của chức danh đó. Nội dung lấy nguyên văn cột B–F của file mẫu; phần <b>Thực tế · Điểm · Diễn giải</b> để trống — người đánh giá cấp 1 và BKS nhập khi đánh giá thực tế (mục <Link className="underline" href="/kpi-bch">KPI cá nhân BCH</Link>).
+        <b>Mỗi chức danh là 1 bộ KPI riêng</b> (33 bộ, lấy nguyên từ file cá nhân): người giữ chức vụ gắn với chức danh nào thì phiếu của người đó chỉ gồm bộ KPI của chức danh đó. Nội dung lấy nguyên văn cột B–F của file mẫu; phần <b>Thực tế · Điểm · Diễn giải</b> để trống — người đánh giá cấp 1 và BKS nhập khi đánh giá thực tế (mục <Link className="underline" href="/kpi-bch">KPI cá nhân theo chức danh</Link>).
         Áp dụng cho đợt: <b>Đợt xét → Bước 3 · Tiêu chí → KPI cá nhân theo chức danh</b>.
       </p>
       <BindAll templateId={tpl.id} missing={missing} unmappedSuggest={unmappedSuggest} />

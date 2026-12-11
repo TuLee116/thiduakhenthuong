@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
 import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
-import { bchSummary, finalizeBch, mySubjectBchSheets, getBchView, listBchSheets, myBchTasks, reopenBch, returnBch, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
+import { bchSummary, finalizeBch, forwardBch, mySubjectBchSheets, getBchView, listBchSheets, myBchTasks, reopenBch, returnBch, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
 import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
 import ExcelJS from "exceljs";
 import { savePolicy } from "@/server/services/access";
@@ -20,7 +20,7 @@ async function opened() {
   await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id, assignments: [{ userId: f.cht.id, titleNo: 4, siteId: f.site.id, assessorId: f.tpA.id, reviewerId: f.viewer.id }] });
   await openPeriod(f.adminA, f.period.id);
   const sheet = await prisma.bchKpiSheet.findFirstOrThrow({ where: { periodId: f.period.id } });
-  return { f, sheet, l1: await actorOf(f.tpA), bks: await actorOf(f.viewer), subject: await actorOf(f.cht), other: await actorOf(f.emp) };
+  return { f, sheet, l1: await actorOf(f.tpA), bks: await actorOf(f.viewer), lead: await actorOf(f.fin), subject: await actorOf(f.cht), other: await actorOf(f.emp) };
 }
 const t4 = BCH_KPI_B4.titles.find((t) => t.no === 4)!;
 const fullInput = () => ({
@@ -30,7 +30,7 @@ const fullInput = () => ({
 
 describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
   it("nhập → gửi (thiếu thì chặn) → BKS sửa ô, ghi ĐKKC → duyệt; điểm A, số ô điều chỉnh; quyền xem", async () => {
-    const { f, sheet, l1, bks, subject, other } = await opened();
+    const { f, sheet, l1, bks, lead, subject, other } = await opened();
     expect((await myBchTasks(l1)).length).toBe(1);
     expect((await mySubjectBchSheets(subject))[0]).toMatchObject({ official: false, a: null }); // chưa duyệt → không lộ điểm
     // Đôn đốc: phiếu BCH đang ở cấp 1
@@ -50,7 +50,9 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
     const c = t4.criteria.find((x) => x.method === "COUNT")!;
     const input = { ...fullInput(), values: { ...fullInput().values, [c.no]: (c.norm as number) + 1 }, bksNotes: { [c.no]: "Theo BB kiểm tra 05/11" } };
     v = (await saveBchSheet(bks, sheet.id, view.version, input, { III: true })).version;
-    await finalizeBch(bks, sheet.id, v);
+    await expectCode(finalizeBch(bks, sheet.id, v), "FORBIDDEN"); // 3 cấp: BKS không tự chốt
+    await forwardBch(bks, sheet.id, v);
+    await finalizeBch(lead, sheet.id, v + 1); // Cấp 3 – Ban Lãnh đạo (theo vai trò) xác nhận
     await expectCode(getBchView(subject, sheet.id), "FORBIDDEN"); // đã duyệt nhưng chưa công bố → chưa xem
     expect((await mySubjectBchSheets(subject))[0]).toMatchObject({ official: false, approved: true, a: null });
     await prisma.period.update({ where: { id: sheet.periodId }, data: { status: "PUBLISHED" } });
@@ -84,7 +86,7 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
   });
 
   it("trả lại về cấp 1 (bắt buộc lý do); quản trị mở lại; xét thi đua theo xếp loại KPI cụm của đợt", async () => {
-    const { f, sheet, l1, bks } = await opened();
+    const { f, sheet, l1, bks, lead } = await opened();
     const v = (await saveBchSheet(l1, sheet.id, 1, fullInput())).version;
     await submitBch(l1, sheet.id, v);
     await expectCode(returnBch(bks, sheet.id, v + 1, " "), "VALIDATION");
@@ -93,7 +95,8 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
     expect([view.status, view.returnReason]).toEqual(["RETURNED", "Bổ sung văn bản tiêu chí 1"]);
     await submitBch(l1, sheet.id, view.version);
     view = await getBchView(bks, sheet.id);
-    await finalizeBch(bks, sheet.id, view.version);
+    await forwardBch(bks, sheet.id, view.version);
+    await finalizeBch(lead, sheet.id, view.version + 1);
     view = await getBchView(f.adminA, sheet.id);
     expect(view.award!.text).toBe("CHƯA XÉT – chưa có xếp loại cụm"); // cấp quản lý cụm, chưa có kết quả KPI cụm
     // Phiếu KPI cụm của chính cụm trong đợt: chưa chốt → vẫn chưa xét; BLĐ chốt "Cần cải thiện" → không xét

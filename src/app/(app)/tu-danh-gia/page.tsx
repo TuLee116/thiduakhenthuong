@@ -19,7 +19,7 @@ export default async function Page() {
       {bch.length > 0 && (
         <section className="card mb-4 space-y-2">
           <h2 className="!mb-0">KPI cá nhân Ban chỉ huy công trường</h2>
-          <p className="muted text-sm">Bạn được chấm theo phiếu KPI BCH (người đánh giá cấp 1 → BKS duyệt) thay cho hồ sơ tự đánh giá của đợt này. Điểm và phiếu chi tiết hiện khi đợt được công bố.</p>
+          <p className="muted text-sm">Bạn được chấm theo phiếu KPI chức danh (người đánh giá cấp 1 → BKS duyệt) thay cho hồ sơ tự đánh giá của đợt này. Điểm và phiếu chi tiết hiện khi đợt được công bố.</p>
           <div className="tbl-wrap"><table className="tbl">
             <thead><tr><th>Đợt xét</th><th>Chức danh</th><th>Trạng thái</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th>Xét thi đua</th><th></th></tr></thead>
             <tbody>{bch.map((r) => (

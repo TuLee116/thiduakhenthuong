@@ -70,7 +70,7 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
             <label className="text-sm"><span className="label">Nhập lại mật khẩu</span><PasswordInput value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></label>
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
-            {([[true, "Đợt đang chạy dở (để tự thử từng vai trò)", "Hồ sơ dừng ở mọi bước: nháp, chờ duyệt, chờ chốt, đã chốt; KPI cụm, KPI BCH, phiếu phòng ban, bình chọn còn việc chờ. Đợt vẫn mở — đăng nhập tài khoản mp.* để duyệt, chốt, chấm."],
+            {([[true, "Đợt đang chạy dở (để tự thử từng vai trò)", "Hồ sơ dừng ở mọi bước: nháp, chờ duyệt, chờ chốt, đã chốt; KPI cụm, KPI chức danh, phiếu phòng ban, bình chọn còn việc chờ. Đợt vẫn mở — đăng nhập tài khoản mp.* để duyệt, chốt, chấm."],
                [false, "Chạy trọn đến công bố", "Mọi bước tự động đến khi công bố — để xem kết quả, báo cáo, xếp hạng cuối cùng."]] as const).map(([v, t, d]) => (
               <label key={String(v)} className={`role-opt cursor-pointer ${liveMode === v ? "role-opt--on" : ""}`}>
                 <span className="flex items-start gap-2"><input type="radio" className="mt-1" checked={liveMode === v} onChange={() => setLiveMode(v)} />

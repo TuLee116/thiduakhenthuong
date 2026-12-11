@@ -34,7 +34,7 @@ export default async function Page() {
       <section className="card space-y-3">
         <div>
           <h2 className="!mb-1">2. Vị trí đánh giá cao nhất — xem kết quả toàn công ty</h2>
-          <p className="muted text-sm">Chọn cấp bậc / chức vụ đứng đầu sơ đồ phân quyền (vd Tổng Giám đốc, Phó TGĐ). Không mở Màn hình tổng, chỉ xem Báo cáo, Tổng quan xếp hạng, KPI cụm, KPI BCH toàn công ty. Hiện có <b>{wideN}</b> tài khoản. Cập nhật: {fmtDateTime(wide.updatedAt)}.</p>
+          <p className="muted text-sm">Chọn cấp bậc / chức vụ đứng đầu sơ đồ phân quyền (vd Tổng Giám đốc, Phó TGĐ). Không mở Màn hình tổng, chỉ xem Báo cáo, Tổng quan xếp hạng, KPI cụm, KPI chức danh toàn công ty. Hiện có <b>{wideN}</b> tài khoản. Cập nhật: {fmtDateTime(wide.updatedAt)}.</p>
         </div>
         <PolicyForm policyKey="toan_cong_ty" gradeIds={wide.gradeIds} positionIds={wide.positionIds} grades={g} positions={ps} />
       </section>
