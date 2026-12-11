@@ -55,7 +55,8 @@ export function parseRoles(text: string | null | undefined): { roles: Role[]; er
 
 export type NewUser = {
   fullName: string;
-  email: string;
+  /** Không có = người chỉ được đánh giá (không đăng nhập, không cấp mật khẩu) */
+  email: string | null;
   code?: string | null;
   positionId: string;
   gradeId: string;
@@ -89,9 +90,10 @@ export async function createUsers(adminId: string, users: NewUser[], log: { acti
   });
 
   // Băm mật khẩu song song có giới hạn (trước transaction để transaction ngắn)
-  const temps: { tempPassword: string; hash: string }[] = [];
+  const temps: { tempPassword: string; hash: string | null }[] = [];
   for (let i = 0; i < users.length; i += 8) {
-    temps.push(...(await Promise.all(users.slice(i, i + 8).map(async () => {
+    temps.push(...(await Promise.all(users.slice(i, i + 8).map(async (u) => {
+      if (!u.email) return { tempPassword: "", hash: null as string | null };
       const tempPassword = generateTempPassword();
       return { tempPassword, hash: await hashPassword(tempPassword) };
     }))));
@@ -105,7 +107,7 @@ export async function createUsers(adminId: string, users: NewUser[], log: { acti
           data: {
             code: codes[i], fullName: u.fullName, email: u.email, note: u.note || null,
             positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId, siteId: u.siteId, evaluator: u.evaluator ?? false, titleText: u.titleText || null, rankText: u.rankText || null, ...(u.projectIds?.length ? { projects: { connect: u.projectIds.map((id) => ({ id })) } } : {}),
-            passwordHash: temps[i].hash, isTempPassword: true, tempPasswordExpires: expires, credentialIssuedAt: new Date(),
+            passwordHash: temps[i].hash, isTempPassword: true, tempPasswordExpires: u.email ? expires : null, credentialIssuedAt: u.email ? new Date() : null,
           },
         });
         ids.push(created.id);
@@ -120,7 +122,7 @@ export async function createUsers(adminId: string, users: NewUser[], log: { acti
   return {
     created: users.length,
     expires,
-    credentials: users.map((u, i) => ({ id: ids[i], email: u.email, loginId: loginId(u.email), fullName: u.fullName, tempPassword: temps[i].tempPassword })),
+    credentials: users.flatMap((u, i) => (u.email ? [{ id: ids[i], email: u.email, loginId: loginId(u.email), fullName: u.fullName, tempPassword: temps[i].tempPassword }] : [])),
   };
 }
 

@@ -78,4 +78,25 @@ describe("Nhập Excel — cập nhật theo email + vai trò mặc định theo
     expect(r.rows.filter((x) => x.errors.length).map((x) => [x.data.email, x.errors])).toEqual([]);
     expect(r.summary).toEqual({ create: 0, update: 0, same: n });
   });
+  it("Người được đánh giá không cần email: tạo mới không cấp mật khẩu; nhập lại theo họ tên → cập nhật; trùng tên báo lỗi", async () => {
+    const r1 = await previewImport(f.adminA, "ds1.xlsx", await xlsx([[1, "Lê Văn Đánh Giá", "", "KS", "B1", "KT", "", "", ""], [2, "Trần Thị Hai", "", "KS", "B1", "KT", "", "", "Công trình A"]]));
+    expect(r1).toMatchObject({ errorCount: 0, summary: { create: 2, update: 0, same: 0 } });
+    const c1 = await commitImport(f.adminA, r1.batchId);
+    expect(c1).toMatchObject({ created: 2, credentials: [] });
+    const u = await prisma.user.findFirstOrThrow({ where: { fullName: "Lê Văn Đánh Giá" } });
+    expect(u).toMatchObject({ email: null, passwordHash: null, evaluator: false });
+
+    // Nhập lại (không email) → nhận ra theo họ tên (không phân biệt hoa thường/dấu cách), cập nhật phòng ban
+    const r2 = await previewImport(f.adminA, "ds2.xlsx", await xlsx([[1, "lê văn đánh giá", "", "KS", "B1", "QL", "", "", ""], [2, "Trần Thị Hai", "", "KS", "B1", "KT", "", "", "Công trình A"]]));
+    expect(r2).toMatchObject({ errorCount: 0, summary: { create: 0, update: 1, same: 1 } });
+    await commitImport(f.adminA, r2.batchId);
+    expect(await prisma.user.count({ where: { fullName: { in: ["Lê Văn Đánh Giá", "lê văn đánh giá"] } } })).toBe(1);
+
+    // Trùng tên trong file → lỗi; trùng tên trong hệ thống → phải ghi Mã CBNV
+    const r3 = await previewImport(f.adminA, "ds3.xlsx", await xlsx([[1, "Trần Thị Hai", "", "KS", "B1", "KT", "", "", ""], [2, "Trần Thị Hai", "", "KS", "B1", "KT", "", "", ""]]));
+    expect(r3.rows[1].errors.join()).toContain("trùng với dòng 2");
+    await prisma.user.create({ data: { code: "TRUNG1", fullName: "Trần Thị Hai", positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId } });
+    const r4 = await previewImport(f.adminA, "ds4.xlsx", await xlsx([[1, "Trần Thị Hai", "", "KS", "B1", "KT", "", "", ""]]));
+    expect(r4.rows[0].errors.join()).toContain("cùng tên");
+  });
 });

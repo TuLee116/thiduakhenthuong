@@ -34,7 +34,7 @@ describe("Nhập Excel – mẫu mới (7 trường + Ghi chú)", () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await buildTemplate()) as unknown as ArrayBuffer);
     const head = (wb.worksheets[0].getRow(1).values as string[]).slice(1);
-    expect(head).toEqual(["STT", "Họ và tên *", "ID đăng nhập (email) *", "Chức vụ *", "Cấp bậc", "Phòng ban *", "Vai trò", "Ghi chú", "Nơi làm việc (bỏ trống = Văn phòng)", "Công trình kiêm nhiệm"]);
+    expect(head).toEqual(["STT", "Họ và tên *", "ID đăng nhập (email)", "Chức vụ *", "Cấp bậc", "Phòng ban *", "Vai trò", "Ghi chú", "Nơi làm việc (bỏ trống = Văn phòng)", "Công trình kiêm nhiệm"]);
     expect(wb.worksheets.map((w) => w.name)).toEqual(["Tài khoản", "Hướng dẫn", "DM Chức vụ", "DM Cấp bậc", "DM Phòng ban", "DM Nơi làm việc"]);
   });
 
@@ -75,7 +75,7 @@ describe("Nhập Excel – mẫu mới (7 trường + Ghi chú)", () => {
       [5, "Sai DM", "saidm", "Giám đốc vũ trụ", "Z9", "Phòng Không Tồn Tại", "Quản trị", "", "Công trình Z"],
     ]));
     const e = r.rows.map((x) => x.errors.join(" | "));
-    expect(e[0]).toMatch(/Thiếu "Họ và tên".*Thiếu "ID đăng nhập/);
+    expect(e[0]).toBe('Thiếu "Họ và tên"'); // ID đăng nhập không bắt buộc (người được đánh giá không đăng nhập)
     expect(e[1]).toBe("");
     expect(e[2]).toMatch(/Email trùng với dòng 3/);
     expect(e[3]).toBe("");

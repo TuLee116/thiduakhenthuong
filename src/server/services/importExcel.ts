@@ -1,7 +1,6 @@
 import ExcelJS from "exceljs";
 import { Role, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { env } from "@/lib/env";
 import { invalid, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
 import { assertAdmin, type Actor } from "@/lib/auth";
@@ -14,7 +13,7 @@ import { revokeUserSessions } from "@/lib/session";
 export const IMPORT_COLUMNS = [
   { key: "stt", header: "STT", required: false, width: 6, aliases: [] },
   { key: "fullName", header: "Họ và tên", required: true, width: 28, aliases: ["Họ tên"] },
-  { key: "email", header: "ID đăng nhập (email)", required: true, width: 28, aliases: ["Email", "ID đăng nhập", "Email đăng nhập"] },
+  { key: "email", header: "ID đăng nhập (email)", required: false, width: 28, aliases: ["Email", "ID đăng nhập", "Email đăng nhập"] },
   { key: "position", header: "Chức vụ", required: true, width: 22, aliases: ["Mã chức danh", "Chức danh", "Mã chức vụ"] },
   { key: "grade", header: "Cấp bậc", required: false, width: 10, aliases: ["Mã cấp bậc"] },
   { key: "department", header: "Phòng ban", required: true, width: 26, aliases: ["Mã phòng ban"] },
@@ -79,8 +78,8 @@ export async function buildTemplate(withUsers = false): Promise<Buffer> {
   } else {
     const posName = (code: string, alt: string) => positions.find((x) => x.code === code)?.name ?? alt;
     const dp = depts[0]?.name ?? "Khối Kỹ thuật";
-    ws.addRow({ stt: 1, fullName: "Nguyễn Văn A", email: "nguyenvana", position: posName("CV", "Chuyên viên"), grade: "", department: dp, roles: "", note: "Cấp bậc bỏ trống = theo chức vụ", place: "" });
-    ws.addRow({ stt: 2, fullName: "Trần Thị B", email: "tranthib", position: posName("CHT", "Chỉ huy trưởng"), grade: "", department: dp, roles: "CBQL/BCH", note: "", place: sites[0]?.name ?? locs.find((l) => l.type === "CLUSTER")?.name ?? "" });
+    ws.addRow({ stt: 1, fullName: "Nguyễn Văn A", email: "", position: posName("CV", "Chuyên viên"), grade: "", department: dp, roles: "", note: "Cấp bậc bỏ trống = theo chức vụ", place: "" });
+    ws.addRow({ stt: 2, fullName: "Trần Thị B", email: "", position: posName("CHT", "Chỉ huy trưởng"), grade: "", department: dp, roles: "CBQL/BCH", note: "", place: sites[0]?.name ?? locs.find((l) => l.type === "CLUSTER")?.name ?? "" });
   }
 
   const help = wb.addWorksheet("Hướng dẫn");
@@ -89,7 +88,7 @@ export async function buildTemplate(withUsers = false): Promise<Buffer> {
     ["Cột", "Cách điền"],
     ["STT", "Số thứ tự — không bắt buộc, chỉ để dễ đối chiếu."],
     ["Họ và tên *", "Họ tên đầy đủ."],
-    ["ID đăng nhập (email) *", `KHÓA ĐỊNH DANH: email chưa có → tạo tài khoản mới; email đã có → CẬP NHẬT người đó theo dòng này. Email công ty chỉ cần phần trước @ (vd "test" → test@${env.companyDomain}). Mỗi email một dòng.`],
+    ["ID đăng nhập (email)", "KHÔNG BẮT BUỘC — người được đánh giá không đăng nhập, để trống. Không có email: nhận ra người đã có theo Mã CBNV, không có mã thì theo Họ và tên (trùng tên → ghi Mã CBNV). Chỉ tài khoản đánh giá mới đăng nhập (cấp ở Quản trị → Tài khoản)."],
     ["Chức vụ * / Phòng ban *", "Ghi TÊN hoặc MÃ đúng như danh mục (xem các trang Danh mục bên cạnh). Không phân biệt hoa/thường, có/không dấu."],
     ["Cấp bậc", "Mã cấp (HDQT, 1A, 1B, 2A, 2B, 2C, 2D, 3A, 3B, 4A, 5). Bỏ trống = cấp mặc định của chức vụ (xem trang DM Chức vụ)."],
     ["Vai trò", "Nhiều vai trò cách nhau dấu phẩy: HĐQT, CBQL/BCH, BĐH chức năng, Người chốt, Xem báo cáo. Bỏ trống: người mới = CBNV, người đã có = giữ nguyên vai trò. Ghi CBNV = gỡ hết vai trò. Vai trò mặc định của Chức vụ (DM Chức vụ) luôn được cộng thêm. Quyền quản trị không cấp qua Excel."],
@@ -178,7 +177,7 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     prisma.department.findMany({ where: { active: true } }),
     prisma.location.findMany({ where: { active: true } }),
     prisma.site.findMany({ where: { active: true } }),
-    prisma.user.findMany({ select: { id: true, code: true, email: true, fullName: true, positionId: true, gradeId: true, departmentId: true, locationId: true, siteId: true, projects: { select: { id: true } }, note: true, active: true, roles: { select: { role: true } } } }),
+    prisma.user.findMany({ select: { id: true, code: true, email: true, fullName: true, isDemo: true, deletedAt: true, positionId: true, gradeId: true, departmentId: true, locationId: true, siteId: true, projects: { select: { id: true } }, note: true, active: true, roles: { select: { role: true } } } }),
   ]);
   const P = resolver(positions, "Chức vụ"), G = resolver(grades, "Cấp bậc"), Dp = resolver(depts, "Phòng ban");
   const projects = await prisma.siteProject.findMany({ where: { site: { active: true } }, include: { site: true } });
@@ -187,8 +186,14 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
   const office = defaultOffice(locs);
   const codeOwner = new Map(existing.map((u) => [u.code, u.id]));
   const byEmail = new Map(existing.filter((u) => u.email).map((u) => [u.email!, u]));
+  // Người được đánh giá không đăng nhập → không cần email: nhận ra theo Mã CBNV, không có thì theo HỌ TÊN
+  const live = existing.filter((u) => !u.deletedAt && !u.isDemo);
+  const byCode = new Map(live.map((u) => [u.code, u]));
+  const byName = new Map<string, typeof live>();
+  live.forEach((u) => byName.set(fold(u.fullName), [...(byName.get(fold(u.fullName)) ?? []), u]));
   const seen = new Map<string, number>();
   const seenEmail = new Map<string, number>();
+  const seenName = new Map<string, number>();
   return rows.map((raw) => {
     const r = raw as Record<Key, string> & { __row: string };
     const data = { ...r } as Record<Key, string>;
@@ -201,7 +206,18 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     if (data.code && !/^[A-Z0-9._-]{2,20}$/.test(data.code)) errors.push("Mã CBNV chỉ gồm chữ, số, . _ - (2–20 ký tự)");
     if (data.code && seen.has(data.code)) errors.push(`Mã CBNV trùng với dòng ${seen.get(data.code)}`);
     else if (data.code) seen.set(data.code, Number(r.__row));
-    const cur = data.email ? byEmail.get(data.email) : undefined;
+    let cur = data.email ? byEmail.get(data.email) : undefined;
+    if (!data.email && data.fullName) {
+      const k = fold(data.fullName);
+      if (seenName.has(k)) errors.push(`Họ tên trùng với dòng ${seenName.get(k)} — ghi Mã CBNV hoặc email để phân biệt`);
+      else seenName.set(k, Number(r.__row));
+      if (data.code) cur = byCode.get(data.code);
+      else {
+        const m = byName.get(k) ?? [];
+        if (m.length > 1) errors.push(`Có ${m.length} người cùng tên “${data.fullName}” trong hệ thống (mã ${m.map((x) => x.code).join(", ")}) — ghi Mã CBNV để chỉ đúng người`);
+        else cur = m[0];
+      }
+    }
     if (data.code && cur && data.code !== cur.code) errors.push(`Mã CBNV khác mã hiện có của người này (${cur.code}) — không đổi mã qua Excel`);
     else if (data.code && !cur && codeOwner.has(data.code)) errors.push("Mã CBNV đã tồn tại trong hệ thống");
     if (data.email && !EMAIL_RE.test(data.email)) errors.push("ID đăng nhập / email không hợp lệ");
@@ -316,10 +332,10 @@ export async function commitImport(admin: Actor, batchId: string) {
   const revoke: string[] = [];
   const res = await createUsers(
     admin.id,
-    creates.map((r) => ({ fullName: r.data.fullName, email: r.data.email, code: r.data.code || null, note: r.data.note || null, ...r.ref! })),
+    creates.map((r) => ({ fullName: r.data.fullName, email: r.data.email || null, code: r.data.code || null, note: r.data.note || null, ...r.ref! })),
     { action: "import.commit", entityType: "ImportBatch", entityId: batchId },
     async (tx) => {
-      // Cập nhật người đã có (khóa = email). Vai trò quản trị và phạm vi của vai trò còn giữ không bị động tới.
+      // Cập nhật người đã có (khóa = email; không có email → Mã CBNV / họ tên). Vai trò quản trị và phạm vi của vai trò còn giữ không bị động tới.
       for (const r of updates) {
         const ref = r.ref!, userId = ref.userId!;
         await tx.user.update({
@@ -335,7 +351,7 @@ export async function commitImport(admin: Actor, batchId: string) {
         }
         if (added.length) await tx.userRole.createMany({ data: added.map((role) => ({ userId, role })), skipDuplicates: true });
       }
-      if (updates.length) await audit({ actorId: admin.id, action: "import.update", entityType: "ImportBatch", entityId: batchId, after: { updated: updates.length, rows: updates.slice(0, 200).map((r) => ({ email: r.data.email, changes: r.changes })) } }, tx);
+      if (updates.length) await audit({ actorId: admin.id, action: "import.update", entityType: "ImportBatch", entityId: batchId, after: { updated: updates.length, rows: updates.slice(0, 200).map((r) => ({ email: r.data.email || null, name: r.data.fullName, changes: r.changes })) } }, tx);
       await tx.importBatch.update({ where: { id: batchId }, data: { committedAt: new Date() } });
     },
   );

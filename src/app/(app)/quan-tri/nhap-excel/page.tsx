@@ -38,7 +38,8 @@ export default function ImportPage() {
         <a className="btn btn-sm btn-primary no-underline" href="/quan-tri/nhap-excel/phan-cong">Phân công chấm cá nhân →</a>
       </div>
       <div className="card space-y-2 text-sm">
-        <p><b>Email (ID đăng nhập) là khóa định danh</b>: email chưa có → <b>tạo mới</b>; email đã có → <b>cập nhật</b> người đó theo file. Người không có trong file không bị ảnh hưởng.</p>
+        <p><b>Danh sách người được đánh giá</b> — chỉ cần đổ tên vào, <b>không liên quan đến đăng nhập</b> (để trống cột ID đăng nhập). Người chấm chọn tên trong số người được phân công cho mình ở trang <b>Đề xuất &amp; đánh giá</b>; phân công nhập riêng ở <a href="/quan-tri/nhap-excel/phan-cong">Phân công chấm cá nhân</a>.</p>
+        <p className="text-slate-600"><b>Nhận ra người đã có:</b> theo email nếu có; không có email → theo <b>Mã CBNV</b>, không có mã → theo <b>Họ và tên</b>. Có → <b>cập nhật</b>; chưa có → <b>tạo mới</b>. Người không có trong file không bị ảnh hưởng. Hai người trùng tên: ghi thêm Mã CBNV để phân biệt.</p>
         <div className="flex flex-wrap gap-2">
           <a className="btn btn-sm no-underline" href="/api/admin/import/template">⬇ File mẫu trống (khai lần đầu)</a>
           <a className="btn btn-sm btn-primary no-underline" href="/api/admin/import/template?ds=1">⬇ Danh sách hiện có (để cập nhật)</a>
@@ -65,7 +66,7 @@ export default function ImportPage() {
           </div>
           <div className="tbl-wrap max-h-[60vh] overflow-auto">
             <table className="tbl">
-              <thead><tr><th>Dòng</th><th>Thao tác</th><th>Họ tên</th><th>ID đăng nhập</th><th>Chức vụ</th><th>Cấp bậc</th><th>Phòng ban</th><th>Vai trò</th><th>Ghi chú</th><th>Nơi làm việc</th><th>Lỗi</th></tr></thead>
+              <thead><tr><th>Dòng</th><th>Thao tác</th><th>Họ tên</th><th>ID đăng nhập (nếu có)</th><th>Chức vụ</th><th>Cấp bậc</th><th>Phòng ban</th><th>Vai trò</th><th>Ghi chú</th><th>Nơi làm việc</th><th>Lỗi</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.row} className={r.errors.length ? "bg-red-50" : ""}>
@@ -80,8 +81,7 @@ export default function ImportPage() {
       )}
       {done && (
         <div className="card space-y-2">
-          <div className="ok">Đã tạo {done.created} tài khoản · cập nhật {done.updated} người · {done.unchanged} không đổi.</div>
-          {done.created > 0 && <div className="text-sm">Tài khoản mới <b>không cần mã tạm</b>: lần đầu đăng nhập chỉ nhập <b>ID</b>, để trống mật khẩu, rồi tự đặt mật khẩu.</div>}
+          <div className="ok">Đã thêm {done.created} người · cập nhật {done.updated} người · {done.unchanged} không đổi.</div>
         </div>
       )}
     </div>
