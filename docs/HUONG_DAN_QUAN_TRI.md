@@ -39,6 +39,13 @@ CBNV nhập vào chỉ là **danh sách được đánh giá** (không đăng nh
 - **Lần đầu đăng nhập**: nhập ID, để trống mật khẩu → tự đặt mật khẩu (≥ 6 ký tự, đủ chữ thường, chữ hoa, số, ký tự đặc biệt).
 - **Quên mật khẩu**: quản trị **cấp lại mã tạm** (Tài khoản → Cấp mã tạm); hoặc tự đặt lại qua email nếu đã cấu hình `MAIL_FROM` + `RESEND_API_KEY`.
 
+### Kiêm nhiệm nhiều công trình / nhiều cụm
+
+- Excel cột **Công trình kiêm nhiệm**: `Mã CT:%` cách nhau dấu chấm phẩy (vd `KV1.1-14:60; KV2.3-05:40`); cột Nơi làm việc = cụm chính. Không ghi % = **chia đều**.
+- **Trọng số cung cấp sau**: nhập lại Excel (danh sách hiện có) hoặc **Tài khoản → Công trình / kiêm nhiệm** (ghi lý do). Phiếu KPI chức danh của các đợt chưa công bố tự cập nhật trọng số.
+- Đánh giá: mỗi **cụm** là 1 phần phiếu, do **đại diện cụm đó** chấm (Cấp 1 → BKS → Lãnh đạo). Trọng số phần = tổng % các công trình trong cụm. **Điểm chung = Σ trọng số × điểm A từng phần** (≤ 100), chỉ tính khi đủ 100% các phần; chính thức khi mọi phần đã chốt. Xét thi đua: phần nào vi phạm ĐKKC / lỗi KPI công trình / cụm “Cần cải thiện” → cả người không xét.
+- Cụm kiêm nhiệm phải có đại diện thì mới đề xuất được.
+
 ## 3. Tài khoản & vai trò
 
 **Quản trị → Tài khoản**: lọc theo họ tên/ID, phòng ban, trạng thái; chọn nhiều dòng để **xoá hàng loạt** (có lý do, bản sao lưu vào kho GitHub riêng tư hoặc Nhật ký).

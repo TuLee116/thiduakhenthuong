@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db";
+import { openPeriod } from "@/server/services/periods";
+import { saveUnitReps } from "@/server/services/org";
+import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
+import { bchSummary, finalizeBch, forwardBch, getBchView, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
+import { proposalBoard, proposeBch, withdrawBch } from "@/server/services/proposals";
+import { setWorkProjects } from "@/server/services/accounts";
+import { parseConcurrent, projectShares, weightedScore, workParts } from "@/lib/work-parts";
+import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
+import { actorOf, buildFixture, expectCode } from "./helpers";
+
+const t4 = BCH_KPI_B4.titles.find((t) => t.no === 4)!;
+const bad = t4.criteria.filter((c) => c.method === "COUNT").map((c) => c.no);
+const input = (worse = 0) => ({
+  values: Object.fromEntries(t4.criteria.map((c) => [String(c.no), c.method === "PASS" ? "Đạt" : c.method === "RATIO" || c.method === "DOWN" ? (c.norm as number) : bad.indexOf(c.no) >= 0 && bad.indexOf(c.no) < worse ? (c.norm as number) + 3 : 0])),
+  notes: Object.fromEntries(t4.criteria.map((c) => [String(c.no), "Có văn bản"])),
+});
+const ver = async (id: string) => (await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id } })).version;
+
+describe("Trọng số kiêm nhiệm (lib/work-parts)", () => {
+  const P = [{ id: "a1", code: "A1", name: "A1", siteId: "A" }, { id: "a2", code: "A2", name: "A2", siteId: "A" }, { id: "b1", code: "B1", name: "B1", siteId: "B" }];
+  it("chia đều khi chưa có trọng số; gộp theo cụm; tổng đúng 100; báo lỗi tổng sai", () => {
+    expect(workParts({ siteId: "A", projects: P })).toEqual([
+      { siteId: "A", weight: 66.67, projects: [P[0], P[1]] }, { siteId: "B", weight: 33.33, projects: [P[2]] },
+    ]);
+    expect(workParts({ siteId: "B", projects: P, projectWeights: { b1: 40 } }).map((x) => [x.siteId, x.weight])).toEqual([["B", 40], ["A", 60]]);
+    expect(workParts({ siteId: "A", projects: [] })).toEqual([{ siteId: "A", weight: 100, projects: [] }]);
+    expect(projectShares(P, { a1: 70, b1: 40 }).error).toContain("vượt 100%");
+    expect(projectShares(P, { a1: 50, a2: 20, b1: 20 }).error).toContain("phải bằng 100%");
+    expect(projectShares(P, { a1: 100 }).error).toContain("còn công trình");
+    expect(projectShares(P, { a1: 50, a2: 25, b1: 25 }).error).toBeNull();
+    expect(weightedScore([{ weight: 70, a: 90 }, { weight: 30, a: 80 }])).toBe(87);
+    expect(weightedScore([{ weight: 70, a: 90 }, { weight: 30, a: null }])).toBeNull();
+    expect(parseConcurrent("KV1.2-51:60; KV2.1-03 (40%), KV3-01")).toEqual([{ code: "KV1.2-51", weight: 60 }, { code: "KV2.1-03", weight: 40 }, { code: "KV3-01", weight: null }]);
+  });
+});
+
+/** EMP kiêm nhiệm CT-A (cụm A, đại diện CHT) và CT-B (cụm B, đại diện TPB); chức danh 4 */
+async function setup() {
+  const f = await buildFixture({ open: false });
+  const sB = await prisma.site.create({ data: { code: "CT-B", name: "Công trình B", locationId: f.mt.id } });
+  const pA = await prisma.siteProject.create({ data: { code: "A-01", name: "Dự án A", siteId: f.site.id } });
+  const pB = await prisma.siteProject.create({ data: { code: "B-01", name: "Dự án B", siteId: sB.id } });
+  await saveUnitReps(f.adminA, "SITE", sB.id, [f.tpB.id]);
+  const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng (hiện trường)" } });
+  await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
+  await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id, projects: { set: [{ id: pA.id }, { id: pB.id }] } } });
+  await saveBchSetup(f.adminA, f.period.id, { templateId: (await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B4" } })).id });
+  await openPeriod(f.adminA, f.period.id);
+  return { f, sB, pA, pB, repA: await actorOf(f.cht), repB: await actorOf(f.tpB), bks: await actorOf(f.viewer), lead: await actorOf(f.gd) };
+}
+
+describe("Kiêm nhiệm nhiều cụm — mỗi cụm 1 phần, đại diện cụm đó chấm, điểm chung theo trọng số", () => {
+  it("đề xuất tạo đủ phần; trọng số cung cấp sau tự cập nhật; mỗi đại diện chỉ chấm phần mình; điểm chung = Σ trọng số × A", async () => {
+    const { f, sB, pA, pB, repA, repB, bks, lead } = await setup();
+    const { id: idA, parts } = await proposeBch(repA, f.period.id, f.emp.id);
+    expect(parts).toBe(2);
+    await expectCode(proposeBch(repB, f.period.id, f.emp.id), "CONFLICT");
+    const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId: f.period.id, userId: f.emp.id } });
+    const sA = sheets.find((x) => x.siteId === f.site.id)!, sBh = sheets.find((x) => x.siteId === sB.id)!;
+    expect(sA.id).toBe(idA);
+    expect([sA.assessorId, Number(sA.weight), sBh.assessorId, Number(sBh.weight)]).toEqual([f.cht.id, 50, f.tpB.id, 50]); // chưa có trọng số → chia đều
+    // Đại diện cụm B thấy người này trong cụm mình, với phần của cụm B
+    const b = await proposalBoard(repB);
+    const m = b.periods[0].sites.find((x) => x.site.id === sB.id)!.members.find((x) => x.id === f.emp.id)!;
+    expect([m.sheet?.id, m.weight, m.others.map((o) => o.site)]).toEqual([sBh.id, 50, ["CT-A"]]);
+
+    // Trọng số cung cấp sau → cập nhật phiếu
+    await expectCode(setWorkProjects(f.adminA, f.emp.id, { projectIds: [pA.id, pB.id], projectWeights: { [pA.id]: 80, [pB.id]: 30 } }, "x"), "VALIDATION");
+    const r = await setWorkProjects(f.adminA, f.emp.id, { projectIds: [pA.id, pB.id], projectWeights: { [pA.id]: 70 } }, "Theo bảng chấm công");
+    expect(r.sheetsUpdated).toBe(2);
+    expect((await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id }, orderBy: { weight: "desc" } })).map((x) => Number(x.weight))).toEqual([70, 30]);
+
+    // Mỗi đại diện chỉ chấm phần của mình
+    await expectCode(saveBchSheet(repA, sBh.id, await ver(sBh.id), input()), "FORBIDDEN");
+    await expectCode(withdrawBch(repB, sA.id), "FORBIDDEN");
+    await saveBchSheet(repA, sA.id, await ver(sA.id), input());
+    await saveBchSheet(repB, sBh.id, await ver(sBh.id), input(2));
+    let v = await getBchView(repA, sA.id);
+    expect(v.group).toMatchObject({ coverage: 100, weight: 70 });
+    const [aA, aB] = [v.group!.parts.find((x) => x.id === sA.id)!.a!, v.group!.parts.find((x) => x.id === sBh.id)!.a!];
+    expect(aA).toBeGreaterThan(aB);
+    expect(v.group!.a).toBe(weightedScore([{ weight: 70, a: aA }, { weight: 30, a: aB }]));
+    expect(v.group!.parts.find((x) => x.id === sBh.id)!.canOpen).toBe(false); // phần cụm khác: không mở được
+
+    // Tổng hợp: 1 dòng / người, điểm chung; đại diện mở phần của cụm mình
+    const all = await bchSummary(f.adminA, f.period.id);
+    expect(all.rows.length).toBe(1);
+    expect(all.rows[0]).toMatchObject({ a: v.group!.a, coverage: 100, official: false, status: "DRAFT" });
+    expect(all.rows[0].parts.map((x) => x.weight)).toEqual([70, 30]);
+    expect((await bchSummary(repA, f.period.id)).rows.map((x) => x.id)).toEqual([sA.id]);
+    expect((await bchSummary(repB, f.period.id)).rows.map((x) => x.id)).toEqual([sBh.id]);
+
+    // Đủ 3 cấp từng phần → chính thức
+    for (const [rep, id] of [[repA, sA.id], [repB, sBh.id]] as const) {
+      await submitBch(rep, id, await ver(id));
+      await forwardBch(bks, id, await ver(id));
+    }
+    expect((await bchSummary(f.adminA, f.period.id)).rows[0].status).toBe("PENDING_FINAL");
+    await finalizeBch(lead, sA.id, await ver(sA.id));
+    expect((await bchSummary(f.adminA, f.period.id)).rows[0].official).toBe(false); // còn phần cụm B
+    await finalizeBch(lead, sBh.id, await ver(sBh.id));
+    const done = (await bchSummary(f.adminA, f.period.id)).rows[0];
+    expect(done).toMatchObject({ official: true, status: "FINALIZED", a: v.group!.a });
+    v = await getBchView(f.adminA, sBh.id);
+    expect(v.group!.parts.every((x) => x.status === "FINALIZED")).toBe(true);
+  });
+
+  it("thêm kiêm nhiệm sau khi đã đề xuất → đề xuất bổ sung phần còn thiếu; cụm chưa có đại diện → báo lỗi; bỏ đề xuất xoá mọi phần", async () => {
+    const { f, sB, pA, pB, repA, repB } = await setup();
+    await prisma.user.update({ where: { id: f.emp.id }, data: { projects: { set: [{ id: pA.id }] } } });
+    await proposeBch(repA, f.period.id, f.emp.id);
+    expect(Number((await prisma.bchKpiSheet.findFirstOrThrow({ where: { userId: f.emp.id } })).weight ?? 100)).toBe(100);
+    await setWorkProjects(f.adminA, f.emp.id, { projectIds: [pA.id, pB.id], projectWeights: { [pA.id]: 60, [pB.id]: 40 } }, "Kiêm nhiệm thêm CT-B");
+    const { id } = await proposeBch(repB, f.period.id, f.emp.id); // bổ sung phần cụm B
+    const rows = await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id } });
+    expect(rows.map((x) => [x.siteId, Number(x.weight)]).sort()).toEqual([[f.site.id, 60], [sB.id, 40]].sort());
+    expect(rows.find((x) => x.id === id)!.assessorId).toBe(f.tpB.id);
+    // Cụm chưa có đại diện
+    const sC = await prisma.site.create({ data: { code: "CT-C", name: "Công trình C", locationId: f.mt.id } });
+    const pC = await prisma.siteProject.create({ data: { code: "C-01", name: "Dự án C", siteId: sC.id } });
+    await prisma.user.update({ where: { id: f.empB.id }, data: { siteId: f.site.id, positionId: (await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id } })).positionId, projects: { set: [{ id: pA.id }, { id: pC.id }] } } });
+    const e = await expectCode(proposeBch(repA, f.period.id, f.empB.id), "VALIDATION");
+    expect((e as Error).message).toContain("CT-C");
+    expect(await prisma.bchKpiSheet.count({ where: { userId: f.empB.id } })).toBe(0); // không tạo dở dang
+    // Bỏ đề xuất: xoá mọi phần (khi chưa nhập)
+    await withdrawBch(repA, rows.find((x) => x.siteId === f.site.id)!.id);
+    expect(await prisma.bchKpiSheet.count({ where: { userId: f.emp.id } })).toBe(0);
+  });
+});

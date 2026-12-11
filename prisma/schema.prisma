@@ -149,8 +149,10 @@ model User {
   location     Location      @relation(fields: [locationId], references: [id])
   siteId       String?
   site         Site?         @relation(fields: [siteId], references: [id])
-  /// Công trình (thuộc cụm siteId): 1 công trình, hoặc nhiều công trình KIÊM NHIỆM trong cùng cụm (cụm đánh giá)
+  /// Công trình làm việc: 1 công trình, hoặc nhiều công trình KIÊM NHIỆM (có thể khác cụm — mỗi cụm do đại diện cụm đó đánh giá)
   projects     SiteProject[] @relation("UserProjects")
+  /// Trọng số theo thời gian làm việc (%) của từng công trình kiêm nhiệm: { [projectId]: số % }; thiếu = chia đều phần còn lại
+  projectWeights Json        @default("{}")
   active       Boolean       @default(true)
   /// Tài khoản đánh giá (~20 người: đại diện đơn vị, BKS, HĐQT, quản trị) — CHỈ những tài khoản này được đăng nhập; CBNV còn lại chỉ là danh sách được đánh giá
   evaluator    Boolean       @default(false)
@@ -277,7 +279,6 @@ model Period {
   essaySheets               EssaySheet[]
   bchKpiTemplateId          String?
   bchKpiTemplate            BchKpiTemplate?     @relation(fields: [bchKpiTemplateId], references: [id])
-  bchKpiAssignments         BchKpiAssignment[]
   bchKpiSheets              BchKpiSheet[]
 }
 
@@ -496,22 +497,6 @@ model BchKpiTemplate {
   periods   Period[]
 }
 
-/// Phân công theo đợt: người được đánh giá · chức danh KPI · cụm · người đánh giá cấp 1 · BKS duyệt
-model BchKpiAssignment {
-  id         String  @id @default(cuid())
-  periodId   String
-  period     Period  @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  userId     String
-  titleNo    Int
-  siteId     String?
-  assessorId String
-  reviewerId String
-  /// Cấp 3 – Lãnh đạo xác nhận/chốt (kết quả = BKS); trống = BKS duyệt là chốt
-  approverId String?
-
-  @@unique([periodId, userId])
-}
-
 model BchKpiSheet {
   id           String        @id @default(cuid())
   periodId     String
@@ -520,6 +505,8 @@ model BchKpiSheet {
   titleNo      Int
   siteId       String?
   site         Site?         @relation(fields: [siteId], references: [id])
+  /// Kiêm nhiệm nhiều cụm: mỗi cụm 1 phiếu (phần) do đại diện cụm đó chấm; trọng số % thời gian làm việc. null = 1 phiếu duy nhất (100%)
+  weight       Decimal?      @db.Decimal(5, 2)
   /// Ảnh chụp cấu hình chức danh + thang điểm lúc mở đợt
   config       Json
   /// Ảnh chụp thông tin người được đánh giá, chức danh, cụm lúc mở đợt
@@ -541,7 +528,8 @@ model BchKpiSheet {
   updatedAt    DateTime      @updatedAt
   entries      BchKpiEntry[]
 
-  @@unique([periodId, userId])
+  @@unique([periodId, userId, siteId])
+  @@index([periodId, userId])
   @@index([assessorId])
   @@index([reviewerId])
 }

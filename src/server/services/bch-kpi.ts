@@ -11,6 +11,8 @@ import { invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { isSimPeriod } from "@/lib/demo";
 import { fold } from "@/lib/text";
+import { workParts } from "@/lib/work-parts";
+import { BY_ROLE } from "@/lib/levels";
 import { bchConfigSchema, type BchConfig } from "@/server/kpi/bch-kpi";
 import type { Issue } from "@/server/services/periods";
 
@@ -60,31 +62,63 @@ export async function validateBch(p: { bchKpiTemplateId: string | null; isDemo: 
   return missing.length ? [{ severity: "warning", message: `KPI chức danh: ${missing.length} chức danh chưa gắn chức vụ — người giữ các chức vụ đó chưa đề xuất được (Hệ quy chiếu → Gắn chức vụ)`, ref: missing.map((t) => `${t.no}. ${t.name}`).join("; ") }] : [];
 }
 
-/** Tạo phiếu KPI chức danh khi mở đợt (trong giao dịch mở đợt); chụp cấu hình chức danh + thông tin người */
-export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId: string | null }, onlyUserIds?: string[]) {
-  if (!p.bchKpiTemplateId) return 0;
+export type BchPart = { siteId: string | null; weight: number | null; assessorId: string };
+
+/**
+ * Tạo phiếu KPI chức danh cho 1 người (khi đại diện đề xuất). Kiêm nhiệm nhiều cụm → mỗi cụm 1 phiếu (phần) có trọng số;
+ * chụp cấu hình chức danh + thông tin người + công trình của phần. Cấp 2 / Cấp 3 theo vai trò.
+ */
+export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId: string | null }, userId: string, titleNo: number, parts: BchPart[]) {
+  if (!p.bchKpiTemplateId || !parts.length) return [];
   const tpl = await tx.bchKpiTemplate.findUniqueOrThrow({ where: { id: p.bchKpiTemplateId } });
   const cfg = parseBchConfig(tpl.config);
-  const asg = await tx.bchKpiAssignment.findMany({ where: { periodId: p.id, ...(onlyUserIds ? { userId: { in: onlyUserIds } } : {}) } });
-  const users = await tx.user.findMany({ where: { id: { in: asg.map((a) => a.userId) } }, include: { department: true, position: true, grade: true, location: true, site: true, projects: { orderBy: { order: "asc" } } } });
-  const sites = await tx.site.findMany({ where: { id: { in: asg.map((a) => a.siteId).filter((x): x is string => !!x) } }, include: { location: true } });
-  const rows: Prisma.BchKpiSheetCreateManyInput[] = asg.map((a) => {
-    const u = users.find((x) => x.id === a.userId)!;
-    const t = cfg.titles.find((x) => x.no === a.titleNo)!;
+  const t = cfg.titles.find((x) => x.no === titleNo);
+  if (!t) throw invalid(`Chức danh số ${titleNo} không có trong mẫu KPI`);
+  const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, include: { department: true, position: true, grade: true, location: true, projects: { orderBy: { order: "asc" } } } });
+  const sites = await tx.site.findMany({ where: { id: { in: parts.map((a) => a.siteId).filter((x): x is string => !!x) } }, include: { location: true } });
+  const rows: Prisma.BchKpiSheetCreateManyInput[] = parts.map((a) => {
     const s = a.siteId ? sites.find((x) => x.id === a.siteId) : null;
     return {
-      id: randomUUID(), periodId: p.id, userId: a.userId, titleNo: a.titleNo, siteId: a.siteId, assessorId: a.assessorId, reviewerId: a.reviewerId, approverId: a.approverId,
+      id: randomUUID(), periodId: p.id, userId, titleNo, siteId: a.siteId, weight: a.weight, assessorId: a.assessorId, reviewerId: BY_ROLE, approverId: BY_ROLE,
       config: { grading: cfg.grading, fallback: cfg.fallback, dkkcCap: cfg.dkkcCap, dkkc: cfg.dkkc, title: t } as unknown as Prisma.InputJsonValue,
       snapshot: {
-        code: u.code, fullName: u.fullName, position: u.position.name, grade: u.grade.code, department: u.department.name, location: u.location.name,
+        code: u.code, fullName: u.fullName, position: u.titleText || u.position.name, grade: u.grade.code, department: u.department.name, location: u.location.name,
         site: s ? { code: s.code, name: s.name, location: s.location.name } : null,
         projects: u.projects.filter((x) => !a.siteId || x.siteId === a.siteId).map((x) => ({ code: x.code, name: x.name })), title: { no: t.no, name: t.name, section: t.section, grade: t.grade },
         template: { code: tpl.code, name: tpl.name },
       },
     };
   });
-  for (let i = 0; i < rows.length; i += 500) await tx.bchKpiSheet.createMany({ data: rows.slice(i, i + 500) });
-  return rows.length;
+  await tx.bchKpiSheet.createMany({ data: rows });
+  return rows.map((r) => r.id as string);
+}
+
+/**
+ * Trọng số được cung cấp / sửa sau: cập nhật trọng số phần cho phiếu của các đợt chưa công bố theo dữ liệu công trình hiện tại.
+ * Phần không còn trong dữ liệu (đã bỏ kiêm nhiệm cụm đó) giữ nguyên để quản trị xử lý.
+ */
+export async function syncBchWeights(tx: Pick<Tx, "user" | "bchKpiSheet">, userIds: string[]) {
+  if (!userIds.length) return 0;
+  const sheets = await tx.bchKpiSheet.findMany({ where: { userId: { in: userIds }, period: { status: { not: PeriodStatus.PUBLISHED } } }, select: { id: true, userId: true, periodId: true, siteId: true, weight: true } });
+  if (!sheets.length) return 0;
+  const users = await tx.user.findMany({ where: { id: { in: [...new Set(sheets.map((x) => x.userId))] } }, select: { id: true, siteId: true, projectWeights: true, projects: { select: { id: true, code: true, name: true, siteId: true } } } });
+  let n = 0;
+  for (const u of users) {
+    const parts = workParts(u);
+    const groups = new Map<string, typeof sheets>();
+    sheets.filter((x) => x.userId === u.id).forEach((x) => groups.set(x.periodId, [...(groups.get(x.periodId) ?? []), x]));
+    for (const list of groups.values()) {
+      for (const sh of list) {
+        const w = list.length === 1 && parts.length <= 1 ? null : parts.find((x) => x.siteId === sh.siteId)?.weight;
+        if (w === undefined) continue;
+        const cur = sh.weight === null ? null : Number(sh.weight);
+        if (cur === w) continue;
+        await tx.bchKpiSheet.update({ where: { id: sh.id }, data: { weight: w } });
+        n++;
+      }
+    }
+  }
+  return n;
 }
 
 /**

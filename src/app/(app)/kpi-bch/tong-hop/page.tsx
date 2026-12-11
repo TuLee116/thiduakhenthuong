@@ -64,7 +64,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                   <tr key={r.id}>
                     <td className="text-right tabular-nums font-semibold">{r.rank}{r.tieNote && <div className="text-[11px] font-normal text-amber-700" title={r.tieNote}>bằng điểm</div>}</td>
                     <td><Link href={`/kpi-bch/${r.id}`} className="font-medium">{r.snapshot.fullName}</Link><div className="text-xs text-slate-500">{r.snapshot.code}{r.missing > 0 && ` · còn ${r.missing} ô trống`}</div></td>
-                    <td className="text-sm">{r.cluster ? `${r.cluster.code} · ${r.cluster.name}` : r.snapshot.site ? `${r.snapshot.site.code} · ${r.snapshot.site.name}` : "—"}</td>
+                    <td className="text-sm">{r.parts.length ? <PartsCell parts={r.parts} coverage={r.coverage} /> : r.cluster ? `${r.cluster.code} · ${r.cluster.name}` : r.snapshot.site ? `${r.snapshot.site.code} · ${r.snapshot.site.name}` : "—"}</td>
                     <td className="text-right tabular-nums font-semibold">{f2(r.a)}</td>
                     <td>{r.classification ?? "—"}</td>
                     <td className="text-xs">{r.cap < 100 ? <span className="badge bg-rose-100 text-rose-800">Vi phạm · ≤ {r.cap}</span> : r.dkkc.LT ? <span className="badge bg-rose-100 text-rose-800">Lỗi KPI CT</span> : "—"}</td>
@@ -80,6 +80,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
           ))}
         </>
       )}
+    </div>
+  );
+}
+
+/** Kiêm nhiệm: từng phần (cụm · trọng số · điểm A) */
+function PartsCell({ parts, coverage }: { parts: { id: string; site: { code: string } | null; weight: number; a: number | null }[]; coverage: number }) {
+  return (
+    <div className="text-xs">
+      <div className="font-medium text-indigo-700">Kiêm nhiệm {parts.length} cụm</div>
+      {parts.map((x) => <div key={x.id}>{x.site?.code ?? "—"} · {x.weight}% · A {f2(x.a)}</div>)}
+      {coverage < 99.99 && <div className="text-amber-700">Còn {Math.round((100 - coverage) * 100) / 100}% chưa đề xuất</div>}
     </div>
   );
 }

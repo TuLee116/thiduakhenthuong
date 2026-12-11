@@ -79,7 +79,7 @@ export async function exportReport(actor: Actor, periodId: string) {
     const ws = wb.addWorksheet("KPI cá nhân theo chức danh");
     ws.columns = [{ header: "Chức danh", key: "title", width: 34 }, { header: "Hạng trong chức danh", key: "rank", width: 10 }, { header: "Họ tên", key: "name", width: 26 }, { header: "Cụm", key: "site", width: 28 }, { header: "Điểm A", key: "a", width: 10 }, { header: "Xếp loại", key: "cls", width: 16 }, { header: "Xét thi đua", key: "award", width: 30 }, { header: "Trạng thái", key: "st", width: 20 }];
     head(ws);
-    for (const x of r.bch.rows) ws.addRow({ title: `${x.snapshot.title.no}. ${x.snapshot.title.name}`, rank: x.rank, name: x.snapshot.fullName, site: x.snapshot.site ? `${x.snapshot.site.code} – ${x.snapshot.site.name}` : "", a: x.a, cls: x.classification, award: x.award?.text ?? "", st: st(x.status) });
+    for (const x of r.bch.rows) ws.addRow({ title: `${x.snapshot.title.no}. ${x.snapshot.title.name}`, rank: x.rank, name: x.snapshot.fullName, site: x.parts.length ? `Kiêm nhiệm: ${x.parts.map((y) => `${y.site?.code ?? "—"} ${y.weight}%`).join("; ")}${x.coverage < 99.99 ? " — thiếu phần" : ""}` : x.snapshot.site ? `${x.snapshot.site.code} – ${x.snapshot.site.name}` : "", a: x.a, cls: x.classification, award: x.award?.text ?? "", st: st(x.status) });
   }
   for (const [label, part] of [["Tự luận cá nhân VP", r.essayInd], ["Tự luận tập thể PB", r.essayUnit]] as const) {
     if (!part || !part.rows.length) continue;

@@ -17,6 +17,8 @@ type View = {
   cluster: { code: string; name: string; a: number | null; classification: string | null; flag: string; official: boolean } | null;
   access: { view: boolean; edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
   people: { assessor: string; reviewer: string; approver: string | null };
+  /** Kiêm nhiệm nhiều cụm: các phần + điểm chung có trọng số */
+  group: { parts: { id: string; current: boolean; site: { code: string; name: string } | null; weight: number; status: keyof typeof EVAL_STATUS; a: number | null; canOpen: boolean; assessor: string }[]; coverage: number; a: number | null; classification: string | null; weight: number } | null;
 };
 const COLS = ["NGƯỜI ĐÁNH GIÁ CẤP 1", "BKS DUYỆT (chính thức)"];
 const GROUP_NAME: Record<string, string> = { I: "AN TOÀN", II: "CHẤT LƯỢNG", III: "TIẾN ĐỘ", IV: "HIỆU QUẢ" };
@@ -147,7 +149,30 @@ export default function BchSheet({ view }: { view: View }) {
         <h1 className="!mb-0">KPI cá nhân – {view.snapshot.fullName}</h1>
         <span className={`badge ${st.cls}`}>{st.label}</span>
       </div>
-      <p className="muted text-sm">{view.snapshot.title.no}. {view.snapshot.title.name} (cấp {view.snapshot.title.grade}) · {view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"}{view.snapshot.projects?.length ? (view.snapshot.projects.length > 1 ? ` · kiêm nhiệm ${view.snapshot.projects.length} công trình (cụm đánh giá): ${view.snapshot.projects.map((x) => x.code).join(", ")}` : ` · ${view.snapshot.projects[0].name}`) : ""} · {view.period.name} · {view.snapshot.template.name}</p>
+      <p className="muted text-sm">{view.snapshot.title.no}. {view.snapshot.title.name} (cấp {view.snapshot.title.grade}) · {view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"}{view.snapshot.projects?.length ? (view.snapshot.projects.length > 1 ? ` · ${view.snapshot.projects.length} công trình trong cụm: ${view.snapshot.projects.map((x) => x.code).join(", ")}` : ` · ${view.snapshot.projects[0].name}`) : ""} · {view.period.name} · {view.snapshot.template.name}</p>
+      {view.group && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
+          <div className="font-semibold">Kiêm nhiệm nhiều cụm — phiếu này là phần <b>{view.snapshot.site?.code ?? "—"}</b>, trọng số <b>{view.group.weight}%</b></div>
+          <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">Mỗi cụm do đại diện cụm đó chấm (đủ 3 cấp). Điểm chung = Σ trọng số × điểm A từng phần (trọng số theo thời gian làm việc; chưa cung cấp thì chia đều).</div>
+          <table className="tbl mt-2 text-xs">
+            <thead><tr><th>Phần (cụm)</th><th className="text-right">Trọng số</th><th>Đại diện chấm</th><th className="text-right">Điểm A</th><th>Trạng thái</th><th /></tr></thead>
+            <tbody>
+              {view.group.parts.map((x) => (
+                <tr key={x.id} className={x.current ? "font-semibold" : ""}>
+                  <td>{x.site ? `${x.site.code} – ${x.site.name}` : "—"}</td><td className="text-right">{x.weight}%</td><td>{x.assessor}</td>
+                  <td className="text-right">{fmt(x.a)}</td><td><span className={`badge ${EVAL_STATUS[x.status].cls}`}>{EVAL_STATUS[x.status].label}</span></td>
+                  <td>{x.current ? "đang xem" : x.canOpen ? <Link href={`/kpi-bch/${x.id}`}>Mở</Link> : null}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="mt-2">
+            {view.group.coverage < 99.99
+              ? <span className="text-amber-700">Còn {Math.round((100 - view.group.coverage) * 100) / 100}% chưa có phiếu (cụm kiêm nhiệm chưa được đề xuất) — chưa tính điểm chung.</span>
+              : <>Điểm chung (tạm tính theo số liệu mới nhất): <b>{fmt(view.group.a)}</b>{view.group.classification ? ` · ${view.group.classification}` : ""}</>}
+          </div>
+        </div>
+      )}
       <div className="kpi-flow">
         {[["Cấp 1 – Đại diện đánh giá", view.people.assessor], [view.people.approver ? "Cấp 2 – BKS (điều chỉnh nếu có)" : "Cấp 2 – BKS duyệt (chốt)", view.people.reviewer], ...(view.people.approver ? [["Cấp 3 – Lãnh đạo xác nhận", view.people.approver]] : [])].map(([lbl, p], k) => (
           <div key={lbl} className={`kpi-flow-step ${view.status === "FINALIZED" || view.stage > k ? "kpi-flow-step--done" : view.stage === k ? "kpi-flow-step--on" : ""}`}>

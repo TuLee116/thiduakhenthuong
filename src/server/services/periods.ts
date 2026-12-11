@@ -148,8 +148,6 @@ export async function openPeriod(admin: Actor, periodId: string) {
   await prisma.$transaction(async (tx) => {
     const r = await tx.period.updateMany({ where: { id: periodId, status: PeriodStatus.DRAFT }, data: { status: PeriodStatus.OPEN, openedAt: new Date(), version: { increment: 1 } } });
     if (r.count === 0) throw conflict("Đợt đã được mở bởi thao tác khác");
-    // Phân công cá nhân còn sót từ cấu hình cũ: bỏ — người được chấm chỉ phát sinh khi đại diện đề xuất
-    await tx.bchKpiAssignment.deleteMany({ where: { periodId } });
     siteSheets = await createSiteKpiSheets(tx, p);
     await audit({ actorId: admin.id, action: "period.opened", entityType: "Period", entityId: periodId, after: { siteKpiSheets: siteSheets } }, tx);
   }, { timeout: 180_000 });

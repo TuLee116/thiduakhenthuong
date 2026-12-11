@@ -11,6 +11,7 @@ import { listAccounts, ACCOUNT_STATUS_LABEL, type AccountStatus } from "@/server
 import { ROLE_LABEL, fmtDateTime } from "@/lib/labels";
 import { BulkBar, BulkProvider, PageCheck, RowCheck } from "./bulk";
 import AccountActions from "./actions";
+import WorkEditor from "./work-editor";
 import NewAccount from "./new-account";
 
 type SP = Record<string, string | undefined>;
@@ -35,6 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     prisma.location.findMany({ where: { active: true }, orderBy: [{ type: "desc" }, { name: "asc" }] }),
     prisma.site.findMany({ where: { active: true }, orderBy: { name: "asc" }, include: { projects: { orderBy: { order: "asc" } } } }),
   ]);
+  const workSites = sites.filter((x) => x.isDemo === (sp.demo === "1")).map((x) => ({ id: x.id, code: x.code, name: x.name, projects: x.projects.map((p) => ({ id: p.id, code: p.code, name: p.name })) }));
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
   // Phạm vi phân quyền: chỉ phòng ban cùng loại dữ liệu (thật / mô phỏng) với danh sách đang xem, nhóm theo khối
   const [unitSites, unitBlocks] = await Promise.all([
@@ -91,7 +93,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 </td>
                 <td className="text-sm">{u.position}</td>
                 <td className="text-sm">{u.grade}</td>
-                <td className="text-sm">{u.department}<div className="text-xs text-slate-500">{u.location}</div></td>
+                <td className="text-sm">{u.department}<div className="text-xs text-slate-500">{u.location}</div><WorkEditor userId={u.id} name={u.fullName} work={u.work} sites={workSites} /></td>
                 <td className="text-xs">{u.roles.map((r) => ROLE_LABEL[r]).join(", ") || "CBNV"}</td>
                 <td>{!u.evaluator ? <span className="text-xs text-slate-400">Không đăng nhập</span> : <><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span></>}{u.evaluator && u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
                 <td className="text-xs">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : <span className="text-slate-400">Chưa đăng nhập</span>}</td>

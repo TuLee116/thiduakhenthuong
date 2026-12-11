@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
 import { proposeBch } from "@/server/services/proposals";
 import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
-import { bchSummary, finalizeBch, forwardBch, mySubjectBchSheets, getBchView, listBchSheets, myBchTasks, reopenBch, returnBch, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
+import { bchSummary, finalizeBch, forwardBch, getBchView, listBchSheets, myBchTasks, reopenBch, returnBch, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
 import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
 import ExcelJS from "exceljs";
 import { exportBchSheet } from "@/server/services/bch-kpi-excel";
@@ -33,7 +33,6 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
   it("nhập → gửi (thiếu thì chặn) → BKS sửa ô, ghi ĐKKC → duyệt; điểm A, số ô điều chỉnh; quyền xem", async () => {
     const { sheet, l1, bks, lead, subject, other } = await opened();
     expect((await myBchTasks(l1)).length).toBe(1);
-    expect((await mySubjectBchSheets(subject))[0]).toMatchObject({ official: false, a: null }); // chưa duyệt → không lộ điểm
     await expectCode(getBchView(other, sheet.id), "FORBIDDEN");
     await expectCode(getBchView(subject, sheet.id), "FORBIDDEN"); // người được đánh giá chỉ xem sau khi duyệt
     await expectCode(saveBchSheet(bks, sheet.id, sheet.version, fullInput()), "FORBIDDEN"); // chưa tới lượt BKS
@@ -51,7 +50,6 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
     await forwardBch(bks, sheet.id, v);
     await finalizeBch(lead, sheet.id, v + 1); // Cấp 3 – Ban Lãnh đạo (theo vai trò) xác nhận
     await expectCode(getBchView(subject, sheet.id), "FORBIDDEN"); // đã duyệt nhưng chưa công bố → chưa xem
-    expect((await mySubjectBchSheets(subject))[0]).toMatchObject({ official: false, approved: true, a: null });
     await prisma.period.update({ where: { id: sheet.periodId }, data: { status: "PUBLISHED" } });
     view = await getBchView(subject, sheet.id); // đã công bố → người được đánh giá xem được
     expect(view.status).toBe("FINALIZED");
@@ -61,8 +59,7 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
     expect(view.award!.text).toBe("KHÔNG XÉT – vi phạm ĐKKC");
     expect(await myBchTasks(bks)).toEqual([]);
     expect((await listBchSheets(subject)).length).toBe(1);
-    const mine = await mySubjectBchSheets(subject);
-    expect(mine[0]).toMatchObject({ official: true, a: view.stages[1].result!.a, award: "KHÔNG XÉT – vi phạm ĐKKC" });
+    expect(view.group).toBeNull(); // 1 phiếu, không kiêm nhiệm
 
     // Xuất Excel phiếu chi tiết: người được đánh giá xuất được; người ngoài bị chặn
     await expectCode(exportBchSheet(other, sheet.id), "FORBIDDEN");

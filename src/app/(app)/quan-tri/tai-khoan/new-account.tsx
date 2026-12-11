@@ -87,7 +87,7 @@ export default function NewAccount(props: { domain: string; positions: Opt[]; gr
               </label>
               {projects.length > 0 && (
                 <div className="sm:col-span-2">
-                  <span className="label">Công trình <span className="font-normal text-slate-500">— chọn 1; chọn nhiều = kiêm nhiệm trong cụm (cụm đánh giá); bỏ trống = cả cụm</span></span>
+                  <span className="label">Công trình <span className="font-normal text-slate-500">— chọn 1; chọn nhiều = kiêm nhiệm; bỏ trống = cả cụm. Kiêm nhiệm khác cụm / trọng số %: sửa sau ở nút “Công trình / kiêm nhiệm” trong danh sách</span></span>
                   <div className="grid max-h-48 gap-1 overflow-auto rounded-md border border-slate-200 p-2 text-sm sm:grid-cols-2 dark:border-slate-700">
                     {projects.map((x) => (
                       <label key={x.id} className="flex items-start gap-1.5">
@@ -96,7 +96,7 @@ export default function NewAccount(props: { domain: string; positions: Opt[]; gr
                       </label>
                     ))}
                   </div>
-                  {f.projectIds.length > 1 && <p className="mt-1 text-xs text-amber-700">Kiêm nhiệm {f.projectIds.length} công trình → gắn ở cấp Cụm, do Cụm/Khu vực đánh giá.</p>}
+                  {f.projectIds.length > 1 && <p className="mt-1 text-xs text-amber-700">Kiêm nhiệm {f.projectIds.length} công trình — trọng số chia đều cho tới khi nhập %.</p>}
                 </div>
               )}
             </div>

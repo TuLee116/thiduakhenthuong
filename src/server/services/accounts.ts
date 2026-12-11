@@ -12,6 +12,8 @@ import { dummyVerify, generateTempPassword, hashPassword, validateNewPassword, v
 import { checkThrottle, clearThrottle, hitThrottle } from "@/lib/throttle";
 import { revokeUserSessions } from "@/lib/session";
 import { assertAdmin, type Actor } from "@/lib/auth";
+import { projectShares, workParts } from "@/lib/work-parts";
+import { syncBchWeights } from "./bch-kpi";
 
 const ACCOUNT_LIMIT = 5; // sai 5 lần → khóa 15 phút
 const IP_LIMIT = 100; // 100 lần sai/15 phút/IP — cả văn phòng chung 1 IP, không khoá nhầm cả công ty (mỗi tài khoản vẫn khoá sau 5 lần)
@@ -138,6 +140,36 @@ export async function setActive(admin: Actor, userId: string, active: boolean, r
 }
 
 /** Bật/tắt TÀI KHOẢN ĐÁNH GIÁ (được đăng nhập). Tắt → thu hồi mọi phiên. Chức danh / cấp bậc tự nhập (hiển thị). */
+/**
+ * Công trình làm việc & KIÊM NHIỆM (có thể khác cụm) + trọng số % thời gian (cung cấp / sửa sau được).
+ * Cập nhật luôn trọng số phần trong phiếu KPI chức danh của các đợt chưa công bố.
+ */
+export async function setWorkProjects(admin: Actor, userId: string, input: { siteId?: string | null; projectIds: string[]; projectWeights: Record<string, number> }, reason: string) {
+  assertAdmin(admin);
+  if (!reason?.trim()) throw invalid("Cần nhập lý do");
+  const u = await prisma.user.findUnique({ where: { id: userId }, include: { projects: { select: { id: true, code: true } } } });
+  if (!u) throw notFound();
+  const pids = [...new Set(input.projectIds)];
+  const projects = await prisma.siteProject.findMany({ where: { id: { in: pids } }, include: { site: true } });
+  if (projects.length !== pids.length) throw invalid("Công trình không hợp lệ");
+  const weights = Object.fromEntries(Object.entries(input.projectWeights ?? {}).filter(([id, v]) => pids.includes(id) && typeof v === "number"));
+  if (pids.length < 2 && Object.keys(weights).length) throw invalid("Trọng số chỉ dùng khi kiêm nhiệm từ 2 công trình");
+  const err = projectShares(projects, weights).error;
+  if (err) throw invalid(err);
+  const main = input.siteId ? projects.find((x) => x.siteId === input.siteId) : projects[0];
+  if (input.siteId && !main) throw invalid("Cụm chính phải có ít nhất 1 công trình được chọn");
+  const data = main ? { siteId: main.siteId, locationId: main.site.locationId } : {};
+  const n = await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { ...data, projects: { set: pids.map((id) => ({ id })) }, projectWeights: weights } });
+    const synced = await syncBchWeights(tx, [userId]);
+    await audit({ actorId: admin.id, action: "account.work_projects", entityType: "User", entityId: userId, reason,
+      before: { projects: u.projects.map((x) => x.code), weights: u.projectWeights as Prisma.InputJsonValue }, after: { projects: projects.map((x) => x.code), weights, sheetsUpdated: synced } }, tx);
+    return synced;
+  });
+  const parts = workParts({ siteId: data.siteId ?? u.siteId, projects, projectWeights: weights });
+  return { parts: parts.map((x) => ({ siteId: x.siteId, weight: x.weight })), sheetsUpdated: n };
+}
+
 export async function setEvaluator(admin: Actor, userId: string, input: { evaluator: boolean; titleText?: string | null; rankText?: string | null }) {
   assertAdmin(admin);
   const before = await prisma.user.findUnique({ where: { id: userId }, select: { evaluator: true, titleText: true, rankText: true, isOwner: true } });
@@ -269,7 +301,9 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       repUnits: u.unitReps.map((r) => `${r.unit}:${r.unitId}`),
       titleText: u.titleText,
       rankText: u.rankText,
-      location: [u.location.name, u.site?.name, u.projects.length === 1 ? `${u.projects[0].name} (${u.projects[0].code})` : u.projects.length > 1 ? `kiêm nhiệm ${u.projects.length} công trình: ${u.projects.map((x) => x.code).join(", ")}` : null].filter(Boolean).join(" → "),
+      location: [u.location.name, u.site?.name, u.projects.length === 1 ? `${u.projects[0].name} (${u.projects[0].code})` : null].filter(Boolean).join(" → "),
+      /** Công trình & kiêm nhiệm (trọng số % — chưa có thì chia đều) */
+      work: { siteId: u.siteId, projects: u.projects.map((x) => ({ id: x.id, code: x.code, siteId: x.siteId, weight: typeof (u.projectWeights as Record<string, unknown>)[x.id] === "number" ? (u.projectWeights as Record<string, number>)[x.id] : null })), parts: workParts(u).map((x) => ({ siteId: x.siteId, weight: x.weight })) },
       active: u.active,
       roles: u.roles.map((r) => r.role),
       status: accountStatus(u),

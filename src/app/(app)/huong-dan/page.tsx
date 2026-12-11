@@ -65,6 +65,7 @@ export default async function Page() {
               </ul>
             </li>
             <li>Phiếu KPI chức danh: nhập <i>Thực tế</i> và <i>Diễn giải</i> từng tiêu chí, hoặc <b>Nhập Excel</b> mẫu B4. Thiếu diễn giải chỉ được 50% điểm.</li>
+            <li><b>Kiêm nhiệm nhiều cụm:</b> đề xuất ở 1 cụm sẽ tạo phần phiếu cho từng cụm người đó làm việc; mỗi đại diện chấm phần cụm mình (đủ 3 cấp). <b>Điểm chung = Σ trọng số × điểm từng phần</b> (trọng số % theo thời gian làm việc; chưa có thì chia đều). Người được thêm kiêm nhiệm sau → đại diện cụm mới bấm đề xuất để bổ sung phần.</li>
             <li><Link href="/kpi-cum">KPI cụm</Link>: lập phiếu của cụm mình, nhập tay hoặc nhập Excel mẫu V8 (<Link href="/kpi-cum/huong-dan">cách tính điểm</Link>).</li>
             <li><Link href="/phieu-tu-luan">Phiếu tự luận</Link>: điền phiếu tập thể của phòng ban.</li>
             <li>Xong thì <b>Gửi Ban Kiểm soát</b>. Bị trả lại thì sửa và gửi lại.</li>
@@ -103,7 +104,7 @@ export default async function Page() {
         <Sec id="quan-tri" title="Quản trị: triển khai đợt xét">
           <ol className="list-decimal space-y-1.5 pl-5">
             <li><Link href="/quan-tri/to-chuc">Tổ chức</Link>: Khối/Ban, phòng ban, cụm công trình và danh sách công trình, chức vụ. <b>Chọn đại diện</b> cho từng cụm và Khối/Ban.</li>
-            <li><Link href="/quan-tri/nhap-excel">Nhập Excel</Link>: danh sách CBNV, kèm cột công trình kiêm nhiệm.</li>
+            <li><Link href="/quan-tri/nhap-excel">Nhập Excel</Link>: danh sách CBNV; cột <i>Công trình kiêm nhiệm</i> ghi <code>Mã CT:%</code> (vd <code>KV1.1-14:60; KV2.3-05:40</code>, có thể khác cụm). <b>Trọng số cung cấp sau</b> được: nhập lại Excel hoặc nút “Công trình / kiêm nhiệm” ở Tài khoản — phiếu của đợt chưa công bố tự cập nhật.</li>
             <li><Link href="/quan-tri/tai-khoan">Tài khoản</Link>: cấp vai trò Cấp 1 (đại diện), Cấp 2 (Ban Kiểm soát), Cấp 3 (Ban Lãnh đạo), Xem báo cáo, HĐQT. Có thể xoá nhiều tài khoản cùng lúc.</li>
             <li><Link href="/quan-tri/tieu-chi">Hệ quy chiếu</Link>: 33 bộ KPI theo chức danh (gắn chức vụ), mẫu phiếu tự luận, mẫu KPI cụm.</li>
             <li><Link href="/quan-tri/dot-xet">Đợt xét</Link>: Thông tin, rồi Nội dung (mẫu KPI chức danh, KPI cụm, phiếu tự luận), rồi Kiểm tra &amp; mở đợt.</li>
