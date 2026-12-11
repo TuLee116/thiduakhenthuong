@@ -11,7 +11,7 @@ export type Unit = { key: string; name: string; kind: "SITE" | "BLOCK" };
 /** Mô tả từng vai trò — nhóm theo việc người đó làm */
 const ROLE_GROUPS: { title: string; items: { r: Role; name: string; desc: string }[] }[] = [
   { title: "Tham gia chấm – duyệt", items: [
-    { r: "MANAGER", name: "Cấp 1 – Đại diện chấm (BCH cụm / Lãnh đạo phòng ban)", desc: "Đề xuất & chấm cá nhân, lập phiếu tập thể của đơn vị mình phụ trách — chọn cụm / phòng ban bên dưới. Chỉ thấy đơn vị của mình." },
+    { r: "MANAGER", name: "Cấp 1 – Đại diện chấm (BCH cụm / Lãnh đạo phòng ban)", desc: "Chấm cá nhân theo bảng phân công (chỉ thấy CBNV được giao). Chọn cụm / phòng ban bên dưới nếu còn lập phiếu tập thể của đơn vị; bỏ trống = chỉ chấm người được phân công (vd TGĐ chấm vài người, không gắn khu vực)." },
     { r: "INSPECTOR", name: "Cấp 2 – Ban Kiểm soát", desc: "Nhận sẵn kết quả cấp 1, giữ nguyên hoặc điều chỉnh (ghi căn cứ); xem toàn bộ kết quả, Tổng quan, Báo cáo." },
     { r: "FINALIZER", name: "Cấp 3 – Ban Lãnh đạo", desc: "Xác nhận & chốt — kết quả bằng cấp 2 (không sửa số liệu), trả lại BKS nếu cần." },
   ] },
@@ -69,7 +69,6 @@ export default function AccountActions({ user, units = [] }: { user: U; units?: 
   }
   async function saveRoles() {
     if (!reason.trim()) { setErr(new Error("Nhập lý do thay đổi (ghi nhật ký)")); return; }
-    if (roles.includes("MANAGER") && !repUnits.length) { setErr(new Error("Cấp 1: chọn ít nhất 1 cụm công trình hoặc phòng ban phụ trách")); return; }
     setErr(null);
     try {
       await api(`/api/admin/accounts/${user.id}/roles`, {

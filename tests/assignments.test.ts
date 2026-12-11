@@ -3,6 +3,8 @@ import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
 import { commitAssignments, evaluatorsFromNote, parseAssignmentFile, previewAssignments, previewAssignmentsFromNotes, splitEvaluators } from "@/server/services/assignments";
 import { proposalBoard } from "@/server/services/proposals";
+import { setRoles } from "@/server/services/accounts";
+import { canSeeOverview } from "@/server/services/access";
 import { getEssayView, listEssaySheets, myEssayTasks, proposeEssay, saveEssaySheet, essaySummary } from "@/server/services/essay";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
@@ -155,5 +157,19 @@ describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
     await commitAssignments(f.adminA, p.batchId);
     const tpA = await actorOf(f.tpA);
     expect((await proposalBoard(tpA)).periods.flatMap((x) => x.blocks.flatMap((b) => b.members.map((m) => m.name)).concat(x.sites.flatMap((st) => st.members.map((m) => m.name)))).sort()).toEqual(["EMP", "EMPVP"]);
+  });
+  it("Cấp 1 không gắn cụm / phòng ban (vd TGĐ): chỉ chấm đúng những người được phân công", async () => {
+    const f = await buildFixture();
+    const tgd = await prisma.user.create({ data: { code: "TGD", fullName: "Tổng Giám đốc", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dB.id, locationId: f.vp.id } });
+    await setRoles(f.adminA, tgd.id, { roles: ["MANAGER"], repUnits: [] }, "TGĐ chấm 3 người");
+    const u = await prisma.user.findUniqueOrThrow({ where: { id: tgd.id }, include: { unitReps: true } });
+    expect([u.evaluator, u.unitReps.length]).toEqual([true, 0]);
+    await prisma.evalAssign.createMany({ data: [f.emp, f.empVP, f.empB].map((x) => ({ evaluatorId: tgd.id, userId: x.id })) });
+    const a = await actorOf(u);
+    expect(await canSeeOverview(a)).toBe(true);
+    const b = await proposalBoard(a);
+    const shown = b.periods[0].blocks.flatMap((x) => x.members.map((m) => m.id)).concat(b.periods[0].sites.flatMap((x) => x.members.map((m) => m.id)));
+    expect(shown.sort()).toEqual([f.emp.id, f.empVP.id, f.empB.id].sort());
+    expect(b.periods[0].blocks.every((x) => !x.unitSheet.enabled)).toBe(true); // không lập phiếu tập thể
   });
 });
