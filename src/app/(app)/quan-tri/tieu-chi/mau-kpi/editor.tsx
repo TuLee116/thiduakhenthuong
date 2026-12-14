@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { api, ApiError, ErrorBox } from "@/components/client";
 
 export type TplRow = { kind: "site" | "block"; id: string; code: string; name: string; active: boolean; periods: number; created: string };
@@ -61,8 +62,14 @@ export function KpiTemplateEditor({ title, rows }: { title: string; rows: TplRow
                   <td className="text-right">{t.periods}</td>
                   <td className="text-xs text-slate-500">{new Date(t.created).toLocaleDateString("vi-VN")}</td>
                   <td className="whitespace-nowrap text-right">
-                    <a className="btn btn-sm" href={`/api/admin/criteria/kpi-templates/export?kind=${t.kind}&id=${t.id}`}>⬇ Tải Excel</a>{" "}
-                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { setOpen(open === t.id ? null : t.id); setP(null); setFile(null); setErr(null); setMsg(null); setName(""); }}>⬆ Tải lên bản sửa</button>{" "}
+                    <Link className="btn btn-sm btn-primary" href={`/quan-tri/tieu-chi/mau-kpi/sua?kind=${t.kind}&id=${t.id}`}>✎ Sửa</Link>{" "}
+                    <details className="relative inline-block">
+                      <summary className="btn btn-sm list-none" title="Sửa bằng file Excel">Excel ▾</summary>
+                      <div className="absolute right-0 z-20 mt-1 flex flex-col gap-1 rounded border bg-[var(--shell-bg,white)] p-1 shadow">
+                        <a className="btn btn-sm" href={`/api/admin/criteria/kpi-templates/export?kind=${t.kind}&id=${t.id}`}>⬇ Tải Excel</a>
+                        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => { setOpen(open === t.id ? null : t.id); setP(null); setFile(null); setErr(null); setMsg(null); setName(""); }}>⬆ Tải lên bản sửa</button>
+                      </div>
+                    </details>{" "}
                     <button type="button" className="btn btn-sm" disabled={busy} onClick={() => toggle(t)}>{t.active ? "Ẩn" : "Hiện"}</button>
                   </td>
                 </tr>

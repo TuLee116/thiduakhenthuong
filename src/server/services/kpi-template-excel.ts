@@ -91,7 +91,7 @@ function siteToBook(wb: ExcelJS.Workbook, c: SiteKpiConfig) {
     "• Tổng điểm chuẩn các tiêu chí trong 1 nhóm phải bằng điểm tối đa của nhóm."]);
 }
 
-const BLOCK_PARAMS: [string, string][] = [
+export const BLOCK_PARAMS: [string, string][] = [
   ["threshold", "Ngưỡng điểm được xét thi đua"],
   ["version", "Phiên bản công thức (4 = file v04 Final; để trống = v03)"],
   ["khSan", "Theo kế hoạch: dưới mức này 0 điểm (vd 75%)"],
@@ -113,8 +113,8 @@ const BLOCK_PARAMS: [string, string][] = [
   ["label.dkkc", "Kết quả: vi phạm điều kiện khống chế"],
   ["label.pending", "Kết quả: chưa nhập đủ (v04)"],
 ];
-const PCT_PARAMS = new Set(["khSan", "khBuoc", "khDu", "gtHet", "gangTru", "bcSan"]);
-const BLOCK_METHOD_TEXT: Record<(typeof BLOCK_METHODS)[number], string> = {
+export const PCT_PARAMS = new Set(["khSan", "khBuoc", "khDu", "gtHet", "gangTru", "bcSan"]);
+export const BLOCK_METHOD_TEXT: Record<(typeof BLOCK_METHODS)[number], string> = {
   D2: "Không để xảy ra (0 lần): có 1 lần là 0 điểm",
   BT: "Tối đa N lần: điểm = chuẩn × (1 − số lần ÷ (N + 1)); vượt N: 0",
   TT: "Tỷ lệ ≥ mục tiêu: điểm = chuẩn × thực tế ÷ mục tiêu (tối đa chuẩn)",
@@ -359,6 +359,33 @@ async function loadBase(kind: KpiKind, id: string) {
   return t;
 }
 
+type Base = Awaited<ReturnType<typeof loadBase>>;
+/** Kiểm tra cấu hình (từ Excel hoặc sửa trực tiếp) + so với mẫu gốc */
+async function check(kind: KpiKind, base: Base, raw: unknown, issues: Issue[]) {
+  let config: SiteKpiConfig | BlockKpiConfig | null = null;
+  let changes: string[] = [];
+  const zerr = (e: { issues: { path: PropertyKey[]; message: string }[] }) => { for (const i of e.issues.slice(0, 30)) issues.push({ severity: "error", message: `${i.path.join(".") ? i.path.join(".") + ": " : ""}${i.message}` }); };
+  if (kind === "site") {
+    const r = siteKpiConfigSchema.safeParse(raw);
+    if (!r.success) zerr(r.error);
+    else { checkSite(r.data, issues); config = r.data; changes = diffSite(siteKpiConfigSchema.parse(base.config), r.data); }
+  } else {
+    const baseCfg = blockKpiConfigSchema.parse(base.config);
+    const r = blockKpiConfigSchema.safeParse(raw);
+    if (!r.success) zerr(r.error);
+    else {
+      const cfg = { ...r.data, code: baseCfg.code, name: baseCfg.name };
+      checkBlock(cfg, issues);
+      config = cfg; changes = diffBlock(baseCfg, cfg);
+      const known = await prisma.block.findMany({ where: { code: { in: cfg.units.map((u) => u.blockCode) } }, select: { code: true } });
+      const miss = cfg.units.filter((u) => !known.some((k) => k.code === u.blockCode)).map((u) => u.blockCode);
+      if (miss.length) issues.push({ severity: "warning", message: `Mã Khối chưa có ở Tổ chức → Khối/Ban (sẽ không có phiếu): ${miss.join(", ")}` });
+    }
+  }
+  const ok = !!config && !issues.some((i) => i.severity === "error");
+  return { base, config, issues, changes, ok };
+}
+
 async function analyse(kind: KpiKind, baseId: string, buf: Buffer) {
   const base = await loadBase(kind, baseId);
   const wb = new ExcelJS.Workbook();
@@ -368,28 +395,26 @@ async function analyse(kind: KpiKind, baseId: string, buf: Buffer) {
   const mk = meta ? txt(meta.getCell("A1").value) : "";
   if (mk && mk !== kind) throw invalid(`File này là mẫu KPI ${mk === "site" ? "cụm công trình" : "Khối"}, không phải mẫu đang chọn`);
   if (meta && txt(meta.getCell("A2").value) !== base.code) issues.push({ severity: "warning", message: `File tải từ mẫu ${txt(meta.getCell("A2").value)}, đang so với mẫu ${base.code}` });
-  let config: SiteKpiConfig | BlockKpiConfig | null = null;
-  let changes: string[] = [];
-  if (kind === "site") {
-    const raw = parseSite(wb, issues);
-    const r = siteKpiConfigSchema.safeParse(raw);
-    if (!r.success) for (const i of r.error.issues.slice(0, 30)) issues.push({ severity: "error", message: `${i.path.join(".") ? i.path.join(".") + ": " : ""}${i.message}` });
-    else { config = r.data; changes = diffSite(siteKpiConfigSchema.parse(base.config), r.data); }
-  } else {
-    const baseCfg = blockKpiConfigSchema.parse(base.config);
-    const raw = parseBlock(wb, baseCfg, issues);
-    const r = blockKpiConfigSchema.safeParse(raw);
-    if (!r.success) for (const i of r.error.issues.slice(0, 30)) issues.push({ severity: "error", message: `${i.path.join(".") ? i.path.join(".") + ": " : ""}${i.message}` });
-    else {
-      checkBlock(r.data, issues);
-      config = r.data; changes = diffBlock(baseCfg, r.data);
-      const known = await prisma.block.findMany({ where: { code: { in: r.data.units.map((u) => u.blockCode) } }, select: { code: true } });
-      const miss = r.data.units.filter((u) => !known.some((k) => k.code === u.blockCode)).map((u) => u.blockCode);
-      if (miss.length) issues.push({ severity: "warning", message: `Mã Khối chưa có ở Tổ chức → Khối/Ban (sẽ không có phiếu): ${miss.join(", ")}` });
-    }
+  const raw = kind === "site" ? parseSite(wb, issues) : parseBlock(wb, blockKpiConfigSchema.parse(base.config), issues);
+  return check(kind, base, raw, issues);
+}
+
+/** Kiểm tra mẫu cụm: tổng điểm nhóm, mã trùng, nhóm tồn tại */
+function checkSite(c: SiteKpiConfig, issues: Issue[]) {
+  const w = c.weights.tc1 + c.weights.tc2 + c.weights.tc3;
+  if (Math.abs(w - 100) > 1e-9) issues.push({ severity: "error", message: `Tỷ trọng TC1 + TC2 + TC3 phải bằng 100 (đang ${w})` });
+  const gs = c.groups.reduce((s, g) => s + g.max, 0);
+  if (Math.abs(gs - 100) > 1e-9) issues.push({ severity: "error", message: `Tổng điểm tối đa các nhóm TC3 phải bằng 100 (đang ${gs})` });
+  const seen = new Set<string>();
+  for (const x of c.criteria) {
+    if (seen.has(x.code)) issues.push({ severity: "error", message: `Trùng mã tiêu chí ${x.code}` });
+    seen.add(x.code);
+    if (!c.groups.some((g) => g.code === x.group)) issues.push({ severity: "error", message: `Tiêu chí ${x.code}: nhóm "${x.group}" không có` });
   }
-  const ok = !!config && !issues.some((i) => i.severity === "error");
-  return { base, config, issues, changes, ok };
+  for (const g of c.groups) {
+    const s = c.criteria.filter((x) => x.group === g.code).reduce((a, x) => a + x.maxScore, 0);
+    if (Math.abs(s - g.max) > 1e-9) issues.push({ severity: "error", message: `Nhóm ${g.code}: tổng điểm chuẩn tiêu chí ${s}, phải bằng điểm tối đa nhóm (${g.max})` });
+  }
 }
 
 export async function previewTemplate(admin: Actor, kind: KpiKind, baseId: string, buf: Buffer) {
@@ -400,11 +425,29 @@ export async function previewTemplate(admin: Actor, kind: KpiKind, baseId: strin
 
 export async function commitTemplate(admin: Actor, kind: KpiKind, baseId: string, buf: Buffer, opts: { name: string; replace: boolean }) {
   assertAdmin(admin);
+  return createVersion(admin, kind, baseId, await analyse(kind, baseId, buf), opts, "kpi_template.created_from_excel");
+}
+
+/** Cấu hình hiện hành của mẫu (để sửa trực tiếp trên web) */
+export async function getTemplateConfig(admin: Actor, kind: KpiKind, id: string) {
+  assertAdmin(admin);
+  const t = await loadBase(kind, id);
+  return { id: t.id, code: t.code, name: t.name, config: kind === "site" ? siteKpiConfigSchema.parse(t.config) : blockKpiConfigSchema.parse(t.config) };
+}
+
+/** Sửa trực tiếp: kiểm tra (dryRun) hoặc ghi thành phiên bản mới */
+export async function saveTemplateDirect(admin: Actor, kind: KpiKind, baseId: string, raw: unknown, opts: { name: string; replace: boolean; dryRun: boolean }) {
+  assertAdmin(admin);
+  const a = await check(kind, await loadBase(kind, baseId), raw, []);
+  if (opts.dryRun) return { ok: a.ok, issues: a.issues, changes: a.changes };
+  return createVersion(admin, kind, baseId, a, opts, "kpi_template.edited");
+}
+
+async function createVersion(admin: Actor, kind: KpiKind, baseId: string, a: Awaited<ReturnType<typeof check>>, opts: { name: string; replace: boolean }, action: string) {
   const name = opts.name.trim();
   if (!name || name.length > 120) throw invalid("Tên phiên bản mới: 1–120 ký tự");
-  const a = await analyse(kind, baseId, buf);
-  if (!a.ok || !a.config) throw invalid(`File còn lỗi: ${a.issues.filter((i) => i.severity === "error").slice(0, 3).map((i) => i.message).join("; ")}`);
-  if (!a.changes.length) throw invalid("File không có thay đổi so với mẫu gốc");
+  if (!a.ok || !a.config) throw invalid(`Còn lỗi: ${a.issues.filter((i) => i.severity === "error").slice(0, 3).map((i) => i.message).join("; ")}`);
+  if (!a.changes.length) throw invalid("Không có thay đổi nào so với mẫu gốc");
   const root = a.base.code.replace(/-R\d+$/, "");
   const existing = kind === "site"
     ? await prisma.siteKpiTemplate.findMany({ where: { code: { startsWith: root } }, select: { code: true } })
@@ -429,7 +472,7 @@ export async function commitTemplate(admin: Actor, kind: KpiKind, baseId: string
     }
     return { id: t.id, code, moved };
   });
-  await audit({ actorId: admin.id, action: "kpi_template.created_from_excel", entityType: kind === "site" ? "SiteKpiTemplate" : "BlockKpiTemplate", entityId: created.id,
+  await audit({ actorId: admin.id, action, entityType: kind === "site" ? "SiteKpiTemplate" : "BlockKpiTemplate", entityId: created.id,
     after: { from: a.base.code, code, name, replace: opts.replace, changes: a.changes.slice(0, 200) } });
   return { ...created, changes: a.changes.length };
 }

@@ -2,7 +2,7 @@
 import ExcelJS from "exceljs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
-import { commitTemplate, exportTemplate, previewTemplate } from "@/server/services/kpi-template-excel";
+import { commitTemplate, exportTemplate, getTemplateConfig, previewTemplate, saveTemplateDirect } from "@/server/services/kpi-template-excel";
 import { buildFixture, expectCode } from "./helpers";
 
 let f: Awaited<ReturnType<typeof buildFixture>>;
@@ -112,5 +112,29 @@ describe("Mẫu KPI sửa bằng Excel", () => {
     const base = await prisma.blockKpiTemplate.findUniqueOrThrow({ where: { code: "PB7-V04" } });
     const { actorOf } = await import("./helpers");
     await expectCode(exportTemplate(await actorOf(f.tpA), "block", base.id), "FORBIDDEN");
+  });
+
+  it("Sửa trực tiếp: không đổi → 0 thay đổi; sửa hạn mức + thêm tiêu chí → hợp lệ, lưu bản mới; sai tổng điểm → lỗi", async () => {
+    const base = await prisma.siteKpiTemplate.findFirstOrThrow({ where: { code: "V8" } });
+    const t = await getTemplateConfig(f.adminA, "site", base.id);
+    const same = await saveTemplateDirect(f.adminA, "site", base.id, t.config, { name: "", replace: false, dryRun: true });
+    expect(same).toMatchObject({ ok: true, changes: [] });
+
+    const cfg = structuredClone(t.config) as typeof t.config & { criteria: { code: string; target: number; maxScore: number; group: string }[] };
+    const i2 = cfg.criteria.find((x) => x.code === "I.2")!;
+    i2.target = 2;
+    const bad = await saveTemplateDirect(f.adminA, "site", base.id, { ...cfg, weights: { tc1: 40, tc2: 10, tc3: 60 } }, { name: "", replace: false, dryRun: true });
+    expect((bad as { ok: boolean }).ok).toBe(false);
+    const ok = await saveTemplateDirect(f.adminA, "site", base.id, cfg, { name: "", replace: false, dryRun: true });
+    expect((ok as { ok: boolean }).ok).toBe(true);
+    expect((ok as { changes: string[] }).changes.join("\n")).toContain("I.2 – mục tiêu/hạn mức: 3 → 2");
+    const saved = await saveTemplateDirect(f.adminA, "site", base.id, cfg, { name: "V8 – sửa trực tiếp", replace: false, dryRun: false });
+    expect((saved as { code: string }).code).toBe("V8-R2");
+    await expectCode(saveTemplateDirect(f.adminA, "site", base.id, cfg, { name: "Lần 2", replace: false, dryRun: false }).then(async () => {
+      // lưu lại cùng nội dung so với bản gốc V8 vẫn là thay đổi hợp lệ → tạo R3; không đổi gì thì báo lỗi
+      const r3 = await prisma.siteKpiTemplate.findFirstOrThrow({ where: { code: "V8-R3" } });
+      const c3 = await getTemplateConfig(f.adminA, "site", r3.id);
+      return saveTemplateDirect(f.adminA, "site", r3.id, c3.config, { name: "Không đổi", replace: false, dryRun: false });
+    }), "VALIDATION");
   });
 });
