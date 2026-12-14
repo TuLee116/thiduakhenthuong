@@ -22,7 +22,7 @@ export default async function Page() {
       <h1>Đề xuất & đánh giá</h1>
       <p className="muted text-sm">Người chấm chọn <b>người đề xuất</b> trong danh sách được phân công rồi chấm <b>Cấp 1</b> theo bộ KPI của chức danh người đó → <b>Cấp 2 – BKS</b> (giữ nguyên hoặc điều chỉnh) → <b>Cấp 3 – Lãnh đạo</b> xác nhận (kết quả = cấp 2).</p>
       {none && <div className="card text-sm">Bạn chưa được phân công chấm CBNV nào. Quản trị phân công ở <b>Quản trị → Nhập Excel → Phân công chấm</b>.</div>}
-      {!none && <p className="text-sm">Bạn được phân công chấm <b>{b.assignedCount}</b> CBNV — chỉ những người này hiển thị bên dưới. Người <b>kiêm nhiệm</b> (2–3 người chấm): <b>mỗi người chấm 1 phiếu riêng</b>; điểm chung = Σ trọng số × điểm từng phiếu.</p>}
+      {!none && <p className="text-sm">Bạn được phân công chấm <b>{b.assignedCount}</b> CBNV — chỉ những người này hiển thị bên dưới. Người <b>(kiêm nhiệm)</b>: mỗi người chấm điền phiếu Cấp 1 riêng; đủ phiếu thì gộp 1 phiếu cho BKS / Lãnh đạo duyệt.</p>}
       {!none && !b.periods.length && <div className="card text-sm">Chưa có đợt đang mở cho phần việc của bạn.</div>}
       {b.periods.map((pp) => (
         <section key={pp.period.id} className="space-y-3">
@@ -42,12 +42,10 @@ export default async function Page() {
                       {s.members.filter((m) => m.titleNo || m.sheet).map((m) => (
                         <tr key={m.id} className={m.sheet ? "" : "text-slate-600"}>
                           <td>{m.name}
-                            {m.projects.length > 1 && <div className="text-xs text-slate-500">công trình: {m.projects.join(", ")}</div>}
                             {m.parts.length > 0 && (
-                              <div className="text-xs text-indigo-700 dark:text-indigo-300">
-                                Kiêm nhiệm — mỗi người chấm 1 phiếu riêng:{m.parts.map((o, i) => <span key={i} className={o.mine ? "font-semibold" : ""}>{i ? " ·" : ""} {o.site}{o.weight !== null ? ` ${o.weight}%` : ""}{o.status ? ` (${EVAL_STATUS[o.status as keyof typeof EVAL_STATUS]?.label ?? o.status})` : " (chưa có phiếu)"}{o.mine ? " ← bạn" : ""}</span>)}
-                              </div>
+                              <span className="ml-1 text-xs text-indigo-700 dark:text-indigo-300" title={`Người chấm: ${m.parts.map((o) => `${o.site}${o.weight !== null ? ` ${o.weight}%` : ""}${o.status ? ` (${EVAL_STATUS[o.status as keyof typeof EVAL_STATUS]?.label ?? o.status})` : " (chưa có phiếu)"}`).join(" · ")}`}>(kiêm nhiệm)</span>
                             )}
+                            {m.projects.length > 1 && <div className="text-xs text-slate-500">công trình: {m.projects.join(", ")}</div>}
                           </td>
                           <td>{m.position}</td>
                           <td>{m.titleNo ? `${String(m.titleNo).padStart(2, "0")}. ${m.title}` : <span className="text-xs text-amber-700">chức vụ chưa gắn chức danh KPI</span>}</td>
@@ -93,13 +91,15 @@ export default async function Page() {
                       <tbody>
                         {bl.members.map((m) => (
                           <tr key={m.id}>
-                            <td>{m.name}</td><td>{m.position}</td><td>{m.department}</td>
+                            <td>{m.name}{m.parts.length > 0 && (
+                              <span className="ml-1 text-xs text-indigo-700 dark:text-indigo-300" title={`Người chấm: ${m.parts.map((o) => `${o.site}${o.weight !== null ? ` ${o.weight}%` : ""}${o.status ? ` (${EVAL_STATUS[o.status as keyof typeof EVAL_STATUS]?.label ?? o.status})` : " (chưa có phiếu)"}`).join(" · ")}`}>(kiêm nhiệm)</span>
+                            )}</td><td>{m.position}</td><td>{m.department}</td>
                             <td>{m.sheet ? <span className={`badge ${st(m.sheet.status)?.cls ?? ""}`}>{st(m.sheet.status)?.label}</span> : <span className="text-xs text-slate-400">Chưa đề xuất</span>}</td>
                             <td className="space-y-1">
                               {m.sheet ? (
                                 <>
                                   <Link className={`btn btn-sm no-underline ${m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "btn-primary" : ""}`} href={`/phieu-tu-luan/${m.sheet.id}`}>{m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "Điền" : "Xem"}</Link>
-                                  {m.sheet.canWithdraw && <EssayWithdraw sheetId={m.sheet.id} name={m.name} />}
+                                  {m.sheet.canWithdraw && <EssayWithdraw sheetId={m.sheet.id} name={m.name} parts={Math.max(1, m.parts.filter((o) => o.status).length)} />}
                                 </>
                               ) : open ? <EssayButton periodId={pp.period.id} subjectType="USER" subjectId={m.id} label="+ Đề xuất & điền" /> : null}
                             </td>

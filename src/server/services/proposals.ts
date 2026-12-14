@@ -97,12 +97,25 @@ export async function proposalBoard(actor: Actor) {
         select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, department: { select: { name: true, isDirect: true } } },
         orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }],
       }) : []);
-      const sheets = await prisma.essaySheet.findMany({ where: { periodId: p.id, OR: [{ subjectType: "USER", subjectId: { in: ids } }, { subjectType: "BLOCK", subjectId: b.id }] }, select: { id: true, subjectType: true, subjectId: true, status: true, assessorId: true, assessorIds: true, entries: { select: { stage: true } } } });
-      const sh = (type: string, id: string) => { const x = sheets.find((y) => y.subjectType === type && y.subjectId === id); return x ? { id: x.id, status: x.status, mine: isAssessor(actor, x), canWithdraw: isAssessor(actor, x) && x.status === EvalStatus.DRAFT && !x.entries.length } : null; };
+      const sheets = await prisma.essaySheet.findMany({ where: { periodId: p.id, OR: [{ subjectType: "USER", subjectId: { in: ids } }, { subjectType: "BLOCK", subjectId: b.id }] }, select: { id: true, subjectType: true, subjectId: true, status: true, weight: true, assessorId: true, assessorIds: true, entries: { select: { stage: true } } }, orderBy: { createdAt: "asc" } });
+      const evE = await evaluatorsOf(ids);
+      const evName = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set([...evE.values()].flat())] } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
+      const sh = (type: string, id: string) => {
+        const all = sheets.filter((y) => y.subjectType === type && y.subjectId === id);
+        const x = all.find((y) => isAssessor(actor, y)) ?? all[0];
+        return x ? { id: x.id, status: x.status, mine: isAssessor(actor, x), canWithdraw: isAssessor(actor, x) && all.every((y) => y.status === EvalStatus.DRAFT && !y.entries.length) } : null;
+      };
+      /** Kiêm nhiệm tự luận: mỗi người chấm 1 phiếu riêng — trạng thái từng phiếu */
+      const partsE = (id: string) => {
+        const evs = evE.get(id) ?? [];
+        if (evs.length < 2) return [];
+        const all = sheets.filter((y) => y.subjectType === "USER" && y.subjectId === id);
+        return evs.map((e) => { const x = all.find((y) => y.assessorIds.includes(e)); return { site: evName.get(e) ?? "—", weight: x?.weight != null ? Number(x.weight) : null, status: x?.status ?? null, mine: e === actor.id }; });
+      };
       blockRows.push({
         block: { id: b.id, code: b.code, name: b.name }, unitSheet: p.essayUnitTemplateId && repBlock.has(b.id) ? { enabled: true, sheet: sh("BLOCK", b.id) } : { enabled: false, sheet: null },
         individual: !!p.essayIndividualTemplateId,
-        members: members.map((m) => ({ id: m.id, name: m.fullName, position: m.titleText || m.position.name, department: m.department.isDirect ? "Trực thuộc" : m.department.name, sheet: sh("USER", m.id) })),
+        members: members.map((m) => ({ id: m.id, name: m.fullName, position: m.titleText || m.position.name, department: m.department.isDirect ? "Trực thuộc" : m.department.name, sheet: sh("USER", m.id), parts: partsE(m.id) })),
       });
     }
     out.push({ period: { id: p.id, code: p.code, name: p.name, status: p.status, paused: p.paused, ready: true, bch: !!p.bchKpiTemplateId }, sites: siteRows, blocks: blockRows });
@@ -128,6 +141,7 @@ export async function proposeBch(actor: Actor, periodId: string, userId: string)
   const no = u.position.bchTitleNo;
   if (!no || !parseBchConfig(tpl.config).titles.some((t) => t.no === no)) throw invalid(`Chức vụ “${u.position.name}” chưa gắn chức danh KPI — quản trị gắn ở Hệ quy chiếu → KPI cá nhân theo chức danh`);
   const ids = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`bch:${periodId}:${userId}`}))`; // chống đề xuất trùng cùng lúc
     const plan = await planBchParts(tx, u);
     if (!plan.length) throw invalid("Người này chưa có cụm / công trình làm việc");
     // Phiếu đã có: tách phiếu chấm chung (mỗi người chấm 1 phiếu), cập nhật trọng số — rồi mới xét phần còn thiếu

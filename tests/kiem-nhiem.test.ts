@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
 import { saveUnitReps } from "@/server/services/org";
 import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
-import { bchSummary, finalizeBch, forwardBch, getBchView, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
+import { bchSummary, finalizeBch, forwardBch, getBchView, listBchSheets, myBchTasks, returnBch, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
 import { proposalBoard, proposeBch, withdrawBch } from "@/server/services/proposals";
 import { setWorkProjects } from "@/server/services/accounts";
 import { syncBchParts } from "@/server/services/bch-parts";
@@ -97,17 +97,38 @@ describe("Kiêm nhiệm nhiều cụm — mỗi cụm 1 phần, đại diện c�
     expect((await bchSummary(repA, f.period.id)).rows.map((x) => x.id)).toEqual([sA.id]);
     expect((await bchSummary(repB, f.period.id)).rows.map((x) => x.id)).toEqual([sBh.id]);
 
-    // Đủ 3 cấp từng phần → chính thức
-    for (const [rep, id] of [[repA, sA.id], [repB, sBh.id]] as const) {
-      await submitBch(rep, id, await ver(id));
-      await forwardBch(bks, id, await ver(id));
-    }
+    // Cấp 1 tách: mỗi người gửi phần mình; chưa đủ phần → BKS chưa có việc, chưa thao tác được
+    const pid = (await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }))[0].id;
+    const other = pid === sA.id ? sBh.id : sA.id;
+    await submitBch(repA, sA.id, await ver(sA.id));
+    expect(await myBchTasks(bks)).toEqual([]);
+    if (pid === sA.id) await expectCode(forwardBch(bks, pid, await ver(pid)), "FORBIDDEN");
+    await submitBch(repB, sBh.id, await ver(sBh.id));
+    // Cấp 2/3 gộp: BKS chỉ có 1 việc = phiếu gộp; số Cấp 1 gộp theo trọng số, rê chuột xem từng người
+    expect((await myBchTasks(bks)).map((x) => x.id)).toEqual([pid]);
+    expect((await listBchSheets(bks)).map((x) => [x.id, x.merge])).toEqual([[pid, { n: 2, merged: true, waiting: false }]]);
+    await expectCode(forwardBch(bks, other, await ver(other)), "FORBIDDEN");
+    const mv = await getBchView(bks, pid);
+    expect(mv.group!.merged).toBe(true);
+    const k = String(bad[0]), norm = t4.criteria.find((c) => c.no === bad[0])!.norm as number;
+    expect(mv.stages[0].input!.values[k]).toBe(Math.round(0.3 * (norm + 3) * 100) / 100); // 70% × 0 + 30% × (định mức + 3)
+    expect(mv.l1By![k]).toContain(f.cht.fullName);
+    expect(mv.l1By![k]).toContain(f.tpB.fullName);
+    expect(mv.stages[1].input!.values).toEqual(mv.stages[0].input!.values); // BKS nhận sẵn số gộp
+    expect(mv.stages[0].input!.notes[k]).toBe("Có văn bản"); // diễn giải giống nhau → 1 bản
+    // Cấp 1 vẫn chỉ thấy phần mình (không thấy cột BKS)
+    expect((await getBchView(repB, sBh.id)).visibleStages).toEqual([0]);
+    await forwardBch(bks, pid, await ver(pid));
+    expect((await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id } })).map((x) => x.status)).toEqual(["PENDING_FINAL", "PENDING_FINAL"]);
     expect((await bchSummary(f.adminA, f.period.id)).rows[0].status).toBe("PENDING_FINAL");
-    await finalizeBch(lead, sA.id, await ver(sA.id));
-    expect((await bchSummary(f.adminA, f.period.id)).rows[0].official).toBe(false); // còn phần cụm B
-    await finalizeBch(lead, sBh.id, await ver(sBh.id));
+    // Lãnh đạo trả lại BKS → cả nhóm; BKS gửi lại; Lãnh đạo chốt 1 lần → cả nhóm
+    await returnBch(lead, pid, await ver(pid), "Xem lại");
+    expect((await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: other } })).status).toBe("IN_REVIEW");
+    await forwardBch(bks, pid, await ver(pid));
+    await finalizeBch(lead, pid, await ver(pid));
     const done = (await bchSummary(f.adminA, f.period.id)).rows[0];
-    expect(done).toMatchObject({ official: true, status: "FINALIZED", a: v.group!.a });
+    expect(done).toMatchObject({ id: pid, official: true, status: "FINALIZED", a: mv.stages[1].result!.a, merged: true });
+    expect(done.parts.map((x) => x.a)).toEqual(done.parts.map((x) => (x.id === sA.id ? aA : aB))); // điểm Cấp 1 từng người
     v = await getBchView(f.adminA, sBh.id);
     expect(v.group!.parts.every((x) => x.status === "FINALIZED")).toBe(true);
   });

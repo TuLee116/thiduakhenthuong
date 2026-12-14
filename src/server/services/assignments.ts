@@ -2,7 +2,7 @@
  * PHÂN CÔNG CHẤM CÁ NHÂN (người chấm Cấp 1 → CBNV được chấm)
  *  - Nguồn: file danh sách CBNV, cột "NGƯỜI ĐÁNH GIÁ" (kiêm nhiệm: 2–3 người, mỗi người 1 dòng trong ô).
  *  - Người chấm CHỈ thấy & chấm CBNV được phân công cho mình. KPI chức danh: kiêm nhiệm 2–3 người chấm → MỖI NGƯỜI 1 PHIẾU RIÊNG,
- *    điểm chung theo trọng số (bch-parts.ts). Phiếu tự luận: các người chấm cùng chấm 1 phiếu.
+ *    điểm chung theo trọng số (bch-parts.ts). Phiếu tự luận cá nhân: cũng mỗi người chấm 1 phiếu riêng (essay-parts.ts).
  *  - Nhóm "Lãnh đạo" và "Không xét" → không đánh giá (không phân công).
  *  - Khớp người theo HỌ VÀ TÊN (không phân biệt hoa thường / khoảng trắng; tên có hậu tố "(GS)", "(QS)" khớp đúng hậu tố,
  *    nếu không có thì thử bỏ hậu tố khi chỉ có đúng 1 người trùng).
@@ -14,6 +14,7 @@ import { audit } from "@/lib/audit";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { syncBchParts } from "./bch-parts";
+import { syncEssayParts } from "./essay-parts";
 
 /** Nhãn trong cột Người đánh giá nghĩa là KHÔNG đánh giá */
 export const SKIP_LABELS = ["lãnh đạo", "lanh dao", "không xét", "khong xet"];
@@ -231,16 +232,11 @@ async function syncOpenSheets(tx: Tx) {
   const bch = await tx.bchKpiSheet.findMany({ where: { status: { not: EvalStatus.FINALIZED }, period: periodWhere }, select: { id: true, userId: true, siteId: true, assessorId: true, assessorIds: true } });
   const essay = await tx.essaySheet.findMany({ where: { subjectType: "USER", status: { not: EvalStatus.FINALIZED }, period: periodWhere }, select: { id: true, subjectId: true, assessorId: true, assessorIds: true } });
   const ev = await evaluatorsOf([...bch.map((s) => s.userId), ...essay.map((s) => s.subjectId)], tx);
-  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
   let n = 0;
   // KPI chức danh: mỗi người chấm được phân công 1 phiếu riêng (kiêm nhiệm) — tách phiếu chấm chung, cập nhật trọng số
   n += await syncBchParts(tx, [...new Set(bch.filter((s) => ev.get(s.userId)?.length).map((s) => s.userId))], { assessors: true });
-  for (const s of essay) {
-    const ids = ev.get(s.subjectId);
-    if (!ids?.length || same(ids, s.assessorIds)) continue;
-    await tx.essaySheet.update({ where: { id: s.id }, data: { assessorIds: ids, assessorId: ids.includes(s.assessorId) ? s.assessorId : ids[0], version: { increment: 1 } } });
-    n++;
-  }
+  // Tự luận cá nhân: tương tự — mỗi người chấm 1 phiếu riêng
+  n += await syncEssayParts(tx, [...new Set(essay.filter((s) => ev.get(s.subjectId)?.length).map((s) => s.subjectId))], { assessors: true });
   return n;
 }
 

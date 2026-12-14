@@ -328,14 +328,13 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
         const rep = actorOf(siteRep[si].id);
         if (await prisma.bchKpiSheet.count({ where: { periodId: period.id, userId: u.id } })) continue; // đã đề xuất ở cụm khác (kiêm nhiệm)
         await proposeBch(rep, period.id, u.id);
-        // Kiêm nhiệm nhiều cụm: mỗi phần do đại diện cụm của phần đó chấm
-        for (const part of await prisma.bchKpiSheet.findMany({ where: { periodId: period.id, userId: u.id } })) {
-          const id = part.id;
-          const prep = actorOf(part.assessorId);
-          bchCount++;
-          const target = targetOf(i);
-          if (target === "draft") break;
-          const t = bchCfg.titles.find((x) => x.no === titleNoOf.get(u.positionId))!;
+        // Kiêm nhiệm: mỗi người chấm điền & gửi phần Cấp 1 của mình → đủ phần thì gộp, BKS / Lãnh đạo duyệt phiếu gộp (phiếu chính)
+        const partsAll = await prisma.bchKpiSheet.findMany({ where: { periodId: period.id, userId: u.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+        bchCount += partsAll.length;
+        const target = targetOf(i);
+        if (target === "draft") continue;
+        const t = bchCfg.titles.find((x) => x.no === titleNoOf.get(u.positionId))!;
+        for (const part of partsAll) {
           const values: Record<string, number | "Đạt" | "Không đạt" | "N/A" | null> = {}, notes: Record<string, string> = {};
           for (const c of t.criteria) {
             const k = String(c.no);
@@ -345,19 +344,21 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
             if (rnd() < 0.9) notes[k] = "Theo báo cáo tháng (mô phỏng)";
           }
           const subs = Object.fromEntries(t.criteria.filter((c) => c.sub).map((c) => [String(c.no), 0]));
-          await saveBchSheet(prep, id, await bchVer(id), { values, notes, subs, projects: t.projects ? int(1, 3) : null });
-          if (target === "saved") continue;
-          await submitBch(prep, id, await bchVer(id));
-          if (returnOnce(i)) {
-            await returnBch(L2(), id, await bchVer(id), "Bổ sung diễn giải tiêu chí (mô phỏng)");
-            if (target === "returned") continue;
-            await submitBch(prep, id, await bchVer(id));
-          }
-          if (target === "submitted") continue;
-          await forwardBch(L2(), id, await bchVer(id), rnd() < 0.3 ? "Thống nhất kết quả cấp 1" : undefined);
-          if (target === "forwarded") continue;
-          await finalizeBch(L3(), id, await bchVer(id), "Đồng ý");
+          await saveBchSheet(actorOf(part.assessorId), part.id, await bchVer(part.id), { values, notes, subs, projects: t.projects ? int(1, 3) : null });
         }
+        if (target === "saved") continue;
+        const submitAll = async () => { for (const part of partsAll) await submitBch(actorOf(part.assessorId), part.id, await bchVer(part.id)); };
+        await submitAll();
+        const id = partsAll[0].id; // phiếu chính (gộp)
+        if (returnOnce(i)) {
+          await returnBch(L2(), id, await bchVer(id), "Bổ sung diễn giải tiêu chí (mô phỏng)");
+          if (target === "returned") continue;
+          await submitAll();
+        }
+        if (target === "submitted") continue;
+        await forwardBch(L2(), id, await bchVer(id), rnd() < 0.3 ? "Thống nhất kết quả cấp 1" : undefined);
+        if (target === "forwarded") continue;
+        await finalizeBch(L3(), id, await bchVer(id), "Đồng ý");
       }
     }
   }

@@ -88,7 +88,7 @@ export async function exportReport(actor: Actor, periodId: string) {
     const ws = wb.addWorksheet(label);
     ws.columns = [{ header: "Hạng", key: "rank", width: 7 }, { header: "Đối tượng", key: "name", width: 28 }, { header: "Chức vụ", key: "pos", width: 22 }, { header: "Khối/Ban", key: "block", width: 28 }, { header: "Điểm", key: "total", width: 9 }, { header: "Tối đa", key: "max", width: 9 }, { header: "%", key: "pct", width: 8 }, { header: "Xếp loại", key: "cls", width: 16 }, { header: "Trạng thái", key: "st", width: 20 }];
     head(ws);
-    for (const x of part.rows) ws.addRow({ rank: x.rank, name: x.snapshot.name, pos: x.snapshot.position ?? "", block: x.snapshot.block, total: x.max ? x.total : null, max: x.max || null, pct: x.percent, cls: x.classification, st: st(x.status) });
+    for (const x of part.rows) ws.addRow({ rank: x.rank, name: x.snapshot.name, pos: [x.snapshot.position ?? "", x.parts.length ? `Kiêm nhiệm: ${x.parts.map((y) => `${y.assessor} ${y.weight}%`).join("; ")}${x.coverage < 99.9 ? " — thiếu phiếu" : ""}` : ""].filter(Boolean).join(" · "), block: x.snapshot.block, total: x.max ? x.total : null, max: x.max || null, pct: x.percent, cls: x.classification, st: st(x.status) });
   }
   const info = wb.addWorksheet("Thông tin");
   info.addRows([["Đợt xét", r.period.name], ["Mã đợt", r.period.code], ["Phạm vi", r.all ? "Toàn công ty" : [...(r.units?.sites ?? []).map((s) => `${s.code} – ${s.name}`), ...(r.units?.blocks ?? []).map((b) => b.name)].join("; ")], ["Xuất lúc", new Date().toLocaleString("vi-VN")]]);

@@ -24,6 +24,7 @@ async function setup() {
   await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id, evaluator: false } });
   await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
   await saveUnitReps(f.adminA, "SITE", f.site.id, [f.tpA.id]);
+  await prisma.evalAssign.deleteMany({ where: { userId: f.emp.id, evaluatorId: { not: f.tpA.id } } }); // EMP: 1 người chấm (TPA) → 1 phiếu
   await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id });
   return { f, rep: await actorOf(f.tpA), bks: await actorOf(f.viewer), lead: await actorOf(f.gd), other: await actorOf(f.tpB) };
 }

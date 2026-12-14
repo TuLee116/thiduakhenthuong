@@ -21,7 +21,9 @@ type View = {
   access: { view: boolean; edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
   people: { assessor: string; reviewer: string; approver: string | null };
   /** Kiêm nhiệm nhiều cụm: các phần + điểm chung có trọng số */
-  group: { parts: { id: string; current: boolean; site: { code: string; name: string } | null; weight: number; status: keyof typeof EVAL_STATUS; a: number | null; canOpen: boolean; assessor: string }[]; coverage: number; a: number | null; classification: string | null; weight: number } | null;
+  /** Phiếu gộp kiêm nhiệm: ai chấm bao nhiêu (theo số thứ tự tiêu chí) */
+  l1By: Record<string, string> | null;
+  group: { primaryId: string; ready: boolean; merged: boolean; waiting: boolean; parts: { id: string; current: boolean; site: { code: string; name: string } | null; weight: number; status: keyof typeof EVAL_STATUS; a: number | null; canOpen: boolean; assessor: string }[]; coverage: number; a: number | null; classification: string | null; weight: number } | null;
 };
 const COLS = ["NGƯỜI ĐÁNH GIÁ CẤP 1", "BKS DUYỆT (chính thức)"];
 /** Ghi chú cột như trong file Excel gốc (mẫu B4) */
@@ -158,10 +160,14 @@ export default function BchSheet({ view }: { view: View }) {
       <p className="muted text-sm">{view.snapshot.title.no}. {view.snapshot.title.name} (cấp {view.snapshot.title.grade}) · {view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"}{view.snapshot.projects?.length ? (view.snapshot.projects.length > 1 ? ` · ${view.snapshot.projects.length} công trình trong cụm: ${view.snapshot.projects.map((x) => x.code).join(", ")}` : ` · ${view.snapshot.projects[0].name}`) : ""} · {view.period.name} · {view.snapshot.template.name}</p>
       {view.group && (
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
-          <div className="font-semibold">Kiêm nhiệm — mỗi người chấm 1 phiếu riêng. Phiếu này: <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b> chấm, trọng số <b>{view.group.weight}%</b></div>
-          <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">Mỗi phần đi đủ 3 cấp (người chấm → BKS → Lãnh đạo). Điểm chung = Σ trọng số × điểm A từng phần (trọng số theo cụm / thời gian làm việc; chưa cung cấp thì chia đều).</div>
+          <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b>{view.group.weight}%</b></>}</div>
+          <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+            {view.group.merged ? "Cột Cấp 1 = số gộp (bình quân theo trọng số) — rê chuột vào ô Thực tế để xem từng người chấm bao nhiêu. BKS / Lãnh đạo duyệt 1 phiếu này cho cả nhóm."
+              : view.group.ready ? <>Đã đủ phiếu Cấp 1 — BKS / Lãnh đạo duyệt trên <Link href={`/kpi-bch/${view.group.primaryId}`}>phiếu gộp</Link>.</>
+              : "Mỗi người chấm điền & gửi phiếu Cấp 1 của mình. Khi đủ phiếu, hệ thống gộp thành 1 phiếu để BKS / Lãnh đạo duyệt."}
+          </div>
           <table className="tbl mt-2 text-xs">
-            <thead><tr><th>Cụm</th><th className="text-right">Trọng số</th><th>Người chấm</th><th className="text-right">Điểm A</th><th>Trạng thái</th><th /></tr></thead>
+            <thead><tr><th>Cụm</th><th className="text-right">Trọng số</th><th>Người chấm</th><th className="text-right">Điểm A cấp 1</th><th>Trạng thái</th><th /></tr></thead>
             <tbody>
               {view.group.parts.map((x) => (
                 <tr key={x.id} className={x.current ? "font-semibold" : ""}>
@@ -244,7 +250,7 @@ export default function BchSheet({ view }: { view: View }) {
                       {!mobile && <><td className="kpi-meta text-xs">{c.unit}</td><td className="kpi-meta text-right">{showNorm(c, projects)}</td><td className="kpi-meta text-right">{c.weight}</td></>}
                       {ks.map((k) => (
                         <Fragment key={k}>
-                          <td className={`text-right ${sc(k, true)}`}><CellGuide guide={k === 1 ? `${c.hint ?? ""}\n— BKS: ${GUIDE_BKS}` : c.hint} title={`${c.no}. ${c.name}`}>{cell(k, c)}</CellGuide></td>
+                          <td className={`text-right ${sc(k, true)}`}><CellGuide guide={k === 1 ? `${c.hint ?? ""}\n— BKS: ${GUIDE_BKS}` : view.l1By?.[String(c.no)] ? `Cấp 1 từng người chấm (số gộp = bình quân theo trọng số):\n${view.l1By[String(c.no)]}\n\n${c.hint ?? ""}` : c.hint} title={`${c.no}. ${c.name}`}>{cell(k, c)}</CellGuide></td>
                           <td className={`text-right tabular-nums ${sc(k)}`}>{score(res(k)?.items[String(c.no)], c.weight)}</td>
                           <td className={nc(k)}><CellGuide guide={k === 0 ? GUIDE_NOTE_L1 : GUIDE_BKS} title={k === 0 ? "Diễn giải / Mô tả" : "Căn cứ điều chỉnh của BKS"}>{noteCell(k, c)}</CellGuide></td>
                         </Fragment>

@@ -13,6 +13,9 @@ type View = {
   config: EssayConfig; stages: { stage: number; input: EssayInput | null; result: ReturnType<typeof computeEssay> | null }[]; changed: string[];
   access: { edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
   people: { assessor: string; reviewer: string; approver: string | null };
+  /** Kiêm nhiệm: mỗi người chấm 1 phiếu riêng, điểm chung theo trọng số */
+  l1By: Record<string, string> | null; merged: boolean;
+  group: { primaryId: string; ready: boolean; merged: boolean; waiting: boolean; parts: { id: string; current: boolean; assessor: string; weight: number; status: keyof typeof EVAL_STATUS; percent: number | null; canOpen: boolean }[]; coverage: number; percent: number | null; classification: string | null; weight: number } | null;
 };
 const LBL = ["Cấp 1 – Đại diện", "Cấp 2 – BKS"];
 
@@ -63,6 +66,34 @@ export default function EssayForm({ view }: { view: View }) {
         ))}
       </div>
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn text-sm">Bị trả lại: {view.returnReason}</div>}
+      {view.group && (
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
+          <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b>{view.group.weight}%</b></>}</div>
+          <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+            {view.group.merged ? "Cột Cấp 1 = điểm gộp (bình quân theo trọng số), nội dung ghép theo người chấm. BKS / Lãnh đạo duyệt 1 phiếu này cho cả nhóm."
+              : view.group.ready ? <>Đã đủ phiếu Cấp 1 — BKS / Lãnh đạo duyệt trên <Link href={`/phieu-tu-luan/${view.group.primaryId}`}>phiếu gộp</Link>.</>
+              : "Mỗi người chấm điền & gửi phiếu Cấp 1 của mình. Khi đủ phiếu, hệ thống gộp thành 1 phiếu để BKS / Lãnh đạo duyệt."}
+          </div>
+          <table className="tbl tbl-fixed mt-2 text-xs">
+            <colgroup><col style={{ width: "34%" }} /><col style={{ width: "14%" }} /><col style={{ width: "16%" }} /><col style={{ width: "22%" }} /><col style={{ width: "14%" }} /></colgroup>
+            <thead><tr><th>Người chấm</th><th className="text-right">Trọng số</th><th className="text-right">% cấp 1</th><th>Trạng thái</th><th /></tr></thead>
+            <tbody>
+              {view.group.parts.map((x) => (
+                <tr key={x.id} className={x.current ? "font-semibold" : ""}>
+                  <td>{x.assessor}</td><td className="text-right">{x.weight}%</td><td className="text-right">{x.percent === null ? "—" : `${x.percent}%`}</td>
+                  <td><span className={`badge ${EVAL_STATUS[x.status].cls}`}>{EVAL_STATUS[x.status].label}</span></td>
+                  <td>{x.current ? "đang xem" : x.canOpen ? <Link href={`/phieu-tu-luan/${x.id}`}>Mở</Link> : null}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="mt-2">
+            {view.group.coverage < 99.9
+              ? <span className="text-amber-700">Còn {Math.round((100 - view.group.coverage) * 100) / 100}% chưa có phiếu (người chấm chưa đề xuất) — chưa tính điểm chung.</span>
+              : <>Điểm chung (tạm tính theo số liệu mới nhất): <b>{view.group.percent === null ? "—" : `${view.group.percent}%`}</b>{view.group.classification ? ` · ${view.group.classification}` : ""}</>}
+          </div>
+        </div>
+      )}
 
       {cfg.sections.map((sec, si) => (
         <section key={si} className="card space-y-3">
@@ -77,7 +108,7 @@ export default function EssayForm({ view }: { view: View }) {
                   const editable = k === es;
                   return (
                     <div key={k} className={`rounded-lg p-2 ${editable ? "bg-emerald-50/60 dark:bg-emerald-950/20" : "bg-slate-50 dark:bg-slate-800/40"}`}>
-                      <div className="mb-1 text-xs font-semibold text-slate-500">{LBL[k]}</div>
+                      <div className="mb-1 text-xs font-semibold text-slate-500">{k === 0 && view.merged ? "Cấp 1 – gộp các người chấm (rê chuột vào điểm để xem từng người)" : LBL[k]}</div>
                       {q.type !== "SCORE" && (editable
                         ? <textarea className="input min-h-24" maxLength={5000} value={a?.text ?? ""} onChange={(e) => set(q.id, { text: e.target.value })} placeholder="Nội dung tự luận…" />
                         : <div className="whitespace-pre-wrap text-sm">{a?.text || <span className="text-slate-400">—</span>}</div>)}
@@ -85,7 +116,7 @@ export default function EssayForm({ view }: { view: View }) {
                         <div className="mt-1 flex items-center gap-2 text-sm">Điểm:
                           {editable
                             ? <CellGuide guide={`${q.hint ? q.hint + "\n" : ""}Điểm từ 0 đến ${q.max}, bước 0,5. Để trống: chưa chấm (không gửi được).`} title={`${q.id}. ${q.text}`}><input className="input !w-24" type="number" min={0} max={q.max} step="0.5" value={a?.score ?? ""} onChange={(e) => set(q.id, { score: e.target.value === "" ? null : Number(e.target.value) })} /></CellGuide>
-                            : <b>{a?.score ?? "—"}</b>}
+                            : k === 0 && view.l1By?.[q.id] ? <CellGuide guide={`Cấp 1 từng người chấm (điểm gộp = bình quân theo trọng số):\n${view.l1By[q.id]}`} title={`${q.id}. ${q.text}`}><b className="kpi-guide">{a?.score ?? "—"}</b></CellGuide> : <b>{a?.score ?? "—"}</b>}
                           <span className="text-slate-500">/ {q.max}</span>
                         </div>
                       )}

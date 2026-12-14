@@ -17,6 +17,7 @@ describe("Xoá đợt xét", () => {
   it("đợt đã mở/công bố: quản trị xoá vĩnh viễn khi gõ đúng mã + lý do; xoá sạch phiếu; tài khoản liên quan xoá được sau đó", async () => {
     const f = await buildFixture();
     const rep = await actorOf(f.tpA);
+    await prisma.evalAssign.deleteMany({ where: { userId: f.emp.id, evaluatorId: { not: f.tpA.id } } }); // EMP: 1 người chấm (TPA) → 1 phiếu
     const { id } = await proposeEssay(rep, f.period.id, "USER", f.emp.id);
     await saveEssaySheet(rep, id, (await prisma.essaySheet.findUniqueOrThrow({ where: { id } })).version, { answers: { 1: { text: "Tốt", score: 50 } } });
     await expectCode(deletePeriod(f.adminA, f.period.id), "VALIDATION"); // thiếu mã xác nhận

@@ -49,12 +49,39 @@ export function computeEssay(cfg: EssayConfig, inp: EssayInput | null) {
     if (q.type !== "SCORE" && !a?.text?.trim()) missing.push(`${q.id} (tự luận)`);
   }
   const percent = max ? Math.round((total / max) * 10000) / 100 : null;
-  const grade = percent === null ? null : [...cfg.grading].sort((a, b) => b.min - a.min).find((g) => percent >= g.min)?.label ?? (cfg.fallback || null);
-  return { total, max, percent, classification: grade, missing };
+  return { total, max, percent, classification: classifyEssay(cfg, percent), missing };
+}
+
+/** Xếp loại theo % điểm (dùng cả cho điểm chung kiêm nhiệm) */
+export function classifyEssay(cfg: EssayConfig, percent: number | null) {
+  return percent === null ? null : [...cfg.grading].sort((a, b) => b.min - a.min).find((g) => percent >= g.min)?.label ?? (cfg.fallback || null);
 }
 
 /** Câu được cấp 2 điều chỉnh so với cấp 1 */
 export function essayChanged(cfg: EssayConfig, a: EssayInput | null, b: EssayInput | null) {
   if (!a || !b) return [];
   return cfg.sections.flatMap((s) => s.questions).filter((q) => (a.answers[q.id]?.score ?? null) !== (b.answers[q.id]?.score ?? null) || (a.answers[q.id]?.text ?? "") !== (b.answers[q.id]?.text ?? "")).map((q) => q.id);
+}
+
+/** Gộp phiếu tự luận Cấp 1 của các người chấm kiêm nhiệm (điểm: bình quân theo trọng số · chữ: ghép theo người chấm) */
+export function mergeEssayInputs(cfg: EssayConfig, parts: { name: string; weight: number; input: EssayInput | null }[]) {
+  const answers: EssayInput["answers"] = {}, by: Record<string, string> = {};
+  const join = (items: { name: string; text?: string }[], max: number) => {
+    const ok = items.filter((x) => x.text?.trim());
+    if (!ok.length) return undefined;
+    const uniq = [...new Set(ok.map((x) => x.text!.trim()))];
+    const s = uniq.length === 1 ? uniq[0] : ok.map((x) => `${x.name}: ${x.text!.trim()}`).join("\n");
+    return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+  };
+  for (const q of cfg.sections.flatMap((s) => s.questions)) {
+    const xs = parts.map((p) => ({ name: p.name, w: p.weight, a: p.input?.answers[q.id] }));
+    const sc = xs.filter((x) => typeof x.a?.score === "number");
+    const sw = sc.reduce((s, x) => s + x.w, 0);
+    const score = sc.length ? Math.round((sc.reduce((s, x) => s + x.w * (x.a!.score as number), 0) / (sw || 1)) * 100) / 100 : null;
+    const text = join(xs.map((x) => ({ name: x.name, text: x.a?.text })), 5000);
+    answers[q.id] = { ...(text !== undefined ? { text } : {}), score };
+    by[q.id] = xs.map((x) => `${x.name} (${x.w}%): ${typeof x.a?.score === "number" ? x.a.score : "—"}`).join("\n");
+  }
+  const note = join(parts.map((p) => ({ name: p.name, text: p.input?.note })), 2000);
+  return { input: { answers, ...(note ? { note } : {}) } as EssayInput, by };
 }

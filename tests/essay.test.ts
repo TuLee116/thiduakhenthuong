@@ -17,6 +17,7 @@ async function setup() {
   const f = await buildFixture({ open: false });
   const ind = await saveEssayTemplate(f.adminA, null, { code: "tl-cn2", name: "Tự luận cá nhân", kind: "INDIVIDUAL", config: cfg });
   const unit = await saveEssayTemplate(f.adminA, null, { code: "TL-TT2", name: "Tự luận tập thể", kind: "UNIT", config: cfg });
+  await prisma.evalAssign.deleteMany({ where: { userId: f.emp.id, evaluatorId: { not: f.tpA.id } } }); // EMP: 1 người chấm (TPA) → 1 phiếu
   await savePeriodEssay(f.adminA, f.period.id, { individualId: ind.id, unitId: unit.id });
   return { f, ind, unit, rep: await actorOf(f.tpA), bks: await actorOf(f.viewer), lead: await actorOf(f.gd), other: await actorOf(f.tpB) };
 }

@@ -13,8 +13,9 @@ import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { assertExcel, canAdmin, canExcel, type Actor } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
-import { awardBch, bchChanged, classifyBch, computeBch, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
+import { awardBch, bchChanged, classifyBch, computeBch, mergeBchInputs, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
 import { weightedScore } from "@/lib/work-parts";
+import { MERGED, gateAccess, groupOf, groupsBy, isMerged, partWeight, type Grp } from "@/lib/merge-parts";
 import { siteKpiResultsBySite } from "./site-kpi-sheets";
 import { viewScope } from "./access";
 import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, level1Only, levelLabel } from "@/lib/levels";
@@ -28,6 +29,7 @@ const STATUS_ORDER: EvalStatus[] = [EvalStatus.DRAFT, EvalStatus.RETURNED, EvalS
 type SheetCfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc"> & { title: BchTitle };
 type Snap = { code: string; fullName: string; position: string; grade: string; department: string; location: string; site: { code: string; name: string; location: string } | null; title: { no: number; name: string; section: string; grade: string }; template: { code: string; name: string } };
 type Loaded = BchKpiSheet & { entries: { stage: number; input: Prisma.JsonValue; byUserId: string | null; updatedAt: Date }[]; period: { id: string; name: string; status: PeriodStatus; paused: boolean; isDemo: boolean; code: string } };
+type Db = Pick<Prisma.TransactionClient, "bchKpiSheet" | "bchKpiEntry" | "user">;
 
 const valueSchema = z.union([z.number().min(0).max(1e12), z.enum(["Đạt", "Không đạt", "N/A"]), z.null()]);
 export const bchInputSchema = z.object({
@@ -41,10 +43,31 @@ export const bchInputSchema = z.object({
 export const dkkcSchema = z.object({ I: z.boolean().optional(), II: z.boolean().optional(), III: z.boolean().optional(), IV: z.boolean().optional(), LT: z.boolean().optional() });
 const emptyInput = (): BchInput => ({ values: {}, notes: {} });
 
-async function load(id: string): Promise<Loaded> {
+async function load(id: string): Promise<Loaded & { grp: Grp | null }> {
   const s = await prisma.bchKpiSheet.findUnique({ where: { id }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } } });
   if (!s) throw notFound("Không tìm thấy phiếu KPI chức danh");
-  return s;
+  return { ...s, grp: groupOf(await prisma.bchKpiSheet.findMany({ where: { periodId: s.periodId, userId: s.userId }, select: { id: true, status: true, createdAt: true } })) };
+}
+const keyOf = (x: { periodId: string; userId: string }) => `${x.periodId}|${x.userId}`;
+/** Nhóm kiêm nhiệm của các phiếu (theo người + đợt) */
+async function groupsFor(rows: { periodId: string; userId: string }[]) {
+  if (!rows.length) return new Map<string, Grp | null>();
+  const sibs = await prisma.bchKpiSheet.findMany({ where: { periodId: { in: [...new Set(rows.map((x) => x.periodId))] }, userId: { in: [...new Set(rows.map((x) => x.userId))] } }, select: { id: true, status: true, createdAt: true, periodId: true, userId: true } });
+  return groupsBy(sibs, keyOf);
+}
+
+/** Số liệu Cấp 1 gộp của nhóm kiêm nhiệm (bình quân theo trọng số) + ghi chú ai chấm bao nhiêu */
+async function mergedL1(db: Db, s: { periodId: string; userId: string; config: Prisma.JsonValue }) {
+  const sibs = await db.bchKpiSheet.findMany({ where: { periodId: s.periodId, userId: s.userId }, select: { id: true, weight: true, assessorId: true, createdAt: true, entries: { where: { stage: 0 }, select: { input: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const names = new Map((await db.user.findMany({ where: { id: { in: sibs.map((x) => x.assessorId) } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
+  return mergeBchInputs(cfgOf(s).title, sibs.map((x) => ({ name: names.get(x.assessorId) ?? "—", weight: partWeight(x, sibs.length), input: x.entries[0] ? (bchInputSchema.parse(x.entries[0].input) as BchInput) : null })));
+}
+/** Ghi số liệu gộp vào cột BKS của phiếu chính */
+async function writeMerged(db: Db, primaryId: string, s: { periodId: string; userId: string; config: Prisma.JsonValue }) {
+  const { input } = await mergedL1(db, s);
+  const data = { ...input, [MERGED]: true } as Prisma.InputJsonValue;
+  await db.bchKpiEntry.upsert({ where: { sheetId_stage: { sheetId: primaryId, stage: 1 } }, create: { sheetId: primaryId, stage: 1, input: data }, update: { input: data, byUserId: null } });
+  await db.bchKpiSheet.update({ where: { id: primaryId }, data: { version: { increment: 1 } } });
 }
 const cfgOf = (s: { config: Prisma.JsonValue }) => s.config as unknown as SheetCfg;
 const entryOf = (s: Loaded, stage: number): (BchInput & { bksNotes?: Record<string, string> }) | null => {
@@ -57,13 +80,14 @@ export function canViewAllBch(a: Actor) {
   return !!a.seesAllResults || canAdmin(a, "any");
 }
 
-export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "status" | "assessorId" | "assessorIds" | "reviewerId" | "userId" | "approverId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string; paused?: boolean } }) {
+export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "id" | "status" | "assessorId" | "assessorIds" | "reviewerId" | "userId" | "approverId"> & { period: { status: PeriodStatus; isDemo: boolean; code: string; paused?: boolean } }, grp?: Grp | null) {
   const live = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused; // tạm dừng: chặn mọi thao tác
   const f = flowAccess(a, s, { live, isSubject: a.id === s.userId });
   // Người được đánh giá xem phiếu khi đã chốt VÀ đợt đã công bố (cùng quy tắc với hồ sơ thường)
   const self = a.id === s.userId && s.status === EvalStatus.FINALIZED && s.period.status === PeriodStatus.PUBLISHED;
   const view = f.involved || self || (canViewAllBch(a) && canSeePeriod(a, s.period));
-  return { ...f, view, canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet") };
+  // Kiêm nhiệm: Cấp 2/3 chỉ thao tác trên phiếu chính (đã gộp), khi đủ phiếu Cấp 1
+  return gateAccess({ ...f, view, canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet") }, grp, s.id);
 }
 
 /** Kết quả 1 phiếu: cấp 1, BKS, điểm chính thức (BKS), xét thi đua theo xếp loại cụm */
@@ -81,8 +105,13 @@ function results(s: Loaded, cluster: { classification: string | null; official: 
 }
 
 export async function getBchView(actor: Actor, id: string) {
-  const s = await load(id);
-  const acc = bchAccess(actor, s);
+  let s = await load(id);
+  // Nhóm kiêm nhiệm đã đủ phiếu Cấp 1 nhưng phiếu chính chưa gộp (dữ liệu trước khi có gộp phiếu) → gộp ngay cho BKS
+  if (s.grp?.ready && s.grp.primaryId === s.id && s.status === EvalStatus.IN_REVIEW && !isMerged(s.entries.find((e) => e.stage === 1)?.input)) {
+    await prisma.$transaction((tx) => writeMerged(tx, s.id, s));
+    s = await load(id);
+  }
+  const acc = bchAccess(actor, s, s.grp);
   if (!acc.view) throw forbidden("Bạn không có quyền xem phiếu KPI chức danh này");
   const clusters = s.siteId ? await siteKpiResultsBySite(s.periodId) : new Map();
   const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
@@ -92,36 +121,46 @@ export async function getBchView(actor: Actor, id: string) {
   // Cấp 1 không thấy cột / điểm BKS duyệt
   const l1 = level1Only(actor, s, canViewAllBch(actor) && canSeePeriod(actor, s.period));
   const visibleStages = l1 ? [0] : [0, 1];
-  // Kiêm nhiệm nhiều cụm: các phần cùng người cùng đợt + điểm chung có trọng số
-  const sibs = await prisma.bchKpiSheet.findMany({ where: { periodId: s.periodId, userId: s.userId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
+  // Phiếu gộp (BKS / Lãnh đạo): cột Cấp 1 = số liệu gộp các người chấm; rê chuột xem ai chấm bao nhiêu
+  const merged = !!s.grp && s.grp.primaryId === s.id && s.grp.ready && !l1;
+  let l1By: Record<string, string> | null = null;
+  if (merged) {
+    const m = await mergedL1(prisma, s);
+    r.inputs[0] = m.input;
+    r.res[0] = computeBch(r.cfg, r.cfg.title, m.input, r.dk);
+    r.changed = r.inputs[1] ? bchChanged(r.cfg.title, m.input, r.inputs[1]) : [];
+    l1By = m.by;
+  }
+  // Kiêm nhiệm: các phần cùng người cùng đợt + điểm chung
+  const sibs = await prisma.bchKpiSheet.findMany({ where: { periodId: s.periodId, userId: s.userId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   let group = null;
   if (sibs.length > 1 || s.weight !== null) {
-    const w = (x: { weight: Prisma.Decimal | null }) => (x.weight === null ? 100 / sibs.length : Number(x.weight));
-    const parts = sibs.map((x) => {
-      const rr = results(x, null);
-      const own = level1Only(actor, x, canViewAllBch(actor) && canSeePeriod(actor, x.period)); // Cấp 1: chỉ điểm cột của mình
-      return { id: x.id, current: x.id === s.id, site: (x.snapshot as unknown as Snap).site, weight: Math.round(w(x) * 100) / 100, status: x.status, a: (own ? rr.res[0]?.a : rr.latest?.a) ?? null, canOpen: bchAccess(actor, x).view, assessor: x.assessorId };
-    });
+    const parts = sibs.map((x) => ({ id: x.id, current: x.id === s.id, site: (x.snapshot as unknown as Snap).site, weight: partWeight(x, sibs.length), status: x.status, a: results(x, null).res[0]?.a ?? null, canOpen: bchAccess(actor, x, s.grp).view, assessor: x.assessorId }));
     const coverage = Math.round(parts.reduce((t, x) => t + x.weight, 0) * 100) / 100;
-    const a = coverage >= 99.9 ? weightedScore(parts) : null;
+    // Đã gộp: điểm chung = điểm phiếu gộp (BKS) · chưa gộp / Cấp 1: Σ trọng số × điểm A Cấp 1 từng phần
+    const prim = s.grp ? sibs.find((x) => x.id === s.grp!.primaryId) : null;
+    const pm = prim && isMerged(prim.entries.find((e) => e.stage === 1)?.input) && !l1 ? results(prim, null).res[1] : null;
+    const a = pm ? pm.a : coverage >= 99.9 ? weightedScore(parts) : null;
     const names = await prisma.user.findMany({ where: { id: { in: parts.map((x) => x.assessor) } }, select: { id: true, fullName: true } });
     group = {
       parts: parts.map(({ assessor, ...x }) => ({ ...x, assessor: names.find((n) => n.id === assessor)?.fullName ?? "—" })),
-      coverage, a, classification: a === null ? null : classifyBch(r.cfg, a), weight: Math.round(w(s) * 100) / 100,
+      coverage, a, classification: a === null ? null : classifyBch(r.cfg, a), weight: partWeight(s, sibs.length),
+      primaryId: s.grp?.primaryId ?? s.id, ready: s.grp?.ready ?? false, merged, waiting: acc.waiting,
     };
   }
   return {
-    group, excel: canExcel(actor),
+    group, excel: canExcel(actor), l1By,
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period,
     snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, visibleStages,
-    stages: [0, 1].map((k) => (visibleStages.includes(k) ? { stage: k, label: BCH_STAGE[k], input: r.inputs[k], result: r.res[k] } : { stage: k, label: BCH_STAGE[k], input: null, result: null })),
-    award: l1 ? null : r.award, changed: l1 ? [] : r.changed, cluster: l1 ? null : cluster, access: acc, people: { assessor: [...new Set([s.assessorId, ...s.assessorIds])].map((x) => who(x)).join(" · "), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
+    stages: [0, 1].map((k) => (visibleStages.includes(k) ? { stage: k, label: merged && k === 0 ? "Cấp 1 – gộp các người chấm" : BCH_STAGE[k], input: r.inputs[k], result: r.res[k] } : { stage: k, label: BCH_STAGE[k], input: null, result: null })),
+    award: l1 ? null : r.award, changed: l1 ? [] : r.changed, cluster: l1 ? null : cluster, access: acc,
+    people: { assessor: merged && group ? group.parts.map((x) => x.assessor).join(" · ") : [...new Set([s.assessorId, ...s.assessorIds])].map((x) => who(x)).join(" · "), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
   };
 }
 
 export async function saveBchSheet(actor: Actor, id: string, version: number, input: unknown, dkkc?: unknown) {
   const s = await load(id);
-  const acc = bchAccess(actor, s);
+  const acc = bchAccess(actor, s, s.grp);
   if (!acc.edit || acc.editStage === null) throw forbidden("Phiếu không ở bước của bạn hoặc đợt đã đóng");
   const data = bchInputSchema.parse(input);
   const t = cfgOf(s).title;
@@ -136,7 +175,9 @@ export async function saveBchSheet(actor: Actor, id: string, version: number, in
     const r = await tx.bchKpiSheet.updateMany({ where: { id, version }, data: { version: { increment: 1 }, ...(dk ? { dkkc: dk } : {}) } });
     if (!r.count) throw conflict();
     // BKS dùng chung diễn giải của cấp 1 (theo mẫu): giữ nguyên notes cấp 1, BKS ghi căn cứ ở bksNotes
-    const stored = acc.editStage === 1 ? { ...data, notes: entryOf(s, 0)?.notes ?? data.notes, projects: data.projects ?? entryOf(s, 0)?.projects ?? null } : data;
+    // Phiếu gộp (kiêm nhiệm): diễn giải = diễn giải đã gộp của các người chấm
+    const base = s.grp ? entryOf(s, 1) : entryOf(s, 0);
+    const stored = acc.editStage === 1 ? { ...data, notes: base?.notes ?? data.notes, projects: data.projects ?? base?.projects ?? null, ...(s.grp ? { [MERGED]: true } : {}) } : data;
     await tx.bchKpiEntry.upsert({
       where: { sheetId_stage: { sheetId: id, stage: acc.editStage! } },
       create: { sheetId: id, stage: acc.editStage!, input: stored as Prisma.InputJsonValue, byUserId: actor.id },
@@ -149,12 +190,19 @@ export async function saveBchSheet(actor: Actor, id: string, version: number, in
 
 async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, acc: ReturnType<typeof bchAccess>) => { to: EvalStatus; copy?: boolean; data?: Prisma.BchKpiSheetUpdateManyMutationInput; action: string; reason?: string }) {
   const s = await load(id);
-  const acc = bchAccess(actor, s);
+  const acc = bchAccess(actor, s, s.grp);
   const m = fn(s, acc);
   await prisma.$transaction(async (tx) => {
     const r = await tx.bchKpiSheet.updateMany({ where: { id, version, status: s.status }, data: { status: m.to, version: { increment: 1 }, ...m.data } });
     if (!r.count) throw conflict();
-    if (m.copy) {
+    if (s.grp && !m.copy) {
+      // Cấp 2/3 trên phiếu gộp → áp cho mọi phần của nhóm
+      await tx.bchKpiSheet.updateMany({ where: { id: { in: s.grp.ids.filter((x) => x !== id) } }, data: { status: m.to, version: { increment: 1 }, ...m.data } });
+    } else if (s.grp) {
+      // Cấp 1 gửi phần của mình: đủ mọi phần → gộp số liệu vào phiếu chính cho BKS
+      const left = await tx.bchKpiSheet.count({ where: { id: { in: s.grp.ids }, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } } });
+      if (!left) await writeMerged(tx, s.grp.primaryId, s);
+    } else if (m.copy) {
       const from = entryOf(s, 0) ?? emptyInput();
       await tx.bchKpiEntry.upsert({ where: { sheetId_stage: { sheetId: id, stage: 1 } }, create: { sheetId: id, stage: 1, input: from as Prisma.InputJsonValue }, update: { input: from as Prisma.InputJsonValue, byUserId: null } });
     }
@@ -203,13 +251,19 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
     include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
     orderBy: [{ period: { startDate: "desc" } }, { titleNo: "asc" }, { createdAt: "asc" }],
   });
-  return sheets.map((s) => {
-    const acc = bchAccess(actor, s);
+  const groups = await groupsFor(sheets);
+  // Kiêm nhiệm: người chấm thấy phần của mình; BKS / Lãnh đạo / người xem chỉ thấy 1 dòng = phiếu gộp (phiếu chính)
+  return sheets.filter((s) => { const g = groups.get(keyOf(s)); return !g || g.primaryId === s.id || isAssessor(actor, s); }).map((s) => {
+    const g = groups.get(keyOf(s)) ?? null;
+    const acc = bchAccess(actor, s, g);
     const l1 = level1Only(actor, s, all && canSeePeriod(actor, s.period));
     const r = results(s, null);
-    const shown = l1 ? r.res[0] : r.latest; // Cấp 1 chỉ thấy điểm cột của mình
+    const asMerged = !!g && !l1; // dòng phiếu gộp: điểm chỉ có khi đã gộp
+    const shown = l1 ? r.res[0] : asMerged ? (isMerged(s.entries.find((e) => e.stage === 1)?.input) ? r.res[1] : null) : r.latest; // Cấp 1 chỉ thấy điểm cột của mình
     const snap = s.snapshot as unknown as Snap;
     return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, weight: s.weight === null ? null : Number(s.weight), a: shown?.a ?? null, classification: shown?.classification ?? null,
+      /** Kiêm nhiệm: số phiếu Cấp 1 · dòng gộp (BKS/Lãnh đạo) · còn chờ người chấm khác */
+      merge: g ? { n: g.n, merged: asMerged, waiting: !g.ready } : null,
       myTurn: acc.myTurn, role: isAssessor(actor, s) ? "Cấp 1" : holdsLevel(actor, s.reviewerId, 2) ? "Cấp 2 – BKS" : holdsLevel(actor, s.approverId, 3) ? "Cấp 3 – Lãnh đạo" : s.userId === actor.id ? "Phiếu của bạn" : null };
   });
 }
@@ -218,9 +272,12 @@ export async function myBchTasks(actor: Actor) {
   const rows = await prisma.bchKpiSheet.findMany({
     where: { OR: [{ ...assessorWhere(actor.id), status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } }, { userId: { not: actor.id }, OR: [{ reviewerId: actor.id, status: EvalStatus.IN_REVIEW }, { approverId: actor.id, status: EvalStatus.PENDING_FINAL },
       ...(isLevel2(actor) ? [{ reviewerId: BY_ROLE, status: EvalStatus.IN_REVIEW }] : []), ...(isLevel3(actor) ? [{ approverId: BY_ROLE, status: EvalStatus.PENDING_FINAL }] : [])] }], period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
-    select: { id: true, status: true, snapshot: true },
+    select: { id: true, status: true, snapshot: true, periodId: true, userId: true },
   });
-  return rows.map((r) => ({ id: r.id, status: r.status, name: (r.snapshot as unknown as Snap).fullName, title: (r.snapshot as unknown as Snap).title.name }));
+  // Kiêm nhiệm: việc Cấp 2/3 chỉ có ở phiếu chính khi đủ phiếu Cấp 1
+  const groups = await groupsFor(rows);
+  return rows.filter((r) => { const g = groups.get(keyOf(r)); return !g || r.status === EvalStatus.DRAFT || r.status === EvalStatus.RETURNED || (g.primaryId === r.id && g.ready); })
+    .map((r) => ({ id: r.id, status: r.status, name: (r.snapshot as unknown as Snap).fullName, title: (r.snapshot as unknown as Snap).title.name }));
 }
 
 export async function hasBchAccess(actor: Actor) {
@@ -247,7 +304,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
     const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
     const full = results(s, cluster);
     // Cấp 1 (không xem toàn bộ): chỉ thấy điểm cột của mình — không lộ điểm / điều chỉnh của BKS
-    const l1 = !wide && level1Only(actor, s, false);
+    const l1 = !wide && !holdsLevel(actor, s.reviewerId, 2) && !holdsLevel(actor, s.approverId, 3);
     const r = l1 ? { ...full, latest: full.res[0], award: null, changed: [] as string[] } : full;
     const t = r.cfg.title;
     const gw = Object.fromEntries(t.groups.map((g) => [g.code, t.criteria.filter((c) => c.group === g.code).reduce((a, c) => a + c.weight, 0)]));
@@ -256,6 +313,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
     return {
       sheet: s, l1, cfg: r.cfg, cluster: l1 ? null : cluster, award: r.award, a: r.latest?.a ?? null, total: r.latest?.total ?? null, cap: r.latest?.cap ?? 100, classification: r.latest?.classification ?? null,
       dkkc: r.dk, changed: r.changed.length, missing: r.latest?.missing.length ?? t.criteria.length, mainGroup: mainGroup ?? "", mainGroupScore: typeof g === "number" ? g : -1,
+      a0: full.res[0]?.a ?? null, merged: !l1 && isMerged(s.entries.find((e) => e.stage === 1)?.input),
     };
   });
   // Gộp theo người: kiêm nhiệm nhiều cụm → điểm chung = Σ trọng số × điểm phần
@@ -263,6 +321,22 @@ export async function bchSummary(actor: Actor, periodId: string) {
   partRows.forEach((x) => byUser.set(x.sheet.userId, [...(byUser.get(x.sheet.userId) ?? []), x]));
   const rows = [...byUser.values()].map((list0) => {
     const n = list0.length;
+    // Kiêm nhiệm đã gộp (đủ phiếu Cấp 1): kết quả = phiếu gộp BKS duyệt
+    const grp = groupOf(list0.map((x) => x.sheet));
+    const prim = grp ? list0.find((x) => x.sheet.id === grp.primaryId) : undefined;
+    if (grp && prim && prim.merged) {
+      const w = (x: (typeof partRows)[number]) => partWeight(x.sheet, n);
+      const snap = prim.sheet.snapshot as unknown as Snap;
+      return {
+        id: prim.sheet.id, userId: prim.sheet.userId, status: prim.sheet.status, official: list0.every((x) => x.sheet.status === EvalStatus.FINALIZED), snapshot: snap, titleNo: prim.sheet.titleNo,
+        a: prim.a, total: prim.total, cap: prim.cap, classification: prim.classification, award: prim.award as ReturnType<typeof awardBch> | null, dkkc: prim.dkkc, changed: prim.changed, missing: prim.missing,
+        cluster: prim.cluster ? { code: prim.cluster.code, name: prim.cluster.name, a: prim.cluster.a, classification: prim.cluster.classification, official: prim.cluster.official } : null,
+        parts: list0.map((x) => ({ id: x.sheet.id, siteId: x.sheet.siteId, assessor: names.get(x.sheet.assessorId) ?? "—", site: (x.sheet.snapshot as unknown as Snap).site, weight: w(x), a: x.a0, classification: x.a0 === null ? null : classifyBch(x.cfg, x.a0), status: x.sheet.status })),
+        coverage: 100, merged: true,
+        tie: { clusterA: prim.cluster?.a ?? -1, mainGroup: prim.mainGroup, mainGroupScore: prim.mainGroupScore },
+        rank: 0, tieNote: null as string | null,
+      };
+    }
     const w = (x: (typeof partRows)[number]) => (x.sheet.weight === null ? 100 / n : Number(x.sheet.weight));
     const list = [...list0].sort((x, y) => w(y) - w(x));
     const main = list[0];
@@ -286,7 +360,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
       cluster: main.cluster ? { code: main.cluster.code, name: main.cluster.name, a: main.cluster.a, classification: main.cluster.classification, official: main.cluster.official } : null,
       /** Kiêm nhiệm: các phần theo cụm (rỗng khi 1 phiếu) · coverage < 100 = còn phần chưa đề xuất */
       parts: multi ? list.map((x) => ({ id: x.sheet.id, siteId: x.sheet.siteId, assessor: names.get(x.sheet.assessorId) ?? "—", site: (x.sheet.snapshot as unknown as Snap).site, weight: Math.round(w(x) * 100) / 100, a: x.a, classification: x.classification, status: x.sheet.status })) : [],
-      coverage,
+      coverage, merged: false,
       tie: {
         clusterA: cl.length ? cl.reduce((s, x) => s + w(x) * (x.cluster!.a as number), 0) / cl.reduce((s, x) => s + w(x), 0) : -1,
         mainGroup: main.mainGroup, mainGroupScore: list.every((x) => x.mainGroupScore >= 0) ? list.reduce((s, x) => s + (w(x) * x.mainGroupScore) / 100, 0) : -1,

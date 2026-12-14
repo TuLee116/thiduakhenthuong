@@ -19,7 +19,7 @@ export function WithdrawButton({ sheetId, name, parts = 1 }: { sheetId: string; 
   const router = useRouter();
   return (
     <button className="btn btn-sm ml-1 text-red-700" onClick={async () => {
-      if (!window.confirm(`Bỏ đề xuất ${name}? (phiếu chưa nhập gì sẽ bị xoá${parts > 1 ? ` — kể cả ${parts - 1} phần kiêm nhiệm ở cụm khác` : ""})`)) return;
+      if (!window.confirm(`Bỏ đề xuất ${name}? (phiếu chưa nhập gì sẽ bị xoá${parts > 1 ? ` — kể cả ${parts - 1} phiếu của người chấm kiêm nhiệm khác` : ""})`)) return;
       try { await api("/api/de-xuat", { method: "DELETE", body: { sheetId } }); router.refresh(); } catch (e) { window.alert((e as Error).message); }
     }}>Bỏ đề xuất</button>
   );
@@ -37,11 +37,11 @@ export function EssayButton({ periodId, subjectType, subjectId, label }: { perio
   );
 }
 
-export function EssayWithdraw({ sheetId, name }: { sheetId: string; name: string }) {
+export function EssayWithdraw({ sheetId, name, parts = 1 }: { sheetId: string; name: string; parts?: number }) {
   const router = useRouter();
   return (
     <button className="btn btn-sm ml-1 text-red-700" onClick={async () => {
-      if (!window.confirm(`Bỏ đề xuất ${name}? (phiếu chưa điền sẽ bị xoá)`)) return;
+      if (!window.confirm(`Bỏ đề xuất ${name}? (phiếu chưa điền sẽ bị xoá${parts > 1 ? ` — kể cả ${parts - 1} phiếu của người chấm kiêm nhiệm khác` : ""})`)) return;
       try { await api("/api/de-xuat/tu-luan", { method: "DELETE", body: { sheetId } }); router.refresh(); } catch (e) { window.alert((e as Error).message); }
     }}>Bỏ đề xuất</button>
   );

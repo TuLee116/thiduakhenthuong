@@ -180,3 +180,43 @@ export function bchChanged(title: BchTitle, l1: BchInput, bks: BchInput) {
   const s = (v: BchValue | undefined) => (v === null || v === undefined ? "" : String(v));
   return title.criteria.filter((c) => s(l1.values[String(c.no)]) !== s(bks.values[String(c.no)])).map((c) => String(c.no));
 }
+
+/**
+ * Gộp số liệu Cấp 1 của các người chấm kiêm nhiệm thành 1 phiếu cho BKS:
+ *  số → bình quân theo trọng số (bỏ ô trống / N/A) · Đạt/Không đạt → theo trọng số lớn hơn (hoà → Không đạt) · chỉ N/A → N/A
+ *  diễn giải → ghép theo người chấm · by = ghi chú rê chuột: ai chấm bao nhiêu.
+ */
+export function mergeBchInputs(title: BchTitle, parts: { name: string; weight: number; input: BchInput | null }[]) {
+  const values: Record<string, BchValue> = {}, notes: Record<string, string> = {}, by: Record<string, string> = {};
+  const subs: Record<string, number | null> = {};
+  const show = (v: BchValue | undefined) => (v === null || v === undefined || v === "" ? "—" : String(v));
+  for (const c of title.criteria) {
+    const k = String(c.no);
+    const vs = parts.map((p) => ({ w: p.weight, v: p.input?.values[k] ?? null }));
+    const nums = vs.filter((x) => isNum(x.v));
+    if (nums.length) {
+      const sw = nums.reduce((s, x) => s + x.w, 0);
+      values[k] = Math.round((sw > 0 ? nums.reduce((s, x) => s + x.w * (x.v as number), 0) / sw : nums.reduce((s, x) => s + (x.v as number), 0) / nums.length) * 100) / 100;
+    } else {
+      const dat = vs.filter((x) => x.v === "Đạt").reduce((s, x) => s + x.w, 0), khong = vs.filter((x) => x.v === "Không đạt").reduce((s, x) => s + x.w, 0);
+      values[k] = dat || khong ? (dat > khong ? "Đạt" : "Không đạt") : vs.some((x) => isNA(x.v)) ? "N/A" : null;
+    }
+    const ns = parts.map((p) => ({ name: p.name, text: p.input?.notes[k] }));
+    const ok = ns.filter((x) => x.text?.trim());
+    if (ok.length) {
+      const uniq = [...new Set(ok.map((x) => x.text!.trim()))];
+      const s = uniq.length === 1 ? uniq[0] : ok.map((x) => `${x.name}: ${x.text!.trim()}`).join("\n");
+      notes[k] = s.length > 1000 ? `${s.slice(0, 999)}…` : s;
+    }
+    if (c.sub) {
+      const ss = parts.map((p) => ({ w: p.weight, v: p.input?.subs?.[k] ?? null })).filter((x) => isNum(x.v));
+      const sw = ss.reduce((s, x) => s + x.w, 0);
+      subs[k] = ss.length ? Math.round((ss.reduce((s, x) => s + x.w * (x.v as number), 0) / (sw || 1)) * 100) / 100 : null;
+    }
+    by[k] = parts.map((p) => `${p.name} (${p.weight}%): ${show(p.input?.values[k])}${c.sub && p.input?.subs?.[k] != null ? ` · dòng phụ ${p.input.subs[k]}` : ""}`).join("\n");
+  }
+  const pj = parts.map((p) => ({ w: p.weight, v: p.input?.projects ?? null })).filter((x) => isNum(x.v));
+  const projects = pj.length ? Math.round(pj.reduce((s, x) => s + x.w * (x.v as number), 0) / (pj.reduce((s, x) => s + x.w, 0) || 1)) : null;
+  if (title.projects) by.projects = parts.map((p) => `${p.name} (${p.weight}%): ${p.input?.projects ?? "—"}`).join("\n");
+  return { input: { values, notes, subs, projects } as BchInput, by };
+}

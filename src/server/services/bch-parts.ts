@@ -18,7 +18,7 @@ export type PlanPart = { evaluatorId: string | null; siteId: string | null; weig
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 /** Làm tròn 2 chữ số, phần chênh dồn vào phần cuối để tổng đúng 100 */
-const fix100 = (ws: number[]) => { const out = ws.map(r2); const d = r2(100 - out.reduce((a, b) => a + b, 0)); if (out.length && d) out[out.length - 1] = r2(out[out.length - 1] + d); return out; };
+export const fix100 = (ws: number[]) => { const out = ws.map(r2); const d = r2(100 - out.reduce((a, b) => a + b, 0)); if (out.length && d) out[out.length - 1] = r2(out[out.length - 1] + d); return out; };
 
 export async function planBchParts(db: Db, u: WorkUser): Promise<PlanPart[]> {
   const cum = workParts(u);

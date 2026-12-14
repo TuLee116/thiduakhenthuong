@@ -606,8 +606,10 @@ model EssaySheet {
   status       EvalStatus   @default(DRAFT)
   stage        Int          @default(0)
   assessorId   String
-  /// Người chấm Cấp 1 (theo bảng phân công; kiêm nhiệm 2–3 người cùng chấm 1 phiếu). Luôn chứa assessorId.
+  /// Người chấm Cấp 1 của phiếu (kiêm nhiệm: mỗi người được phân công 1 phiếu riêng). Luôn chứa assessorId.
   assessorIds  String[]     @default([])
+  /// Kiêm nhiệm (≥ 2 người chấm): trọng số % của phiếu này trong điểm chung · null = 1 phiếu duy nhất (100%)
+  weight       Decimal?     @db.Decimal(5, 2)
   reviewerId   String
   approverId   String?
   returnReason String?
@@ -618,7 +620,7 @@ model EssaySheet {
   updatedAt    DateTime     @updatedAt
   entries      EssayEntry[]
 
-  @@unique([periodId, subjectType, subjectId])
+  @@index([periodId, subjectType, subjectId])
   @@index([assessorId])
   @@index([assessorIds], type: Gin)
   @@index([reviewerId])
