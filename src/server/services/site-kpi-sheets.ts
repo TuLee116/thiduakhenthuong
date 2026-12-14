@@ -10,7 +10,7 @@ import { EvalStatus, PeriodStatus, type Prisma, type SiteKpiSheet } from "@prism
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
-import { canAdmin, type Actor } from "@/lib/auth";
+import { canAdmin, canExcel, type Actor } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import {
   changedCells, computeStage, emptySiteKpiInput, siteKpiConfigSchema, siteKpiInputSchema, summarize,
@@ -68,7 +68,8 @@ export async function getSheetView(actor: Actor, id: string) {
   const visibleStages = l1 ? [0] : [0, 1, 2];
   const stages = [0, 1, 2].map((k) => {
     const input = visibleStages.includes(k) ? entryOf(s, k) : null;
-    return { stage: k, label: STAGE_LABEL[k], input, result: input ? computeStage(cfg, input) : null, updatedAt: s.entries.find((e) => e.stage === k)?.updatedAt ?? null };
+    return {
+    excel: canExcel(actor), stage: k, label: STAGE_LABEL[k], input, result: input ? computeStage(cfg, input) : null, updatedAt: s.entries.find((e) => e.stage === k)?.updatedAt ?? null };
   });
   const changes = [1, 2].map((k) => (stages[k].input && stages[k - 1].input ? changedCells(cfg, stages[k - 1].input!, stages[k].input!) : { count: 0, cells: [] as string[] }));
   const people = await prisma.user.findMany({ where: { id: { in: [s.preparerId, s.checkerId, s.finalizerId] } }, select: { id: true, fullName: true, email: true, code: true } });

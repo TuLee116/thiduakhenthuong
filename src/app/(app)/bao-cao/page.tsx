@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { Cols } from "@/components/cols";
 import { redirect } from "next/navigation";
 import { guard } from "@/lib/page";
-import { requireActor } from "@/lib/auth";
+import { canExcel, requireActor } from "@/lib/auth";
 import { EVAL_STATUS, PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview } from "@/server/services/access";
 import { periodReport, reportPeriods } from "@/server/services/reports";
@@ -35,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         </div>
         <div className="flex flex-wrap gap-2">
           {periods.length > 1 && <PeriodPicker periods={periods} value={pid} action="/bao-cao" />}
-          <a className="btn btn-primary no-underline" href={`/api/reports/export?periodId=${pid}`}>⬇ Xuất Excel</a>
+          {canExcel(a) && <a className="btn btn-primary no-underline" href={`/api/reports/export?periodId=${pid}`}>⬇ Xuất Excel</a>}
         </div>
       </div>
 
@@ -58,7 +59,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         <section id="kpi-cum" className="card scroll-mt-20 space-y-2">
           <div className="flex flex-wrap items-center gap-2"><h2 className="!mb-0">KPI tập thể cụm công trình ({site.length})</h2><Link href={`/kpi-cum/tong-hop?periodId=${pid}`} className="btn btn-sm ml-auto no-underline">Bảng tổng hợp đầy đủ →</Link></div>
           <ClassChips classes={r.site.classes} />
-          <div className="tbl-wrap"><table className="tbl text-sm">
+          <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "48rem" }}>
+            <Cols w={["7%", "30%", "18%", "10%", "13%", "14%", "8%"]} />
             <thead><tr><th>Hạng</th><th>Cụm</th><th>Khu vực</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th>Trạng thái</th><th /></tr></thead>
             <tbody>{site.map((x) => <tr key={x.id}><td className="font-bold">{x.a === null ? "—" : `#${x.overallRank}`}</td><td>{x.snapshot.code} – {x.snapshot.name}</td><td>{x.snapshot.location}</td><td className="text-right">{fmt(x.a, 1)}</td><td>{x.classification ?? "—"}</td><td><StatusBadge s={x.status} /></td><td><Link href={`/kpi-cum/${x.id}`} className="btn btn-sm">Mở</Link></td></tr>)}
               {!site.length && <tr><td colSpan={7} className="py-4 text-center text-slate-500">Không có phiếu phù hợp.</td></tr>}</tbody>
@@ -76,7 +78,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
             return (
               <div key={no} className="space-y-1">
                 <div className="text-sm font-semibold">{String(no).padStart(2, "0")}. {list[0].snapshot.title.name} <span className="font-normal text-slate-500">({list.length})</span></div>
-                <div className="tbl-wrap"><table className="tbl text-sm">
+                <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "48rem" }}>
+                  <Cols w={["7%", "20%", "13%", "10%", "13%", "15%", "14%", "8%"]} />
                   <thead><tr><th>Hạng</th><th>Họ tên</th><th>Cụm</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th>Xét thi đua</th><th>Trạng thái</th><th /></tr></thead>
                   <tbody>{list.map((x) => <tr key={x.id}><td className="font-bold">#{x.rank}</td><td>{x.snapshot.fullName}</td><td>{x.parts.length ? <span className="text-xs">{x.parts.map((y) => `${y.site?.code ?? "—"} ${y.weight}%`).join(" · ")}{x.coverage < 99.99 ? " · thiếu phần" : ""}</span> : x.snapshot.site?.code ?? "—"}</td><td className="text-right">{fmt(x.a)}</td><td>{x.classification ?? "—"}</td><td className="text-xs">{x.award?.text ?? "—"}</td><td><StatusBadge s={x.status} /></td><td><Link href={`/kpi-bch/${x.id}`} className="btn btn-sm">Mở</Link></td></tr>)}</tbody>
                 </table></div>
@@ -96,7 +99,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
             return (
               <div key={t as string} className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">{label as string} <span className="font-normal text-slate-500">({list.length})</span><ClassChips classes={(part as { classes: { label: string; n: number }[] }).classes} /></div>
-                <div className="tbl-wrap"><table className="tbl text-sm">
+                <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "48rem" }}>
+                  <Cols w={t === "USER" ? ["7%", "25%", "15%", "10%", "8%", "13%", "14%", "8%"] : ["7%", "40%", "10%", "8%", "13%", "14%", "8%"]} />
                   <thead><tr><th>Hạng</th><th>{t === "BLOCK" ? "Phòng ban" : "Họ tên"}</th>{t === "USER" && <th>Khối/Ban</th>}<th className="text-right">Điểm</th><th className="text-right">%</th><th>Xếp loại</th><th>Trạng thái</th><th /></tr></thead>
                   <tbody>{list.map((x) => <tr key={x.id}><td className="font-bold">#{x.rank}</td><td>{x.snapshot.name}{x.snapshot.position && <div className="text-xs text-slate-500">{x.snapshot.position}</div>}</td>{t === "USER" && <td>{x.snapshot.block}</td>}<td className="text-right">{x.max ? `${x.total}/${x.max}` : "—"}</td><td className="text-right">{fmt(x.percent, 1)}</td><td>{x.classification ?? "—"}</td><td><StatusBadge s={x.status} /></td><td><Link href={`/phieu-tu-luan/${x.id}`} className="btn btn-sm">Mở</Link></td></tr>)}
                     {!list.length && <tr><td colSpan={8} className="py-4 text-center text-slate-500">Không có phiếu phù hợp.</td></tr>}</tbody>

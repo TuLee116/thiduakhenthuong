@@ -6,7 +6,7 @@
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
 import { forbidden, invalid } from "@/lib/errors";
-import type { Actor } from "@/lib/auth";
+import { assertExcel, type Actor } from "@/lib/auth";
 import { EVAL_STATUS } from "@/lib/labels";
 import { emptySiteKpiInput, siteKpiInputSchema, type SiteKpiConfig, type SiteKpiInput } from "@/server/kpi/site-kpi";
 import { getSheetView, periodSummary } from "@/server/services/site-kpi-sheets";
@@ -14,6 +14,7 @@ import { getSheetView, periodSummary } from "@/server/services/site-kpi-sheets";
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 export async function exportSiteKpiSummary(actor: Actor, periodId: string) {
+  assertExcel(actor);
   const s = await periodSummary(actor, periodId);
   if (!s) throw invalid("Đợt chưa có phiếu KPI cụm");
   const period = await prisma.period.findUniqueOrThrow({ where: { id: periodId } });
@@ -174,6 +175,7 @@ export async function parseV8Workbook(buffer: Buffer, cfg: SiteKpiConfig, siteCo
 
 /** Nhập file V8 vào cột đang xử lý (chỉ người đang tới lượt) — trả về số liệu để xem lại rồi mới Lưu */
 export async function importV8ForSheet(actor: Actor, sheetId: string, buffer: Buffer) {
+  assertExcel(actor);
   const v = await getSheetView(actor, sheetId);
   if (!v.access.edit || v.access.editStage === null) throw forbidden("Phiếu không ở bước của bạn");
   return parseV8Workbook(buffer, v.config, v.snapshot.code, v.access.editStage as 0 | 1 | 2);

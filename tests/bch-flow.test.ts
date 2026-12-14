@@ -31,7 +31,7 @@ const fullInput = () => ({
 
 describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
   it("nhập → gửi (thiếu thì chặn) → BKS sửa ô, ghi ĐKKC → duyệt; điểm A, số ô điều chỉnh; quyền xem", async () => {
-    const { sheet, l1, bks, lead, subject, other } = await opened();
+    const { f, sheet, l1, bks, lead, subject, other } = await opened();
     expect((await myBchTasks(l1)).length).toBe(1);
     await expectCode(getBchView(other, sheet.id), "FORBIDDEN");
     await expectCode(getBchView(subject, sheet.id), "FORBIDDEN"); // người được đánh giá chỉ xem sau khi duyệt
@@ -63,7 +63,9 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
 
     // Xuất Excel phiếu chi tiết: người được đánh giá xuất được; người ngoài bị chặn
     await expectCode(exportBchSheet(other, sheet.id), "FORBIDDEN");
-    const x = await exportBchSheet(subject, sheet.id);
+    await expectCode(exportBchSheet(subject, sheet.id), "FORBIDDEN"); // xuất Excel chỉ quản trị
+    await expectCode(exportBchSheet(l1, sheet.id), "FORBIDDEN");
+    const x = await exportBchSheet(f.adminA, sheet.id);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(x.buffer as unknown as ArrayBuffer);
     const ws = wb.worksheets[0];

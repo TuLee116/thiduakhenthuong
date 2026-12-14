@@ -61,9 +61,10 @@ export default async function Page() {
       </section>
 
       <section className="card space-y-3">
-        <h2>3. Nhập từ file Excel mẫu V8</h2>
+        <h2>3. Nhập từ file Excel mẫu V8 (chỉ quản trị)</h2>
+        <p className="text-sm text-slate-700">Người chấm nhập trực tiếp trên phiếu; rê chuột (hoặc bấm) vào từng ô để xem hướng dẫn như ghi chú trong file Excel gốc. Nhập / xuất Excel chỉ dành cho quản trị.</p>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-700">
-          <li>Mở phiếu khi đến lượt bạn, bấm <b>⬆ Nhập từ file Excel mẫu V8</b>, chọn file <code>.xlsx</code>.</li>
+          <li>Mở phiếu, bấm <b>⬆ Nhập từ file Excel mẫu V8</b>, chọn file <code>.xlsx</code>.</li>
           <li>Hệ thống đọc sheet <i>“3. Bảng chấm chi tiết”</i>, tìm phiếu có <b>mã cụm (mục 1.1)</b> trùng với cụm đang chấm và lấy đúng cột của bạn: BCH = cột G, BKS = cột I, BLĐ = cột K.</li>
           <li>Kiểm tra lại số liệu trên màn hình rồi bấm <b>Lưu</b> — file chỉ điền vào phiếu, chưa lưu.</li>
         </ol>

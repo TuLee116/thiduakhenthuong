@@ -4,6 +4,11 @@ import { requireActor } from "@/lib/auth";
 import { EVAL_STATUS } from "@/lib/labels";
 import { proposalBoard } from "@/server/services/proposals";
 import { EssayButton, EssayWithdraw, ProposeButton, WithdrawButton } from "./buttons";
+import { Cols } from "@/components/cols";
+
+/** Cột cố định: các cụm / Khối-Ban xếp chồng thẳng hàng nhau */
+const COLS_SITE = ["24%", "18%", "28%", "14%", "16%"];
+const COLS_BLOCK = ["24%", "18%", "28%", "14%", "16%"];
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +36,8 @@ export default async function Page() {
                   {s.siteSheet && <Link className="btn btn-sm" href={`/kpi-cum/${s.siteSheet.id}`}>Phiếu KPI cụm ({EVAL_STATUS[s.siteSheet.status as keyof typeof EVAL_STATUS]?.label ?? s.siteSheet.status})</Link>}
                 </div>
                 <div className="tbl-wrap">
-                  <table className="tbl text-sm">
-                    <thead><tr><th>Họ tên</th><th>Chức vụ</th><th>Bộ KPI chức danh</th><th>Trạng thái</th><th /></tr></thead>
+                  <table className="tbl tbl-fixed text-sm" style={{ minWidth: "46rem" }}>
+                    <Cols w={COLS_SITE} /><thead><tr><th>Họ tên</th><th>Chức vụ</th><th>Bộ KPI chức danh</th><th>Trạng thái</th><th /></tr></thead>
                     <tbody>
                       {s.members.filter((m) => m.titleNo || m.sheet).map((m) => (
                         <tr key={m.id} className={m.sheet ? "" : "text-slate-600"}>
@@ -47,7 +52,7 @@ export default async function Page() {
                           <td>{m.position}</td>
                           <td>{m.titleNo ? `${String(m.titleNo).padStart(2, "0")}. ${m.title}` : <span className="text-xs text-amber-700">chức vụ chưa gắn chức danh KPI</span>}</td>
                           <td>{m.sheet ? <span className={`badge ${EVAL_STATUS[m.sheet.status as keyof typeof EVAL_STATUS]?.cls ?? ""}`}>{EVAL_STATUS[m.sheet.status as keyof typeof EVAL_STATUS]?.label ?? m.sheet.status}</span> : <span className="text-xs text-slate-400">Chưa đề xuất</span>}</td>
-                          <td className="whitespace-nowrap">
+                          <td className="space-y-1">
                             {m.sheet ? (
                               <>
                                 <Link className={`btn btn-sm no-underline ${m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "btn-primary" : ""}`} href={`/kpi-bch/${m.sheet.id}`}>{m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "Chấm" : "Xem"}</Link>
@@ -83,14 +88,14 @@ export default async function Page() {
                 </div>
                 {bl.individual ? (
                   <div className="tbl-wrap">
-                    <table className="tbl text-sm">
-                      <thead><tr><th>Họ tên</th><th>Chức vụ</th><th>Phòng</th><th>Trạng thái</th><th /></tr></thead>
+                    <table className="tbl tbl-fixed text-sm" style={{ minWidth: "46rem" }}>
+                      <Cols w={COLS_BLOCK} /><thead><tr><th>Họ tên</th><th>Chức vụ</th><th>Phòng</th><th>Trạng thái</th><th /></tr></thead>
                       <tbody>
                         {bl.members.map((m) => (
                           <tr key={m.id}>
                             <td>{m.name}</td><td>{m.position}</td><td>{m.department}</td>
                             <td>{m.sheet ? <span className={`badge ${st(m.sheet.status)?.cls ?? ""}`}>{st(m.sheet.status)?.label}</span> : <span className="text-xs text-slate-400">Chưa đề xuất</span>}</td>
-                            <td className="whitespace-nowrap">
+                            <td className="space-y-1">
                               {m.sheet ? (
                                 <>
                                   <Link className={`btn btn-sm no-underline ${m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "btn-primary" : ""}`} href={`/phieu-tu-luan/${m.sheet.id}`}>{m.sheet.mine && (m.sheet.status === "DRAFT" || m.sheet.status === "RETURNED") ? "Điền" : "Xem"}</Link>

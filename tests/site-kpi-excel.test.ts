@@ -87,6 +87,10 @@ describe("KPI cụm — Excel", () => {
     await saveSiteKpiSetup(f.adminA, f.period.id, { templateId: tpl.id });
     await openPeriod(f.adminA, f.period.id);
     const sheet = await prisma.siteKpiSheet.findFirstOrThrow({ where: { periodId: f.period.id } });
+    // Nhập Excel chỉ quản trị: người chấm thường bị chặn; quản trị kiêm người chấm cụm thì được
+    await expectCode(importV8ForSheet(await actorOf(f.cht), sheet.id, await v8File(["CT-A"])), "FORBIDDEN");
+    await prisma.userRole.create({ data: { userId: f.cht.id, role: "ADMIN" } });
+    await prisma.adminGrant.create({ data: { userId: f.cht.id, module: "dot-xet" } });
     const [bch, bks, bld] = [await actorOf(f.cht), await actorOf(f.viewer), await actorOf(f.gd)];
     await expectCode(importV8ForSheet(bks, sheet.id, await v8File(["CT-A"])), "FORBIDDEN");
     const imp = await importV8ForSheet(bch, sheet.id, await v8File(["CT-A"]));

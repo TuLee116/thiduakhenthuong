@@ -591,6 +591,10 @@
 .cfg-rule--default { border-color: color-mix(in srgb, #0f9d76 45%, var(--shell-line)); }
 
 /* ===== Phiếu KPI cụm công trình ===== */
+/* Bảng cột cố định: các bảng cùng loại xếp chồng luôn thẳng hàng (không co giãn theo nội dung) */
+.tbl-fixed { table-layout: fixed; }
+.app-shell .tbl-fixed th { white-space: normal; }
+.tbl-fixed td, .tbl-fixed th { overflow-wrap: anywhere; }
 .kpi-tbl th, .kpi-tbl td { vertical-align: middle; }
 .kpi-tbl td { font-size: 13px; }
 .kpi-col-on { background: color-mix(in srgb, var(--c-teal) 7%, transparent); }
@@ -599,6 +603,10 @@
 .kpi-in--empty { background: #fff1f2; border-color: #fecdd3; }
 :root[data-theme="dark"] .kpi-in--empty { background: #3a1a22; border-color: #6b2a3a; }
 .kpi-in--changed { color: #dc2626; font-weight: 700; }
+/* Hướng dẫn ô chấm (như ghi chú Excel): rê chuột / bấm vào ô */
+.kpi-guide { position: relative; display: block; }
+.kpi-guide-pop { position: fixed; z-index: 60; width: min(360px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px; border: 1px solid #e5c76b; background: #fffbe6; color: #3f3a1f; font-size: 12px; line-height: 1.45; text-align: left; font-weight: 400; white-space: pre-line; box-shadow: 0 8px 24px rgb(0 0 0 / 0.15); pointer-events: none; }
+:root[data-theme="dark"] .kpi-guide-pop { background: #2b2714; border-color: #6b5a1f; color: #f3ecd0; }
 .kpi-in:disabled { opacity: .55; }
 .kpi-group td { background: var(--shell-hover); font-weight: 700; }
 .kpi-sub td { background: color-mix(in srgb, var(--shell-hover) 60%, transparent); }

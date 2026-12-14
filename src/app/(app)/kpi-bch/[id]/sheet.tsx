@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
+import { CellGuide } from "@/components/cell-guide";
 import { computeBch, type BchConfig, type BchCriterion, type BchDkkc, type BchInput, type BchResult, type BchTitle, type BchValue } from "@/server/kpi/bch-kpi";
 
 type Cfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc"> & { title: BchTitle };
 type Input = BchInput & { bksNotes?: Record<string, string> };
 type View = {
+  /** Nhập / xuất Excel phiếu: chỉ quản trị */
+  excel: boolean;
   id: string; version: number; status: keyof typeof EVAL_STATUS; stage: number; returnReason: string | null;
   period: { name: string };
   snapshot: { code: string; fullName: string; position: string; grade: string; department: string; site: { code: string; name: string; location: string } | null; projects?: { code: string; name: string }[]; title: { no: number; name: string; section: string; grade: string }; template: { name: string } };
@@ -21,6 +24,9 @@ type View = {
   group: { parts: { id: string; current: boolean; site: { code: string; name: string } | null; weight: number; status: keyof typeof EVAL_STATUS; a: number | null; canOpen: boolean; assessor: string }[]; coverage: number; a: number | null; classification: string | null; weight: number } | null;
 };
 const COLS = ["NGƯỜI ĐÁNH GIÁ CẤP 1", "BKS DUYỆT (chính thức)"];
+/** Ghi chú cột như trong file Excel gốc (mẫu B4) */
+const GUIDE_NOTE_L1 = "Người đánh giá cấp 1 ghi căn cứ: số, ngày văn bản, biên bản, email. 0 lỗi ghi “Không phát sinh”. N/A ghi lý do.\nĐể trống: tiêu chí tính 50% điểm. N/A không ghi lý do: 0 điểm.";
+const GUIDE_BKS = "Ô tự lấy số của cấp 1. BKS chỉ gõ đè khi có căn cứ, ghi căn cứ ở cột Căn cứ điều chỉnh.\nChữ đỏ đậm: BKS đã điều chỉnh. Xóa trắng ô: 0 điểm.";
 const GROUP_NAME: Record<string, string> = { I: "AN TOÀN", II: "CHẤT LƯỢNG", III: "TIẾN ĐỘ", IV: "HIỆU QUẢ" };
 const fmt = (v: number | "NA" | null | undefined, d = 2) => (v === null || v === undefined ? "—" : v === "NA" ? "N/A" : v.toLocaleString("vi-VN", { maximumFractionDigits: d }));
 const isPct = (c: BchCriterion) => c.unit === "%";
@@ -144,7 +150,7 @@ export default function BchSheet({ view }: { view: View }) {
 
   return (
     <div className="space-y-4 pb-24">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-bch" className="no-underline">← Danh sách phiếu KPI cá nhân theo chức danh</Link><span className="flex items-center gap-3"><a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký">⬇ Xuất Excel phiếu</a><Link href="/huong-dan#cap-1" className="no-underline">? Hướng dẫn</Link></span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-bch" className="no-underline">← Danh sách phiếu KPI cá nhân theo chức danh</Link><span className="flex items-center gap-3">{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="no-underline">? Hướng dẫn</Link></span></div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="!mb-0">KPI cá nhân – {view.snapshot.fullName}</h1>
         <span className={`badge ${st.cls}`}>{st.label}</span>
@@ -185,7 +191,7 @@ export default function BchSheet({ view }: { view: View }) {
       {es === 0 && <div className="ok">Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> (số, ngày văn bản; 0 lỗi ghi “Không phát sinh”; N/A ghi lý do). Ô trống: 0 điểm · thiếu diễn giải: 50% điểm · N/A không ghi lý do: 0 điểm. Lỗi chỉ đếm khi có bằng chứng.</div>}
       {es === 1 && <div className="ok">BKS đối chiếu nguồn số liệu: số liệu cấp 1 đã điền sẵn, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Ghi nhận <b>ĐKKC</b> ở khung bên dưới. Điểm cột BKS là điểm chính thức.</div>}
       {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{COLS[focus]}</b>. Mở trên máy tính để xem đủ 2 cột.</p>}
-      {es !== null && (
+      {es !== null && view.excel && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <label className="btn btn-sm cursor-pointer">⬆ Nhập từ file Excel mẫu KPI cá nhân
             <input type="file" accept=".xlsx" className="sr-only" disabled={busy} onChange={async (e) => {
@@ -234,13 +240,13 @@ export default function BchSheet({ view }: { view: View }) {
                   <Fragment key={c.no}>
                     <tr>
                       <td className="tabular-nums">{c.no}</td>
-                      <td title={c.hint}>{c.name}{c.hint && <span className="kpi-hint" aria-hidden> ⓘ</span>}{mobile && <div className="text-xs text-slate-500">{c.unit} · định mức {showNorm(c, projects)} · {c.weight}%</div>}</td>
+                      <td><CellGuide guide={c.hint} title={`${c.no}. ${c.name}`}>{c.name}{c.hint && <span className="kpi-hint" aria-hidden> ⓘ</span>}</CellGuide>{mobile && <div className="text-xs text-slate-500">{c.unit} · định mức {showNorm(c, projects)} · {c.weight}%</div>}</td>
                       {!mobile && <><td className="kpi-meta text-xs">{c.unit}</td><td className="kpi-meta text-right">{showNorm(c, projects)}</td><td className="kpi-meta text-right">{c.weight}</td></>}
                       {ks.map((k) => (
                         <Fragment key={k}>
-                          <td className={`text-right ${sc(k, true)}`}>{cell(k, c)}</td>
+                          <td className={`text-right ${sc(k, true)}`}><CellGuide guide={k === 1 ? `${c.hint ?? ""}\n— BKS: ${GUIDE_BKS}` : c.hint} title={`${c.no}. ${c.name}`}>{cell(k, c)}</CellGuide></td>
                           <td className={`text-right tabular-nums ${sc(k)}`}>{score(res(k)?.items[String(c.no)], c.weight)}</td>
-                          <td className={nc(k)}>{noteCell(k, c)}</td>
+                          <td className={nc(k)}><CellGuide guide={k === 0 ? GUIDE_NOTE_L1 : GUIDE_BKS} title={k === 0 ? "Diễn giải / Mô tả" : "Căn cứ điều chỉnh của BKS"}>{noteCell(k, c)}</CellGuide></td>
                         </Fragment>
                       ))}
                     </tr>

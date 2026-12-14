@@ -8,7 +8,7 @@ import ExcelJS from "exceljs";
 import { EvalStatus, PeriodStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { forbidden, notFound } from "@/lib/errors";
-import type { Actor } from "@/lib/auth";
+import { assertExcel, type Actor } from "@/lib/auth";
 import { assertSeePeriod, periodScope } from "@/lib/demo";
 import { EVAL_STATUS } from "@/lib/labels";
 import { viewScope } from "./access";
@@ -66,6 +66,7 @@ export type PeriodReport = Awaited<ReturnType<typeof periodReport>>;
 
 /** Xuất Excel báo cáo đợt (đúng phạm vi người xem) */
 export async function exportReport(actor: Actor, periodId: string) {
+  assertExcel(actor);
   const r = await periodReport(actor, periodId);
   const wb = new ExcelJS.Workbook();
   const head = (ws: ExcelJS.Worksheet) => { ws.getRow(1).font = { bold: true }; ws.views = [{ state: "frozen", ySplit: 1 }]; };

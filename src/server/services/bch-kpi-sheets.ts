@@ -10,7 +10,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
-import { canAdmin, type Actor } from "@/lib/auth";
+import { assertExcel, canAdmin, canExcel, type Actor } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 import { awardBch, bchChanged, classifyBch, computeBch, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
@@ -111,7 +111,7 @@ export async function getBchView(actor: Actor, id: string) {
     };
   }
   return {
-    group,
+    group, excel: canExcel(actor),
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period,
     snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, visibleStages,
     stages: [0, 1].map((k) => (visibleStages.includes(k) ? { stage: k, label: BCH_STAGE[k], input: r.inputs[k], result: r.res[k] } : { stage: k, label: BCH_STAGE[k], input: null, result: null })),
@@ -326,6 +326,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
 
 /** Xuất Excel tổng hợp KPI chức danh */
 export async function exportBchSummary(actor: Actor, periodId: string) {
+  assertExcel(actor);
   const s = await bchSummary(actor, periodId);
   const period = await prisma.period.findUniqueOrThrow({ where: { id: periodId }, select: { name: true } });
   const wb = new ExcelJS.Workbook();
@@ -353,6 +354,7 @@ export async function exportBchSummary(actor: Actor, periodId: string) {
  * Trả số liệu để xem lại rồi mới Lưu.
  */
 export async function importBchForSheet(actor: Actor, id: string, buffer: Buffer) {
+  assertExcel(actor);
   const v = await getBchView(actor, id);
   if (!v.access.edit || v.access.editStage === null) throw forbidden("Phiếu không ở bước của bạn");
   const wb = new ExcelJS.Workbook();

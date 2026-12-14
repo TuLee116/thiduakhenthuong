@@ -85,6 +85,12 @@ export function assertAdmin(a: Actor) {
 }
 
 /** Được mở mục Quản trị: chủ hệ thống, hoặc có vai trò quản trị + được cấp mục đó */
+/** Nhập / xuất Excel phiếu đánh giá (phiếu chi tiết, tổng hợp, báo cáo): chỉ quản trị — người chấm/duyệt nhập trên hệ thống */
+export const canExcel = (a: Actor) => canAdmin(a, "any");
+export function assertExcel(a: Actor) {
+  if (!canExcel(a)) throw forbidden("Nhập / xuất Excel phiếu đánh giá chỉ dành cho quản trị — vui lòng nhập trực tiếp trên hệ thống");
+}
+
 export function canAdmin(a: Actor, need: AdminModule | "any" | "owner") {
   if (a.isOwner) return true;
   if (!a.roles.has(Role.ADMIN) || need === "owner") return false;

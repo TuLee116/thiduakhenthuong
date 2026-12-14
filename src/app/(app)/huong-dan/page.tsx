@@ -64,7 +64,7 @@ export default async function Page() {
                 <li>Văn phòng: bấm <b>“+ Đề xuất & điền”</b> để mở phiếu tự luận cá nhân.</li>
               </ul>
             </li>
-            <li>Phiếu KPI chức danh: nhập <i>Thực tế</i> và <i>Diễn giải</i> từng tiêu chí, hoặc <b>Nhập Excel</b> mẫu B4. Thiếu diễn giải chỉ được 50% điểm.</li>
+            <li>Phiếu KPI chức danh: nhập <i>Thực tế</i> và <i>Diễn giải</i> từng tiêu chí <b>trực tiếp trên hệ thống</b>. Rê chuột (hoặc bấm) vào ô chấm để xem hướng dẫn cách nhập, cách tính điểm như ghi chú trong file Excel gốc. Thiếu diễn giải chỉ được 50% điểm. Nhập / xuất Excel phiếu chỉ dành cho quản trị.</li>
             <li><b>Kiêm nhiệm nhiều cụm:</b> đề xuất ở 1 cụm sẽ tạo phần phiếu cho từng cụm người đó làm việc; mỗi đại diện chấm phần cụm mình (đủ 3 cấp). <b>Điểm chung = Σ trọng số × điểm từng phần</b> (trọng số % theo thời gian làm việc; chưa có thì chia đều). Người được thêm kiêm nhiệm sau → đại diện cụm mới bấm đề xuất để bổ sung phần.</li>
             <li><Link href="/kpi-cum">KPI cụm</Link>: lập phiếu của cụm mình, nhập tay hoặc nhập Excel mẫu V8 (<Link href="/kpi-cum/huong-dan">cách tính điểm</Link>).</li>
             <li><Link href="/phieu-tu-luan">Phiếu tự luận</Link>: điền phiếu tập thể của phòng ban.</li>

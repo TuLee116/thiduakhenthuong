@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Cols } from "@/components/cols";
 import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { canSeeOverview } from "@/server/services/access";
@@ -32,7 +33,8 @@ export default async function Page() {
               {sum && <Link href={`/kpi-cum/tong-hop?periodId=${p.id}`} className="btn btn-sm ml-auto no-underline">Bảng tổng hợp →</Link>}
             </div>
             <div className="tbl-wrap">
-              <table className="tbl">
+              <table className="tbl tbl-fixed" style={{ minWidth: "48rem" }}>
+                <Cols w={["28%", "16%", "14%", "11%", "12%", "12%", "7%"]} />
                 <thead><tr><th>Cụm công trình</th><th>Bước hiện tại</th><th>Trạng thái</th><th className="text-right">Điểm A tạm</th><th>Xếp loại tạm</th><th>Lỗi nghiêm trọng</th><th></th></tr></thead>
                 <tbody>
                   {list.map((r) => (

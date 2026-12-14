@@ -3,7 +3,7 @@
  * tổng điểm / ĐKKC / điểm A / xếp loại / xét thi đua, khối ký — để lưu hồ sơ, in ký.
  */
 import ExcelJS from "exceljs";
-import type { Actor } from "@/lib/auth";
+import { assertExcel, type Actor } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import type { BchCriterion } from "@/server/kpi/bch-kpi";
 import { getBchView } from "./bch-kpi-sheets";
@@ -20,6 +20,7 @@ const valText = (c: BchCriterion, v: unknown) => (v === null || v === undefined 
 const pts = (v: number | "NA" | undefined) => (v === undefined ? null : v === "NA" ? "N/A" : v);
 
 export async function exportBchSheet(actor: Actor, id: string) {
+  assertExcel(actor);
   const v = await getBchView(actor, id);
   const sheet = await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id }, select: { finalizedAt: true } });
   const t = v.config.title, snap = v.snapshot;

@@ -63,17 +63,14 @@ describe("Báo cáo & tổng quan theo phạm vi (đại diện: đơn vị đư
     expect((await reportPeriods(repA)).map((p) => p.id)).toContain(f.period.id);
   });
 
-  it("xuất Excel theo phạm vi; Việc của tôi đếm phiếu đến lượt", async () => {
+  it("xuất Excel chỉ quản trị (toàn bộ); Việc của tôi đếm phiếu đến lượt", async () => {
     const { f, repA, bks, board } = await setup();
-    const x = await exportReport(repA, f.period.id);
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(x.buffer as unknown as ArrayBuffer);
-    expect(wb.worksheets.map((w) => w.name)).toEqual(["Tự luận cá nhân VP", "Tự luận tập thể PB", "Thông tin"]);
-    expect(wb.getWorksheet("Tự luận cá nhân VP")!.rowCount).toBe(2);
-    expect(String(wb.getWorksheet("Thông tin")!.getRow(3).getCell(2).value)).toBe("Khối Thi công");
-    const y = await exportReport(board, f.period.id);
+    await expectCode(exportReport(repA, f.period.id), "FORBIDDEN"); // đại diện: không xuất Excel
+    await expectCode(exportReport(board, f.period.id), "FORBIDDEN"); // HĐQT: xem trên hệ thống, không xuất
+    const y = await exportReport(f.adminA, f.period.id);
     const wb2 = new ExcelJS.Workbook();
     await wb2.xlsx.load(y.buffer as unknown as ArrayBuffer);
+    expect(wb2.worksheets.map((w) => w.name)).toEqual(["Tự luận cá nhân VP", "Tự luận tập thể PB", "Thông tin"]);
     expect(wb2.getWorksheet("Tự luận cá nhân VP")!.rowCount).toBe(3);
     expect((await myTasks(bks)).essay).toBe(1); // phiếu tập thể chờ BKS
     expect((await myTasks(repA)).essay).toBe(0);

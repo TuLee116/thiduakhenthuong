@@ -1,7 +1,7 @@
 import { periodScope } from "@/lib/demo";
 import Link from "next/link";
 import { Denied } from "@/components/denied";
-import { requireActor } from "@/lib/auth";
+import { canExcel, requireActor } from "@/lib/auth";
 import { canSeeOverview } from "@/server/services/access";
 import { guard } from "@/lib/page";
 import { prisma } from "@/lib/db";
@@ -57,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
           <section className="card space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="!mb-0">Mục 1. Kết quả xếp loại và hạng xếp loại</h2>
-              <a href={`/api/kpi-cum/tong-hop/export?periodId=${periodId}`} className="btn btn-sm ml-auto no-underline">⬇ Xuất Excel</a>
+              {canExcel(a) && <a href={`/api/kpi-cum/tong-hop/export?periodId=${periodId}`} className="btn btn-sm ml-auto no-underline">⬇ Xuất Excel</a>}
             </div>
             <div className="tbl-wrap">
               <table className="tbl kpi-tbl">

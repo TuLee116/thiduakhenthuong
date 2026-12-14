@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { Cols } from "@/components/cols";
 import { Denied } from "@/components/denied";
-import { requireActor } from "@/lib/auth";
+import { canExcel, requireActor } from "@/lib/auth";
 import { canSeeOverview } from "@/server/services/access";
 import { guard } from "@/lib/page";
 import { prisma } from "@/lib/db";
@@ -52,13 +53,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
               {s.titles.map((t) => { const r = s.rows.find((x) => x.titleNo === t)!; return <option key={t} value={t}>{t}. {r.snapshot.title.name}</option>; })}
             </select>
             <button className="btn btn-sm">Lọc</button>
-            <a href={`/api/kpi-bch/tong-hop/export?periodId=${periodId}`} className="btn btn-sm ml-auto no-underline">⬇ Xuất Excel</a>
+            {canExcel(a) && <a href={`/api/kpi-bch/tong-hop/export?periodId=${periodId}`} className="btn btn-sm ml-auto no-underline">⬇ Xuất Excel</a>}
           </form>
           <p className="muted text-xs">Thứ tự trong từng chức danh: điểm A; bằng điểm thì xét lần lượt điểm A KPI cụm → điểm nhóm có trọng số lớn nhất → ít ô BKS điều chỉnh hơn → BLĐ quyết định. Phiếu chưa duyệt lấy cột mới nhất (tạm tính).</p>
           {groups.map((g) => (
             <section key={g.no} className="card space-y-2">
               <h2 className="!mb-0">{g.no}. {g.rows[0].snapshot.title.name} <span className="muted text-sm font-normal">· {g.rows.length} người</span></h2>
-              <div className="tbl-wrap"><table className="tbl">
+              <div className="tbl-wrap"><table className="tbl tbl-fixed" style={{ minWidth: "60rem" }}>
+                <Cols w={["6%", "17%", "17%", "7%", "10%", "9%", "11%", "11%", "6%", "6%"]} />
                 <thead><tr><th className="text-right">Hạng</th><th>Họ và tên</th><th>Cụm công trình</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th>ĐKKC</th><th>Xếp loại cụm</th><th>Xét thi đua</th><th className="text-right">Ô BKS sửa</th><th>Trạng thái</th></tr></thead>
                 <tbody>{g.rows.map((r) => (
                   <tr key={r.id}>

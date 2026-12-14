@@ -1,4 +1,5 @@
 "use client";
+import { CellGuide } from "@/components/cell-guide";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -83,7 +84,7 @@ export default function EssayForm({ view }: { view: View }) {
                       {q.type !== "TEXT" && (
                         <div className="mt-1 flex items-center gap-2 text-sm">Điểm:
                           {editable
-                            ? <input className="input !w-24" type="number" min={0} max={q.max} step="0.5" value={a?.score ?? ""} onChange={(e) => set(q.id, { score: e.target.value === "" ? null : Number(e.target.value) })} />
+                            ? <CellGuide guide={`${q.hint ? q.hint + "\n" : ""}Điểm từ 0 đến ${q.max}, bước 0,5. Để trống: chưa chấm (không gửi được).`} title={`${q.id}. ${q.text}`}><input className="input !w-24" type="number" min={0} max={q.max} step="0.5" value={a?.score ?? ""} onChange={(e) => set(q.id, { score: e.target.value === "" ? null : Number(e.target.value) })} /></CellGuide>
                             : <b>{a?.score ?? "—"}</b>}
                           <span className="text-slate-500">/ {q.max}</span>
                         </div>

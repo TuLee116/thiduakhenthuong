@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Cols } from "@/components/cols";
 import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { canSeeOverview } from "@/server/services/access";
@@ -41,7 +42,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
               <span className="badge bg-slate-100 text-slate-700">{done}/{list.length} phiếu đã duyệt</span>
               {sum && <Link href={`/kpi-bch/tong-hop?periodId=${p.id}`} className="btn btn-sm ml-auto no-underline">Bảng tổng hợp →</Link>}
             </div>
-            <div className="tbl-wrap"><table className="tbl">
+            <div className="tbl-wrap"><table className="tbl tbl-fixed" style={{ minWidth: "52rem" }}>
+              <Cols w={["20%", "22%", "10%", "12%", "13%", "8%", "9%", "6%"]} />
               <thead><tr><th>Người được đánh giá</th><th>Chức danh</th><th>Cụm</th><th>Bước</th><th>Trạng thái</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th></th></tr></thead>
               <tbody>{list.slice(0, 500).map((r) => (
                 <tr key={r.id} className={r.myTurn ? "bg-amber-50/60" : ""}>
