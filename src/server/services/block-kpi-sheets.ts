@@ -105,7 +105,7 @@ export async function saveBlockSheet(actor: Actor, id: string, version: number, 
   if (data.votes && data.votes.xs + data.votes.tot > data.votes.total) throw invalid("Bình chọn: số phiếu Xuất sắc + Tốt vượt tổng phiếu");
   // Bình chọn: có số phiếu mà chưa gõ tỷ lệ → tự tính
   const bc = cfg.unit.criteria.find((c) => c.method === "BC");
-  if (bc && data.votes && (data.values[bc.code] === null || data.values[bc.code] === undefined)) data.values[bc.code] = voteRatio(data.votes);
+  if (bc && data.votes && (data.values[bc.code] === null || data.values[bc.code] === undefined)) data.values[bc.code] = voteRatio(data.votes, cfg.params);
   await prisma.$transaction(async (tx) => {
     const r = await tx.blockKpiSheet.updateMany({ where: { id, version }, data: { version: { increment: 1 } } });
     if (!r.count) throw conflict();
@@ -133,7 +133,7 @@ async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, a
       const bc = cfg.unit.criteria.find((c) => c.method === "BC");
       if (m.copy[0] === 0 && bc && !src.votes) {
         const counts = (await blockVoteCounts(s.periodId, tx))?.get(s.blockId);
-        if (counts) Object.assign(src, { votes: counts, values: { ...src.values, [bc.code]: voteRatio(counts) } });
+        if (counts) Object.assign(src, { votes: counts, values: { ...src.values, [bc.code]: voteRatio(counts, cfg.params) } });
       }
       const from = { ...src, notes: m.copy[0] === 0 ? src.notes : {} } as Prisma.InputJsonValue;
       await tx.blockKpiEntry.upsert({ where: { sheetId_stage: { sheetId: id, stage: m.copy[1] } }, create: { sheetId: id, stage: m.copy[1], input: from }, update: { input: from, byUserId: null } });
@@ -246,17 +246,17 @@ export async function blockSummary(actor: Actor, periodId: string) {
     const r = l.result;
     return {
       id: s.id, blockId: s.blockId, snapshot: s.snapshot as unknown as Snap, status: s.status, official: s.status === EvalStatus.FINALIZED,
-      parts: r?.parts ?? null, naWeight: r?.naWeight ?? null, total: r?.total ?? null, violations: r?.violations ?? [], result: r?.result ?? null, eligible: r?.eligible ?? null,
+      parts: r?.parts ?? null, naWeight: r?.naWeight ?? null, total: r?.total ?? null, violations: r?.violations ?? [], result: r?.result ?? null, eligible: r?.eligible ?? null, pending: r?.pending ?? false,
       groups: r?.groups ?? null, lowest: r ? Object.entries(r.groups).filter(([, v]) => v !== null).sort((a, b) => (a[1] as number) - (b[1] as number))[0]?.[0] ?? null : null,
       rank: 0,
     };
   });
-  const scored = rows.filter((r) => r.total !== null);
+  const scored = rows.filter((r) => r.total !== null && !r.pending); // v04: "Chưa đánh giá" không xếp hạng, không tính bình quân
   for (const r of scored) r.rank = 1 + scored.filter((x) => (x.total as number) > (r.total as number)).length;
   const mine = rows.filter((r) => wide || isLevel2(actor) || isLevel3(actor) || vs.blockIds.includes(r.blockId)).sort((a, b) => (a.rank || 99) - (b.rank || 99) || a.snapshot.key.localeCompare(b.snapshot.key));
   const cfg = sheets[0] ? cfgOf(sheets[0]) : null;
   return {
-    rows: mine, labels: cfg?.labels ?? null, parts: cfg?.parts ?? null, threshold: cfg?.params.threshold ?? null,
+    rows: mine, labels: cfg?.labels ?? null, parts: cfg?.parts ?? null, threshold: cfg?.params.threshold ?? null, hasDkkc: sheets.some((x) => cfgOf(x).unit.dkkc.length > 0),
     totals: { sheets: mine.length, finalized: mine.filter((r) => r.official).length, eligible: mine.filter((r) => r.eligible).length, dkkc: mine.filter((r) => r.violations.length).length,
       average: scored.length ? Math.round((scored.reduce((a, r) => a + (r.total as number), 0) / scored.length) * 10) / 10 : null },
   };

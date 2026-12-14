@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { CellGuide } from "@/components/cell-guide";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
-import { BLOCK_GROUPS, computeBlock, normLabel, voteRatio, type BlockCriterion, type BlockKpiConfig, type BlockKpiInput, type BlockResult, type BlockUnit, type BlockValue } from "@/server/kpi/block-kpi";
+import { BLOCK_GROUPS, computeBlock, khtRatio, normLabel, voteRatio, type BlockCriterion, type BlockKpiConfig, type BlockKpiInput, type BlockResult, type BlockUnit, type BlockValue } from "@/server/kpi/block-kpi";
 
 type Cfg = Pick<BlockKpiConfig, "params" | "labels" | "parts"> & { unit: BlockUnit };
 type View = {
@@ -58,7 +58,7 @@ export default function BlockSheet({ view }: { view: View }) {
   const setVotes = (k: "xs" | "tot" | "total", v: number | null) => setDraft((d) => {
     if (!d) return d;
     const votes = { xs: 0, tot: 0, total: 0, ...(d.votes ?? {}), [k]: v ?? 0 };
-    return { ...d, votes, values: bc ? { ...d.values, [bc.code]: voteRatio(votes) } : d.values };
+    return { ...d, votes, values: bc ? { ...d.values, [bc.code]: voteRatio(votes, cfg.params) } : d.values };
   });
 
   async function save(silent = false) {
@@ -86,6 +86,15 @@ export default function BlockSheet({ view }: { view: View }) {
   const cell = (k: number, c: BlockCriterion) => {
     const v = cols[k].input?.values[c.code] ?? null;
     const ch = changed(k, c.code, v, prevIn(k)?.values[c.code] ?? null);
+    if (c.kht) {
+      const r = v === "N/A" ? "N/A" : khtRatio(cols[k].input?.kht ?? null);
+      return (
+        <div className="flex items-center justify-end gap-1">
+          <span className={ch ? "font-bold text-red-600" : "font-semibold"} title="Tự tính = dòng b ÷ dòng a">{showVal(c, r)}</span>
+          {k === es && draft && es >= 1 && <label className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] text-slate-500" title="Không có dự án để đếm — loại khỏi mẫu số"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.code, e.target.checked ? "N/A" : null)} />N/A</label>}
+        </div>
+      );
+    }
     if (k === es && draft) {
       const shown = v === null || v === "N/A" ? "" : c.pct ? String(Number((v * 100).toFixed(4))) : String(v);
       return (
@@ -137,7 +146,7 @@ export default function BlockSheet({ view }: { view: View }) {
       </div>
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">Bị trả lại: {view.returnReason}</div>}
       {es === 0 && <div className="ok">Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> (tử số, mẫu số, số chứng từ). Tỷ lệ nhập dạng %, ví dụ 92. Để trống: 0 điểm. Khối không tự ghi N/A. Tiêu chí 3 (bình chọn) do BKS nhập số phiếu.</div>}
-      {es === 1 && <div className="ok">BKS đối chiếu chứng từ gốc: số của Khối đã điền sẵn, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Nhập <b>số phiếu bình chọn</b> và <b>điều kiện khống chế</b> bên dưới.</div>}
+      {es === 1 && <div className="ok">BKS đối chiếu chứng từ gốc: số của Khối đã điền sẵn, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Nhập <b>số phiếu bình chọn</b>{unit.dkkc.length > 0 ? <> và <b>điều kiện khống chế</b></> : null} bên dưới.</div>}
       {es === 2 && <div className="ok">Ban lãnh đạo: số của {view.skipBks ? "Ban" : "BKS"} đã điền sẵn, gõ đè nếu điều chỉnh (ghi căn cứ). Điểm cột Ban lãnh đạo là <b>điểm chính thức</b>.</div>}
 
       <section className="card space-y-3">
@@ -172,6 +181,24 @@ export default function BlockSheet({ view }: { view: View }) {
                               </Fragment>
                             ))}
                           </tr>
+                          {c.kht && (["a", "b"] as const).map((f) => (
+                            <tr key={f} className="kpi-sub">
+                              <td className="text-xs">{c.code}{f}</td><td colSpan={2} className="text-sm"><CellGuide guide={c.kht![f].hint ?? ""} title={c.kht![f].name}>{c.kht![f].name}</CellGuide></td><td className="kpi-meta text-right text-xs">{c.kht![f].unit}</td><td />
+                              {ks.map((k) => {
+                                const v = cols[k].input?.kht?.[f] ?? null;
+                                const ch = changed(k, `kht${f}`, v, prevIn(k)?.kht?.[f] ?? null);
+                                return (
+                                  <Fragment key={k}>
+                                    <td className={`text-right ${sc(k, true)}`}>
+                                      {k === es && draft ? <input className={`kpi-in w-20 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="numeric" value={v ?? ""} aria-label={`${c.code}${f}`} onChange={(e) => setDraft({ ...draft, kht: { a: draft.kht?.a ?? null, b: draft.kht?.b ?? null, [f]: toNum(e.target.value) } })} />
+                                        : <span className={ch ? "font-bold text-red-600" : ""}>{v ?? "—"}</span>}
+                                    </td>
+                                    <td className={sc(k)} /><td className={nc(k)}>{noteCell(k, `${c.code}${f}`)}</td>
+                                  </Fragment>
+                                );
+                              })}
+                            </tr>
+                          ))}
                           {c.gang && (
                             <tr className="kpi-sub">
                               <td className="text-xs">{c.code}a</td><td colSpan={2} className="text-sm"><CellGuide guide={c.gang.hint ?? ""} title={c.gang.name}>{c.gang.name}</CellGuide></td><td className="kpi-meta text-right text-xs">Tối đa {cfg.params.gangSo} mốc</td><td className="kpi-meta text-right">—</td>
@@ -204,10 +231,10 @@ export default function BlockSheet({ view }: { view: View }) {
           {view.voteCounts && draft && es !== null && es >= 1 && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span>Cuộc bình chọn đã đóng: Xuất sắc <b>{view.voteCounts.xs}</b> · Tốt <b>{view.voteCounts.tot}</b> · Tổng phiếu <b>{view.voteCounts.total}</b></span>
-              <button type="button" className="btn btn-sm" onClick={() => setDraft({ ...draft, votes: view.voteCounts!, values: bc ? { ...draft.values, [bc.code]: voteRatio(view.voteCounts) } : draft.values })}>Lấy số phiếu từ bình chọn</button>
+              <button type="button" className="btn btn-sm" onClick={() => setDraft({ ...draft, votes: view.voteCounts!, values: bc ? { ...draft.values, [bc.code]: voteRatio(view.voteCounts, cfg.params) } : draft.values })}>Lấy số phiếu từ bình chọn</button>
             </div>
           )}
-          <p className="muted text-xs">Tỷ lệ = (phiếu Xuất sắc + phiếu Tốt) ÷ tổng phiếu (số cán bộ điều hành tham gia). Dưới {Math.round(cfg.params.bcSan * 100)}%: 0 điểm; từ {Math.round(cfg.params.bcSan * 100)}%: điểm = trọng số × tỷ lệ. Tổng phiếu 0: N/A.</p>
+          <p className="muted text-xs">{cfg.params.bcTot !== undefined ? `Tỷ lệ = (phiếu Xuất sắc + ${cfg.params.bcTot} × phiếu Tốt) ÷ số cán bộ bình chọn. ` : null}{cfg.params.bcTot !== undefined ? null : "Tỷ lệ = (phiếu Xuất sắc + phiếu Tốt) ÷ tổng phiếu"} (số cán bộ điều hành tham gia). Dưới {Math.round(cfg.params.bcSan * 100)}%: 0 điểm; từ {Math.round(cfg.params.bcSan * 100)}%: điểm = trọng số × tỷ lệ. Tổng phiếu 0: N/A.</p>
           <div className="flex flex-wrap gap-4 text-sm">
             {ks.map((k) => {
               const vt = cols[k].input?.votes ?? null;
@@ -228,7 +255,7 @@ export default function BlockSheet({ view }: { view: View }) {
         </section>
       )}
 
-      <section className="card space-y-2">
+      {unit.dkkc.length > 0 && <section className="card space-y-2">
         <h2 className="!mb-0">Điều kiện khống chế (ngoài thang 100)</h2>
         <p className="muted text-xs">Xảy ra 01 vụ có kết luận bằng văn bản: {cfg.labels.dkkc}, dù đủ điểm.</p>
         <div className="tbl-wrap">
@@ -257,7 +284,7 @@ export default function BlockSheet({ view }: { view: View }) {
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
 
       <section className="card space-y-2">
         <h2 className="!mb-0">Kết quả – {view.snapshot.name}</h2>
@@ -268,8 +295,8 @@ export default function BlockSheet({ view }: { view: View }) {
               {cfg.parts.map((p) => <tr key={p.no}><td>Điểm {p.name} (tối đa {p.weight})</td>{ks.map((k) => <td key={k} className="text-right tabular-nums">{fmt(res(k)?.parts[p.no])}</td>)}</tr>)}
               <tr><td>Trọng số các tiêu chí ghi N/A (%)</td>{ks.map((k) => <td key={k} className="text-right">{res(k) ? res(k)!.naWeight : "—"}</td>)}</tr>
               <tr className="kpi-sum"><td className="font-semibold">TỔNG ĐIỂM (thang 100; có N/A thì quy đổi)</td>{ks.map((k) => <td key={k} className="text-right font-bold tabular-nums">{fmt(res(k)?.total, 1)}</td>)}</tr>
-              <tr><td>Vi phạm điều kiện khống chế</td>{ks.map((k) => <td key={k} className="text-right">{res(k) ? (res(k)!.violations.length ? `Có (${res(k)!.violations.length} dòng)` : "Không") : "—"}</td>)}</tr>
-              <tr className="kpi-sum"><td className="font-semibold">Kết quả xét thi đua</td>{ks.map((k) => <td key={k} className={`text-right font-bold ${res(k)?.eligible ? "text-emerald-700" : "text-red-700"}`}>{res(k)?.result ?? "—"}</td>)}</tr>
+              {unit.dkkc.length > 0 && <tr><td>Vi phạm điều kiện khống chế</td>{ks.map((k) => <td key={k} className="text-right">{res(k) ? (res(k)!.violations.length ? `Có (${res(k)!.violations.length} dòng)` : "Không") : "—"}</td>)}</tr>}
+              <tr className="kpi-sum"><td className="font-semibold">Kết quả xét thi đua</td>{ks.map((k) => <td key={k} className={`text-right font-bold ${res(k)?.eligible ? "text-emerald-700" : res(k)?.pending ? "text-amber-700" : "text-red-700"}`}>{res(k)?.result ?? "—"}</td>)}</tr>
               <tr><td>Số ô đã điều chỉnh so với bên trước</td>{ks.map((k) => <td key={k} className="text-right">{k === 0 ? "—" : (view.changes[k]?.length ?? 0)}</td>)}</tr>
               <tr><td>Ô còn trống</td>{ks.map((k) => <td key={k} className="text-right text-xs text-amber-700">{res(k) ? (res(k)!.missing.filter((x) => k > 0 || x !== bc?.code).join(", ") || "✓ Đã nhập đủ") : "—"}</td>)}</tr>
             </tbody>

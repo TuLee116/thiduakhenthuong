@@ -28,11 +28,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         <h1 className="!mb-0">Tổng hợp KPI Khối / Phòng / Ban</h1>
         <form className="ml-auto flex items-center gap-2"><select name="periodId" defaultValue={pid} className="input !w-auto" aria-label="Đợt xét">{periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="btn">Xem</button></form>
       </div>
-      <p className="muted text-sm">Điểm lấy theo cột mới nhất ({s.labels?.lead ?? "Ban lãnh đạo"} là chính thức khi đã chốt). Được xét thi đua từ {s.threshold ?? "—"} điểm; vi phạm điều kiện khống chế: {s.labels?.dkkc ?? "—"}. Xếp hạng: bằng điểm cùng hạng.</p>
+      <p className="muted text-sm">Điểm lấy theo cột mới nhất ({s.labels?.lead ?? "Ban lãnh đạo"} là chính thức khi đã chốt). Được xét thi đua từ {s.threshold ?? "—"} điểm{s.hasDkkc ? `; vi phạm điều kiện khống chế: ${s.labels?.dkkc ?? "—"}` : ""}. Xếp hạng: bằng điểm cùng hạng; phiếu chưa nhập đủ (“Chưa đánh giá”) không xếp hạng.</p>
       <div className="flex flex-wrap gap-2 text-sm">
         <span className="badge bg-slate-100 text-slate-700">{s.totals.finalized}/{s.totals.sheets} phiếu đã chốt</span>
         <span className="badge bg-emerald-100 text-emerald-800">{s.labels?.pass ?? "Được xét"}: {s.totals.eligible} Khối</span>
-        <span className="badge bg-red-100 text-red-700">Vi phạm khống chế: {s.totals.dkkc}</span>
+        {s.hasDkkc && <span className="badge bg-red-100 text-red-700">Vi phạm khống chế: {s.totals.dkkc}</span>}
         <span className="badge bg-slate-100 text-slate-700">Bình quân: {f(s.totals.average, 1)}</span>
       </div>
 
@@ -50,8 +50,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                   {(s.parts ?? []).map((p) => <td key={p.no} className="text-right tabular-nums">{f(r.parts?.[p.no])}</td>)}
                   <td className="text-right">{r.naWeight ?? "—"}</td>
                   <td className="text-right font-bold tabular-nums">{f(r.total, 1)}</td>
-                  <td className={r.violations.length ? "font-semibold text-red-700" : ""}>{r.total === null ? "—" : r.violations.length ? `Có (${r.violations.join(", ")})` : "Không"}</td>
-                  <td className={r.eligible ? "text-emerald-700" : "text-red-700"}>{r.result ?? "—"}</td>
+                  <td className={r.violations.length ? "font-semibold text-red-700" : ""}>{r.total === null || !s.hasDkkc ? "—" : r.violations.length ? `Có (${r.violations.join(", ")})` : "Không"}</td>
+                  <td className={r.eligible ? "text-emerald-700" : r.pending ? "text-amber-700" : "text-red-700"}>{r.result ?? "—"}</td>
                   <td><span className={`badge ${EVAL_STATUS[r.status].cls}`}>{EVAL_STATUS[r.status].label}</span></td>
                 </tr>
               ))}

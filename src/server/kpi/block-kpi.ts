@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 
-export const BLOCK_METHODS = ["D2", "BT", "TT", "KT1", "TN", "TMIN", "KH", "CN1", "BC"] as const;
+export const BLOCK_METHODS = ["D2", "BT", "TT", "KT1", "TN", "TMIN", "KH", "KHT", "CN1", "BC"] as const;
 export type BlockMethod = (typeof BLOCK_METHODS)[number];
 /** Nhóm tiêu chí (tỷ lệ đạt theo nhóm ở bảng tổng hợp) */
 export const BLOCK_GROUPS = { TT: "Trọng tâm", AT: "An toàn", CL: "Chất lượng", TD: "Tiến độ", HQ: "Hiệu quả", BC: "Bình chọn" } as const;
@@ -33,6 +33,8 @@ const criterionSchema = z.object({
   hint: z.string().nullable(),
   /** KT1: dòng phụ số mốc đường găng bị trễ (trừ thêm khi vượt số mốc cho phép) */
   gang: z.object({ name: z.string(), unit: z.string(), hint: z.string().nullable() }).optional(),
+  /** KHT (v04): tỷ lệ tự tính = dòng 1b ÷ dòng 1a (số dự án đúng hạn ÷ số dự án có mốc) */
+  kht: z.object({ a: z.object({ name: z.string(), unit: z.string(), hint: z.string().nullable() }), b: z.object({ name: z.string(), unit: z.string(), hint: z.string().nullable() }) }).optional(),
 });
 export type BlockCriterion = z.infer<typeof criterionSchema>;
 
@@ -67,8 +69,16 @@ export const blockKpiConfigSchema = z.object({
     bcSan: z.number(),
     /** Ngưỡng điểm được xét thi đua */
     threshold: z.number(),
+    /** 4 = công thức file v04 (Final); thiếu = v03 */
+    version: z.number().optional(),
+    /** v04 — Theo kế hoạch: bước bậc (0,05 = 5%) */
+    khBuoc: z.number().optional(),
+    /** v04 — Tỷ lệ ≤ mục tiêu: vượt mục tiêu đến mức này (điểm %) thì 0 điểm, ở giữa giảm đều */
+    gtHet: z.number().optional(),
+    /** v04 — Bình chọn: 1 phiếu Tốt tính bằng (Xuất sắc = 1) */
+    bcTot: z.number().optional(),
   }),
-  labels: z.object({ self: z.string(), bks: z.string(), lead: z.string(), pass: z.string(), fail: z.string(), dkkc: z.string() }),
+  labels: z.object({ self: z.string(), bks: z.string(), lead: z.string(), pass: z.string(), fail: z.string(), dkkc: z.string(), pending: z.string().optional() }),
   parts: z.array(z.object({ no: z.number(), name: z.string(), weight: z.number() })),
   units: z.array(unitSchema).min(1),
 });
@@ -82,6 +92,8 @@ export const blockKpiInputSchema = z.object({
   notes: z.record(z.string(), z.string().trim().max(1000)).default({}),
   /** KT1: số mốc đường găng bị trễ */
   gang: z.number().int().min(0).max(1000).nullable().optional(),
+  /** KHT: 1a số dự án có mốc trong năm, 1b số dự án đúng hạn */
+  kht: z.object({ a: z.number().int().min(0).max(100000).nullable(), b: z.number().int().min(0).max(100000).nullable() }).nullable().optional(),
   /** Điều kiện khống chế: số vụ có kết luận bằng văn bản */
   dkkc: z.record(z.string(), z.number().int().min(0).max(1000).nullable()).default({}),
   /** Bình chọn (Tiêu chí 3): số phiếu Xuất sắc, Tốt, tổng phiếu — tỷ lệ tự tính vào ô Tiêu chí 3 */
@@ -94,15 +106,54 @@ const r2 = (x: number) => Math.round(x * 100 + Number.EPSILON * 100) / 100;
 const r1 = (x: number) => Math.round(x * 10 + Number.EPSILON * 10) / 10;
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
-/** Tỷ lệ bình chọn = (Xuất sắc + Tốt) ÷ tổng phiếu (tối đa 100%), 4 chữ số — tổng 0: N/A */
-export function voteRatio(v: { xs: number; tot: number; total: number } | null | undefined): number | "N/A" | null {
+const isV4 = (cfg: Pick<BlockKpiConfig, "params">) => (cfg.params.version ?? 3) >= 4;
+
+/** Tỷ lệ bình chọn, 4 chữ số.
+ *  v03: (Xuất sắc + Tốt) ÷ tổng phiếu (tối đa 100%) — tổng 0: N/A.
+ *  v04: (Xuất sắc + bcTot × Tốt) ÷ số cán bộ đã bình chọn — số cán bộ 0 hoặc phiếu vượt số cán bộ: chưa có (trống). */
+export function voteRatio(v: { xs: number; tot: number; total: number } | null | undefined, params?: BlockKpiConfig["params"]): number | "N/A" | null {
   if (!v) return null;
+  if (params && (params.version ?? 3) >= 4) {
+    if (!(v.total > 0) || v.xs + v.tot > v.total) return null;
+    return Math.round(((v.xs + (params.bcTot ?? 0.8) * v.tot) / v.total) * 10000) / 10000;
+  }
   if (!v.total) return "N/A";
   return Math.round(Math.min(1, (v.xs + v.tot) / v.total) * 10000) / 10000;
 }
 
+/** KHT: tỷ lệ = 1b ÷ 1a (tối đa 100%); 1a = 0 → N/A; thiếu số → trống */
+export function khtRatio(k: BlockKpiInput["kht"]): number | "N/A" | null {
+  if (!k || !isNum(k.a) || !isNum(k.b)) return null;
+  if (k.a === 0) return "N/A";
+  return Math.min(1, k.b / k.a);
+}
+
+/** Theo kế hoạch (v04): dưới khSan: 0; từ khSan đến dưới 100% theo bậc khBuoc (làm tròn xuống); từ 100%: đủ */
+const khStep = (p: BlockKpiConfig["params"], r: number) => (r >= 1 ? 1 : r < p.khSan ? 0 : Math.floor(Math.round((r / (p.khBuoc ?? 0.05)) * 1e6) / 1e6) * (p.khBuoc ?? 0.05));
+
+/** % đạt (0..1) theo công thức file v04 — khớp từng ô cột Điểm */
+function achieveV4(cfg: BlockKpiConfig, c: BlockCriterion, v: number, plan: number | null, gang?: number | null): number {
+  const p = cfg.params, N = c.norm ?? 0;
+  const div = (a: number, b: number) => (b === 0 ? NaN : a / b); // Excel IFERROR(…, 0)
+  let f: number;
+  switch (c.method) {
+    case "D2": f = v > N ? 0 : 1; break;
+    case "BT": f = v <= N ? 1 - v / (N + 1) : 0; break;
+    case "TT": f = Math.max(0, Math.min(div(v, N), 1)); break;
+    case "KT1": f = Math.max(0, Math.min(div(v, N), 1) - (isNum(gang) && gang > p.gangSo ? p.gangTru : 0)); break;
+    case "TMIN": f = Math.min(div(v, N), 1); break;
+    case "TN": f = v <= N ? 1 : Math.max(0, 1 - (v - N) / (p.gtHet ?? 0.1)); break;
+    case "KH": f = !isNum(plan) || plan <= 0 ? 0 : khStep(p, v / plan); break;
+    case "KHT": f = khStep(p, v); break;
+    case "BC": f = v < p.bcSan ? 0 : Math.min(v, 1); break;
+    case "CN1": f = v >= 1 ? 1 : v < 0.5 ? 0 : 1 - 1.5 * (1 - v); break;
+  }
+  return Number.isFinite(f) ? Math.max(0, f) : 0;
+}
+
 /** % đạt (0..1) của 1 tiêu chí theo cách quy đổi — khớp công thức cột Điểm của file gốc */
 export function achieve(cfg: BlockKpiConfig, c: BlockCriterion, v: number, plan: number | null, gang?: number | null): number {
+  if (isV4(cfg)) return achieveV4(cfg, c, v, plan, gang);
   const p = cfg.params, N = c.norm ?? 0;
   let f: number;
   switch (c.method) {
@@ -118,6 +169,7 @@ export function achieve(cfg: BlockKpiConfig, c: BlockCriterion, v: number, plan:
       break;
     }
     case "CN1": f = v >= 1 ? 1 : v < 0.5 ? 0 : 1 - 1.5 * (1 - v); break;
+    case "KHT": f = khStep(p, v); break;
     case "BC": f = v < p.bcSan ? 0 : v; break;
   }
   f = Math.max(0, f);
@@ -143,6 +195,8 @@ export type BlockResult = {
   eligible: boolean;
   /** Ô chưa nhập */
   missing: string[];
+  /** v04: còn ô trống → "Chưa đánh giá" (không xếp hạng) */
+  pending?: boolean;
 };
 
 /** Tính 1 cột (tự đánh giá / BKS / Ban lãnh đạo) */
@@ -154,10 +208,12 @@ export function computeBlock(cfg: BlockKpiConfig, unit: BlockUnit, inp: BlockKpi
   let earned = 0, naWeight = 0;
   const all = unit.criteria.reduce((s, c) => s + c.weight, 0);
   for (const c of unit.criteria) {
-    const v = inp.values[c.code];
+    // KHT: tỷ lệ tự tính từ 2 dòng 1a, 1b (BKS / Ban lãnh đạo ghi N/A ở ô tỷ lệ thì giữ N/A)
+    const v = c.method === "KHT" && inp.values[c.code] !== "N/A" ? khtRatio(inp.kht) : inp.values[c.code];
+    if (c.kht) { if (!isNum(inp.kht?.a)) missing.push(`${c.code}a`); if (!isNum(inp.kht?.b)) missing.push(`${c.code}b`); }
     if (v === "N/A") { items[c.code] = "NA"; naWeight += c.weight; continue; }
     const pts = isNum(v) ? r2(achieve(cfg, c, v, plan, inp.gang) * c.weight) : 0;
-    if (!isNum(v)) missing.push(c.code);
+    if (!isNum(v) && !c.kht) missing.push(c.code);
     if (c.gang && !isNum(inp.gang)) missing.push(`${c.code}a`);
     items[c.code] = pts;
     earned += pts;
@@ -174,9 +230,11 @@ export function computeBlock(cfg: BlockKpiConfig, unit: BlockUnit, inp: BlockKpi
     if (!isNum(n)) missing.push(d.code);
     else if (n > 0) violations.push(d.code);
   }
-  const eligible = !violations.length && total >= cfg.params.threshold;
-  const result = violations.length ? cfg.labels.dkkc : eligible ? cfg.labels.pass : cfg.labels.fail;
-  return { items, parts, groups, naWeight, total, violations, result, eligible, missing };
+  // v04: cột chưa nhập đủ → "Chưa đánh giá" (không xếp hạng); không còn điều kiện khống chế
+  const pending = isV4(cfg) && missing.length > 0;
+  const eligible = !pending && !violations.length && total >= cfg.params.threshold;
+  const result = pending ? (cfg.labels.pending ?? "Chưa đánh giá") : violations.length ? cfg.labels.dkkc : eligible ? cfg.labels.pass : cfg.labels.fail;
+  return { items, parts, groups, naWeight, total, violations, result, eligible, missing, pending };
 }
 
 /** Ô bên sau điều chỉnh so với bên trước (giá trị tiêu chí, số mốc đường găng, điều kiện khống chế) */
@@ -187,6 +245,7 @@ export function blockChanged(unit: BlockUnit, a: BlockKpiInput | null, b: BlockK
   for (const c of unit.criteria) {
     if (!same(a.values[c.code], b.values[c.code])) out.push(c.code);
     if (c.gang && !same(a.gang, b.gang)) out.push(`${c.code}a`);
+    if (c.kht) { if (!same(a.kht?.a, b.kht?.a)) out.push(`${c.code}a`); if (!same(a.kht?.b, b.kht?.b)) out.push(`${c.code}b`); }
   }
   for (const d of unit.dkkc) if (!same(a.dkkc[d.code], b.dkkc[d.code])) out.push(d.code);
   return out;
