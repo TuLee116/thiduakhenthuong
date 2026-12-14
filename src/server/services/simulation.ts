@@ -259,7 +259,8 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
   await updateCampaign(admin, camp.id, camp.version, {
     name: "[MP] Bình chọn phòng/ban/khối", rules: "Chấm 0–100 cho từng đơn vị; không chấm đơn vị của chính mình.", scoreMin: 0, scoreMax: 100, decimals: 0,
     targetTypes: [VoteTargetType.DEPARTMENT, VoteTargetType.BLOCK], departmentIds: [], blockIds: [], requireAll: true, minTargets: 1, excludeOwnUnit: true,
-    voterGradeIds: [], voterPositionIds: [P.GD, P.TP],
+    voterGradeIds: [], voterPositionIds: [],
+    voterUserIds: (await prisma.user.findMany({ where: { isDemo: true, evaluator: true, active: true, positionId: { in: [P.GD, P.TP] } }, select: { id: true } })).map((u) => u.id),
   });
   await progress("Mở đợt xét", 10);
   await openPeriod(admin, period.id);
@@ -403,7 +404,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
 
   // ── 7. Bình chọn phòng/ban/khối ──
   await progress("Bình chọn phòng/ban/khối", 80);
-  const voters = all.filter((u) => u.active && [P.GD, P.TP].includes(u.positionId));
+  const voters = all.filter((u) => u.active && u.evaluator && [P.GD, P.TP].includes(u.positionId));
   const targets = await campaignTargets({ ...camp, periodId: period.id });
   const own = (t: (typeof targets)[number], u: User) => t.targetId === u.departmentId || t.targetId === depts.find((d) => d.id === u.departmentId)?.blockId;
   let ballots = 0;

@@ -11,13 +11,13 @@ type Campaign = {
   id: string; name: string; status: "DRAFT" | "OPEN" | "CLOSED"; version: number; period: { name: string };
   rules: string | null; mode: "SCORE" | "GRADE"; scoreMin: string; scoreMax: string; decimals: number; targetTypes: ("DEPARTMENT" | "BLOCK")[];
   departmentIds: string[]; blockIds: string[]; requireAll: boolean; minTargets: number; excludeOwnUnit: boolean;
-  voterGradeIds: string[]; voterPositionIds: string[]; openedAt: string | null; closedAt: string | null;
+  voterGradeIds: string[]; voterPositionIds: string[]; voterUserIds: string[]; openedAt: string | null; closedAt: string | null;
 };
 type Part = { eligible: number; voted: number; extraVoters: number; rows: { id: string; code: string; fullName: string; department: string; grade: string; position: string; submittedAt: string | null }[] };
 
 const STATUS = { DRAFT: "Đang cấu hình", OPEN: "Đang bình chọn", CLOSED: "Đã đóng" };
 
-export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]; blocks: Opt[]; grades: Opt[]; positions: Opt[]; participation: Part; targetCount: number }) {
+export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]; blocks: Opt[]; accounts: Opt[]; participation: Part; targetCount: number }) {
   const router = useRouter();
   const c = props.campaign;
   const draft = c.status === "DRAFT";
@@ -25,7 +25,7 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
     name: c.name, rules: c.rules ?? "", mode: c.mode, scoreMin: c.scoreMin, scoreMax: c.scoreMax, decimals: c.decimals,
     targetTypes: c.targetTypes, departmentIds: c.departmentIds, blockIds: c.blockIds,
     requireAll: c.requireAll, minTargets: c.minTargets, excludeOwnUnit: c.excludeOwnUnit,
-    voterGradeIds: c.voterGradeIds, voterPositionIds: c.voterPositionIds,
+    voterUserIds: (c.voterUserIds ?? []).filter((id) => props.accounts.some((a) => a.id === id)),
   });
   const set = (p: Partial<typeof f>) => setF((s) => ({ ...s, ...p }));
   const [err, setErr] = useState<ApiError | null>(null);
@@ -39,7 +39,7 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
   }
   const save = () => run(() => api(`/api/admin/votes/${c.id}`, {
     method: "PUT",
-    body: { version: c.version, data: { ...f, rules: f.rules || null, scoreMin: Number(f.scoreMin), scoreMax: Number(f.scoreMax), decimals: Number(f.decimals), minTargets: Number(f.minTargets) } },
+    body: { version: c.version, data: { ...f, voterGradeIds: [], voterPositionIds: [], rules: f.rules || null, scoreMin: Number(f.scoreMin), scoreMax: Number(f.scoreMax), decimals: Number(f.decimals), minTargets: Number(f.minTargets) } },
   }), "Đã lưu cấu hình");
   const act = (action: string, q: string, askReason = false) => {
     let reason: string | undefined;
@@ -106,12 +106,10 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
             {!f.requireAll && <input className="input w-24" type="number" min={1} value={f.minTargets} onChange={(e) => set({ minTargets: Number(e.target.value) })} />}
             {!f.requireAll && <span>đơn vị</span>}
           </div>
-          <div>
-            <div className="label">Đối tượng bình chọn (cấp BĐH – BTGĐ): người có cấp bậc <b>hoặc</b> chức vụ được chọn</div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <CheckList title="Cấp bậc" opts={props.grades} value={f.voterGradeIds} onChange={(v) => set({ voterGradeIds: v })} disabled={!draft} />
-              <CheckList title="Chức vụ" opts={props.positions} value={f.voterPositionIds} onChange={(v) => set({ voterPositionIds: v })} disabled={!draft} />
-            </div>
+          <div className="space-y-1.5">
+            <CheckList title="Người bình chọn — chọn đích danh (chỉ tài khoản đánh giá, ví dụ lãnh đạo các cụm)" opts={props.accounts} value={f.voterUserIds} onChange={(v) => set({ voterUserIds: v })} disabled={!draft} unit="" />
+            {draft && <div className="flex gap-2 text-xs"><button type="button" className="btn btn-sm" onClick={() => set({ voterUserIds: props.accounts.map((a) => a.id) })}>Chọn tất cả</button><button type="button" className="btn btn-sm" onClick={() => set({ voterUserIds: [] })}>Bỏ chọn</button></div>}
+            {draft && (c.voterGradeIds.length > 0 || c.voterPositionIds.length > 0) && <p className="text-xs text-amber-700">Cấu hình cũ đang chọn theo cấp bậc/chức vụ ({c.voterGradeIds.length + c.voterPositionIds.length} mục) — sẽ bỏ khi bấm Lưu cấu hình, chỉ còn danh sách chọn đích danh.</p>}
           </div>
           {draft && <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Đang lưu…" : "Lưu cấu hình"}</button>}
         </fieldset>

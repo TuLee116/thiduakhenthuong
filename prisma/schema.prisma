@@ -379,6 +379,8 @@ model VoteCampaign {
   /// Đối tượng bình chọn: cấp bậc HOẶC chức vụ thuộc danh sách (rỗng cả hai = chưa ai được bầu)
   voterGradeIds    String[]
   voterPositionIds String[]
+  /// Đối tượng bình chọn CHỈ ĐỊNH ĐÍCH DANH (tài khoản đánh giá) — cách chính; cấp bậc/chức vụ chỉ còn cho cấu hình cũ
+  voterUserIds     String[]         @default([])
   openedAt         DateTime?
   closedAt         DateTime?
   version          Int              @default(1)

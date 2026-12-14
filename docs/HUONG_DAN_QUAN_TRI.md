@@ -135,7 +135,7 @@ Chỉnh không cần sửa code, xem trước trực tiếp, **Lưu** áp dụng
 - **Thể lệ** (văn bản hiện cho người bầu), **thang điểm** (tối thiểu, tối đa, số chữ số thập phân).
 - **Đơn vị được bình chọn**: Khối và/hoặc Phòng/ban, có thể giới hạn danh sách; tùy chọn *không chấm đơn vị của chính mình*.
 - **Số lượng**: bắt buộc chấm đủ mọi đơn vị, hoặc chấm tối thiểu N đơn vị.
-- **Đối tượng bình chọn**: người có **cấp bậc HOẶC chức vụ** được chọn (vd các bậc 2C → 1A). Không chọn = chưa ai được bầu.
+- **Người bình chọn**: tick **chọn đích danh** từng tài khoản đánh giá (vd lãnh đạo các cụm). Chỉ tài khoản đánh giá được chọn — CBNV không có tài khoản hoặc người cùng cấp bậc/chức vụ nhưng không được tick đều **không** bình chọn được. Không chọn ai = chưa mở được bình chọn.
 
 *Mở bình chọn* → cấu hình bị khóa. Người bầu vào menu **Bình chọn** (`/binh-chon`), gửi **một phiếu duy nhất**, không sửa. Quản trị chỉ thấy ai đã/chưa bầu, **không thấy điểm**.
 *Đóng bình chọn* → xếp hạng (điểm trung bình giảm dần, bằng điểm thì đồng hạng 1, 2, 2, 4); chỉ BKS, Ban Lãnh đạo, HĐQT, Xem báo cáo xem kết quả.
