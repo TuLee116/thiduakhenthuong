@@ -59,18 +59,23 @@ describe("Đại diện cụm đề xuất & đánh giá — 3 cấp", () => {
     const c = t4.criteria.find((x) => x.method === "COUNT")!;
     ver = (await saveBchSheet(bks, sid, view.version, { ...fullInput(), values: { ...fullInput().values, [c.no]: 1 }, bksNotes: { [c.no]: "Theo biên bản" } })).version;
     await forwardBch(bks, sid, ver);
-    // Cấp 3: không sửa số liệu, trả lại BKS được, xác nhận = cấp 2
+    // Cấp 3: nhận sẵn số BKS, được chỉnh như BKS (ghi căn cứ), trả lại BKS được
     view = await getBchView(lead, sid);
-    expect(view.access).toMatchObject({ edit: false, canFinalize: true, canReturn: true });
+    expect(view.access).toMatchObject({ edit: true, editStage: 2, canFinalize: true, canReturn: true });
+    expect(view.stages[2].input?.values[String(c.no)]).toBe(1);
     expect((await myBchTasks(lead)).map((t) => t.id)).toContain(sid);
-    await expectCode(saveBchSheet(lead, sid, view.version, fullInput()), "FORBIDDEN");
     await returnBch(lead, sid, view.version, "Xem lại TC");
     expect((await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sid } })).status).toBe("IN_REVIEW");
     await forwardBch(bks, sid, (await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sid } })).version);
-    await finalizeBch(lead, sid, (await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sid } })).version, "Đồng ý");
+    view = await getBchView(lead, sid);
+    const v3 = (await saveBchSheet(lead, sid, view.version, { ...fullInput(), values: { ...fullInput().values, [c.no]: 2 }, bksNotes: { [c.no]: "Theo báo cáo Lãnh đạo" } })).version;
+    await finalizeBch(lead, sid, v3, "Đồng ý");
     view = await getBchView(lead, sid);
     expect(view.status).toBe("FINALIZED");
-    expect(view.stages[1].input?.values[String(c.no)]).toBe(1); // kết quả chính thức = cấp 2
+    expect(view.stages[1].input?.values[String(c.no)]).toBe(1); // cột BKS giữ nguyên
+    expect(view.stages[2].input?.values[String(c.no)]).toBe(2); // kết quả chính thức = cột Lãnh đạo
+    expect(view.stages[2].input?.notes).toEqual(view.stages[1].input?.notes); // dùng chung diễn giải cấp 1
+    expect(view.changed3).toEqual([String(c.no)]);
     await expectCode(withdrawBch(rep, sid), "VALIDATION");
   });
 

@@ -2,7 +2,7 @@
  * Phiếu TỰ LUẬN văn phòng — mẫu do quản trị tạo; quy trình 3 cấp:
  *   Cấp 1: đại diện Khối/Ban (lãnh đạo phòng ban) đề xuất & điền [entry 0] → gửi
  *   Cấp 2: BKS nhận sẵn = cấp 1, giữ nguyên hoặc điều chỉnh [entry 1] → gửi Lãnh đạo (hoặc chốt nếu đợt không có cấp 3)
- *   Cấp 3: Lãnh đạo xác nhận — kết quả = cấp 2 (không sửa), trả lại BKS được.
+ *   Cấp 3: Lãnh đạo nhận sẵn = cấp 2, được điều chỉnh như BKS [entry 2] → chốt (kết quả = cột Lãnh đạo), trả lại BKS được.
  *  Phiếu cá nhân (USER): người được phân công chấm · Phiếu tập thể (BLOCK): chính Khối/Ban đó.
  *  Kiêm nhiệm (≥ 2 người chấm): MỖI NGƯỜI 1 PHIẾU RIÊNG, điểm chung = Σ trọng số × % điểm (essay-parts.ts).
  */
@@ -123,19 +123,22 @@ export function essayAccess(a: Actor, s: Pick<EssaySheet, "id" | "status" | "ass
   return gateAccess({ ...f, view: f.involved || (canViewAll(a) && canSeePeriod(a, s.period)), canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet") }, grp, s.id);
 }
 
-export async function getEssayView(actor: Actor, id: string) {
+export async function getEssayView(actor: Actor, id: string, opts: { part?: boolean } = {}) {
   let s = await load(id);
+  // Kiêm nhiệm đã gộp: phiếu của người chấm khác (hoặc ?ban=cap1) = BẢN CHẤM CẤP 1 ĐỘC LẬP, chỉ xem
+  const partMode = !!s.grp?.ready && (opts.part || (s.id !== s.grp.primaryId && !isAssessor(actor, s)));
   // Nhóm đã đủ phiếu Cấp 1 nhưng phiếu chính chưa gộp (dữ liệu cũ) → gộp ngay cho BKS
-  if (s.grp?.ready && s.grp.primaryId === s.id && s.status === EvalStatus.IN_REVIEW && !isMerged(s.entries.find((e) => e.stage === 1)?.input)) {
+  if (!partMode && s.grp?.ready && s.grp.primaryId === s.id && s.status === EvalStatus.IN_REVIEW && !isMerged(s.entries.find((e) => e.stage === 1)?.input)) {
     await prisma.$transaction((tx) => writeMerged(tx, s.id, s));
     s = await load(id);
   }
-  const acc = essayAccess(actor, s, s.grp);
+  const acc0 = essayAccess(actor, s, s.grp);
+  const acc = partMode ? { ...acc0, myTurn: false, edit: false, editStage: null, canSubmit: false, canForward: false, canFinalize: false, canReturn: false, canReopen: false } : acc0;
   if (!acc.view) throw forbidden("Bạn không có quyền xem phiếu này");
   const cfg = cfgOf(s);
   // Cấp 1 không thấy cột / điểm BKS duyệt
-  const l1 = level1Only(actor, s, canViewAll(actor) && canSeePeriod(actor, s.period));
-  const inputs = [entryOf(s, 0), l1 ? null : entryOf(s, 1)];
+  const l1 = partMode || level1Only(actor, s, canViewAll(actor) && canSeePeriod(actor, s.period));
+  const inputs = [entryOf(s, 0), l1 ? null : entryOf(s, 1), l1 ? null : entryOf(s, 2)];
   // Phiếu gộp (BKS / Lãnh đạo): cột Cấp 1 = số liệu gộp; rê chuột xem ai chấm bao nhiêu
   const merged = !!s.grp && s.grp.primaryId === s.id && s.grp.ready && !l1;
   let l1By: Record<string, string> | null = null;
@@ -144,14 +147,15 @@ export async function getEssayView(actor: Actor, id: string) {
   const who = (uid: string, level?: 2 | 3) => { if (uid === BY_ROLE && level) return levelLabel(level); const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period, subjectType: s.subjectType,
-    snapshot: s.snapshot as unknown as Snap, config: cfg, stages: [0, 1].map((k) => ({ stage: k, input: inputs[k], result: inputs[k] ? computeEssay(cfg, inputs[k]) : null })),
-    changed: essayChanged(cfg, inputs[0], inputs[1]), access: acc, visibleStages: l1 ? [0] : [0, 1], group: await essayGroup(actor, s, merged, acc.waiting), l1By, merged,
+    snapshot: s.snapshot as unknown as Snap, config: cfg, stages: [0, 1, 2].map((k) => ({ stage: k, input: inputs[k], result: inputs[k] ? computeEssay(cfg, inputs[k]) : null })),
+    changed: essayChanged(cfg, inputs[0], inputs[1]), changed3: essayChanged(cfg, inputs[1], inputs[2]), access: acc, visibleStages: l1 ? [0] : s.approverId !== null ? [0, 1, 2] : [0, 1],
+    group: await essayGroup(actor, s, merged, acc.waiting, partMode), l1By, merged,
     people: { assessor: [...new Set([s.assessorId, ...s.assessorIds])].map((x) => who(x)).join(" · "), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
   };
 }
 
 /** Kiêm nhiệm: các phiếu cùng người cùng đợt (mỗi người chấm 1 phiếu) + điểm chung có trọng số */
-async function essayGroup(actor: Actor, s: Loaded & { grp: Grp | null }, merged: boolean, waiting: boolean) {
+async function essayGroup(actor: Actor, s: Loaded & { grp: Grp | null }, merged: boolean, waiting: boolean, part = false) {
   if (s.subjectType !== "USER") return null;
   const sibs = await prisma.essaySheet.findMany({ where: { periodId: s.periodId, subjectType: "USER", subjectId: s.subjectId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   if (sibs.length < 2 && s.weight === null) return null;
@@ -163,9 +167,9 @@ async function essayGroup(actor: Actor, s: Loaded & { grp: Grp | null }, merged:
   const coverage = Math.round(parts.reduce((t, x) => t + x.weight, 0) * 100) / 100;
   // Đã gộp: điểm chung = phiếu gộp (BKS) · chưa gộp / Cấp 1: Σ trọng số × % Cấp 1 từng phiếu
   const prim = s.grp ? sibs.find((x) => x.id === s.grp!.primaryId) : null;
-  const pm = prim && !viewerL1 && isMerged(prim.entries.find((e) => e.stage === 1)?.input) ? computeEssay(cfgOf(prim), entryOf(prim, 1)).percent : null;
+  const pm = prim && !viewerL1 && isMerged(prim.entries.find((e) => e.stage === 1)?.input) ? computeEssay(cfgOf(prim), entryOf(prim, 2) ?? entryOf(prim, 1)).percent : null;
   const percent = pm ?? (coverage >= 99.9 ? weightedScore(parts.map((x) => ({ weight: x.weight, a: x.percent }))) : null);
-  return { parts, coverage, percent, classification: classifyEssay(cfgOf(s), percent), weight: w(s), primaryId: s.grp?.primaryId ?? s.id, ready: s.grp?.ready ?? false, merged, waiting };
+  return { parts, coverage, percent, classification: classifyEssay(cfgOf(s), percent), weight: w(s), primaryId: s.grp?.primaryId ?? s.id, ready: s.grp?.ready ?? false, merged, waiting, part };
 }
 
 export async function saveEssaySheet(actor: Actor, id: string, version: number, input: unknown) {
@@ -190,12 +194,17 @@ export async function saveEssaySheet(actor: Actor, id: string, version: number, 
   return { version: version + 1 };
 }
 
-async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, acc: ReturnType<typeof essayAccess>) => { to: EvalStatus; copy?: boolean; data?: Prisma.EssaySheetUpdateManyMutationInput; action: string; reason?: string }) {
+async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, acc: ReturnType<typeof essayAccess>) => { to: EvalStatus; copy?: boolean; copy12?: boolean; data?: Prisma.EssaySheetUpdateManyMutationInput; action: string; reason?: string }) {
   const s = await load(id);
   const m = fn(s, essayAccess(actor, s, s.grp));
   await prisma.$transaction(async (tx) => {
     const r = await tx.essaySheet.updateMany({ where: { id, version, status: s.status }, data: { status: m.to, version: { increment: 1 }, ...m.data } });
     if (!r.count) throw conflict();
+    if (m.copy12) {
+      // BKS gửi Lãnh đạo: cột Lãnh đạo nhận sẵn điểm BKS (Lãnh đạo chỉnh như BKS)
+      const from = (entryOf(s, 1) ?? { answers: {} }) as Prisma.InputJsonValue;
+      await tx.essayEntry.upsert({ where: { sheetId_stage: { sheetId: id, stage: 2 } }, create: { sheetId: id, stage: 2, input: from }, update: { input: from, byUserId: null } });
+    }
     if (s.grp && !m.copy) {
       // Cấp 2/3 trên phiếu gộp → áp cho mọi phiếu của nhóm
       await tx.essaySheet.updateMany({ where: { id: { in: s.grp.ids.filter((x) => x !== id) } }, data: { status: m.to, version: { increment: 1 }, ...m.data } });
@@ -221,7 +230,7 @@ export const forwardEssay = (a: Actor, id: string, v: number, comment?: string) 
   if (!acc.canForward) throw forbidden();
   const miss = computeEssay(cfgOf(s), entryOf(s, 1)).missing;
   if (miss.length) throw invalid(`Cấp 2 còn ${miss.length} câu trống: ${miss.slice(0, 12).join(", ")}`);
-  return { to: EvalStatus.PENDING_FINAL, data: { stage: 2 }, action: "essay.forwarded", reason: comment };
+  return { to: EvalStatus.PENDING_FINAL, copy12: true, data: { stage: 2 }, action: "essay.forwarded", reason: comment };
 });
 export const finalizeEssay = (a: Actor, id: string, v: number, comment?: string) => move(a, id, v, (_s, acc) => {
   if (!acc.canFinalize) throw forbidden();
@@ -318,7 +327,7 @@ export async function listEssaySheets(actor: Actor, periodId?: string) {
     const acc = essayAccess(actor, s, g);
     const cfg = cfgOf(s);
     const l1 = level1Only(actor, s, all && canSeePeriod(actor, s.period));
-    const r0 = computeEssay(cfg, (l1 ? null : entryOf(s, 1)) ?? entryOf(s, 0)); // Cấp 1 chỉ thấy điểm cột của mình
+    const r0 = computeEssay(cfg, (l1 ? null : entryOf(s, 2) ?? entryOf(s, 1)) ?? entryOf(s, 0)); // Cấp 1 chỉ thấy điểm cột của mình
     const waitMerge = !!g && !l1 && !isMerged(s.entries.find((e) => e.stage === 1)?.input); // dòng gộp chưa đủ phiếu
     const r = waitMerge ? { ...r0, total: null, percent: null, classification: null } : r0;
     return { merge: g ? { n: g.n, merged: !l1, waiting: !g.ready } : null, id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, subjectType: s.subjectType, snapshot: s.snapshot as unknown as Snap, total: r.total, max: r.max, percent: r.percent, classification: r.classification, official: s.status === EvalStatus.FINALIZED, myTurn: acc.myTurn,
@@ -350,7 +359,7 @@ export async function essaySummary(actor: Actor, periodId: string) {
   const names = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(sheets.map((x) => x.assessorId))] } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
   const one = sheets.map((s) => {
     const l1 = !wide && !holdsLevel(actor, s.reviewerId, 2) && !holdsLevel(actor, s.approverId, 3); // Cấp 1 chỉ thấy điểm cột Cấp 1
-    const r = computeEssay(cfgOf(s), (l1 ? null : entryOf(s, 1)) ?? entryOf(s, 0));
+    const r = computeEssay(cfgOf(s), (l1 ? null : entryOf(s, 2) ?? entryOf(s, 1)) ?? entryOf(s, 0));
     return { s, r: s.entries.length ? r : { ...r, total: null, percent: null, classification: null } }; // chưa điền → chưa có điểm
   });
   // Gộp theo người: kiêm nhiệm (mỗi người chấm 1 phiếu) → % điểm chung = Σ trọng số × % từng phiếu
@@ -365,7 +374,7 @@ export async function essaySummary(actor: Actor, periodId: string) {
     const complete = coverage >= 99.9, multi = n > 1 || !complete;
     const mineSheet = list.find((x) => isAssessor(actor, x.s));
     // Đã gộp (đủ phiếu Cấp 1, BKS duyệt phiếu gộp): kết quả = phiếu gộp
-    const mergedR = grp && isMerged(main.s.entries.find((e) => e.stage === 1)?.input) && (wide || !mineSheet || !level1Only(actor, mineSheet.s, false)) ? computeEssay(cfgOf(main.s), entryOf(main.s, 1)) : null;
+    const mergedR = grp && isMerged(main.s.entries.find((e) => e.stage === 1)?.input) && (wide || !mineSheet || !level1Only(actor, mineSheet.s, false)) ? computeEssay(cfgOf(main.s), entryOf(main.s, 2) ?? entryOf(main.s, 1)) : null;
     // Người chấm (không xem toàn bộ): chỉ thấy điểm phiếu mình chấm — không lộ điểm của người chấm khác
     const own = !wide && multi && mineSheet && !mergedR ? mineSheet : null;
     const percent = mergedR ? mergedR.percent : own ? own.r.percent : !multi ? main.r.percent : complete ? weightedScore(list.map((x) => ({ weight: w(x), a: x.r.percent }))) : null;

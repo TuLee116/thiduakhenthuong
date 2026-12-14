@@ -16,19 +16,20 @@ type View = {
   period: { name: string };
   snapshot: { code: string; fullName: string; position: string; grade: string; department: string; site: { code: string; name: string; location: string } | null; projects?: { code: string; name: string }[]; title: { no: number; name: string; section: string; grade: string }; template: { name: string } };
   config: Cfg; dkkc: BchDkkc; visibleStages: number[]; stages: { stage: number; label: string; input: Input | null; result: BchResult | null }[];
-  award: { eligible: boolean; text: string } | null; changed: string[];
+  award: { eligible: boolean; text: string } | null; changed: string[]; changed3: string[];
   cluster: { code: string; name: string; a: number | null; classification: string | null; flag: string; official: boolean } | null;
   access: { view: boolean; edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
   people: { assessor: string; reviewer: string; approver: string | null };
   /** Kiêm nhiệm nhiều cụm: các phần + điểm chung có trọng số */
   /** Phiếu gộp kiêm nhiệm: ai chấm bao nhiêu (theo số thứ tự tiêu chí) */
   l1By: Record<string, string> | null;
-  group: { primaryId: string; ready: boolean; merged: boolean; waiting: boolean; parts: { id: string; current: boolean; site: { code: string; name: string } | null; weight: number; status: keyof typeof EVAL_STATUS; a: number | null; canOpen: boolean; assessor: string }[]; coverage: number; a: number | null; classification: string | null; weight: number } | null;
+  group: { primaryId: string; ready: boolean; merged: boolean; waiting: boolean; part: boolean; parts: { id: string; current: boolean; site: { code: string; name: string } | null; weight: number; status: keyof typeof EVAL_STATUS; a: number | null; canOpen: boolean; assessor: string }[]; coverage: number; a: number | null; classification: string | null; weight: number } | null;
 };
-const COLS = ["NGƯỜI ĐÁNH GIÁ CẤP 1", "BKS DUYỆT (chính thức)"];
+const COLS = ["NGƯỜI ĐÁNH GIÁ CẤP 1", "BKS DUYỆT", "LÃNH ĐẠO DUYỆT (chính thức)"];
 /** Ghi chú cột như trong file Excel gốc (mẫu B4) */
 const GUIDE_NOTE_L1 = "Người đánh giá cấp 1 ghi căn cứ: số, ngày văn bản, biên bản, email. 0 lỗi ghi “Không phát sinh”. N/A ghi lý do.\nĐể trống: tiêu chí tính 50% điểm. N/A không ghi lý do: 0 điểm.";
 const GUIDE_BKS = "Ô tự lấy số của cấp 1. BKS chỉ gõ đè khi có căn cứ, ghi căn cứ ở cột Căn cứ điều chỉnh.\nChữ đỏ đậm: BKS đã điều chỉnh. Xóa trắng ô: 0 điểm.";
+const GUIDE_L3 = "Ô tự lấy số của BKS. Lãnh đạo chỉ gõ đè khi có căn cứ, ghi căn cứ ở cột Căn cứ điều chỉnh.\nChữ đỏ đậm: Lãnh đạo đã điều chỉnh so với BKS. Điểm cột này là điểm chính thức.";
 const GROUP_NAME: Record<string, string> = { I: "AN TOÀN", II: "CHẤT LƯỢNG", III: "TIẾN ĐỘ", IV: "HIỆU QUẢ" };
 const fmt = (v: number | "NA" | null | undefined, d = 2) => (v === null || v === undefined ? "—" : v === "NA" ? "N/A" : v.toLocaleString("vi-VN", { maximumFractionDigits: d }));
 const isPct = (c: BchCriterion) => c.unit === "%";
@@ -61,15 +62,17 @@ export default function BchSheet({ view }: { view: View }) {
   }, [dirty]);
   const [mobile, setMobile] = useState(false);
   useEffect(() => { const mq = window.matchMedia("(max-width: 639px)"); const on = () => setMobile(mq.matches); on(); mq.addEventListener("change", on); return () => mq.removeEventListener("change", on); }, []);
-  const focus = es ?? (view.status === "FINALIZED" ? 1 : view.stage);
+  const last = view.visibleStages[view.visibleStages.length - 1] ?? 0;
+  const focus = es ?? (view.status === "FINALIZED" ? last : Math.min(view.stage, last));
+  const colName = (k: number) => (k === 1 && !view.visibleStages.includes(2) ? "BKS DUYỆT (chính thức)" : COLS[k]);
   const ks = mobile ? [view.visibleStages.includes(focus) ? focus : 0] : view.visibleStages;
 
   // Kết quả tính ngay khi gõ (cột đang nhập dùng bản nháp; BKS dùng chung diễn giải cấp 1)
   const l1Notes = useMemo(() => (es === 0 ? draft?.notes : view.stages[0].input?.notes) ?? {}, [es, draft?.notes, view.stages]);
-  const cols = useMemo(() => [0, 1].map((k) => {
+  const cols = useMemo(() => [0, 1, 2].map((k) => {
     const base = k === es && draft ? draft : view.stages[k].input;
     if (!base) return { input: null as Input | null, result: null as BchResult | null };
-    const inp: Input = { ...base, notes: k === 1 ? l1Notes : base.notes, projects: base.projects ?? view.stages[0].input?.projects ?? (es === 0 ? draft?.projects : null) };
+    const inp: Input = { ...base, notes: k >= 1 ? l1Notes : base.notes, projects: base.projects ?? view.stages[0].input?.projects ?? (es === 0 ? draft?.projects : null) };
     return { input: inp, result: computeBch(cfg, t, inp, dk) };
   }), [es, draft, view.stages, cfg, t, dk, l1Notes]);
   const projects = cols[0].input?.projects ?? draft?.projects ?? null;
@@ -86,7 +89,7 @@ export default function BchSheet({ view }: { view: View }) {
 
   async function save(silent = false) {
     if (!draft || !dirty) return version;
-    const r = await api<{ version: number }>(`/api/kpi-bch/${view.id}`, { method: "PUT", body: { version, input: draft, ...(es === 1 ? { dkkc: dk } : {}) } });
+    const r = await api<{ version: number }>(`/api/kpi-bch/${view.id}`, { method: "PUT", body: { version, input: draft, ...(es !== null && es >= 1 ? { dkkc: dk } : {}) } });
     setVersion(r.version); setSavedJson(JSON.stringify({ initial: draft, dk }));
     if (!silent) { setMsgWarn(false); setMsg("Đã lưu"); }
     return r.version;
@@ -106,8 +109,8 @@ export default function BchSheet({ view }: { view: View }) {
   const cell = (k: number, c: BchCriterion) => {
     const key = String(c.no);
     const v = cols[k].input?.values[key] ?? null;
-    const pv = k === 1 ? cols[0].input?.values[key] ?? null : null;
-    const changed = k === 1 && cols[0].input && String(v ?? "") !== String(pv ?? "");
+    const pv = k >= 1 ? cols[k - 1].input?.values[key] ?? null : null;
+    const changed = k >= 1 && cols[k - 1].input && String(v ?? "") !== String(pv ?? ""); // so với cột trước (BKS ↔ cấp 1, Lãnh đạo ↔ BKS)
     if (k === es && draft) {
       if (c.method === "PASS") return (
         <select className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} value={(v as string) ?? ""} onChange={(e) => setVal(c.no, e.target.value || null)} aria-label={`Tiêu chí ${c.no}`}>
@@ -117,7 +120,7 @@ export default function BchSheet({ view }: { view: View }) {
       const shown = v === null || v === "N/A" ? "" : isPct(c) ? String(Number(((v as number) * 100).toFixed(4))) : String(v);
       return (
         <div className="flex items-center gap-1">
-          <input className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.no} – ${COLS[k]}`} disabled={v === "N/A"}
+          <input className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.no} – ${colName(k)}`} disabled={v === "N/A"}
             value={shown} placeholder={v === "N/A" ? "N/A" : isPct(c) ? "%" : ""} onChange={(e) => { const n = toNum(e.target.value); setVal(c.no, n === null ? null : isPct(c) ? n / 100 : n); }} />
           {isPct(c) && v !== "N/A" && <span className="text-xs text-slate-400">%</span>}
           {c.allowNa && <label className="flex items-center gap-0.5 text-[11px] text-slate-500" title="Không áp dụng — ghi lý do ở Diễn giải"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.no, e.target.checked ? "N/A" : null)} />N/A</label>}
@@ -134,8 +137,8 @@ export default function BchSheet({ view }: { view: View }) {
       const n = cols[0].input?.notes[key];
       return n ? <span className="text-xs text-slate-600">{n}</span> : <span className="text-xs text-amber-700">{cols[0].input?.values[key] != null ? "Thiếu diễn giải (50%)" : "—"}</span>;
     }
-    if (es === 1 && draft) return <input className="kpi-note-in" value={draft.bksNotes?.[key] ?? ""} maxLength={1000} placeholder="Căn cứ điều chỉnh…" aria-label={`Căn cứ BKS ${c.no}`} onChange={(e) => setNote(c.no, e.target.value, true)} />;
-    const n = cols[1].input?.bksNotes?.[key];
+    if (es === k && draft) return <input className="kpi-note-in" value={draft.bksNotes?.[key] ?? ""} maxLength={1000} placeholder="Căn cứ điều chỉnh…" aria-label={`Căn cứ ${k === 2 ? "Lãnh đạo" : "BKS"} ${c.no}`} onChange={(e) => setNote(c.no, e.target.value, true)} />;
+    const n = cols[k].input?.bksNotes?.[key];
     return n ? <span className="text-xs text-slate-600">{n}</span> : null;
   };
   const span = 3;
@@ -160,7 +163,7 @@ export default function BchSheet({ view }: { view: View }) {
       <p className="muted text-sm">{view.snapshot.title.no}. {view.snapshot.title.name} (cấp {view.snapshot.title.grade}) · {view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"}{view.snapshot.projects?.length ? (view.snapshot.projects.length > 1 ? ` · ${view.snapshot.projects.length} công trình trong cụm: ${view.snapshot.projects.map((x) => x.code).join(", ")}` : ` · ${view.snapshot.projects[0].name}`) : ""} · {view.period.name} · {view.snapshot.template.name}</p>
       {view.group && (
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
-          <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b>{view.group.weight}%</b></>}</div>
+          <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : view.group.part ? <>Kiêm nhiệm — bản chấm Cấp 1 độc lập của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b> (chỉ xem)</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b>{view.group.weight}%</b></>}</div>
           <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             {view.group.merged ? "Cột Cấp 1 = số gộp (bình quân theo trọng số) — rê chuột vào ô Thực tế để xem từng người chấm bao nhiêu. BKS / Lãnh đạo duyệt 1 phiếu này cho cả nhóm."
               : view.group.ready ? <>Đã đủ phiếu Cấp 1 — BKS / Lãnh đạo duyệt trên <Link href={`/kpi-bch/${view.group.primaryId}`}>phiếu gộp</Link>.</>
@@ -170,10 +173,12 @@ export default function BchSheet({ view }: { view: View }) {
             <thead><tr><th>Cụm</th><th className="text-right">Trọng số</th><th>Người chấm</th><th className="text-right">Điểm A cấp 1</th><th>Trạng thái</th><th /></tr></thead>
             <tbody>
               {view.group.parts.map((x) => (
-                <tr key={x.id} className={x.current ? "font-semibold" : ""}>
+                <tr key={x.id} className={x.current && !view.group!.merged ? "font-semibold" : ""}>
                   <td>{x.site ? `${x.site.code} – ${x.site.name}` : "—"}</td><td className="text-right">{x.weight}%</td><td>{x.assessor}</td>
                   <td className="text-right">{fmt(x.a)}</td><td><span className={`badge ${EVAL_STATUS[x.status].cls}`}>{EVAL_STATUS[x.status].label}</span></td>
-                  <td>{x.current ? "đang xem" : x.canOpen ? <Link href={`/kpi-bch/${x.id}`}>Mở</Link> : null}</td>
+                  <td>{view.group!.ready
+                    ? (x.canOpen && !(view.group!.part && x.current) ? <Link href={`/kpi-bch/${x.id}?ban=cap1`} title="Bản chấm Cấp 1 độc lập của người này (chỉ xem)">Bản chấm</Link> : null)
+                    : x.current ? "đang xem" : x.canOpen ? <Link href={`/kpi-bch/${x.id}`}>Mở</Link> : null}</td>
                 </tr>
               ))}
             </tbody>
@@ -186,7 +191,7 @@ export default function BchSheet({ view }: { view: View }) {
         </div>
       )}
       <div className="kpi-flow">
-        {[["Cấp 1 – Đại diện đánh giá", view.people.assessor], [view.people.approver ? "Cấp 2 – BKS (điều chỉnh nếu có)" : "Cấp 2 – BKS duyệt (chốt)", view.people.reviewer], ...(view.people.approver ? [["Cấp 3 – Lãnh đạo xác nhận", view.people.approver]] : [])].map(([lbl, p], k) => (
+        {[["Cấp 1 – Đại diện đánh giá", view.people.assessor], [view.people.approver ? "Cấp 2 – BKS (điều chỉnh nếu có)" : "Cấp 2 – BKS duyệt (chốt)", view.people.reviewer], ...(view.people.approver ? [["Cấp 3 – Lãnh đạo duyệt (điều chỉnh nếu có)", view.people.approver]] : [])].map(([lbl, p], k) => (
           <div key={lbl} className={`kpi-flow-step ${view.status === "FINALIZED" || view.stage > k ? "kpi-flow-step--done" : view.stage === k ? "kpi-flow-step--on" : ""}`}>
             <span className="kpi-flow-num">{view.status === "FINALIZED" || view.stage > k ? "✓" : k + 1}</span>
             <span className="min-w-0"><span className="block text-sm font-semibold">{lbl}</span><span className="block truncate text-xs opacity-70">{p}</span></span>
@@ -195,8 +200,9 @@ export default function BchSheet({ view }: { view: View }) {
       </div>
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">BKS trả lại: {view.returnReason}</div>}
       {es === 0 && <div className="ok">Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> (số, ngày văn bản; 0 lỗi ghi “Không phát sinh”; N/A ghi lý do). Ô trống: 0 điểm · thiếu diễn giải: 50% điểm · N/A không ghi lý do: 0 điểm. Lỗi chỉ đếm khi có bằng chứng.</div>}
-      {es === 1 && <div className="ok">BKS đối chiếu nguồn số liệu: số liệu cấp 1 đã điền sẵn, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Ghi nhận <b>ĐKKC</b> ở khung bên dưới. Điểm cột BKS là điểm chính thức.</div>}
-      {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{COLS[focus]}</b>. Mở trên máy tính để xem đủ 2 cột.</p>}
+      {es === 1 && <div className="ok">BKS đối chiếu nguồn số liệu: số liệu cấp 1 đã điền sẵn, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Ghi nhận <b>ĐKKC</b> ở khung bên dưới.{view.visibleStages.includes(2) ? " Sau đó gửi Lãnh đạo duyệt." : " Điểm cột BKS là điểm chính thức."}</div>}
+      {es === 2 && <div className="ok">Lãnh đạo duyệt: số liệu BKS đã điền sẵn ở cột Lãnh đạo, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Điểm cột Lãnh đạo là <b>điểm chính thức</b>.</div>}
+      {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{colName(focus)}</b>. Mở trên máy tính để xem đủ {view.visibleStages.length} cột.</p>}
       {es !== null && view.excel && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <label className="btn btn-sm cursor-pointer">⬆ Nhập từ file Excel mẫu KPI cá nhân
@@ -206,9 +212,9 @@ export default function BchSheet({ view }: { view: View }) {
               try {
                 const form = new FormData(); form.append("file", file);
                 const r = await api<{ input: Input; sheet: string; warnings: string[] }>(`/api/kpi-bch/${view.id}/import`, { form });
-                setDraft((d) => ({ ...r.input, ...(es === 1 ? { notes: d?.notes ?? {}, bksNotes: d?.bksNotes } : {}) }));
+                setDraft((d) => ({ ...r.input, ...(es >= 1 ? { notes: d?.notes ?? {}, bksNotes: d?.bksNotes } : {}) }));
                 setMsgWarn(r.warnings.length > 0);
-                setMsg(`Đã đọc sheet “${r.sheet}” vào cột ${COLS[es]}. Xem lại rồi bấm Lưu.${r.warnings.length ? " Lưu ý: " + r.warnings.join("; ") : ""}`);
+                setMsg(`Đã đọc sheet “${r.sheet}” vào cột ${colName(es)}. Xem lại rồi bấm Lưu.${r.warnings.length ? " Lưu ý: " + r.warnings.join("; ") : ""}`);
               } catch (er) { setErr(er as ApiError); } finally { setBusy(false); }
             }} />
           </label>
@@ -232,7 +238,7 @@ export default function BchSheet({ view }: { view: View }) {
         <div className="tbl-wrap"><table className="tbl kpi-tbl">
           <thead>
             <tr><th rowSpan={2} className="w-10">STT</th><th rowSpan={2}>Tiêu chí đánh giá</th>{!mobile && <><th rowSpan={2} className="w-14">ĐVT</th><th rowSpan={2} className="w-24 text-right">Định mức / Mục tiêu</th><th rowSpan={2} className="w-16 text-right">Trọng số (%)</th></>}
-              {ks.map((k) => <th key={k} colSpan={span} className={`kpi-stage-head text-center ${sc(k, true)}`}>{COLS[k]}</th>)}</tr>
+              {ks.map((k) => <th key={k} colSpan={span} className={`kpi-stage-head text-center ${sc(k, true)}`}>{colName(k)}</th>)}</tr>
             <tr>{ks.map((k) => <Fragment key={k}><th className={`text-right ${sc(k, true)}`}>Thực tế</th><th className={`text-right ${sc(k)}`}>Điểm</th><th className={nc(k)}>{k === 0 ? "Diễn giải / Mô tả" : "Căn cứ điều chỉnh"}</th></Fragment>)}</tr>
           </thead>
           <tbody>
@@ -250,9 +256,9 @@ export default function BchSheet({ view }: { view: View }) {
                       {!mobile && <><td className="kpi-meta text-xs">{c.unit}</td><td className="kpi-meta text-right">{showNorm(c, projects)}</td><td className="kpi-meta text-right">{c.weight}</td></>}
                       {ks.map((k) => (
                         <Fragment key={k}>
-                          <td className={`text-right ${sc(k, true)}`}><CellGuide guide={k === 1 ? `${c.hint ?? ""}\n— BKS: ${GUIDE_BKS}` : view.l1By?.[String(c.no)] ? `Cấp 1 từng người chấm (số gộp = bình quân theo trọng số):\n${view.l1By[String(c.no)]}\n\n${c.hint ?? ""}` : c.hint} title={`${c.no}. ${c.name}`}>{cell(k, c)}</CellGuide></td>
+                          <td className={`text-right ${sc(k, true)}`}><CellGuide guide={k === 2 ? `${c.hint ?? ""}\n— Lãnh đạo: ${GUIDE_L3}` : k === 1 ? `${c.hint ?? ""}\n— BKS: ${GUIDE_BKS}` : view.l1By?.[String(c.no)] ? `Cấp 1 từng người chấm (số gộp = bình quân theo trọng số):\n${view.l1By[String(c.no)]}\n\n${c.hint ?? ""}` : c.hint} title={`${c.no}. ${c.name}`}>{cell(k, c)}</CellGuide></td>
                           <td className={`text-right tabular-nums ${sc(k)}`}>{score(res(k)?.items[String(c.no)], c.weight)}</td>
-                          <td className={nc(k)}><CellGuide guide={k === 0 ? GUIDE_NOTE_L1 : GUIDE_BKS} title={k === 0 ? "Diễn giải / Mô tả" : "Căn cứ điều chỉnh của BKS"}>{noteCell(k, c)}</CellGuide></td>
+                          <td className={nc(k)}><CellGuide guide={k === 0 ? GUIDE_NOTE_L1 : k === 2 ? GUIDE_L3 : GUIDE_BKS} title={k === 0 ? "Diễn giải / Mô tả" : k === 2 ? "Căn cứ điều chỉnh của Lãnh đạo" : "Căn cứ điều chỉnh của BKS"}>{noteCell(k, c)}</CellGuide></td>
                         </Fragment>
                       ))}
                     </tr>
@@ -297,7 +303,7 @@ export default function BchSheet({ view }: { view: View }) {
       <section className="card space-y-2">
         <h2>Bước 3 – Kết luận</h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl">
-          <thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`kpi-stage-head text-right ${sc(k, true)}`}>{COLS[k]}</th>)}</tr></thead>
+          <thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`kpi-stage-head text-right ${sc(k, true)}`}>{colName(k)}</th>)}</tr></thead>
           <tbody>
             <tr><td>3.1 Dữ liệu đã nhập</td>{ks.map((k) => <td key={k} className="text-right text-sm">{res(k) ? (res(k)!.missing.length ? <span className="text-amber-700">Còn {res(k)!.missing.length} ô: {res(k)!.missing.join(", ")}</span> : "✓ Đã nhập đủ") : "—"}</td>)}</tr>
             <tr><td>3.2 Tiêu chí thiếu diễn giải (50% điểm)</td>{ks.map((k) => <td key={k} className="text-right text-sm">{res(k) ? (res(k)!.noNote.length ? <span className="text-amber-700">{res(k)!.noNote.join(", ")}</span> : "Không có") : "—"}</td>)}</tr>
@@ -308,6 +314,7 @@ export default function BchSheet({ view }: { view: View }) {
             <tr><td>3.7 Lỗi KPI công trình (I.1, II.1, IV.3, IV.5)</td><td colSpan={ks.length} className="text-right">{dk.LT ? <b className="text-red-600">Có</b> : "Không"}</td></tr>
             <tr className="kpi-sum"><td className="font-semibold">3.8 KẾT QUẢ XÉT THI ĐUA CÁ NHÂN</td><td colSpan={ks.length} className={`text-right font-bold ${view.award?.eligible ? "text-emerald-700" : ""}`}>{view.award?.text ?? "—"}</td></tr>
             <tr><td>3.9 Số tiêu chí BKS điều chỉnh so với cấp 1</td><td colSpan={ks.length} className="text-right">{view.stages[1].input ? view.changed.length : "—"}</td></tr>
+            {view.visibleStages.includes(2) && <tr><td>3.10 Số tiêu chí Lãnh đạo điều chỉnh so với BKS</td><td colSpan={ks.length} className="text-right">{view.stages[2]?.input ? view.changed3.length : "—"}</td></tr>}
           </tbody>
         </table></div>
       </section>
@@ -320,8 +327,8 @@ export default function BchSheet({ view }: { view: View }) {
             {es !== null && <button className="btn" disabled={busy || !dirty} onClick={() => run(() => save(), "Đã lưu")}>Lưu</button>}
             {view.access.canSubmit && <button className="btn btn-primary" disabled={busy} onClick={() => act("submit", "Gửi phiếu cho BKS duyệt? Sau khi gửi không sửa được trừ khi BKS trả lại.")}>Gửi BKS duyệt</button>}
             {view.access.canReturn && <button className="btn" disabled={busy} onClick={() => act("return", "", view.stage === 2 ? "Lý do trả lại cho BKS:" : "Lý do trả lại cho người đánh giá cấp 1:", true)}>{view.stage === 2 ? "Trả lại BKS" : "Trả lại"}</button>}
-            {view.access.canForward && <button className="btn btn-primary" disabled={busy} onClick={() => act("forward", "", "Ý kiến BKS gửi Lãnh đạo (không bắt buộc):")}>Gửi Lãnh đạo xác nhận</button>}
-            {view.access.canFinalize && <button className="btn btn-primary" disabled={busy} onClick={() => act("finalize", "", view.stage === 2 ? "Ý kiến Lãnh đạo (không bắt buộc):" : "Ý kiến BKS (không bắt buộc):")}>{view.stage === 2 ? "Xác nhận & chốt (= cấp 2)" : "Duyệt (chính thức)"}</button>}
+            {view.access.canForward && <button className="btn btn-primary" disabled={busy} onClick={() => act("forward", "", "Ý kiến BKS gửi Lãnh đạo (không bắt buộc):")}>Gửi Lãnh đạo duyệt</button>}
+            {view.access.canFinalize && <button className="btn btn-primary" disabled={busy} onClick={() => act("finalize", "", view.stage === 2 ? "Ý kiến Lãnh đạo (không bắt buộc):" : "Ý kiến BKS (không bắt buộc):")}>{view.stage === 2 ? "Duyệt & chốt (chính thức)" : "Duyệt (chính thức)"}</button>}
             {view.access.canReopen && <button className="btn btn-danger" disabled={busy} onClick={() => act("reopen", "", "Lý do mở lại phiếu đã duyệt:", true)}>Mở lại</button>}
           </div>
         </div>

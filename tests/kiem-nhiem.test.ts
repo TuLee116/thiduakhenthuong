@@ -116,6 +116,11 @@ describe("Kiêm nhiệm nhiều cụm — mỗi cụm 1 phần, đại diện c�
     expect(mv.l1By![k]).toContain(f.tpB.fullName);
     expect(mv.stages[1].input!.values).toEqual(mv.stages[0].input!.values); // BKS nhận sẵn số gộp
     expect(mv.stages[0].input!.notes[k]).toBe("Có văn bản"); // diễn giải giống nhau → 1 bản
+    // Bản chấm Cấp 1 độc lập (chỉ xem): phần của người khác, hoặc ?ban=cap1 trên phiếu chính
+    for (const [x, part] of [[other, false], [pid, true]] as const) {
+      const pv = await getBchView(bks, x, { part });
+      expect([pv.group!.part, pv.group!.merged, pv.visibleStages, pv.access.edit, pv.access.canForward, pv.l1By]).toEqual([true, false, [0], false, false, null]);
+    }
     // Cấp 1 vẫn chỉ thấy phần mình (không thấy cột BKS)
     expect((await getBchView(repB, sBh.id)).visibleStages).toEqual([0]);
     await forwardBch(bks, pid, await ver(pid));

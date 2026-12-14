@@ -78,7 +78,7 @@ export default async function Page() {
           <ol className="list-decimal space-y-1.5 pl-5">
             <li>Mở phiếu đang chờ trong <b>Việc của tôi</b> (KPI cụm, KPI cá nhân theo chức danh, phiếu tự luận) của <b>mọi khu vực</b>.</li>
             <li>Điểm cấp 1 được mang sẵn sang cột cấp 2. Giữ nguyên hoặc điều chỉnh (ghi căn cứ). Đánh dấu <b>ĐKKC</b> nếu có vi phạm.</li>
-            <li><b>Gửi Lãnh đạo xác nhận</b>, hoặc <b>Trả lại cấp 1</b> kèm lý do.</li>
+            <li><b>Gửi Lãnh đạo duyệt</b>, hoặc <b>Trả lại cấp 1</b> kèm lý do.</li>
           </ol>
         </Sec>
       )}
@@ -87,7 +87,8 @@ export default async function Page() {
         <Sec id="cap-3" title="Cấp 3 – Ban Lãnh đạo">
           <ol className="list-decimal space-y-1.5 pl-5">
             <li>Mở phiếu chờ xác nhận trong <b>Việc của tôi</b>.</li>
-            <li>Bấm <b>Xác nhận & chốt</b>: kết quả chính thức bằng cấp 2, không sửa số liệu. Hoặc <b>Trả lại Ban Kiểm soát</b> kèm lý do.</li>
+            <li>Cột Lãnh đạo nhận sẵn số của BKS; chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ.</li>
+            <li>Bấm <b>Duyệt & chốt</b>: điểm cột Lãnh đạo là kết quả chính thức. Hoặc <b>Trả lại Ban Kiểm soát</b> kèm lý do.</li>
           </ol>
         </Sec>
       )}

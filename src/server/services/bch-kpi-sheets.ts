@@ -1,6 +1,7 @@
 /**
  * Phiếu KPI cá nhân Ban chỉ huy công trường — nhập liệu và luồng xử lý:
- *   Người đánh giá cấp 1 nhập Thực tế + Diễn giải [cột 0] → gửi → BKS duyệt [cột 1, điểm chính thức], ghi nhận ĐKKC.
+ *   Người đánh giá cấp 1 nhập Thực tế + Diễn giải [cột 0] → gửi → BKS duyệt [cột 1], ghi nhận ĐKKC → Lãnh đạo [cột 2, nhận sẵn số BKS,
+ *   được chỉnh như BKS] chốt. Điểm chính thức = cột cuối cùng có số (Lãnh đạo, không có thì BKS).
  *   BKS nhận sẵn số liệu cấp 1, chỉ sửa ô có căn cứ (ghi căn cứ); trả lại → về cấp 1. Quản trị mở lại phiếu đã duyệt (trước công bố).
  *   Xét thi đua dùng xếp loại KPI cụm của chính đợt (chỉ khi phiếu cụm đã chốt).
  */
@@ -20,8 +21,8 @@ import { siteKpiResultsBySite } from "./site-kpi-sheets";
 import { viewScope } from "./access";
 import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, level1Only, levelLabel } from "@/lib/levels";
 
-export const BCH_STAGE = ["Cấp 1 – Đại diện đánh giá", "Cấp 2 – BKS"] as const;
-/** Cấp 3 (Lãnh đạo) chỉ xác nhận: kết quả = cấp 2, không nhập số liệu riêng */
+export const BCH_STAGE = ["Cấp 1 – Đại diện đánh giá", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"] as const;
+/** Cấp 3 (Lãnh đạo) nhận sẵn số BKS, được chỉnh như BKS; kết quả chính thức = cột Lãnh đạo */
 const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, IN_REVIEW: 1, PENDING_FINAL: 2 };
 /** Trạng thái chung của người kiêm nhiệm = phần chậm nhất */
 const STATUS_ORDER: EvalStatus[] = [EvalStatus.DRAFT, EvalStatus.RETURNED, EvalStatus.IN_REVIEW, EvalStatus.PENDING_FINAL, EvalStatus.FINALIZED];
@@ -94,33 +95,38 @@ export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "id" | "status" | "asse
 function results(s: Loaded, cluster: { classification: string | null; official: boolean; a: number | null; flag: string } | null) {
   const cfg = cfgOf(s);
   const dk = (s.dkkc ?? {}) as BchDkkc;
-  const inputs = [entryOf(s, 0), entryOf(s, 1)];
+  const inputs = [entryOf(s, 0), entryOf(s, 1), entryOf(s, 2)];
   const res = inputs.map((inp) => (inp ? computeBch(cfg, cfg.title, inp, dk) : null)) as (BchResult | null)[];
-  const official = res[1] ?? null;
-  const latest = res[1] ?? res[0];
+  const official = res[2] ?? res[1] ?? null;
+  const latest = res[2] ?? res[1] ?? res[0];
   const clusterClass = cluster?.official ? cluster.classification : null;
   const award = latest ? awardBch(cfg, cfg.title, latest, dk, clusterClass) : null;
   const changed = inputs[0] && inputs[1] ? bchChanged(cfg.title, inputs[0], inputs[1]) : [];
-  return { cfg, dk, inputs, res, official, latest, award, changed };
+  /** Tiêu chí Lãnh đạo chỉnh so với BKS */
+  const changed3 = inputs[1] && inputs[2] ? bchChanged(cfg.title, inputs[1], inputs[2]) : [];
+  return { cfg, dk, inputs, res, official, latest, award, changed, changed3 };
 }
 
-export async function getBchView(actor: Actor, id: string) {
+export async function getBchView(actor: Actor, id: string, opts: { part?: boolean } = {}) {
   let s = await load(id);
+  // Kiêm nhiệm đã gộp: phần của người chấm khác (hoặc ?ban=cap1) = BẢN CHẤM CẤP 1 ĐỘC LẬP, chỉ xem; chấm theo luồng chỉ trên phiếu gộp
+  const partMode = !!s.grp?.ready && (opts.part || (s.id !== s.grp.primaryId && !isAssessor(actor, s)));
   // Nhóm kiêm nhiệm đã đủ phiếu Cấp 1 nhưng phiếu chính chưa gộp (dữ liệu trước khi có gộp phiếu) → gộp ngay cho BKS
-  if (s.grp?.ready && s.grp.primaryId === s.id && s.status === EvalStatus.IN_REVIEW && !isMerged(s.entries.find((e) => e.stage === 1)?.input)) {
+  if (!partMode && s.grp?.ready && s.grp.primaryId === s.id && s.status === EvalStatus.IN_REVIEW && !isMerged(s.entries.find((e) => e.stage === 1)?.input)) {
     await prisma.$transaction((tx) => writeMerged(tx, s.id, s));
     s = await load(id);
   }
-  const acc = bchAccess(actor, s, s.grp);
-  if (!acc.view) throw forbidden("Bạn không có quyền xem phiếu KPI chức danh này");
+  const acc0 = bchAccess(actor, s, s.grp);
+  if (!acc0.view) throw forbidden("Bạn không có quyền xem phiếu KPI chức danh này");
+  const acc = partMode ? { ...acc0, myTurn: false, edit: false, editStage: null, canSubmit: false, canForward: false, canFinalize: false, canReturn: false, canReopen: false } : acc0;
   const clusters = s.siteId ? await siteKpiResultsBySite(s.periodId) : new Map();
   const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
   const r = results(s, cluster);
   const people = await prisma.user.findMany({ where: { id: { in: [...new Set([s.assessorId, ...s.assessorIds]), s.reviewerId, ...(s.approverId ? [s.approverId] : [])] } }, select: { id: true, fullName: true, email: true, code: true } });
   const who = (uid: string, level?: 2 | 3) => { if (uid === BY_ROLE && level) return levelLabel(level); const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
   // Cấp 1 không thấy cột / điểm BKS duyệt
-  const l1 = level1Only(actor, s, canViewAllBch(actor) && canSeePeriod(actor, s.period));
-  const visibleStages = l1 ? [0] : [0, 1];
+  const l1 = partMode || level1Only(actor, s, canViewAllBch(actor) && canSeePeriod(actor, s.period));
+  const visibleStages = l1 ? [0] : s.approverId !== null ? [0, 1, 2] : [0, 1];
   // Phiếu gộp (BKS / Lãnh đạo): cột Cấp 1 = số liệu gộp các người chấm; rê chuột xem ai chấm bao nhiêu
   const merged = !!s.grp && s.grp.primaryId === s.id && s.grp.ready && !l1;
   let l1By: Record<string, string> | null = null;
@@ -139,21 +145,21 @@ export async function getBchView(actor: Actor, id: string) {
     const coverage = Math.round(parts.reduce((t, x) => t + x.weight, 0) * 100) / 100;
     // Đã gộp: điểm chung = điểm phiếu gộp (BKS) · chưa gộp / Cấp 1: Σ trọng số × điểm A Cấp 1 từng phần
     const prim = s.grp ? sibs.find((x) => x.id === s.grp!.primaryId) : null;
-    const pm = prim && isMerged(prim.entries.find((e) => e.stage === 1)?.input) && !l1 ? results(prim, null).res[1] : null;
+    const pm = prim && isMerged(prim.entries.find((e) => e.stage === 1)?.input) && !l1 ? results(prim, null).latest : null;
     const a = pm ? pm.a : coverage >= 99.9 ? weightedScore(parts) : null;
     const names = await prisma.user.findMany({ where: { id: { in: parts.map((x) => x.assessor) } }, select: { id: true, fullName: true } });
     group = {
       parts: parts.map(({ assessor, ...x }) => ({ ...x, assessor: names.find((n) => n.id === assessor)?.fullName ?? "—" })),
       coverage, a, classification: a === null ? null : classifyBch(r.cfg, a), weight: partWeight(s, sibs.length),
-      primaryId: s.grp?.primaryId ?? s.id, ready: s.grp?.ready ?? false, merged, waiting: acc.waiting,
+      primaryId: s.grp?.primaryId ?? s.id, ready: s.grp?.ready ?? false, merged, waiting: acc.waiting, part: partMode,
     };
   }
   return {
     group, excel: canExcel(actor), l1By,
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period,
     snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, visibleStages,
-    stages: [0, 1].map((k) => (visibleStages.includes(k) ? { stage: k, label: merged && k === 0 ? "Cấp 1 – gộp các người chấm" : BCH_STAGE[k], input: r.inputs[k], result: r.res[k] } : { stage: k, label: BCH_STAGE[k], input: null, result: null })),
-    award: l1 ? null : r.award, changed: l1 ? [] : r.changed, cluster: l1 ? null : cluster, access: acc,
+    stages: [0, 1, 2].map((k) => (visibleStages.includes(k) ? { stage: k, label: merged && k === 0 ? "Cấp 1 – gộp các người chấm" : partMode && k === 0 ? "Cấp 1 – bản chấm độc lập" : BCH_STAGE[k], input: r.inputs[k], result: r.res[k] } : { stage: k, label: BCH_STAGE[k], input: null, result: null })),
+    award: l1 ? null : r.award, changed: l1 ? [] : r.changed, changed3: l1 ? [] : r.changed3, cluster: l1 ? null : cluster, access: acc,
     people: { assessor: merged && group ? group.parts.map((x) => x.assessor).join(" · ") : [...new Set([s.assessorId, ...s.assessorIds])].map((x) => who(x)).join(" · "), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
   };
 }
@@ -170,14 +176,15 @@ export async function saveBchSheet(actor: Actor, id: string, version: number, in
     if ((v === "Đạt" || v === "Không đạt") && c.method !== "PASS") throw invalid(`Tiêu chí ${c.no} nhập số, không nhập Đạt/Không đạt`);
     if (typeof v === "number" && c.method === "PASS") throw invalid(`Tiêu chí ${c.no} chọn Đạt / Không đạt`);
   }
-  const dk = acc.editStage === 1 && dkkc !== undefined ? dkkcSchema.parse(dkkc) : null;
+  const dk = acc.editStage! >= 1 && dkkc !== undefined ? dkkcSchema.parse(dkkc) : null; // BKS / Lãnh đạo ghi nhận ĐKKC
   await prisma.$transaction(async (tx) => {
     const r = await tx.bchKpiSheet.updateMany({ where: { id, version }, data: { version: { increment: 1 }, ...(dk ? { dkkc: dk } : {}) } });
     if (!r.count) throw conflict();
     // BKS dùng chung diễn giải của cấp 1 (theo mẫu): giữ nguyên notes cấp 1, BKS ghi căn cứ ở bksNotes
     // Phiếu gộp (kiêm nhiệm): diễn giải = diễn giải đã gộp của các người chấm
-    const base = s.grp ? entryOf(s, 1) : entryOf(s, 0);
-    const stored = acc.editStage === 1 ? { ...data, notes: base?.notes ?? data.notes, projects: data.projects ?? base?.projects ?? null, ...(s.grp ? { [MERGED]: true } : {}) } : data;
+    // Lãnh đạo (cột 2) cũng dùng chung diễn giải cấp 1 (như BKS)
+    const base = s.grp || acc.editStage === 2 ? entryOf(s, 1) : entryOf(s, 0);
+    const stored = acc.editStage! >= 1 ? { ...data, notes: base?.notes ?? data.notes, projects: data.projects ?? base?.projects ?? null, ...(s.grp && acc.editStage === 1 ? { [MERGED]: true } : {}) } : data;
     await tx.bchKpiEntry.upsert({
       where: { sheetId_stage: { sheetId: id, stage: acc.editStage! } },
       create: { sheetId: id, stage: acc.editStage!, input: stored as Prisma.InputJsonValue, byUserId: actor.id },
@@ -188,13 +195,18 @@ export async function saveBchSheet(actor: Actor, id: string, version: number, in
   return { version: version + 1 };
 }
 
-async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, acc: ReturnType<typeof bchAccess>) => { to: EvalStatus; copy?: boolean; data?: Prisma.BchKpiSheetUpdateManyMutationInput; action: string; reason?: string }) {
+async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, acc: ReturnType<typeof bchAccess>) => { to: EvalStatus; copy?: boolean; copy12?: boolean; data?: Prisma.BchKpiSheetUpdateManyMutationInput; action: string; reason?: string }) {
   const s = await load(id);
   const acc = bchAccess(actor, s, s.grp);
   const m = fn(s, acc);
   await prisma.$transaction(async (tx) => {
     const r = await tx.bchKpiSheet.updateMany({ where: { id, version, status: s.status }, data: { status: m.to, version: { increment: 1 }, ...m.data } });
     if (!r.count) throw conflict();
+    if (m.copy12) {
+      // BKS gửi Lãnh đạo: cột Lãnh đạo nhận sẵn số BKS (Lãnh đạo chỉ sửa ô có căn cứ)
+      const from = { ...(entryOf(s, 1) ?? emptyInput()), bksNotes: {} } as Prisma.InputJsonValue; // căn cứ riêng của Lãnh đạo
+      await tx.bchKpiEntry.upsert({ where: { sheetId_stage: { sheetId: id, stage: 2 } }, create: { sheetId: id, stage: 2, input: from }, update: { input: from, byUserId: null } });
+    }
     if (s.grp && !m.copy) {
       // Cấp 2/3 trên phiếu gộp → áp cho mọi phần của nhóm
       await tx.bchKpiSheet.updateMany({ where: { id: { in: s.grp.ids.filter((x) => x !== id) } }, data: { status: m.to, version: { increment: 1 }, ...m.data } });
@@ -224,7 +236,7 @@ export const submitBch = (actor: Actor, id: string, version: number) => move(act
 /** BKS (cấp 2) gửi Lãnh đạo (cấp 3) xác nhận — kết quả giữ nguyên số liệu cấp 2 */
 export const forwardBch = (actor: Actor, id: string, version: number, comment?: string) => move(actor, id, version, (_s, acc) => {
   if (!acc.canForward) throw forbidden();
-  return { to: EvalStatus.PENDING_FINAL, data: { stage: 2 }, action: "bch.forwarded", reason: comment };
+  return { to: EvalStatus.PENDING_FINAL, copy12: true, data: { stage: 2 }, action: "bch.forwarded", reason: comment };
 });
 export const finalizeBch = (actor: Actor, id: string, version: number, comment?: string) => move(actor, id, version, (_s, acc) => {
   if (!acc.canFinalize) throw forbidden();
@@ -259,7 +271,7 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
     const l1 = level1Only(actor, s, all && canSeePeriod(actor, s.period));
     const r = results(s, null);
     const asMerged = !!g && !l1; // dòng phiếu gộp: điểm chỉ có khi đã gộp
-    const shown = l1 ? r.res[0] : asMerged ? (isMerged(s.entries.find((e) => e.stage === 1)?.input) ? r.res[1] : null) : r.latest; // Cấp 1 chỉ thấy điểm cột của mình
+    const shown = l1 ? r.res[0] : asMerged ? (isMerged(s.entries.find((e) => e.stage === 1)?.input) ? r.latest : null) : r.latest; // Cấp 1 chỉ thấy điểm cột của mình
     const snap = s.snapshot as unknown as Snap;
     return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, weight: s.weight === null ? null : Number(s.weight), a: shown?.a ?? null, classification: shown?.classification ?? null,
       /** Kiêm nhiệm: số phiếu Cấp 1 · dòng gộp (BKS/Lãnh đạo) · còn chờ người chấm khác */

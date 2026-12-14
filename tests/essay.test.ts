@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { openPeriod, validatePeriod } from "@/server/services/periods";
 import { saveUnitReps } from "@/server/services/org";
-import { finalizeEssay, forwardEssay, getEssayView, proposeEssay, returnEssay, saveEssaySheet, saveEssayTemplate, savePeriodEssay, submitEssay, withdrawEssay } from "@/server/services/essay";
+import { essaySummary, finalizeEssay, forwardEssay, getEssayView, proposeEssay, returnEssay, saveEssaySheet, saveEssayTemplate, savePeriodEssay, submitEssay, withdrawEssay } from "@/server/services/essay";
 import { proposalBoard } from "@/server/services/proposals";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
@@ -61,14 +61,21 @@ describe("Phiếu tự luận văn phòng – 3 cấp", () => {
     ver = (await saveEssaySheet(bks, sid, view.version, full(50, 38))).version;
     await forwardEssay(bks, sid, ver);
     view = await getEssayView(lead, sid);
-    expect(view.access).toMatchObject({ edit: false, canFinalize: true, canReturn: true });
+    // Cấp 3: nhận sẵn = cấp 2, được điều chỉnh như BKS
+    expect(view.access).toMatchObject({ edit: true, editStage: 2, canFinalize: true, canReturn: true });
+    expect(view.stages[2].input).toEqual(full(50, 38));
     await returnEssay(lead, sid, view.version, "Xem lại");
     await forwardEssay(bks, sid, (await prisma.essaySheet.findUniqueOrThrow({ where: { id: sid } })).version);
-    await finalizeEssay(lead, sid, (await prisma.essaySheet.findUniqueOrThrow({ where: { id: sid } })).version);
+    view = await getEssayView(lead, sid);
+    const v3 = (await saveEssaySheet(lead, sid, view.version, full(50, 40))).version;
+    await finalizeEssay(lead, sid, v3);
     view = await getEssayView(lead, sid);
     expect(view.status).toBe("FINALIZED");
-    expect(view.stages[1].result).toMatchObject({ total: 88, max: 100, percent: 88, classification: "Tốt" }); // kết quả = cấp 2
+    expect(view.stages[1].result).toMatchObject({ total: 88, max: 100, percent: 88 }); // cột BKS
+    expect(view.stages[2].result).toMatchObject({ total: 90, max: 100, percent: 90 }); // kết quả chính thức = cột Lãnh đạo
     expect(view.changed).toEqual(["1.1"]);
+    expect(view.changed3).toEqual(["1.2"]);
+    expect((await essaySummary(f.adminA, f.period.id)).rows.find((r) => r.id === sid)?.percent).toBe(90);
     await expectCode(getEssayView(other, sid), "FORBIDDEN");
     expect(await prisma.essaySheet.count({ where: { id: unitSheet } })).toBe(1);
   });

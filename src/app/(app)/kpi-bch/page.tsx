@@ -22,7 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
       <div className="flex flex-wrap items-center gap-2">
         <div>
           <h1 className="!mb-1">KPI cá nhân theo chức danh</h1>
-          <p className="muted text-sm">Mỗi người 1 phiếu theo chức danh: Đại diện (cấp 1) chấm → BKS (cấp 2) điều chỉnh nếu có → Lãnh đạo (cấp 3) xác nhận, kết quả = cấp 2.{all ? " Bạn xem được toàn bộ phiếu." : " Danh sách phiếu bạn được giao."}</p>
+          <p className="muted text-sm">Mỗi người 1 phiếu theo chức danh: Đại diện (cấp 1) chấm → BKS (cấp 2) điều chỉnh nếu có → Lãnh đạo (cấp 3) duyệt, điều chỉnh nếu có — kết quả chính thức = cột Lãnh đạo.{all ? " Bạn xem được toàn bộ phiếu." : " Danh sách phiếu bạn được giao."}</p>
         </div>
         <Link href="/huong-dan#cap-1" className="btn btn-sm ml-auto no-underline">? Hướng dẫn</Link>
       </div>

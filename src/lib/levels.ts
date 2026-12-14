@@ -60,11 +60,12 @@ export function flowAccess(a: A, s: { status: string; assessorId: string; assess
   const turn = stage !== null && mine && opts.live && (!opts.isSubject || stage === 0);
   return {
     stage, involved: isAssessor(a, s) || holdsLevel(a, s.reviewerId, 2) || holdsLevel(a, s.approverId, 3),
-    myTurn: turn, edit: turn && stage !== 2, editStage: turn && stage !== 2 ? stage : null,
+    /** Cấp 2 (BKS) và Cấp 3 (Lãnh đạo) đều được chỉnh số của cột mình (nhận sẵn số của cấp trước) */
+    myTurn: turn, edit: turn, editStage: turn ? stage : null,
     canSubmit: turn && stage === 0,
     /** Cấp 2 gửi cấp 3 xác nhận */
     canForward: turn && stage === 1 && s.approverId !== null,
-    /** Chốt: cấp 3 xác nhận (kết quả = cấp 2); phiếu không có cấp 3 thì cấp 2 chốt */
+    /** Chốt: cấp 3 xác nhận (kết quả = cột cấp 3); phiếu không có cấp 3 thì cấp 2 chốt */
     canFinalize: turn && ((stage === 1 && s.approverId === null) || stage === 2),
     /** Trả lại: cấp 2 → cấp 1; cấp 3 → cấp 2 */
     canReturn: turn && (stage === 1 || stage === 2),

@@ -14,7 +14,7 @@ export default async function Page() {
   return (
     <>
       <h1>Phiếu tự luận văn phòng</h1>
-      <p className="muted text-sm">Cấp 1 – Đại diện phòng ban điền → Cấp 2 – BKS giữ nguyên / điều chỉnh → Cấp 3 – Lãnh đạo xác nhận (kết quả = cấp 2).</p>
+      <p className="muted text-sm">Cấp 1 – Đại diện phòng ban điền → Cấp 2 – BKS giữ nguyên / điều chỉnh → Cấp 3 – Lãnh đạo duyệt, điều chỉnh nếu có (kết quả chính thức = cột Lãnh đạo).</p>
       <div className="tbl-wrap">
         <table className="tbl text-sm">
           <thead><tr><th>Đợt</th><th>Loại</th><th>Đối tượng</th><th>Khối/Ban</th><th>Bước</th><th className="text-right">Điểm</th><th>Xếp loại</th><th /></tr></thead>

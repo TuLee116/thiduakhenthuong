@@ -24,8 +24,13 @@ export async function exportBchSheet(actor: Actor, id: string) {
   const v = await getBchView(actor, id);
   const sheet = await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id }, select: { finalizedAt: true } });
   const t = v.config.title, snap = v.snapshot;
-  const [in0, in1] = [v.stages[0].input, v.stages[1].input];
-  const [r0, r1] = [v.stages[0].result, v.stages[1].result];
+  // Cột duyệt = số chính thức cuối cùng (Lãnh đạo nếu đã nhận, không thì BKS)
+  const fin = v.stages[2]?.input ? 2 : 1;
+  const s1 = v.stages[fin].input;
+  // Căn cứ điều chỉnh: của BKS + Lãnh đạo (Lãnh đạo ghi đè cùng tiêu chí)
+  const in1 = s1 ? { ...s1, bksNotes: { ...(v.stages[1].input?.bksNotes ?? {}), ...(fin === 2 ? s1.bksNotes ?? {} : {}) } } : s1;
+  const in0 = v.stages[0].input;
+  const [r0, r1] = [v.stages[0].result, v.stages[fin].result];
   const projects = in1?.projects ?? in0?.projects ?? null;
   const official = v.status === "FINALIZED";
 

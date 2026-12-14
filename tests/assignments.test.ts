@@ -179,7 +179,7 @@ describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
     expect((await essaySummary(cht, f.period.id)).rows.find((x) => x.id === id)?.total).toBe(10);
 
     const bks = await getEssayView(viewer, id);
-    expect(bks.visibleStages).toEqual([0, 1]);
+    expect(bks.visibleStages).toEqual([0, 1, 2]); // BKS thấy cả cột Lãnh đạo
     expect(bks.stages[1].input).not.toBeNull();
   });
 
