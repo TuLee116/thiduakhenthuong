@@ -7,12 +7,14 @@ import { fmtDateTime } from "@/lib/labels";
 
 type Target = { targetType: "DEPARTMENT" | "BLOCK"; targetId: string; code: string; name: string; group: string | null; own: boolean };
 type Data = {
-  campaign: { id: string; name: string; period: string; status: "OPEN" | "CLOSED"; rules: string | null; scoreMin: string; scoreMax: string; decimals: number; requireAll: boolean; minTargets: number; excludeOwnUnit: boolean };
+  campaign: { id: string; name: string; period: string; status: "OPEN" | "CLOSED"; rules: string | null; mode: "SCORE" | "GRADE"; scoreMin: string; scoreMax: string; decimals: number; requireAll: boolean; minTargets: number; excludeOwnUnit: boolean };
   targets: Target[];
   ballot: { submittedAt: string; entries: { targetType: string; targetId: string; score: string; comment: string | null }[] } | null;
 };
 
 const key = (t: { targetType: string; targetId: string }) => `${t.targetType}:${t.targetId}`;
+
+const GRADE_LABEL: Record<number, string> = { 2: "Xuất sắc", 1: "Tốt", 0: "Không đánh giá" };
 
 export default function BallotForm({ data }: { data: Data }) {
   const router = useRouter();
@@ -23,6 +25,7 @@ export default function BallotForm({ data }: { data: Data }) {
   const [err, setErr] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const readOnly = !!submitted || c.status !== "OPEN";
+  const grade = c.mode === "GRADE";
   const min = Number(c.scoreMin);
   const max = Number(c.scoreMax);
   const step = c.decimals ? 1 / 10 ** c.decimals : 1;
@@ -61,8 +64,18 @@ export default function BallotForm({ data }: { data: Data }) {
     return (
       <tr key={key(t)}>
         <td>{t.name}{t.own && <span className="ml-1 badge bg-slate-100 text-slate-600">Đơn vị của bạn</span>}<div className="font-mono text-xs text-slate-400">{t.code}</div></td>
-        <td className="w-32">
-          {readOnly ? <span className="font-semibold">{v.score || "—"}</span> : (
+        <td className={grade ? "w-72" : "w-32"}>
+          {grade ? (
+            readOnly ? <span className="font-semibold">{GRADE_LABEL[Number(v.score)] ?? "—"}</span> : (
+              <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={`Xếp loại ${t.name}`}>
+                {([["2", "Xuất sắc"], ["1", "Tốt"], ["0", "Không đánh giá"]] as const).map(([val, lbl]) => (
+                  <label key={val} className={`btn btn-sm cursor-pointer ${Number(v.score) === Number(val) && v.score !== "" ? "btn-primary" : ""}`}>
+                    <input type="radio" className="sr-only" name={`g-${key(t)}`} checked={v.score !== "" && Number(v.score) === Number(val)} onChange={() => set({ score: val })} />{lbl}
+                  </label>
+                ))}
+              </div>
+            )
+          ) : readOnly ? <span className="font-semibold">{v.score || "—"}</span> : (
             <input className={`input text-right ${invalid ? "border-red-500" : ""}`} inputMode="decimal" type="number" min={min} max={max} step={step} value={v.score} onChange={(e) => set({ score: e.target.value })} aria-label={`Điểm ${t.name}`} />
           )}
         </td>
@@ -77,7 +90,7 @@ export default function BallotForm({ data }: { data: Data }) {
   const table = (rows: Target[]) => (
     <div className="tbl-wrap">
       <table className="tbl">
-        <thead><tr><th>Đơn vị</th><th className="w-32">Điểm ({c.scoreMin}–{c.scoreMax})</th><th className="hidden md:table-cell">Ghi chú</th></tr></thead>
+        <thead><tr><th>Đơn vị</th><th className={grade ? "w-72" : "w-32"}>{grade ? "Xếp loại" : `Điểm (${c.scoreMin}–${c.scoreMax})`}</th><th className="hidden md:table-cell">Ghi chú</th></tr></thead>
         <tbody>{rows.map(row)}</tbody>
       </table>
     </div>
@@ -101,7 +114,7 @@ export default function BallotForm({ data }: { data: Data }) {
         <h2>Thể lệ</h2>
         {c.rules ? <div className="whitespace-pre-line">{c.rules}</div> : <p className="muted">Chưa có thể lệ chi tiết.</p>}
         <ul className="list-disc pl-5 text-slate-600">
-          <li>Thang điểm: {c.scoreMin} – {c.scoreMax}{c.decimals ? `, tối đa ${c.decimals} chữ số thập phân` : ", số nguyên"}.</li>
+          <li>{grade ? "Mỗi đơn vị chọn 1 mức: Xuất sắc, Tốt hoặc Không đánh giá." : <>Thang điểm: {c.scoreMin} – {c.scoreMax}{c.decimals ? `, tối đa ${c.decimals} chữ số thập phân` : ", số nguyên"}.</>}</li>
           <li>{c.requireAll ? "Chấm đủ tất cả đơn vị trong danh sách." : `Chấm tối thiểu ${c.minTargets} đơn vị.`}</li>
           {c.excludeOwnUnit && <li>Không chấm phòng/ban, khối của chính mình.</li>}
           <li>Mỗi người bình chọn một lần; phiếu không sửa được sau khi gửi.</li>

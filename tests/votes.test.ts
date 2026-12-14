@@ -26,6 +26,7 @@ beforeEach(async () => {
 });
 
 const cfg = (over: Partial<VoteConfig> = {}): VoteConfig => ({
+  mode: "SCORE",
   name: "Bình chọn thử",
   rules: "Chấm theo hiệu quả phối hợp",
   scoreMin: 0,

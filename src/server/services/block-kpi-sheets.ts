@@ -14,6 +14,7 @@ import { loginId } from "@/lib/email";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
 import { viewScope } from "./access";
+import { blockVoteCounts } from "./votes";
 import {
   blockChanged, blockKpiConfigSchema, blockKpiInputSchema, computeBlock, emptyBlockInput, voteRatio,
   type BlockKpiConfig, type BlockKpiInput, type BlockUnit,
@@ -83,6 +84,8 @@ export async function getBlockView(actor: Actor, id: string) {
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 2, returnReason: s.returnReason, period: s.period,
     snapshot: s.snapshot as unknown as Snap, config: cfg, plan, stages, changes, access: acc, visibleStages, skipBks: skipBks(cfg),
+    /** Số phiếu từ cuộc bình chọn xếp loại đã đóng (BKS / Ban lãnh đạo lấy vào Tiêu chí 3) */
+    voteCounts: acc.editStage !== null && acc.editStage >= 1 ? (await blockVoteCounts(s.periodId))?.get(s.blockId) ?? null : null,
     people: { preparer: who(s.preparerId), checker: who(s.checkerId, 2), finalizer: who(s.finalizerId, 3) },
   };
 }
@@ -126,6 +129,12 @@ async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, a
     if (m.copy) {
       // Bên sau nhận sẵn số bên trước (căn cứ điều chỉnh để trống cho bên sau ghi)
       const src = entryOf(s, m.copy[0]) ?? emptyBlockInput();
+      // Khối gửi lên: Tiêu chí 3 tự lấy số phiếu từ cuộc bình chọn xếp loại đã đóng (nếu chưa có)
+      const bc = cfg.unit.criteria.find((c) => c.method === "BC");
+      if (m.copy[0] === 0 && bc && !src.votes) {
+        const counts = (await blockVoteCounts(s.periodId, tx))?.get(s.blockId);
+        if (counts) Object.assign(src, { votes: counts, values: { ...src.values, [bc.code]: voteRatio(counts) } });
+      }
       const from = { ...src, notes: m.copy[0] === 0 ? src.notes : {} } as Prisma.InputJsonValue;
       await tx.blockKpiEntry.upsert({ where: { sheetId_stage: { sheetId: id, stage: m.copy[1] } }, create: { sheetId: id, stage: m.copy[1], input: from }, update: { input: from, byUserId: null } });
     }

@@ -16,6 +16,7 @@ type View = {
   changes: Record<string, string[]>;
   access: { edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
   people: { preparer: string; checker: string; finalizer: string };
+  voteCounts: { xs: number; tot: number; total: number } | null;
 };
 const GUIDE_BKS = "Ô tự lấy số của Khối. BKS chỉ gõ đè khi có căn cứ (đối chiếu chứng từ gốc), ghi căn cứ ở cột Căn cứ điều chỉnh. Chữ đỏ đậm: đã điều chỉnh. BKS / Ban lãnh đạo được ghi N/A khi tiêu chí không có chứng từ để đếm.";
 const GUIDE_LEAD = "Ô tự lấy số của BKS. Ban lãnh đạo gõ đè nếu điều chỉnh, ghi căn cứ. Cột Ban lãnh đạo là điểm chính thức.";
@@ -197,6 +198,12 @@ export default function BlockSheet({ view }: { view: View }) {
       {bc && (
         <section className="card space-y-2">
           <h2 className="!mb-0">Tiêu chí 3 – Bình chọn của cán bộ điều hành</h2>
+          {view.voteCounts && draft && es !== null && es >= 1 && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>Cuộc bình chọn đã đóng: Xuất sắc <b>{view.voteCounts.xs}</b> · Tốt <b>{view.voteCounts.tot}</b> · Tổng phiếu <b>{view.voteCounts.total}</b></span>
+              <button type="button" className="btn btn-sm" onClick={() => setDraft({ ...draft, votes: view.voteCounts!, values: bc ? { ...draft.values, [bc.code]: voteRatio(view.voteCounts) } : draft.values })}>Lấy số phiếu từ bình chọn</button>
+            </div>
+          )}
           <p className="muted text-xs">Tỷ lệ = (phiếu Xuất sắc + phiếu Tốt) ÷ tổng phiếu (số cán bộ điều hành tham gia). Dưới {Math.round(cfg.params.bcSan * 100)}%: 0 điểm; từ {Math.round(cfg.params.bcSan * 100)}%: điểm = trọng số × tỷ lệ. Tổng phiếu 0: N/A.</p>
           <div className="flex flex-wrap gap-4 text-sm">
             {ks.map((k) => {

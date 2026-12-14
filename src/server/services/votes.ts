@@ -1,6 +1,6 @@
 import { isSimPeriod, SIM_PREFIX } from "@/lib/demo";
 import Decimal from "decimal.js";
-import { VoteStatus, VoteTargetType, type Prisma, type VoteCampaign } from "@prisma/client";
+import { VoteMode, VoteStatus, VoteTargetType, type Prisma, type VoteCampaign } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { loginId } from "@/lib/email";
@@ -25,6 +25,8 @@ export const VOTE_STATUS: Record<VoteStatus, { label: string; cls: string }> = {
 export const voteConfigSchema = z.object({
   name: z.string().trim().min(3).max(200),
   rules: z.string().trim().max(5000).nullable().optional(),
+  /** SCORE: chấm điểm theo thang · GRADE: xếp loại Xuất sắc (2) / Tốt (1) / Không đánh giá (0) */
+  mode: z.nativeEnum(VoteMode).default(VoteMode.SCORE),
   scoreMin: z.number().min(0).max(100000),
   scoreMax: z.number().min(0).max(100000),
   decimals: z.number().int().min(0).max(2),
@@ -70,11 +72,14 @@ export async function createCampaign(admin: Actor, periodId: string, name?: stri
   return c;
 }
 
-export async function updateCampaign(admin: Actor, id: string, version: number, input: VoteConfig) {
+export async function updateCampaign(admin: Actor, id: string, version: number, cfg: Omit<VoteConfig, "mode"> & { mode?: VoteMode }) {
+  const input: VoteConfig = { ...cfg, mode: cfg.mode ?? VoteMode.SCORE };
   assertAdmin(admin);
   const c = await prisma.voteCampaign.findUnique({ where: { id } });
   if (!c) throw notFound("Không tìm thấy cuộc bình chọn");
   if (c.status !== VoteStatus.DRAFT) throw invalid("Chỉ sửa cấu hình khi bình chọn đang ở trạng thái cấu hình (chưa mở)");
+  // Xếp loại: thang cố định 0 (không đánh giá) – 1 (Tốt) – 2 (Xuất sắc), số nguyên
+  if (input.mode === VoteMode.GRADE) Object.assign(input, { scoreMin: 0, scoreMax: 2, decimals: 0 });
   if (input.scoreMax <= input.scoreMin) throw invalid("Điểm tối đa phải lớn hơn điểm tối thiểu");
   const [d, b, g, ps] = await Promise.all([
     prisma.department.count({ where: { id: { in: input.departmentIds } } }),
@@ -100,8 +105,8 @@ export async function updateCampaign(admin: Actor, id: string, version: number, 
 }
 
 function pickConfig(c: VoteCampaign) {
-  const { name, rules, scoreMin, scoreMax, decimals, targetTypes, departmentIds, blockIds, requireAll, minTargets, excludeOwnUnit, voterGradeIds, voterPositionIds } = c;
-  return { name, rules, scoreMin: scoreMin.toString(), scoreMax: scoreMax.toString(), decimals, targetTypes, departmentIds, blockIds, requireAll, minTargets, excludeOwnUnit, voterGradeIds, voterPositionIds };
+  const { name, rules, mode, scoreMin, scoreMax, decimals, targetTypes, departmentIds, blockIds, requireAll, minTargets, excludeOwnUnit, voterGradeIds, voterPositionIds } = c;
+  return { name, rules, mode, scoreMin: scoreMin.toString(), scoreMax: scoreMax.toString(), decimals, targetTypes, departmentIds, blockIds, requireAll, minTargets, excludeOwnUnit, voterGradeIds, voterPositionIds };
 }
 
 /** Điều kiện người bầu (cấp bậc HOẶC chức vụ) */
@@ -229,7 +234,7 @@ export async function ballotForm(actor: Actor, campaignId: string) {
   const targets = (await campaignTargets(c)).map((t) => ({ ...t, own: isOwnUnit(t, u) }));
   return {
     campaign: {
-      id: c.id, name: c.name, period: c.period.name, status: c.status, rules: c.rules,
+      id: c.id, name: c.name, period: c.period.name, status: c.status, rules: c.rules, mode: c.mode,
       scoreMin: c.scoreMin.toString(), scoreMax: c.scoreMax.toString(), decimals: c.decimals,
       requireAll: c.requireAll, minTargets: c.minTargets, excludeOwnUnit: c.excludeOwnUnit,
     },
@@ -354,5 +359,26 @@ export async function voteResults(actor: Actor, campaignId: string) {
     bs.forEach((b) => extra.push({ targetType: VoteTargetType.BLOCK, targetId: b.id, name: b.name, group: null }));
   }
   const ballots = await prisma.voteBallot.count({ where: { campaignId } });
-  return { campaign: { id: c.id, name: c.name, closedAt: c.closedAt, scoreMin: c.scoreMin.toString(), scoreMax: c.scoreMax.toString() }, ballots, rows: rankTargets([...targets, ...extra], scores) };
+  // Xếp loại: số phiếu Xuất sắc / Tốt và tỷ lệ (Xuất sắc + Tốt) ÷ tổng phiếu
+  const grade = (k: string) => { const s = scores.get(k) ?? []; const xs = s.filter((x) => x.eq(2)).length, tot = s.filter((x) => x.eq(1)).length; return { xs, tot, ratio: ballots ? Math.round(Math.min(1, (xs + tot) / ballots) * 10000) / 10000 : null }; };
+  const rows = rankTargets([...targets, ...extra], scores).map((r) => ({ ...r, ...(c.mode === VoteMode.GRADE ? grade(`${r.targetType}:${r.targetId}`) : {}) }));
+  return { campaign: { id: c.id, name: c.name, mode: c.mode, closedAt: c.closedAt, scoreMin: c.scoreMin.toString(), scoreMax: c.scoreMax.toString() }, ballots, rows };
+}
+
+/**
+ * Số phiếu bình chọn (kiểu xếp loại, đã đóng) theo Khối của đợt — cho Tiêu chí 3 phiếu KPI Khối:
+ * Xuất sắc, Tốt, tổng phiếu = số người tham gia bình chọn. null = đợt không có bình chọn xếp loại đã đóng.
+ */
+export async function blockVoteCounts(periodId: string, db: Pick<Prisma.TransactionClient, "voteCampaign" | "voteBallot" | "voteEntry"> = prisma) {
+  const c = await db.voteCampaign.findUnique({ where: { periodId } });
+  if (!c || c.mode !== VoteMode.GRADE || c.status !== VoteStatus.CLOSED) return null;
+  const total = await db.voteBallot.count({ where: { campaignId: c.id } });
+  const rows = await db.voteEntry.groupBy({ by: ["targetId", "score"], where: { ballot: { campaignId: c.id }, targetType: VoteTargetType.BLOCK }, _count: true });
+  const out = new Map<string, { xs: number; tot: number; total: number }>();
+  for (const r of rows) {
+    const v = out.get(r.targetId) ?? { xs: 0, tot: 0, total };
+    if (Number(r.score) === 2) v.xs += r._count; else if (Number(r.score) === 1) v.tot += r._count;
+    out.set(r.targetId, v);
+  }
+  return { get: (blockId: string) => out.get(blockId) ?? { xs: 0, tot: 0, total } };
 }

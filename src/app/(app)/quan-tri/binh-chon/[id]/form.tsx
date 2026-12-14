@@ -9,7 +9,7 @@ import { CheckList } from "../check-list";
 type Opt = { id: string; label: string; n: number };
 type Campaign = {
   id: string; name: string; status: "DRAFT" | "OPEN" | "CLOSED"; version: number; period: { name: string };
-  rules: string | null; scoreMin: string; scoreMax: string; decimals: number; targetTypes: ("DEPARTMENT" | "BLOCK")[];
+  rules: string | null; mode: "SCORE" | "GRADE"; scoreMin: string; scoreMax: string; decimals: number; targetTypes: ("DEPARTMENT" | "BLOCK")[];
   departmentIds: string[]; blockIds: string[]; requireAll: boolean; minTargets: number; excludeOwnUnit: boolean;
   voterGradeIds: string[]; voterPositionIds: string[]; openedAt: string | null; closedAt: string | null;
 };
@@ -22,7 +22,7 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
   const c = props.campaign;
   const draft = c.status === "DRAFT";
   const [f, setF] = useState({
-    name: c.name, rules: c.rules ?? "", scoreMin: c.scoreMin, scoreMax: c.scoreMax, decimals: c.decimals,
+    name: c.name, rules: c.rules ?? "", mode: c.mode, scoreMin: c.scoreMin, scoreMax: c.scoreMax, decimals: c.decimals,
     targetTypes: c.targetTypes, departmentIds: c.departmentIds, blockIds: c.blockIds,
     requireAll: c.requireAll, minTargets: c.minTargets, excludeOwnUnit: c.excludeOwnUnit,
     voterGradeIds: c.voterGradeIds, voterPositionIds: c.voterPositionIds,
@@ -76,7 +76,14 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
         <fieldset disabled={!draft} className="space-y-3">
           <label className="block"><span className="label">Tên cuộc bình chọn</span><input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
           <label className="block"><span className="label">Thể lệ (hiển thị cho người bình chọn)</span><textarea className="input min-h-28" value={f.rules} onChange={(e) => set({ rules: e.target.value })} placeholder="Tiêu chí chấm, ý nghĩa thang điểm, thời hạn…" /></label>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block"><span className="label">Cách chấm</span>
+            <select className="input" value={f.mode} onChange={(e) => set({ mode: e.target.value as "SCORE" | "GRADE" })}>
+              <option value="SCORE">Chấm điểm theo thang</option>
+              <option value="GRADE">Xếp loại: Xuất sắc / Tốt / Không đánh giá (Tiêu chí 3 KPI Khối)</option>
+            </select>
+          </label>
+          {f.mode === "GRADE" && <p className="text-xs text-slate-500">Mỗi người chấm mỗi đơn vị 1 phiếu: Xuất sắc, Tốt hoặc Không đánh giá. Khi đóng bình chọn, số phiếu Xuất sắc + Tốt của từng Khối tự đổ vào Tiêu chí 3 phiếu KPI Khối (tổng phiếu = số người tham gia).</p>}
+          <div className={`grid gap-3 sm:grid-cols-3 ${f.mode === "GRADE" ? "hidden" : ""}`}>
             <label><span className="label">Điểm tối thiểu</span><input className="input" type="number" value={f.scoreMin} onChange={(e) => set({ scoreMin: e.target.value })} /></label>
             <label><span className="label">Điểm tối đa</span><input className="input" type="number" value={f.scoreMax} onChange={(e) => set({ scoreMax: e.target.value })} /></label>
             <label><span className="label">Số chữ số thập phân</span>

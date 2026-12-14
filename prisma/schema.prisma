@@ -346,6 +346,12 @@ enum VoteTargetType {
   BLOCK // Khối
 }
 
+/// Cách chấm của cuộc bình chọn: SCORE = chấm điểm theo thang · GRADE = xếp loại Xuất sắc (2) / Tốt (1) / Không đánh giá (0)
+enum VoteMode {
+  SCORE
+  GRADE
+}
+
 /// Mỗi đợt xét có tối đa 1 cuộc bình chọn. Thang điểm, thể lệ, đối tượng bầu cấu hình được.
 model VoteCampaign {
   id               String           @id @default(cuid())
@@ -355,6 +361,8 @@ model VoteCampaign {
   status           VoteStatus       @default(DRAFT)
   /// Thể lệ (văn bản hiển thị cho người bình chọn)
   rules            String?
+  /// GRADE: số phiếu Xuất sắc + Tốt của từng Khối tự đổ vào Tiêu chí 3 phiếu KPI Khối (sau khi đóng bình chọn)
+  mode             VoteMode         @default(SCORE)
   scoreMin         Decimal          @default(0) @db.Decimal(8, 2)
   scoreMax         Decimal          @default(100) @db.Decimal(8, 2)
   /// Số chữ số thập phân được nhập
