@@ -12,7 +12,8 @@ export default async function Page() {
   return (
     <>
       <h1>Hệ quy chiếu – Bộ tiêu chí</h1>
-      <p className="muted">Bộ KPI cá nhân theo chức danh (Công trình) và mẫu phiếu tự luận (Văn phòng). Mẫu KPI cụm công trình chọn trực tiếp ở Đợt xét.</p>
+      <p className="muted">Bộ KPI cá nhân theo chức danh (Công trình) và mẫu phiếu tự luận (Văn phòng). Mẫu KPI cụm công trình / KPI Khối văn phòng: sửa bằng Excel ở trang riêng.</p>
+      <div className="card flex flex-wrap items-center justify-between gap-2"><div><h2 className="!mb-0">Mẫu KPI cụm công trình & KPI Khối văn phòng</h2><div className="text-xs text-slate-500">Tải Excel → sửa hạn mức, điểm chuẩn, thêm / bỏ tiêu chí → tải lên, xem trước thay đổi → ghi phiên bản mới</div></div><Link className="btn btn-primary btn-sm" href="/quan-tri/tieu-chi/mau-kpi">Sửa mẫu KPI cụm / Khối</Link></div>
       <section className="card space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="!mb-0">Mẫu phiếu tự luận – Văn phòng</h2><div className="text-xs text-slate-500">Cá nhân văn phòng (đại diện phòng ban đề xuất & điền) · Tập thể phòng ban — quy trình 3 cấp. Chọn mẫu cho đợt ở Đợt xét → Nội dung.</div></div>

@@ -28,3 +28,17 @@ export async function formFile(req: Request, maxMB: number, field = "file"): Pro
   if (file.size > max) throw invalid(`File tối đa ${maxMB} MB`);
   return file;
 }
+
+/** Như formFile, kèm các trường chữ khác của form (tối đa 1000 ký tự mỗi trường) */
+export async function formFileAndFields(req: Request, maxMB: number, field = "file"): Promise<{ file: File; fields: Record<string, string> }> {
+  const max = maxMB * 1024 * 1024;
+  if (Number(req.headers.get("content-length") ?? 0) > max + 64 * 1024) throw invalid(`File tối đa ${maxMB} MB`);
+  let form: FormData;
+  try { form = await req.formData(); } catch { throw invalid("Không đọc được tệp gửi lên"); }
+  const file = form.get(field);
+  if (!(file instanceof File)) throw invalid("Chưa chọn tệp");
+  if (file.size > max) throw invalid(`File tối đa ${maxMB} MB`);
+  const fields: Record<string, string> = {};
+  for (const [k, v] of form.entries()) if (k !== field && typeof v === "string") fields[k] = v.slice(0, 1000);
+  return { file, fields };
+}
