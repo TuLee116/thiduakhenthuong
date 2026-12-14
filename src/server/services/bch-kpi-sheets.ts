@@ -103,7 +103,7 @@ export async function getBchView(actor: Actor, id: string) {
       return { id: x.id, current: x.id === s.id, site: (x.snapshot as unknown as Snap).site, weight: Math.round(w(x) * 100) / 100, status: x.status, a: (own ? rr.res[0]?.a : rr.latest?.a) ?? null, canOpen: bchAccess(actor, x).view, assessor: x.assessorId };
     });
     const coverage = Math.round(parts.reduce((t, x) => t + x.weight, 0) * 100) / 100;
-    const a = coverage >= 99.99 ? weightedScore(parts) : null;
+    const a = coverage >= 99.9 ? weightedScore(parts) : null;
     const names = await prisma.user.findMany({ where: { id: { in: parts.map((x) => x.assessor) } }, select: { id: true, fullName: true } });
     group = {
       parts: parts.map(({ assessor, ...x }) => ({ ...x, assessor: names.find((n) => n.id === assessor)?.fullName ?? "—" })),
@@ -242,6 +242,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
   assertSeePeriod(actor, per);
   const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: [{ titleNo: "asc" }, { createdAt: "asc" }] });
   const clusters = await siteKpiResultsBySite(periodId);
+  const names = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(sheets.map((x) => x.assessorId))] } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
   const partRows = sheets.map((s) => {
     const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
     const full = results(s, cluster);
@@ -266,7 +267,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
     const list = [...list0].sort((x, y) => w(y) - w(x));
     const main = list[0];
     const coverage = Math.round(list.reduce((s, x) => s + w(x), 0) * 100) / 100;
-    const complete = coverage >= 99.99;
+    const complete = coverage >= 99.9;
     const multi = n > 1 || !complete;
     const a = !multi ? main.a : complete ? weightedScore(list.map((x) => ({ weight: w(x), a: x.a }))) : null;
     const total = !multi ? main.total : complete ? weightedScore(list.map((x) => ({ weight: w(x), a: x.total }))) : null;
@@ -284,7 +285,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
       a, total, cap, classification, award: award as ReturnType<typeof awardBch> | null, dkkc, changed: list.reduce((s, x) => s + x.changed, 0), missing: list.reduce((s, x) => s + x.missing, 0),
       cluster: main.cluster ? { code: main.cluster.code, name: main.cluster.name, a: main.cluster.a, classification: main.cluster.classification, official: main.cluster.official } : null,
       /** Kiêm nhiệm: các phần theo cụm (rỗng khi 1 phiếu) · coverage < 100 = còn phần chưa đề xuất */
-      parts: multi ? list.map((x) => ({ id: x.sheet.id, siteId: x.sheet.siteId, site: (x.sheet.snapshot as unknown as Snap).site, weight: Math.round(w(x) * 100) / 100, a: x.a, classification: x.classification, status: x.sheet.status })) : [],
+      parts: multi ? list.map((x) => ({ id: x.sheet.id, siteId: x.sheet.siteId, assessor: names.get(x.sheet.assessorId) ?? "—", site: (x.sheet.snapshot as unknown as Snap).site, weight: Math.round(w(x) * 100) / 100, a: x.a, classification: x.classification, status: x.sheet.status })) : [],
       coverage,
       tie: {
         clusterA: cl.length ? cl.reduce((s, x) => s + w(x) * (x.cluster!.a as number), 0) / cl.reduce((s, x) => s + w(x), 0) : -1,
@@ -341,7 +342,7 @@ export async function exportBchSummary(actor: Actor, periodId: string) {
   ws.getRow(1).font = { bold: true };
   ws.views = [{ state: "frozen", ySplit: 1 }];
   s.rows.forEach((r, i) => ws.addRow({
-    stt: i + 1, title: `${r.titleNo}. ${r.snapshot.title.name}`, rank: r.rank, name: r.snapshot.fullName, code: r.snapshot.code, cluster: r.parts.length ? `Kiêm nhiệm: ${r.parts.map((x) => `${x.site?.code ?? "—"} ${x.weight}% (A ${x.a ?? "—"})`).join("; ")}${r.coverage < 99.99 ? " — thiếu phần" : ""}` : r.cluster ? `${r.cluster.code} – ${r.cluster.name}` : r.snapshot.site ? `${r.snapshot.site.code} – ${r.snapshot.site.name}` : "",
+    stt: i + 1, title: `${r.titleNo}. ${r.snapshot.title.name}`, rank: r.rank, name: r.snapshot.fullName, code: r.snapshot.code, cluster: r.parts.length ? `Kiêm nhiệm: ${r.parts.map((x) => `${x.assessor} chấm ${x.weight}% (A ${x.a ?? "—"})`).join("; ")}${r.coverage < 99.9 ? " — thiếu phần" : ""}` : r.cluster ? `${r.cluster.code} – ${r.cluster.name}` : r.snapshot.site ? `${r.snapshot.site.code} – ${r.snapshot.site.name}` : "",
     a: r.a, cls: r.classification, dk: r.cap < 100 ? `Vi phạm (≤ ${r.cap})` : r.dkkc.LT ? "Lỗi KPI công trình" : "", ccls: r.cluster?.official ? r.cluster.classification : r.cluster ? "Chưa chốt" : "",
     ca: r.cluster?.a ?? null, award: r.award?.text ?? "", changed: r.changed, tie: r.tieNote ?? "", status: r.official ? "BKS đã duyệt" : "Tạm tính",
   }));

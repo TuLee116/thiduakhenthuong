@@ -81,7 +81,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "48rem" }}>
                   <Cols w={["7%", "20%", "13%", "10%", "13%", "15%", "14%", "8%"]} />
                   <thead><tr><th>Hạng</th><th>Họ tên</th><th>Cụm</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th>Xét thi đua</th><th>Trạng thái</th><th /></tr></thead>
-                  <tbody>{list.map((x) => <tr key={x.id}><td className="font-bold">#{x.rank}</td><td>{x.snapshot.fullName}</td><td>{x.parts.length ? <span className="text-xs">{x.parts.map((y) => `${y.site?.code ?? "—"} ${y.weight}%`).join(" · ")}{x.coverage < 99.99 ? " · thiếu phần" : ""}</span> : x.snapshot.site?.code ?? "—"}</td><td className="text-right">{fmt(x.a)}</td><td>{x.classification ?? "—"}</td><td className="text-xs">{x.award?.text ?? "—"}</td><td><StatusBadge s={x.status} /></td><td><Link href={`/kpi-bch/${x.id}`} className="btn btn-sm">Mở</Link></td></tr>)}</tbody>
+                  <tbody>{list.map((x) => <tr key={x.id}><td className="font-bold">#{x.rank}</td><td>{x.snapshot.fullName}</td><td>{x.parts.length ? <span className="text-xs">{x.parts.map((y) => `${y.assessor} ${y.weight}%`).join(" · ")}{x.coverage < 99.9 ? " · thiếu phần" : ""}</span> : x.snapshot.site?.code ?? "—"}</td><td className="text-right">{fmt(x.a)}</td><td>{x.classification ?? "—"}</td><td className="text-xs">{x.award?.text ?? "—"}</td><td><StatusBadge s={x.status} /></td><td><Link href={`/kpi-bch/${x.id}`} className="btn btn-sm">Mở</Link></td></tr>)}</tbody>
                 </table></div>
               </div>
             );

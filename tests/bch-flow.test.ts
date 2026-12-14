@@ -17,6 +17,7 @@ async function opened() {
   await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id } });
   await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
   await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id });
+  await prisma.evalAssign.deleteMany({ where: { userId: f.emp.id, evaluatorId: { not: f.cht.id } } }); // 1 người chấm → 1 phiếu
   await openPeriod(f.adminA, f.period.id);
   const l1 = await actorOf(f.cht);
   const { id } = await proposeBch(l1, f.period.id, f.emp.id);
@@ -110,7 +111,7 @@ describe("Phiếu KPI cá nhân BCH — cấp 1 → BKS duyệt", () => {
     const s = await bchSummary(f.adminA, f.period.id);
     expect(s.rows[0]).toMatchObject({ titleNo: 4, rank: 1 });
     expect((await bchSummary(l1, f.period.id)).rows.length).toBe(1); // người chấm: phiếu CBNV mình chấm
-    expect((await bchSummary(await actorOf(f.tpA), f.period.id)).rows.length).toBe(1); // kiêm nhiệm: người chấm thứ 2 cũng thấy
+    expect((await bchSummary(await actorOf(f.tpA), f.period.id)).rows.length).toBe(0); // không được phân công chấm người này → không thấy
     expect((await bchSummary(await actorOf(f.tpB), f.period.id)).rows.length).toBe(0); // được phân công người khác → không thấy
     await expectCode(bchSummary(await actorOf(f.empB), f.period.id), "FORBIDDEN"); // không phân công, không vai trò xem
 

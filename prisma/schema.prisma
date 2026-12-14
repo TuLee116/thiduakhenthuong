@@ -508,7 +508,7 @@ model BchKpiSheet {
   titleNo      Int
   siteId       String?
   site         Site?         @relation(fields: [siteId], references: [id])
-  /// Kiêm nhiệm nhiều cụm: mỗi cụm 1 phiếu (phần) do đại diện cụm đó chấm; trọng số % thời gian làm việc. null = 1 phiếu duy nhất (100%)
+  /// Kiêm nhiệm: mỗi người chấm được phân công 1 phiếu (phần) riêng; trọng số % (theo cụm / công trình, không khớp thì chia đều). null = 1 phiếu duy nhất (100%)
   weight       Decimal?      @db.Decimal(5, 2)
   /// Ảnh chụp cấu hình chức danh + thang điểm lúc mở đợt
   config       Json
@@ -518,7 +518,7 @@ model BchKpiSheet {
   /// 0 = người đánh giá cấp 1 · 1 = BKS duyệt
   stage        Int           @default(0)
   assessorId   String
-  /// Người chấm Cấp 1 (theo bảng phân công; kiêm nhiệm 2–3 người cùng chấm 1 phiếu). Luôn chứa assessorId.
+  /// Người chấm Cấp 1 của phiếu (KPI chức danh: 1 người / phiếu — kiêm nhiệm thì mỗi người 1 phiếu). Luôn chứa assessorId.
   assessorIds  String[]      @default([])
   reviewerId   String
   /// Cấp 3 – Lãnh đạo xác nhận/chốt (kết quả = cấp 2 BKS); trống = BKS duyệt là chốt
@@ -533,7 +533,6 @@ model BchKpiSheet {
   updatedAt    DateTime      @updatedAt
   entries      BchKpiEntry[]
 
-  @@unique([periodId, userId, siteId])
   @@index([periodId, userId])
   @@index([assessorId])
   @@index([reviewerId])

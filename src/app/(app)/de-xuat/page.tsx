@@ -22,7 +22,7 @@ export default async function Page() {
       <h1>Đề xuất & đánh giá</h1>
       <p className="muted text-sm">Người chấm chọn <b>người đề xuất</b> trong danh sách được phân công rồi chấm <b>Cấp 1</b> theo bộ KPI của chức danh người đó → <b>Cấp 2 – BKS</b> (giữ nguyên hoặc điều chỉnh) → <b>Cấp 3 – Lãnh đạo</b> xác nhận (kết quả = cấp 2).</p>
       {none && <div className="card text-sm">Bạn chưa được phân công chấm CBNV nào. Quản trị phân công ở <b>Quản trị → Nhập Excel → Phân công chấm</b>.</div>}
-      {!none && <p className="text-sm">Bạn được phân công chấm <b>{b.assignedCount}</b> CBNV — chỉ những người này hiển thị bên dưới. Người <b>kiêm nhiệm</b> trong 1 cụm: 2–3 người chấm <b>chung một phiếu</b>; kiêm nhiệm <b>nhiều cụm</b>: mỗi cụm 1 phần có trọng số, điểm chung = Σ trọng số × điểm từng phần.</p>}
+      {!none && <p className="text-sm">Bạn được phân công chấm <b>{b.assignedCount}</b> CBNV — chỉ những người này hiển thị bên dưới. Người <b>kiêm nhiệm</b> (2–3 người chấm): <b>mỗi người chấm 1 phiếu riêng</b>; điểm chung = Σ trọng số × điểm từng phiếu.</p>}
       {!none && !b.periods.length && <div className="card text-sm">Chưa có đợt đang mở cho phần việc của bạn.</div>}
       {b.periods.map((pp) => (
         <section key={pp.period.id} className="space-y-3">
@@ -45,7 +45,7 @@ export default async function Page() {
                             {m.projects.length > 1 && <div className="text-xs text-slate-500">công trình: {m.projects.join(", ")}</div>}
                             {m.parts.length > 0 && (
                               <div className="text-xs text-indigo-700 dark:text-indigo-300">
-                                Kiêm nhiệm nhiều cụm:{m.parts.map((o) => <span key={o.site} className={o.mine ? "font-semibold" : ""}> {o.site} {o.weight}%{o.status ? ` (${EVAL_STATUS[o.status as keyof typeof EVAL_STATUS]?.label ?? o.status})` : " (chưa có phiếu)"}{o.mine ? " ← bạn chấm" : ""} ·</span>)}
+                                Kiêm nhiệm — mỗi người chấm 1 phiếu riêng:{m.parts.map((o, i) => <span key={i} className={o.mine ? "font-semibold" : ""}>{i ? " ·" : ""} {o.site}{o.weight !== null ? ` ${o.weight}%` : ""}{o.status ? ` (${EVAL_STATUS[o.status as keyof typeof EVAL_STATUS]?.label ?? o.status})` : " (chưa có phiếu)"}{o.mine ? " ← bạn" : ""}</span>)}
                               </div>
                             )}
                           </td>

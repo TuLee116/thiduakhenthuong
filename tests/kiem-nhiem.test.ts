@@ -6,6 +6,7 @@ import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
 import { bchSummary, finalizeBch, forwardBch, getBchView, saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
 import { proposalBoard, proposeBch, withdrawBch } from "@/server/services/proposals";
 import { setWorkProjects } from "@/server/services/accounts";
+import { syncBchParts } from "@/server/services/bch-parts";
 import { parseConcurrent, projectShares, weightedScore, workParts } from "@/lib/work-parts";
 import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
 import { actorOf, buildFixture, expectCode } from "./helpers";
@@ -67,7 +68,7 @@ describe("Kiêm nhiệm nhiều cụm — mỗi cụm 1 phần, đại diện c�
     // Đại diện cụm B thấy người này trong cụm mình, với phần của cụm B
     const b = await proposalBoard(repB);
     const m = b.periods[0].sites.flatMap((x) => x.members).find((x) => x.id === f.emp.id)!;
-    expect([m.sheet?.id, m.parts.map((o) => [o.site, o.weight, o.mine])]).toEqual([sBh.id, [["CT-A", 50, false], ["CT-B", 50, true]]]);
+    expect([m.sheet?.id, m.parts.map((o) => [o.site, o.weight, o.mine])]).toEqual([sBh.id, [[f.cht.fullName, 50, false], [f.tpB.fullName, 50, true]]]);
     await expectCode(proposeBch(await actorOf(f.tpA), f.period.id, f.emp.id), "FORBIDDEN"); // không được phân công
 
     // Trọng số cung cấp sau → cập nhật phiếu
@@ -111,17 +112,28 @@ describe("Kiêm nhiệm nhiều cụm — mỗi cụm 1 phần, đại diện c�
     expect(v.group!.parts.every((x) => x.status === "FINALIZED")).toBe(true);
   });
 
-  it("thêm kiêm nhiệm sau khi đã đề xuất → bổ sung phần còn thiếu, chia lại người chấm; cụm không có ai → người được phân công chấm; bỏ đề xuất xoá mọi phần", async () => {
+  it("thêm kiêm nhiệm sau khi đã đề xuất → bổ sung phần còn thiếu, chia lại người chấm; 1 người chấm → 1 phiếu; bỏ đề xuất xoá mọi phần", async () => {
     const { f, sB, pA, pB, repA, repB } = await setup();
     await prisma.user.update({ where: { id: f.emp.id }, data: { projects: { set: [{ id: pA.id }] } } });
-    await proposeBch(repA, f.period.id, f.emp.id);
-    const one = await prisma.bchKpiSheet.findFirstOrThrow({ where: { userId: f.emp.id } });
-    expect([one.weight, one.assessorIds]).toEqual([null, [f.cht.id, f.tpB.id]]); // 1 cụm: 2 người chấm chung 1 phiếu
+    expect((await proposeBch(repA, f.period.id, f.emp.id)).parts).toBe(2);
+    let rows = await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id }, orderBy: { createdAt: "asc" } });
+    // 1 cụm nhưng 2 người được phân công: MỖI NGƯỜI 1 PHIẾU RIÊNG, chưa có trọng số → chia đều
+    expect(rows.map((x) => [Number(x.weight), x.assessorIds, x.assessorId])).toEqual([[50, [f.cht.id], f.cht.id], [50, [f.tpB.id], f.tpB.id]]);
+    await expectCode(proposeBch(repB, f.period.id, f.emp.id), "CONFLICT");
     await setWorkProjects(f.adminA, f.emp.id, { projectIds: [pA.id, pB.id], projectWeights: { [pA.id]: 60, [pB.id]: 40 } }, "Kiêm nhiệm thêm CT-B");
-    const { id } = await proposeBch(repB, f.period.id, f.emp.id); // bổ sung phần cụm B
-    const rows = await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id } });
+    rows = await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id } });
     expect(rows.map((x) => [x.siteId, Number(x.weight), x.assessorIds]).sort()).toEqual([[f.site.id, 60, [f.cht.id]], [sB.id, 40, [f.tpB.id]]].sort());
-    expect(rows.find((x) => x.id === id)!.assessorId).toBe(f.tpB.id);
+
+    // Phiếu cũ chấm chung (trước khi tách) → đồng bộ phân công: phiếu giữ cho người lập, người kia được đề xuất phần riêng
+    await prisma.bchKpiSheet.deleteMany({ where: { id: rows.find((x) => x.assessorId === f.tpB.id)!.id } });
+    const keep = rows.find((x) => x.assessorId === f.cht.id)!;
+    await prisma.bchKpiSheet.update({ where: { id: keep.id }, data: { weight: null, assessorIds: [f.cht.id, f.tpB.id] } });
+    await syncBchParts(prisma, [f.emp.id], { assessors: true }); // như khi nhập bảng phân công
+    const kept = await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: keep.id } });
+    expect([Number(kept.weight), kept.assessorIds]).toEqual([60, [f.cht.id]]);
+    const { id } = await proposeBch(repB, f.period.id, f.emp.id); // TPB nhận phần riêng
+    expect(await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id } })).toMatchObject({ assessorId: f.tpB.id, assessorIds: [f.tpB.id] });
+    rows = await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id } });
     // Cụm C: không người chấm nào ở cụm đó, không đại diện → người được phân công chấm cả phần đó
     const sC = await prisma.site.create({ data: { code: "CT-C", name: "Công trình C", locationId: f.mt.id } });
     const pC = await prisma.siteProject.create({ data: { code: "C-01", name: "Dự án C", siteId: sC.id } });
@@ -130,7 +142,7 @@ describe("Kiêm nhiệm nhiều cụm — mỗi cụm 1 phần, đại diện c�
     await expectCode(proposeBch(repA, f.period.id, f.empB.id), "FORBIDDEN"); // chưa phân công
     await prisma.evalAssign.create({ data: { evaluatorId: f.cht.id, userId: f.empB.id } });
     await proposeBch(repA, f.period.id, f.empB.id);
-    expect((await prisma.bchKpiSheet.findMany({ where: { userId: f.empB.id } })).map((x) => x.assessorIds)).toEqual([[f.cht.id], [f.cht.id]]);
+    expect((await prisma.bchKpiSheet.findMany({ where: { userId: f.empB.id } })).map((x) => [x.weight, x.assessorIds])).toEqual([[null, [f.cht.id]]]); // 1 người chấm → 1 phiếu 100%
     // Bỏ đề xuất: xoá mọi phần (khi chưa nhập)
     await withdrawBch(repA, rows.find((x) => x.siteId === f.site.id)!.id);
     expect(await prisma.bchKpiSheet.count({ where: { userId: f.emp.id } })).toBe(0);

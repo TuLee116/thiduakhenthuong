@@ -11,7 +11,6 @@ import { invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { isSimPeriod } from "@/lib/demo";
 import { fold } from "@/lib/text";
-import { workParts } from "@/lib/work-parts";
 import { BY_ROLE } from "@/lib/levels";
 import { bchConfigSchema, type BchConfig } from "@/server/kpi/bch-kpi";
 import type { Issue } from "@/server/services/periods";
@@ -92,34 +91,6 @@ export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId:
   });
   await tx.bchKpiSheet.createMany({ data: rows });
   return rows.map((r) => r.id as string);
-}
-
-/**
- * Trọng số được cung cấp / sửa sau: cập nhật trọng số phần cho phiếu của các đợt chưa công bố theo dữ liệu công trình hiện tại.
- * Phần không còn trong dữ liệu (đã bỏ kiêm nhiệm cụm đó) giữ nguyên để quản trị xử lý.
- */
-export async function syncBchWeights(tx: Pick<Tx, "user" | "bchKpiSheet">, userIds: string[]) {
-  if (!userIds.length) return 0;
-  const sheets = await tx.bchKpiSheet.findMany({ where: { userId: { in: userIds }, period: { status: { not: PeriodStatus.PUBLISHED } } }, select: { id: true, userId: true, periodId: true, siteId: true, weight: true } });
-  if (!sheets.length) return 0;
-  const users = await tx.user.findMany({ where: { id: { in: [...new Set(sheets.map((x) => x.userId))] } }, select: { id: true, siteId: true, projectWeights: true, projects: { select: { id: true, code: true, name: true, siteId: true } } } });
-  let n = 0;
-  for (const u of users) {
-    const parts = workParts(u);
-    const groups = new Map<string, typeof sheets>();
-    sheets.filter((x) => x.userId === u.id).forEach((x) => groups.set(x.periodId, [...(groups.get(x.periodId) ?? []), x]));
-    for (const list of groups.values()) {
-      for (const sh of list) {
-        const w = list.length === 1 && parts.length <= 1 ? null : parts.find((x) => x.siteId === sh.siteId)?.weight;
-        if (w === undefined) continue;
-        const cur = sh.weight === null ? null : Number(sh.weight);
-        if (cur === w) continue;
-        await tx.bchKpiSheet.update({ where: { id: sh.id }, data: { weight: w } });
-        n++;
-      }
-    }
-  }
-  return n;
 }
 
 /**

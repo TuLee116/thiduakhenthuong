@@ -158,10 +158,10 @@ export default function BchSheet({ view }: { view: View }) {
       <p className="muted text-sm">{view.snapshot.title.no}. {view.snapshot.title.name} (cấp {view.snapshot.title.grade}) · {view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"}{view.snapshot.projects?.length ? (view.snapshot.projects.length > 1 ? ` · ${view.snapshot.projects.length} công trình trong cụm: ${view.snapshot.projects.map((x) => x.code).join(", ")}` : ` · ${view.snapshot.projects[0].name}`) : ""} · {view.period.name} · {view.snapshot.template.name}</p>
       {view.group && (
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
-          <div className="font-semibold">Kiêm nhiệm nhiều cụm — phiếu này là phần <b>{view.snapshot.site?.code ?? "—"}</b>, trọng số <b>{view.group.weight}%</b></div>
-          <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">Mỗi cụm do đại diện cụm đó chấm (đủ 3 cấp). Điểm chung = Σ trọng số × điểm A từng phần (trọng số theo thời gian làm việc; chưa cung cấp thì chia đều).</div>
+          <div className="font-semibold">Kiêm nhiệm — mỗi người chấm 1 phiếu riêng. Phiếu này: <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b> chấm, trọng số <b>{view.group.weight}%</b></div>
+          <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">Mỗi phần đi đủ 3 cấp (người chấm → BKS → Lãnh đạo). Điểm chung = Σ trọng số × điểm A từng phần (trọng số theo cụm / thời gian làm việc; chưa cung cấp thì chia đều).</div>
           <table className="tbl mt-2 text-xs">
-            <thead><tr><th>Phần (cụm)</th><th className="text-right">Trọng số</th><th>Đại diện chấm</th><th className="text-right">Điểm A</th><th>Trạng thái</th><th /></tr></thead>
+            <thead><tr><th>Cụm</th><th className="text-right">Trọng số</th><th>Người chấm</th><th className="text-right">Điểm A</th><th>Trạng thái</th><th /></tr></thead>
             <tbody>
               {view.group.parts.map((x) => (
                 <tr key={x.id} className={x.current ? "font-semibold" : ""}>
@@ -173,8 +173,8 @@ export default function BchSheet({ view }: { view: View }) {
             </tbody>
           </table>
           <div className="mt-2">
-            {view.group.coverage < 99.99
-              ? <span className="text-amber-700">Còn {Math.round((100 - view.group.coverage) * 100) / 100}% chưa có phiếu (cụm kiêm nhiệm chưa được đề xuất) — chưa tính điểm chung.</span>
+            {view.group.coverage < 99.9
+              ? <span className="text-amber-700">Còn {Math.round((100 - view.group.coverage) * 100) / 100}% chưa có phiếu (người chấm chưa đề xuất) — chưa tính điểm chung.</span>
               : <>Điểm chung (tạm tính theo số liệu mới nhất): <b>{fmt(view.group.a)}</b>{view.group.classification ? ` · ${view.group.classification}` : ""}</>}
           </div>
         </div>

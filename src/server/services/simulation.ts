@@ -316,7 +316,13 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
       await progress(`KPI cá nhân theo chức danh – ${s.name}`, 25 + (si / sites.length) * 35);
       const staff = all.filter((u) => u.siteId === s.id && u.id !== siteRep[si].id && titleNoOf.has(u.positionId)).slice(0, 6);
       // Phân công chấm (mô phỏng): đại diện cụm chấm người trong cụm
-      await prisma.evalAssign.createMany({ data: staff.map((u) => ({ evaluatorId: siteRep[si].id, userId: u.id })), skipDuplicates: true });
+      // Kiêm nhiệm: đại diện cụm của công trình kiêm nhiệm cũng chấm (mỗi người 1 phiếu riêng)
+      const extra = await prisma.user.findMany({ where: { id: { in: staff.map((u) => u.id) } }, select: { id: true, projects: { select: { siteId: true } } } });
+      await prisma.evalAssign.createMany({
+        data: staff.flatMap((u) => [siteRep[si].id, ...(extra.find((x) => x.id === u.id)?.projects ?? []).map((p) => siteRep[sites.findIndex((y) => y.id === p.siteId)]?.id).filter((x): x is string => !!x)]
+          .filter((e, k, arr) => arr.indexOf(e) === k).map((evaluatorId) => ({ evaluatorId, userId: u.id }))),
+        skipDuplicates: true,
+      });
       for (const u of staff) {
         const i = idx++;
         const rep = actorOf(siteRep[si].id);

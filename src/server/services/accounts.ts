@@ -13,7 +13,7 @@ import { checkThrottle, clearThrottle, hitThrottle } from "@/lib/throttle";
 import { revokeUserSessions } from "@/lib/session";
 import { assertAdmin, type Actor } from "@/lib/auth";
 import { projectShares, workParts } from "@/lib/work-parts";
-import { syncBchWeights } from "./bch-kpi";
+import { syncBchParts } from "./bch-parts";
 
 const ACCOUNT_LIMIT = 5; // sai 5 lần → khóa 15 phút
 const IP_LIMIT = 100; // 100 lần sai/15 phút/IP — cả văn phòng chung 1 IP, không khoá nhầm cả công ty (mỗi tài khoản vẫn khoá sau 5 lần)
@@ -161,7 +161,7 @@ export async function setWorkProjects(admin: Actor, userId: string, input: { sit
   const data = main ? { siteId: main.siteId, locationId: main.site.locationId } : {};
   const n = await prisma.$transaction(async (tx) => {
     await tx.user.update({ where: { id: userId }, data: { ...data, projects: { set: pids.map((id) => ({ id })) }, projectWeights: weights } });
-    const synced = await syncBchWeights(tx, [userId]);
+    const synced = await syncBchParts(tx, [userId]);
     await audit({ actorId: admin.id, action: "account.work_projects", entityType: "User", entityId: userId, reason,
       before: { projects: u.projects.map((x) => x.code), weights: u.projectWeights as Prisma.InputJsonValue }, after: { projects: projects.map((x) => x.code), weights, sheetsUpdated: synced } }, tx);
     return synced;

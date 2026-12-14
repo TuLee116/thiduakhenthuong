@@ -87,12 +87,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
 }
 
 /** Kiêm nhiệm: từng phần (cụm · trọng số · điểm A) */
-function PartsCell({ parts, coverage }: { parts: { id: string; site: { code: string } | null; weight: number; a: number | null }[]; coverage: number }) {
+function PartsCell({ parts, coverage }: { parts: { id: string; assessor: string; site: { code: string } | null; weight: number; a: number | null }[]; coverage: number }) {
   return (
     <div className="text-xs">
-      <div className="font-medium text-indigo-700">Kiêm nhiệm {parts.length} cụm</div>
-      {parts.map((x) => <div key={x.id}>{x.site?.code ?? "—"} · {x.weight}% · A {f2(x.a)}</div>)}
-      {coverage < 99.99 && <div className="text-amber-700">Còn {Math.round((100 - coverage) * 100) / 100}% chưa đề xuất</div>}
+      <div className="font-medium text-indigo-700">Kiêm nhiệm · {parts.length} người chấm</div>
+      {parts.map((x) => <div key={x.id}>{x.assessor} ({x.site?.code ?? "—"}) · {x.weight}% · A {f2(x.a)}</div>)}
+      {coverage < 99.9 && <div className="text-amber-700">Còn {Math.round((100 - coverage) * 100) / 100}% chưa đề xuất</div>}
     </div>
   );
 }

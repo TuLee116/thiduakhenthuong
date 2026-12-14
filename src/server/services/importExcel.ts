@@ -7,7 +7,7 @@ import { assertAdmin, type Actor } from "@/lib/auth";
 import { EMAIL_RE, normalizeEmail } from "@/lib/email";
 import { fold, nameKey } from "@/lib/text";
 import { formatConcurrent, parseConcurrent, projectShares } from "@/lib/work-parts";
-import { syncBchWeights } from "./bch-kpi";
+import { syncBchParts } from "./bch-parts";
 import { CREATABLE_ROLES, createUsers, parseRoles, POSITION_DEFAULT_ROLES, ROLE_EXCEL } from "./userCreate";
 import { revokeUserSessions } from "@/lib/session";
 
@@ -365,7 +365,7 @@ export async function commitImport(admin: Actor, batchId: string) {
         if (added.length) await tx.userRole.createMany({ data: added.map((role) => ({ userId, role })), skipDuplicates: true });
       }
       // Trọng số kiêm nhiệm cung cấp / sửa sau → cập nhật phiếu KPI chức danh của đợt chưa công bố
-      if (updates.length) await syncBchWeights(tx, updates.map((r) => r.ref!.userId!));
+      if (updates.length) await syncBchParts(tx, updates.map((r) => r.ref!.userId!));
       if (updates.length) await audit({ actorId: admin.id, action: "import.update", entityType: "ImportBatch", entityId: batchId, after: { updated: updates.length, rows: updates.slice(0, 200).map((r) => ({ email: r.data.email || null, name: r.data.fullName, changes: r.changes })) } }, tx);
       await tx.importBatch.update({ where: { id: batchId }, data: { committedAt: new Date() } });
     },
