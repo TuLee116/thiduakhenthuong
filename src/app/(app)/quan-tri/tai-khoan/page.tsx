@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { adminPage } from "@/lib/page";
 import { env } from "@/lib/env";
-import { listAccounts, ACCOUNT_STATUS_LABEL, type AccountStatus } from "@/server/services/accounts";
+import { accountWhere, listAccounts, ACCOUNT_STATUS_LABEL, type AccountStatus } from "@/server/services/accounts";
 import { ROLE_LABEL, fmtDateTime } from "@/lib/labels";
 import { BulkBar, BulkProvider, PageCheck, RowCheck } from "./bulk";
 import AccountActions from "./actions";
@@ -27,14 +27,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   if (!a) return null;
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
-  const filter = { search: sp.q || undefined, departmentId: sp.departmentId || undefined, status: (sp.status || undefined) as AccountStatus | undefined, active: sp.active || undefined, login: sp.login || undefined, demo: sp.demo || undefined, evaluator: sp.evaluator || undefined };
-  const [data, depts, positions, grades, locs, sites] = await Promise.all([
+  // 2 tab: Tài khoản đánh giá (mặc định, đăng nhập được) · CBNV được đánh giá (chỉ danh sách)
+  const tab = sp.tab === "cbnv" || sp.evaluator === "0" ? "cbnv" : "eval";
+  const filter = { search: sp.q || undefined, departmentId: sp.departmentId || undefined, status: ((tab === "eval" && sp.status) || undefined) as AccountStatus | undefined, active: sp.active || undefined, login: (tab === "eval" && sp.login) || undefined, demo: sp.demo || undefined, evaluator: tab === "cbnv" ? "0" : "1" };
+  const [data, depts, positions, grades, locs, sites, nEval, nCbnv] = await Promise.all([
     listAccounts(a, { ...filter, page }),
     prisma.department.findMany({ where: { active: true }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
     prisma.position.findMany({ where: { active: true }, include: { defaultGrade: true }, orderBy: { name: "asc" } }).then(sortByGrade),
     prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }] }),
     prisma.location.findMany({ where: { active: true }, orderBy: [{ type: "desc" }, { name: "asc" }] }),
     prisma.site.findMany({ where: { active: true }, orderBy: { name: "asc" }, include: { projects: { orderBy: { order: "asc" } } } }),
+    prisma.user.count({ where: accountWhere({ ...filter, evaluator: "1" }) }),
+    prisma.user.count({ where: accountWhere({ ...filter, evaluator: "0" }) }),
   ]);
   const workSites = sites.filter((x) => x.isDemo === (sp.demo === "1")).map((x) => ({ id: x.id, code: x.code, name: x.name, projects: x.projects.map((p) => ({ id: p.id, code: p.code, name: p.name })) }));
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
@@ -47,7 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1>Tài khoản ({data.total})</h1>
+        <h1>Tài khoản</h1>
         <div className="flex gap-2">
           <NewAccount
             domain={env.companyDomain}
@@ -62,16 +66,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         </div>
       </div>
       <p className="muted">Mật khẩu chỉ lưu dạng băm Argon2id — không ai (kể cả quản trị) xem hoặc xuất được. <b>Tài khoản mới: lần đầu đăng nhập chỉ nhập ID, để trống mật khẩu, rồi tự đặt mật khẩu</b> (không cần mã tạm). Mã tạm chỉ dùng khi CBNV <b>quên mật khẩu</b>: “Cấp mã tạm (quên MK)” (mọi phiên của người đó bị thu hồi).</p>
+      <div className="flex flex-wrap gap-1 border-b border-[var(--shell-line)]">
+        {([["eval", "Tài khoản đánh giá", nEval], ["cbnv", "CBNV được đánh giá", nCbnv]] as const).map(([k, label, n]) => (
+          <Link key={k} href={`/quan-tri/tai-khoan?${qs({ tab: k === "cbnv" ? "cbnv" : "", evaluator: "", page: "" })}`} className={`-mb-px rounded-t-lg border px-4 py-2 text-sm font-semibold no-underline ${tab === k ? "border-[var(--shell-line)] border-b-transparent bg-[var(--card-bg,white)] text-slate-900 dark:text-white" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+            {label} <span className="ml-1 rounded-full bg-slate-100 px-2 text-xs font-normal text-slate-600 dark:bg-slate-800 dark:text-slate-300">{n}</span>
+          </Link>
+        ))}
+      </div>
       <BulkProvider>
-      <Form action="/quan-tri/tai-khoan" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_repeat(6,minmax(0,1fr))]">
+      <Form action="/quan-tri/tai-khoan" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_repeat(5,minmax(0,1fr))]">
         <input name="q" defaultValue={sp.q ?? ""} placeholder="Họ tên / ID đăng nhập" className="input" />
         <select name="departmentId" defaultValue={sp.departmentId ?? ""} className="input"><option value="">Tất cả phòng ban</option>{depts.filter((d) => d.isDemo === (sp.demo === "1")).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-        <select name="status" defaultValue={sp.status ?? ""} className="input"><option value="">Mật khẩu: tất cả</option>{Object.entries(ACCOUNT_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        {tab === "eval" && <select name="status" defaultValue={sp.status ?? ""} className="input"><option value="">Mật khẩu: tất cả</option>{Object.entries(ACCOUNT_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}
         <select name="active" defaultValue={sp.active ?? ""} className="input"><option value="">Hoạt động & khóa</option><option value="1">Đang hoạt động</option><option value="0">Đang khóa</option></select>
-        <select name="login" defaultValue={sp.login ?? ""} className="input"><option value="">Đăng nhập: tất cả</option><option value="never">Chưa đăng nhập lần nào</option><option value="ever">Đã đăng nhập</option></select>
-        <select name="evaluator" defaultValue={sp.evaluator ?? ""} className="input"><option value="">Đánh giá & CBNV</option><option value="1">Tài khoản đánh giá (đăng nhập được)</option><option value="0">CBNV (chỉ danh sách)</option></select>
+        {tab === "eval" && <select name="login" defaultValue={sp.login ?? ""} className="input"><option value="">Đăng nhập: tất cả</option><option value="never">Chưa đăng nhập lần nào</option><option value="ever">Đã đăng nhập</option></select>}
+        {tab === "cbnv" && <input type="hidden" name="tab" value="cbnv" />}
         <select name="demo" defaultValue={sp.demo ?? ""} className="input"><option value="">Tài khoản thật</option><option value="1">Tài khoản mô phỏng</option></select>
-        <div className="flex gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-7"><SubmitButton className="btn btn-primary">Lọc</SubmitButton><Link className="btn" href="/quan-tri/tai-khoan">Xóa lọc</Link></div>
+        <div className="flex gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-6"><SubmitButton className="btn btn-primary">Lọc</SubmitButton><Link className="btn" href={tab === "cbnv" ? "/quan-tri/tai-khoan?tab=cbnv" : "/quan-tri/tai-khoan"}>Xóa lọc</Link></div>
       </Form>
       <BulkBar total={data.total} filter={filter} />
       <div className="tbl-wrap">
