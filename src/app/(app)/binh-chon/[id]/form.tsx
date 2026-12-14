@@ -1,4 +1,5 @@
 "use client";
+import { useLocalDraft } from "@/components/local-draft";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -25,6 +26,8 @@ export default function BallotForm({ data }: { data: Data }) {
   const [err, setErr] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const readOnly = !!submitted || c.status !== "OPEN";
+  const initJson = JSON.stringify(init);
+  const local = useLocalDraft(readOnly ? null : `binh-chon:${c.id}`, vals, JSON.stringify(vals) !== initJson, null, (v) => setVals(v));
   const grade = c.mode === "GRADE";
   const min = Number(c.scoreMin);
   const max = Number(c.scoreMax);
@@ -98,6 +101,7 @@ export default function BallotForm({ data }: { data: Data }) {
 
   return (
     <>
+      {local.banner}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h1>{c.name}</h1>
@@ -141,6 +145,7 @@ export default function BallotForm({ data }: { data: Data }) {
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-white/95 py-3">
           <span className="text-sm">Đã chấm <b>{filled.length}</b>/{data.targets.length} đơn vị{bad.length > 0 && <span className="text-red-600"> · {bad.length} điểm ngoài thang</span>}</span>
           <button className="btn btn-primary ml-auto" disabled={busy || !enough || bad.length > 0} onClick={send}>{busy ? "Đang gửi…" : "Gửi phiếu bình chọn"}</button>
+          {local.status}
           <div className="w-full"><ErrorBox error={err} /></div>
         </div>
       )}

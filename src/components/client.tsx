@@ -1,4 +1,5 @@
 "use client";
+import { clearLocalDrafts } from "@/components/local-draft";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -107,6 +108,7 @@ export function LogoutButton() {
       className="btn btn-sm"
       onClick={async () => {
         await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+        clearLocalDrafts();
         window.location.href = "/dang-nhap";
       }}
     >

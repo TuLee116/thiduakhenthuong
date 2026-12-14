@@ -1,4 +1,5 @@
 "use client";
+import { useLocalDraft } from "@/components/local-draft";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -37,6 +38,7 @@ export default function BlockSheet({ view }: { view: View }) {
   const [err, setErr] = useState<ApiError | Error | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const dirty = draft !== null && JSON.stringify(draft) !== saved;
+  const local = useLocalDraft(es !== null ? `kpi-khoi:${view.id}:${es}` : null, draft, dirty, view.version, (v) => setDraft(v));
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -115,6 +117,7 @@ export default function BlockSheet({ view }: { view: View }) {
 
   return (
     <div className="space-y-4 pb-24">
+      {local.banner}
       <div className="text-sm"><Link href="/kpi-khoi" className="no-underline">← Danh sách phiếu KPI Khối</Link></div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="!mb-0">KPI tập thể – {view.snapshot.name}</h1>
@@ -281,6 +284,7 @@ export default function BlockSheet({ view }: { view: View }) {
           <span className={`text-sm ${dirty ? "font-semibold text-amber-700" : "text-slate-500"}`}>{dirty ? "● Có thay đổi chưa lưu" : "Đã lưu"}</span>
           <span className="ml-auto flex flex-wrap gap-2">
             {es !== null && <button className="btn" disabled={busy || !dirty} onClick={() => run(() => save(), "Đã lưu")}>Lưu</button>}
+            {local.status}
             {view.access.canReturn && <button className="btn" disabled={busy} onClick={() => act("return", "", view.stage === 2 && !view.skipBks ? "Lý do trả lại cho BKS:" : "Lý do trả lại cho Khối:", true)}>{view.stage === 2 && !view.skipBks ? "Trả lại BKS" : "Trả lại Khối"}</button>}
             {view.access.canSubmit && <button className="btn btn-primary" disabled={busy} onClick={() => act("submit", `Gửi phiếu cho ${view.skipBks ? "Ban lãnh đạo" : "BKS"}? Sau khi gửi không sửa được trừ khi bị trả lại.`)}>{view.skipBks ? "Gửi Ban lãnh đạo" : "Gửi BKS"}</button>}
             {view.access.canForward && <button className="btn btn-primary" disabled={busy} onClick={() => act("forward", "", "Ý kiến BKS gửi Ban lãnh đạo (không bắt buộc):")}>Gửi Ban lãnh đạo</button>}

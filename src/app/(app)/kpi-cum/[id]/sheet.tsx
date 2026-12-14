@@ -1,4 +1,5 @@
 "use client";
+import { useLocalDraft } from "@/components/local-draft";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,6 +44,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   const [msgWarn, setMsgWarn] = useState(false);
   const [busy, setBusy] = useState(false);
   const dirty = draft !== null && JSON.stringify(draft) !== savedJson;
+  const local = useLocalDraft(es !== null ? `kpi-cum:${view.id}:${es}` : null, draft, dirty, view.version, (v) => setDraft(v));
   // Điện thoại: chỉ hiện cột đang nhập (hoặc cột mới nhất khi chỉ xem); mã/ĐVT/mục tiêu chuyển xuống dưới tên
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
@@ -165,6 +167,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
 
   return (
     <div className="space-y-4 pb-24">
+      {local.banner}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-cum" className="no-underline">← Danh sách phiếu KPI cụm</Link><Link href="/kpi-cum/huong-dan" className="no-underline">? Hướng dẫn chấm</Link></div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="!mb-0">Phiếu KPI – {view.snapshot.code} · {view.snapshot.name}</h1>
@@ -301,6 +304,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
         <span className={`text-sm ${dirty ? "font-semibold text-amber-700" : "text-slate-500"}`}>{dirty ? "● Có thay đổi chưa lưu" : es !== null ? "Đã lưu" : `Trạng thái: ${st.label}`}</span>
         <span className="ml-auto flex flex-wrap gap-2">
           {dirty && <button type="button" className="btn" disabled={busy} onClick={() => run(() => save(), "Đã lưu")}>Lưu</button>}
+          {local.status}
           {view.access.canReturn && <button type="button" className="btn" disabled={busy} onClick={() => act("return", "", es === 1 ? "Lý do trả lại BCH bổ sung:" : "Lý do trả lại BKS kiểm tra lại:", true)}>Trả lại</button>}
           {view.access.canSubmit && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0} title={missing.length ? "Cần nhập đủ dữ liệu" : undefined} onClick={() => act("submit", "Gửi phiếu cho BKS kiểm tra? Sau khi gửi bạn không sửa được trừ khi bị trả lại.")}>Gửi BKS kiểm tra</button>}
           {view.access.canApprove && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0} onClick={() => act("approve", "", "Ý kiến kiểm tra (không bắt buộc):")}>Xác nhận & chuyển BLĐ</button>}

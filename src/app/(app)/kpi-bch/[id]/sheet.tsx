@@ -1,4 +1,5 @@
 "use client";
+import { useLocalDraft } from "@/components/local-draft";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -54,6 +55,7 @@ export default function BchSheet({ view }: { view: View }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [msgWarn, setMsgWarn] = useState(false);
   const dirty = draft !== null && JSON.stringify({ initial: draft, dk }) !== savedJson;
+  const local = useLocalDraft(es !== null ? `kpi-bch:${view.id}:${es}` : null, { draft, dk }, dirty, view.version, (v) => { setDraft(v.draft); setDk(v.dk); });
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -155,6 +157,7 @@ export default function BchSheet({ view }: { view: View }) {
 
   return (
     <div className="space-y-4 pb-24">
+      {local.banner}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-bch" className="no-underline">← Danh sách phiếu KPI cá nhân theo chức danh</Link><span className="flex items-center gap-3">{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="no-underline">? Hướng dẫn</Link></span></div>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="!mb-0">KPI cá nhân – {view.snapshot.fullName}</h1>
@@ -325,6 +328,7 @@ export default function BchSheet({ view }: { view: View }) {
             : <span className={`text-sm ${dirty ? "font-semibold text-amber-700" : "text-slate-500"}`}>{dirty ? "● Có thay đổi chưa lưu" : "Đã lưu"}</span>}
           <div className="flex flex-wrap gap-2">
             {es !== null && <button className="btn" disabled={busy || !dirty} onClick={() => run(() => save(), "Đã lưu")}>Lưu</button>}
+            {local.status}
             {view.access.canSubmit && <button className="btn btn-primary" disabled={busy} onClick={() => act("submit", "Gửi phiếu cho BKS duyệt? Sau khi gửi không sửa được trừ khi BKS trả lại.")}>Gửi BKS duyệt</button>}
             {view.access.canReturn && <button className="btn" disabled={busy} onClick={() => act("return", "", view.stage === 2 ? "Lý do trả lại cho BKS:" : "Lý do trả lại cho người đánh giá cấp 1:", true)}>{view.stage === 2 ? "Trả lại BKS" : "Trả lại"}</button>}
             {view.access.canForward && <button className="btn btn-primary" disabled={busy} onClick={() => act("forward", "", "Ý kiến BKS gửi Lãnh đạo (không bắt buộc):")}>Gửi Lãnh đạo duyệt</button>}

@@ -1,4 +1,5 @@
 "use client";
+import { useLocalDraft } from "@/components/local-draft";
 import { CellGuide } from "@/components/cell-guide";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -29,6 +30,7 @@ export default function EssayForm({ view }: { view: View }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Error | null>(null);
   const [dirty, setDirty] = useState(false);
+  const local = useLocalDraft(es !== null ? `tu-luan:${view.id}:${es}` : null, inp, dirty, view.version, (v) => { setInp(v); setDirty(true); });
   const cfg = view.config;
   const cols = view.stages.filter((s) => view.visibleStages.includes(s.stage) && (s.stage === es || s.input)).map((s) => s.stage);
   const valOf = (k: number) => (k === es ? inp : view.stages[k]?.input);
@@ -51,6 +53,7 @@ export default function EssayForm({ view }: { view: View }) {
 
   return (
     <div className="space-y-4">
+      {local.banner}
       <Link href="/phieu-tu-luan" className="text-sm">← Danh sách phiếu tự luận</Link>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="!mb-0">{view.subjectType === "BLOCK" ? "Phiếu tập thể" : "Phiếu cá nhân"} – {view.snapshot.name}</h1>
@@ -143,6 +146,7 @@ export default function EssayForm({ view }: { view: View }) {
           {err ? <span className="text-sm font-semibold text-red-600" role="alert">⚠ {err.message}</span> : <span className={`text-sm ${dirty ? "font-semibold text-amber-700" : "text-slate-500"}`}>{dirty ? "● Có thay đổi chưa lưu" : "Đã lưu"}</span>}
           <div className="flex flex-wrap gap-2">
             {es !== null && <button className="btn" disabled={busy || !dirty} onClick={async () => { setBusy(true); setErr(null); try { await save(); } catch (e) { setErr(e as Error); } finally { setBusy(false); } }}>Lưu</button>}
+            {local.status}
             {view.access.canSubmit && <button className="btn btn-primary" disabled={busy} onClick={() => act("submit", "Gửi phiếu cho BKS (cấp 2)? Sau khi gửi không sửa được trừ khi bị trả lại.")}>Gửi BKS</button>}
             {view.access.canReturn && <button className="btn" disabled={busy} onClick={() => act("return", "", view.stage === 2 ? "Lý do trả lại cho BKS:" : "Lý do trả lại cho cấp 1:", true)}>{view.stage === 2 ? "Trả lại BKS" : "Trả lại"}</button>}
             {view.access.canForward && <button className="btn btn-primary" disabled={busy} onClick={() => act("forward", "", "Ý kiến BKS gửi Lãnh đạo (không bắt buộc):")}>Gửi Lãnh đạo duyệt</button>}
