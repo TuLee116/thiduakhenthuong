@@ -34,7 +34,7 @@ describe("Quản trị vận hành đợt: tạm dừng / tiếp tục / chốt 
     await expectCode(adminFinalizePeriod(f.adminA, f.period.id, ""), "VALIDATION");
     await expectCode(adminFinalizePeriod(rep, f.period.id, "x"), "FORBIDDEN");
     const r = await adminFinalizePeriod(f.adminA, f.period.id, "Hết hạn, BLĐ yêu cầu chốt");
-    expect(r).toEqual({ siteKpi: 0, bchKpi: 0, essay: 2 });
+    expect(r).toEqual({ siteKpi: 0, bchKpi: 0, essay: 2, blockKpi: 0 });
     expect((await prisma.period.findUniqueOrThrow({ where: { id: f.period.id } })).status).toBe("CLOSED");
     expect(await prisma.essaySheet.count({ where: { periodId: f.period.id, status: { not: "FINALIZED" } } })).toBe(0);
     expect(await prisma.auditLog.count({ where: { action: "period.admin_finalized", reason: "Hết hạn, BLĐ yêu cầu chốt" } })).toBe(1);

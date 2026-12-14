@@ -5,6 +5,7 @@
  *   Vòng đời: cấu hình → mở (tạo phiếu KPI cụm theo đại diện cụm) → đóng nộp → (tạm dừng / chốt thay) → công bố.
  */
 import { EvalStatus, PeriodStatus, type Prisma } from "@prisma/client";
+import { createBlockKpiSheets, validateBlockKpi } from "./block-kpi";
 import { z } from "zod";
 import { isSimPeriod, SIM_PREFIX } from "@/lib/demo";
 import { prisma } from "@/lib/db";
@@ -86,18 +87,20 @@ export async function deletePeriod(admin: Actor, id: string, opts: { confirmCode
 /** Xoá sạch 1 đợt + bản sao (đã kiểm quyền/xác nhận ở nơi gọi) */
 export async function purgePeriod(admin: Actor, id: string, reason: string) {
   const p = await prisma.period.findUniqueOrThrow({ where: { id } });
-  const [kpi, bch, essay] = await Promise.all([
+  const [kpi, bch, essay, blockKpi] = await Promise.all([
     prisma.siteKpiSheet.findMany({ where: { periodId: id }, include: { entries: true } }),
     prisma.bchKpiSheet.findMany({ where: { periodId: id }, include: { entries: true } }),
     prisma.essaySheet.findMany({ where: { periodId: id }, include: { entries: true } }),
+    prisma.blockKpiSheet.findMany({ where: { periodId: id }, include: { entries: true } }),
   ]);
-  const archive = await archiveDeleted("dot-xet", p.code, { period: p, siteKpi: kpi, bchKpi: bch, essay });
+  const archive = await archiveDeleted("dot-xet", p.code, { period: p, siteKpi: kpi, bchKpi: bch, essay, blockKpi });
   const counts = await prisma.$transaction(async (tx) => {
     const c = {
       voteCampaigns: (await tx.voteCampaign.deleteMany({ where: { periodId: id } })).count,
       siteKpiSheets: (await tx.siteKpiSheet.deleteMany({ where: { periodId: id } })).count,
       bchKpiSheets: (await tx.bchKpiSheet.deleteMany({ where: { periodId: id } })).count,
       essaySheets: (await tx.essaySheet.deleteMany({ where: { periodId: id } })).count,
+      blockKpiSheets: (await tx.blockKpiSheet.deleteMany({ where: { periodId: id } })).count,
     };
     await tx.period.delete({ where: { id } });
     await audit({ actorId: admin.id, action: "period.deleted_permanently", entityType: "Period", entityId: id, before: { code: p.code, name: p.name, status: p.status }, after: { ...c, archive: archive ?? "chưa cấu hình kho GitHub" }, reason }, tx);
@@ -112,8 +115,8 @@ export async function validatePeriod(periodId: string) {
   if (!p) throw notFound();
   const issues: Issue[] = [];
   const sim = isSimPeriod(p);
-  if (!p.bchKpiTemplateId && !p.siteKpiTemplateId && !p.essayIndividualTemplateId && !p.essayUnitTemplateId)
-    issues.push({ severity: "error", message: "Đợt chưa có nội dung đánh giá: chọn KPI cá nhân theo chức danh / KPI cụm / phiếu tự luận văn phòng" });
+  if (!p.bchKpiTemplateId && !p.siteKpiTemplateId && !p.essayIndividualTemplateId && !p.essayUnitTemplateId && !p.blockKpiTemplateId)
+    issues.push({ severity: "error", message: "Đợt chưa có nội dung đánh giá: chọn KPI cá nhân theo chức danh / KPI cụm / KPI Khối / phiếu tự luận văn phòng" });
   if (p.submitDeadline > p.endDate) issues.push({ severity: "warning", message: "Hạn nộp sau ngày kết thúc đợt" });
   // Cấp 2 / Cấp 3 theo vai trò
   const h = await levelHolders(sim);
@@ -121,6 +124,7 @@ export async function validatePeriod(periodId: string) {
   if (!h.level3.length) issues.push({ severity: "error", message: "Chưa có ai giữ vai trò Cấp 3 – Ban Lãnh đạo (Tài khoản → Vai trò, hoặc HĐQT → Ban Lãnh đạo)" });
   issues.push(...(await validateSiteKpi(p)));
   issues.push(...(await validateBch(p)));
+  issues.push(...(await validateBlockKpi(p)));
   // Đơn vị chưa có đại diện (Cấp 1) → không ai đề xuất được
   if (p.essayIndividualTemplateId || p.essayUnitTemplateId) {
     const blocks = await prisma.block.findMany({ where: { active: true, isDemo: sim } });
@@ -144,14 +148,15 @@ export async function openPeriod(admin: Actor, periodId: string) {
   if (!v.ok) throw invalid("Cấu hình đợt còn lỗi, chưa thể mở", v.issues.filter((i) => i.severity === "error").slice(0, 200));
   const p = await prisma.period.findUniqueOrThrow({ where: { id: periodId } });
   if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt không ở trạng thái cấu hình");
-  let siteSheets = 0;
+  let siteSheets = 0, blockSheets = 0;
   await prisma.$transaction(async (tx) => {
     const r = await tx.period.updateMany({ where: { id: periodId, status: PeriodStatus.DRAFT }, data: { status: PeriodStatus.OPEN, openedAt: new Date(), version: { increment: 1 } } });
     if (r.count === 0) throw conflict("Đợt đã được mở bởi thao tác khác");
     siteSheets = await createSiteKpiSheets(tx, p);
-    await audit({ actorId: admin.id, action: "period.opened", entityType: "Period", entityId: periodId, after: { siteKpiSheets: siteSheets } }, tx);
+    blockSheets = await createBlockKpiSheets(tx, p);
+    await audit({ actorId: admin.id, action: "period.opened", entityType: "Period", entityId: periodId, after: { siteKpiSheets: siteSheets, blockKpiSheets: blockSheets } }, tx);
   }, { timeout: 180_000 });
-  return { siteKpiSheets: siteSheets };
+  return { siteKpiSheets: siteSheets, blockKpiSheets: blockSheets };
 }
 
 export async function closePeriod(admin: Actor, periodId: string) {
@@ -191,8 +196,9 @@ export async function adminFinalizePeriod(admin: Actor, periodId: string, reason
   const site = await prisma.siteKpiSheet.updateMany({ where: open, data: fin });
   const bch = await prisma.bchKpiSheet.updateMany({ where: open, data: fin });
   const essay = await prisma.essaySheet.updateMany({ where: open, data: fin });
+  const block = await prisma.blockKpiSheet.updateMany({ where: open, data: fin });
   await prisma.period.update({ where: { id: periodId }, data: { paused: false, pausedAt: null, pausedReason: null, version: { increment: 1 } } });
-  const summary = { siteKpi: site.count, bchKpi: bch.count, essay: essay.count };
+  const summary = { siteKpi: site.count, bchKpi: bch.count, essay: essay.count, blockKpi: block.count };
   await audit({ actorId: admin.id, action: "period.admin_finalized", entityType: "Period", entityId: periodId, after: summary, reason });
   return summary;
 }
@@ -204,10 +210,11 @@ export async function publishPeriod(admin: Actor, periodId: string) {
   if (!p) throw notFound();
   if (p.status !== PeriodStatus.CLOSED) throw invalid("Cần đóng đợt trước khi công bố");
   const open = { periodId, status: { not: EvalStatus.FINALIZED } };
-  const [site, bch, essay] = await Promise.all([prisma.siteKpiSheet.count({ where: open }), prisma.bchKpiSheet.count({ where: open }), prisma.essaySheet.count({ where: open })]);
+  const [site, bch, essay, block] = await Promise.all([prisma.siteKpiSheet.count({ where: open }), prisma.bchKpiSheet.count({ where: open }), prisma.essaySheet.count({ where: open }), prisma.blockKpiSheet.count({ where: open })]);
   if (site) throw invalid(`Còn ${site} phiếu KPI cụm công trình chưa chốt`);
   if (bch) throw invalid(`Còn ${bch} phiếu KPI cá nhân theo chức danh chưa chốt`);
   if (essay) throw invalid(`Còn ${essay} phiếu tự luận văn phòng chưa chốt`);
+  if (block) throw invalid(`Còn ${block} phiếu KPI Khối / Phòng / Ban chưa chốt`);
   await prisma.period.update({ where: { id: periodId }, data: { status: PeriodStatus.PUBLISHED, publishedAt: new Date(), version: { increment: 1 } } });
   await audit({ actorId: admin.id, action: "period.published", entityType: "Period", entityId: periodId });
 }

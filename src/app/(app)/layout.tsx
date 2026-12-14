@@ -4,6 +4,7 @@ import { canSeeOverview } from "@/server/services/access";
 import { myTasks } from "@/server/services/dashboard";
 import { hasSiteKpiAccess } from "@/server/services/site-kpi-sheets";
 import { hasBchAccess } from "@/server/services/bch-kpi-sheets";
+import { hasBlockKpiAccess } from "@/server/services/block-kpi-sheets";
 import { isRepresentative } from "@/server/services/proposals";
 import { hasEssayAccess } from "@/server/services/essay";
 import { canManageLeaders } from "@/server/services/leaders";
@@ -24,8 +25,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!a) redirect("/dang-nhap");
   if (a.mustChangePassword) redirect("/doi-mat-khau");
   const logo = themeImage("logo");
-  const [essay, tasks, kpiCum, kpiBch, rep, overview, paused] = await Promise.all([hasEssayAccess(a), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a), canSeeOverview(a),
-    prisma.period.findFirst({ where: { paused: true, status: { in: ["OPEN", "CLOSED"] }, ...periodScope(a) }, select: { name: true } })]);
+  const [essay, tasks, kpiCum, kpiBch, rep, overview, paused, kpiKhoi] = await Promise.all([hasEssayAccess(a), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a), canSeeOverview(a),
+    prisma.period.findFirst({ where: { paused: true, status: { in: ["OPEN", "CLOSED"] }, ...periodScope(a) }, select: { name: true } }), hasBlockKpiAccess(a)]);
   const adminNav = [
     ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
     ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }, { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }] : []),
@@ -46,6 +47,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       items: [
         ...(rep ? [{ href: "/de-xuat", label: "Đề xuất & đánh giá", icon: "people" as const }] : []),
         ...(kpiCum ? [{ href: "/kpi-cum", label: "KPI cụm công trình", icon: "site" as const, badge: tasks.kpi }] : []),
+        ...(kpiKhoi ? [{ href: "/kpi-khoi", label: "KPI Khối / Phòng / Ban", icon: "office" as const, badge: tasks.block }] : []),
         ...(essay ? [{ href: "/phieu-tu-luan", label: "Phiếu tự luận văn phòng", icon: "office" as const, badge: tasks.essay }] : []),
         ...(kpiBch ? [{ href: "/kpi-bch", label: "KPI cá nhân theo chức danh", icon: "people" as const, badge: tasks.bch }] : []),
       ],

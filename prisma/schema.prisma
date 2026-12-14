@@ -14,13 +14,14 @@ datasource db {
 
 /// Khối (đơn vị trực thuộc cấp 1)
 model Block {
-  id          String       @id @default(cuid())
+  id             String          @id @default(cuid())
   /// Dữ liệu MÔ PHỎNG (Quản trị → Mô phỏng đợt xét) — cách ly với dữ liệu thật, xóa được toàn bộ
-  isDemo      Boolean      @default(false)
-  code        String       @unique
-  name        String
-  active      Boolean      @default(true)
-  departments Department[]
+  isDemo         Boolean         @default(false)
+  code           String          @unique
+  name           String
+  active         Boolean         @default(true)
+  departments    Department[]
+  blockKpiSheets BlockKpiSheet[]
 }
 
 /// Phòng ban (đơn vị trực thuộc cấp 2)
@@ -283,6 +284,12 @@ model Period {
   bchKpiTemplateId          String?
   bchKpiTemplate            BchKpiTemplate?     @relation(fields: [bchKpiTemplateId], references: [id])
   bchKpiSheets              BchKpiSheet[]
+  /// KPI tập thể Khối / Phòng / Ban văn phòng (mẫu "PB7"): null = đợt không chấm KPI Khối
+  blockKpiTemplateId        String?
+  blockKpiTemplate          BlockKpiTemplate?   @relation(fields: [blockKpiTemplateId], references: [id])
+  /// Kế hoạch năm theo mã Khối (Tiêu chí 1 theo kế hoạch), vd { "KTKH": 1200, "HTNT": 150 } — tỷ đồng
+  blockKpiPlans             Json                @default("{}")
+  blockKpiSheets            BlockKpiSheet[]
 }
 
 // ───────────────────────── Hồ sơ / phiếu ─────────────────────────
@@ -636,6 +643,63 @@ model EssayEntry {
   input     Json
   byUserId  String?
   updatedAt DateTime   @updatedAt
+
+  @@unique([sheetId, stage])
+}
+
+// ───────── KPI tập thể Khối / Phòng / Ban văn phòng (mẫu 7 Khối) ─────────
+
+/// Mẫu KPI Khối (vd "PB7"): tham số quy đổi, bộ tiêu chí từng Khối, điều kiện khống chế — xem src/server/kpi/block-kpi.ts
+model BlockKpiTemplate {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  config    Json
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  periods   Period[]
+}
+
+/// Phiếu KPI của 1 Khối trong 1 đợt (tạo khi mở đợt; chụp bộ tiêu chí + tham số + kế hoạch năm)
+model BlockKpiSheet {
+  id           String          @id @default(cuid())
+  periodId     String
+  period       Period          @relation(fields: [periodId], references: [id])
+  blockId      String
+  block        Block           @relation(fields: [blockId], references: [id])
+  /// { params, labels, parts, unit } — bộ tiêu chí của Khối này
+  config       Json
+  /// Kế hoạch năm (Tiêu chí 1 theo kế hoạch) — null = không áp dụng / chưa có
+  plan         Decimal?        @db.Decimal(14, 2)
+  snapshot     Json            @default("{}")
+  status       EvalStatus      @default(DRAFT)
+  /// 0 = Khối tự đánh giá · 1 = BKS đánh giá · 2 = Ban lãnh đạo chốt (Ban Kiểm soát: 0 → 2)
+  stage        Int             @default(0)
+  preparerId   String
+  checkerId    String
+  finalizerId  String
+  returnReason String?
+  submittedAt  DateTime?
+  finalizedAt  DateTime?
+  version      Int             @default(1)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  entries      BlockKpiEntry[]
+
+  @@unique([periodId, blockId])
+  @@index([preparerId])
+}
+
+/// Số liệu nhập của 1 cột (Khối / BKS / Ban lãnh đạo)
+model BlockKpiEntry {
+  id        String        @id @default(cuid())
+  sheetId   String
+  sheet     BlockKpiSheet @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  stage     Int
+  input     Json
+  byUserId  String?
+  updatedAt DateTime      @updatedAt
 
   @@unique([sheetId, stage])
 }

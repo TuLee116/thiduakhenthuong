@@ -15,14 +15,15 @@ type Period = {
 };
 type Issue = { severity: "error" | "warning"; message: string; ref?: string };
 type Check = { ok: boolean; issues: Issue[] };
-export type Content = { bch: string | null; site: string | null; essayInd: string | null; essayUnit: string | null };
+export type Content = { bch: string | null; site: string | null; essayInd: string | null; essayUnit: string | null; block: string | null; plans: Record<string, number> };
+type BlockTpl = Opt & { plans: { blockCode: string; name: string; label: string; example: number | null }[] };
 type Props = {
   period: Period;
   counts: Record<string, number>;
   content: Content;
-  templates: { bch: (Opt & { unmapped: number })[]; site: Opt[]; essayInd: Opt[]; essayUnit: Opt[] };
+  templates: { bch: (Opt & { unmapped: number })[]; site: Opt[]; essayInd: Opt[]; essayUnit: Opt[]; block: BlockTpl[] };
   holders: { level2: Person[]; level3: Person[] };
-  sheets: { site: number; bch: number; essay: number };
+  sheets: { site: number; bch: number; essay: number; block: number };
 };
 
 const d10 = (s: string) => s.slice(0, 10);
@@ -66,7 +67,7 @@ export default function PeriodConfig(props: Props) {
     : g.submitDeadline < g.startDate ? "Hạn nộp phải sau ngày bắt đầu"
     : g.submitDeadline > g.endDate ? "Hạn nộp đang sau ngày kết thúc" : null;
   const hardDate = dateErr && dateErr !== "Hạn nộp đang sau ngày kết thúc" ? dateErr : null;
-  const hasContent = !!(c.bch || c.site || c.essayInd || c.essayUnit);
+  const hasContent = !!(c.bch || c.site || c.essayInd || c.essayUnit || c.block);
   const noLevels = !props.holders.level2.length || !props.holders.level3.length;
   const status: Record<StepKey, State> = {
     info: g.code.trim() && g.name.trim() && !dateErr ? "ok" : "todo",
@@ -91,6 +92,7 @@ export default function PeriodConfig(props: Props) {
         if (c.bch !== s0.bch) await api(`/api/admin/periods/${p.id}/bch-kpi`, { method: "PUT", body: { templateId: c.bch } });
         if (c.site !== s0.site) await api(`/api/admin/periods/${p.id}/site-kpi`, { method: "PUT", body: { templateId: c.site } });
         if (c.essayInd !== s0.essayInd || c.essayUnit !== s0.essayUnit) await api(`/api/admin/periods/${p.id}/essay`, { method: "PUT", body: { individualId: c.essayInd, unitId: c.essayUnit } });
+        if (c.block !== s0.block || JSON.stringify(c.plans) !== JSON.stringify(s0.plans)) await api(`/api/admin/periods/${p.id}/block-kpi`, { method: "PUT", body: { templateId: c.block, plans: c.plans } });
       }
       setSavedG(JSON.stringify(g)); setSavedC(JSON.stringify(c));
       setCheck(null);
@@ -121,6 +123,7 @@ export default function PeriodConfig(props: Props) {
   const go = (k: StepKey) => { setStep(k); if (k === "check" && draft && !check) void runCheck(); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const idx = STEPS.findIndex((s) => s.key === step);
   const bchTpl = useMemo(() => props.templates.bch.find((t) => t.id === c.bch), [props.templates.bch, c.bch]);
+  const blockTpl = useMemo(() => props.templates.block.find((t) => t.id === c.block), [props.templates.block, c.block]);
 
   return (
     <div className="space-y-4 pb-20">
@@ -214,6 +217,21 @@ export default function PeriodConfig(props: Props) {
             </div>
             <div className="space-y-2 rounded-xl border border-[var(--shell-line)] p-3">
               <h3 className="!mb-0">Văn phòng</h3>
+              <Pick label="KPI tập thể Khối / Phòng / Ban" hint="Mỗi Khối có trong mẫu (khớp theo mã Khối) và có đại diện → 1 phiếu, tạo khi mở đợt: Khối tự đánh giá → BKS → Ban lãnh đạo." none="— Không chấm KPI Khối —" opts={props.templates.block} value={c.block} disabled={!draft} onChange={(v) => setC({ ...c, block: v })} />
+              {blockTpl && blockTpl.plans.length > 0 && (
+                <div className="space-y-1 rounded-lg bg-slate-50 p-2 dark:bg-slate-800/40">
+                  <span className="label">Kế hoạch năm (Tiêu chí 1 theo kế hoạch, tỷ đồng)</span>
+                  {blockTpl.plans.map((x) => (
+                    <label key={x.blockCode} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="min-w-0 flex-1">{x.name} — {x.label}</span>
+                      <input className="input !w-32 text-right" inputMode="decimal" disabled={!draft} placeholder={x.example ? `vd ${x.example}` : ""} value={c.plans[x.blockCode] ?? ""}
+                        onChange={(e) => { const n = Number(e.target.value.replace(",", ".")); const plans = { ...c.plans }; if (e.target.value.trim() && Number.isFinite(n) && n > 0) plans[x.blockCode] = n; else delete plans[x.blockCode]; setC({ ...c, plans }); }} />
+                    </label>
+                  ))}
+                  <p className="text-xs text-slate-500">Chưa nhập: Tiêu chí 1 của Khối đó 0 điểm. Dưới 70% kế hoạch: 0 điểm; từ 100%: đủ điểm; ở giữa tăng đều.</p>
+                </div>
+              )}
+              {!draft && props.sheets.block > 0 && <p className="text-xs text-slate-500">Đã tạo {props.sheets.block} phiếu KPI Khối.</p>}
               <Pick label="Phiếu tự luận tập thể phòng ban" hint="Đại diện Khối/Ban lập cho từng phòng ban." none="— Không dùng —" opts={props.templates.essayUnit} value={c.essayUnit} disabled={!draft} onChange={(v) => setC({ ...c, essayUnit: v })} />
               <Pick label="Phiếu tự luận cá nhân văn phòng" hint="Đại diện Khối/Ban đề xuất người và điền phiếu." none="— Không dùng —" opts={props.templates.essayInd} value={c.essayInd} disabled={!draft} onChange={(v) => setC({ ...c, essayInd: v })} />
               {!draft && props.sheets.essay > 0 && <p className="text-xs text-slate-500">Đã có {props.sheets.essay} phiếu tự luận.</p>}

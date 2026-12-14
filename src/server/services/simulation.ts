@@ -464,6 +464,7 @@ export async function cleanSimulation(admin: Actor) {
     counts.siteKpiSheets = (await tx.siteKpiSheet.deleteMany({ where: { periodId: { in: periods } } })).count;
     counts.bchKpiSheets = (await tx.bchKpiSheet.deleteMany({ where: { periodId: { in: periods } } })).count;
     counts.essaySheets = (await tx.essaySheet.deleteMany({ where: { periodId: { in: periods } } })).count;
+    counts.blockKpiSheets = (await tx.blockKpiSheet.deleteMany({ where: { periodId: { in: periods } } })).count;
     counts.periods = (await tx.period.deleteMany({ where: { id: { in: periods } } })).count;
     await tx.essayTemplate.deleteMany({ where: { code: { startsWith: SIM_CODE } } });
     await tx.unitRep.deleteMany({ where: { OR: [{ userId: { in: users } }, { unit: "SITE", unitId: { in: siteIds } }, { unit: "BLOCK", unitId: { in: blockIds } }] } });

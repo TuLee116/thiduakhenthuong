@@ -17,6 +17,7 @@ async function usage(type: OrgType, id: string): Promise<string[]> {
       const direct = await prisma.department.findFirst({ where: { blockId: id, isDirect: true } });
       if (direct) out.push(...(await usage("department", direct.id)));
       add(await prisma.essaySheet.count({ where: { blockId: id } }), "phiếu tự luận văn phòng");
+      add(await prisma.blockKpiSheet.count({ where: { blockId: id } }), "phiếu KPI Khối");
       add(await prisma.unitRep.count({ where: { unit: "BLOCK", unitId: id } }), "đại diện đơn vị");
       add(await prisma.voteCampaign.count({ where: { blockIds: { has: id } } }), "cuộc bình chọn");
       add(await prisma.voteEntry.count({ where: { targetId: id } }), "phiếu bình chọn");
@@ -97,6 +98,7 @@ export async function deleteOrgItem(admin: Actor, type: OrgType, id: string) {
     }
     await tx.unitRep.deleteMany({ where: { unitId: { in: [id, ...siteIds] } } }); // đại diện của đơn vị bị xoá
     if (type === "block") await tx.essaySheet.deleteMany({ where: { blockId: id } }); // phiếu tự luận của Khối/Ban
+    if (type === "block") await tx.blockKpiSheet.deleteMany({ where: { blockId: id } }); // phiếu KPI Khối
     switch (type) {
       case "block": await tx.department.deleteMany({ where: { blockId: id } }); await tx.block.delete({ where: { id } }); break;
       case "department": await tx.department.delete({ where: { id } }); break;

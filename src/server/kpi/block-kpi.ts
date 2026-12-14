@@ -1,0 +1,199 @@
+/**
+ * KPI TẬP THỂ KHỐI / PHÒNG / BAN văn phòng (mẫu "KPI Phòng ban 7 Khối" v03) — bộ tiêu chí + công thức tính điểm.
+ *  - Mỗi Khối 1 phiếu, 3 cột: Khối tự đánh giá → BKS đánh giá → Ban lãnh đạo chốt (Ban Kiểm soát: tự đánh giá → Ban lãnh đạo).
+ *  - Tổng điểm (thang 100) = Tiêu chí 1 (25) + Tiêu chí 2 (65) + Tiêu chí 3 (10); điểm mỗi dòng = % đạt × trọng số.
+ *    Có N/A (chỉ BKS / Ban lãnh đạo ghi): Tổng = điểm đạt ÷ trọng số các tiêu chí được chấm × 100 (làm tròn 0,1).
+ *  - Kết quả: vi phạm điều kiện khống chế → Không xét thi đua tập thể; còn lại ≥ ngưỡng → Được xét thi đua, dưới ngưỡng → Không.
+ * Công thức khớp cột Điểm của file Excel gốc (xem tests/block-kpi.test.ts — đối chiếu từng ô với số Excel tính sẵn).
+ */
+import { z } from "zod";
+
+export const BLOCK_METHODS = ["D2", "BT", "TT", "KT1", "TN", "TMIN", "KH", "CN1", "BC"] as const;
+export type BlockMethod = (typeof BLOCK_METHODS)[number];
+/** Nhóm tiêu chí (tỷ lệ đạt theo nhóm ở bảng tổng hợp) */
+export const BLOCK_GROUPS = { TT: "Trọng tâm", AT: "An toàn", CL: "Chất lượng", TD: "Tiến độ", HQ: "Hiệu quả", BC: "Bình chọn" } as const;
+
+const criterionSchema = z.object({
+  code: z.string(),
+  part: z.number().int().min(1).max(3),
+  group: z.enum(["TT", "AT", "CL", "TD", "HQ", "BC"]),
+  name: z.string(),
+  unit: z.string(),
+  /** Định mức hiển thị (KH: lấy theo kế hoạch năm của đợt) */
+  normText: z.string().nullable(),
+  /** Định mức tính điểm (tỷ lệ dạng thập phân khi pct) — KH, BC: null */
+  norm: z.number().nullable(),
+  weight: z.number().positive(),
+  method: z.enum(BLOCK_METHODS),
+  /** Nhập dạng % (lưu thập phân: 92% = 0.92) */
+  pct: z.boolean(),
+  /** Cách tính điểm (cột Công thức tính điểm) */
+  rule: z.string(),
+  /** Cách nhập (ghi chú ô nhập của file gốc) */
+  hint: z.string().nullable(),
+  /** KT1: dòng phụ số mốc đường găng bị trễ (trừ thêm khi vượt số mốc cho phép) */
+  gang: z.object({ name: z.string(), unit: z.string(), hint: z.string().nullable() }).optional(),
+});
+export type BlockCriterion = z.infer<typeof criterionSchema>;
+
+const unitSchema = z.object({
+  /** Mã sheet gốc (8.01 … 8.07) */
+  key: z.string(),
+  /** Mã Khối/Ban trong hệ thống (Tổ chức → Khối/Ban) */
+  blockCode: z.string(),
+  name: z.string(),
+  criteria: z.array(criterionSchema).min(1),
+  dkkc: z.array(z.object({ code: z.string(), text: z.string(), hint: z.string().nullable() })),
+  /** Tiêu chí 1 theo kế hoạch năm (quản trị nhập khi cấu hình đợt) */
+  plan: z.object({ label: z.string(), example: z.number().nullable() }).optional(),
+  /** Ban Kiểm soát: tự đánh giá → Ban lãnh đạo (không qua cột BKS) */
+  skipBks: z.boolean().optional(),
+});
+export type BlockUnit = z.infer<typeof unitSchema>;
+
+export const blockKpiConfigSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  params: z.object({
+    /** Tỷ lệ thuận / nghịch: mỗi 1% thiếu (vượt) định mức trừ bao nhiêu % điểm */
+    stepDeduct: z.number(),
+    /** Bậc thang: vượt 1 lần còn / vượt 2 lần còn */
+    bac1: z.number(), bac2: z.number(),
+    /** Theo kế hoạch: dưới khSan 0 điểm, từ khDu đủ điểm, ở giữa tăng đều */
+    khSan: z.number(), khDu: z.number(),
+    /** Kỹ thuật TC1: số mốc đường găng trễ được phép / mức trừ thêm */
+    gangSo: z.number(), gangTru: z.number(),
+    /** Bình chọn: tỷ lệ dưới mức này Tiêu chí 3 không có điểm */
+    bcSan: z.number(),
+    /** Ngưỡng điểm được xét thi đua */
+    threshold: z.number(),
+  }),
+  labels: z.object({ self: z.string(), bks: z.string(), lead: z.string(), pass: z.string(), fail: z.string(), dkkc: z.string() }),
+  parts: z.array(z.object({ no: z.number(), name: z.string(), weight: z.number() })),
+  units: z.array(unitSchema).min(1),
+});
+export type BlockKpiConfig = z.infer<typeof blockKpiConfigSchema>;
+
+export type BlockValue = number | "N/A" | null;
+const valueSchema = z.union([z.number().min(0).max(1e9), z.literal("N/A"), z.null()]);
+export const blockKpiInputSchema = z.object({
+  values: z.record(z.string(), valueSchema).default({}),
+  /** Diễn giải / mô tả (tử số, mẫu số, số chứng từ) — cột tự đánh giá; BKS / Ban lãnh đạo ghi căn cứ điều chỉnh */
+  notes: z.record(z.string(), z.string().trim().max(1000)).default({}),
+  /** KT1: số mốc đường găng bị trễ */
+  gang: z.number().int().min(0).max(1000).nullable().optional(),
+  /** Điều kiện khống chế: số vụ có kết luận bằng văn bản */
+  dkkc: z.record(z.string(), z.number().int().min(0).max(1000).nullable()).default({}),
+  /** Bình chọn (Tiêu chí 3): số phiếu Xuất sắc, Tốt, tổng phiếu — tỷ lệ tự tính vào ô Tiêu chí 3 */
+  votes: z.object({ xs: z.number().int().min(0), tot: z.number().int().min(0), total: z.number().int().min(0) }).nullable().optional(),
+});
+export type BlockKpiInput = z.infer<typeof blockKpiInputSchema>;
+export const emptyBlockInput = (): BlockKpiInput => ({ values: {}, notes: {}, dkkc: {} });
+
+const r2 = (x: number) => Math.round(x * 100 + Number.EPSILON * 100) / 100;
+const r1 = (x: number) => Math.round(x * 10 + Number.EPSILON * 10) / 10;
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Tỷ lệ bình chọn = (Xuất sắc + Tốt) ÷ tổng phiếu (tối đa 100%), 4 chữ số — tổng 0: N/A */
+export function voteRatio(v: { xs: number; tot: number; total: number } | null | undefined): number | "N/A" | null {
+  if (!v) return null;
+  if (!v.total) return "N/A";
+  return Math.round(Math.min(1, (v.xs + v.tot) / v.total) * 10000) / 10000;
+}
+
+/** % đạt (0..1) của 1 tiêu chí theo cách quy đổi — khớp công thức cột Điểm của file gốc */
+export function achieve(cfg: BlockKpiConfig, c: BlockCriterion, v: number, plan: number | null, gang?: number | null): number {
+  const p = cfg.params, N = c.norm ?? 0;
+  let f: number;
+  switch (c.method) {
+    case "D2": f = v === 0 ? 1 : 0; break;
+    case "BT": f = v <= N ? 1 : v <= N + 1 ? p.bac1 : v <= N + 2 ? p.bac2 : 0; break;
+    case "TT": case "KT1": f = v >= N ? 1 : Math.max(0, 1 - p.stepDeduct * (N - v)); break;
+    case "TN": f = v <= N ? 1 : Math.max(0, 1 - p.stepDeduct * (v - N)); break;
+    case "TMIN": f = N > 0 ? Math.min(1, v / N) : 0; break;
+    case "KH": {
+      if (!isNum(plan) || plan <= 0) { f = 0; break; }
+      const r = v / plan;
+      f = r >= p.khDu ? 1 : r < p.khSan ? 0 : (r - p.khSan) / (p.khDu - p.khSan);
+      break;
+    }
+    case "CN1": f = v >= 1 ? 1 : v < 0.5 ? 0 : 1 - 1.5 * (1 - v); break;
+    case "BC": f = v < p.bcSan ? 0 : v; break;
+  }
+  f = Math.max(0, f);
+  // Kỹ thuật TC1: trễ quá số mốc đường găng cho phép → trừ thêm
+  if (c.method === "KT1" && isNum(gang) && gang > p.gangSo) f = Math.max(0, f - p.gangTru);
+  return f;
+}
+
+export type BlockResult = {
+  /** Điểm từng tiêu chí ("NA" = không chấm, loại khỏi mẫu số) */
+  items: Record<string, number | "NA">;
+  /** Điểm theo Tiêu chí 1 / 2 / 3 */
+  parts: Record<number, number>;
+  /** Tỷ lệ đạt theo nhóm (điểm đạt ÷ trọng số được chấm) */
+  groups: Record<string, number | null>;
+  /** Trọng số các tiêu chí ghi N/A */
+  naWeight: number;
+  /** Tổng điểm thang 100 (có N/A thì quy đổi) */
+  total: number;
+  /** Dòng điều kiện khống chế vi phạm */
+  violations: string[];
+  result: string;
+  eligible: boolean;
+  /** Ô chưa nhập */
+  missing: string[];
+};
+
+/** Tính 1 cột (tự đánh giá / BKS / Ban lãnh đạo) */
+export function computeBlock(cfg: BlockKpiConfig, unit: BlockUnit, inp: BlockKpiInput, plan: number | null): BlockResult {
+  const items: Record<string, number | "NA"> = {};
+  const parts: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
+  const gp: Record<string, { pts: number; w: number; n: number }> = {};
+  const missing: string[] = [];
+  let earned = 0, naWeight = 0;
+  const all = unit.criteria.reduce((s, c) => s + c.weight, 0);
+  for (const c of unit.criteria) {
+    const v = inp.values[c.code];
+    if (v === "N/A") { items[c.code] = "NA"; naWeight += c.weight; continue; }
+    const pts = isNum(v) ? r2(achieve(cfg, c, v, plan, inp.gang) * c.weight) : 0;
+    if (!isNum(v)) missing.push(c.code);
+    if (c.gang && !isNum(inp.gang)) missing.push(`${c.code}a`);
+    items[c.code] = pts;
+    earned += pts;
+    parts[c.part] = r2(parts[c.part] + pts);
+    gp[c.group] = { pts: (gp[c.group]?.pts ?? 0) + pts, w: (gp[c.group]?.w ?? 0) + c.weight, n: (gp[c.group]?.n ?? 0) + (isNum(v) ? 1 : 0) };
+  }
+  // Nhóm chưa nhập ô nào (vd bình chọn chưa có số phiếu) → chưa có tỷ lệ
+  const groups = Object.fromEntries(Object.keys(BLOCK_GROUPS).map((g) => [g, gp[g] && gp[g].w > 0 && gp[g].n > 0 ? Math.round((gp[g].pts / gp[g].w) * 10000) / 10000 : null]));
+  const denom = all - naWeight;
+  const total = denom <= 0 ? 0 : r1((earned / denom) * 100);
+  const violations: string[] = [];
+  for (const d of unit.dkkc) {
+    const n = inp.dkkc[d.code];
+    if (!isNum(n)) missing.push(d.code);
+    else if (n > 0) violations.push(d.code);
+  }
+  const eligible = !violations.length && total >= cfg.params.threshold;
+  const result = violations.length ? cfg.labels.dkkc : eligible ? cfg.labels.pass : cfg.labels.fail;
+  return { items, parts, groups, naWeight, total, violations, result, eligible, missing };
+}
+
+/** Ô bên sau điều chỉnh so với bên trước (giá trị tiêu chí, số mốc đường găng, điều kiện khống chế) */
+export function blockChanged(unit: BlockUnit, a: BlockKpiInput | null, b: BlockKpiInput | null): string[] {
+  if (!a || !b) return [];
+  const out: string[] = [];
+  const same = (x: unknown, y: unknown) => String(x ?? "") === String(y ?? "");
+  for (const c of unit.criteria) {
+    if (!same(a.values[c.code], b.values[c.code])) out.push(c.code);
+    if (c.gang && !same(a.gang, b.gang)) out.push(`${c.code}a`);
+  }
+  for (const d of unit.dkkc) if (!same(a.dkkc[d.code], b.dkkc[d.code])) out.push(d.code);
+  return out;
+}
+
+/** Định mức hiển thị (KH theo kế hoạch năm của đợt) */
+export function normLabel(c: BlockCriterion, plan: number | null, unit?: BlockUnit) {
+  if (c.method !== "KH") return c.normText ?? "—";
+  return isNum(plan) && plan > 0 ? `Bằng ${unit?.plan?.label.toLowerCase() ?? "kế hoạch năm"}: ${plan.toLocaleString("vi-VN")} ${c.unit.toLowerCase()}` : "Chưa có kế hoạch (quản trị nhập khi cấu hình đợt)";
+}
