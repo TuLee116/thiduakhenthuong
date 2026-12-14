@@ -64,6 +64,10 @@ describe("Đại diện cụm đề xuất & đánh giá — 3 cấp", () => {
     expect(view.access).toMatchObject({ edit: true, editStage: 2, canFinalize: true, canReturn: true });
     expect(view.stages[2].input?.values[String(c.no)]).toBe(1);
     expect((await myBchTasks(lead)).map((t) => t.id)).toContain(sid);
+    // Phiếu gửi Lãnh đạo trước khi có cột Lãnh đạo (chưa có số) → cột Lãnh đạo tự lấy số BKS
+    await prisma.bchKpiEntry.deleteMany({ where: { sheetId: sid, stage: 2 } });
+    const old = await getBchView(lead, sid);
+    expect([old.stages[2].input?.values[String(c.no)], old.stages[2].result?.a, old.changed3]).toEqual([1, old.stages[1].result?.a, []]);
     await returnBch(lead, sid, view.version, "Xem lại TC");
     expect((await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sid } })).status).toBe("IN_REVIEW");
     await forwardBch(bks, sid, (await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: sid } })).version);

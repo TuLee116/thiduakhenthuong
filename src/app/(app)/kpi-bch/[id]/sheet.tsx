@@ -110,7 +110,7 @@ export default function BchSheet({ view }: { view: View }) {
     const key = String(c.no);
     const v = cols[k].input?.values[key] ?? null;
     const pv = k >= 1 ? cols[k - 1].input?.values[key] ?? null : null;
-    const changed = k >= 1 && cols[k - 1].input && String(v ?? "") !== String(pv ?? ""); // so với cột trước (BKS ↔ cấp 1, Lãnh đạo ↔ BKS)
+    const changed = k >= 1 && !!cols[k].input && !!cols[k - 1].input && String(v ?? "") !== String(pv ?? ""); // so với cột trước (BKS ↔ cấp 1, Lãnh đạo ↔ BKS)
     if (k === es && draft) {
       if (c.method === "PASS") return (
         <select className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} value={(v as string) ?? ""} onChange={(e) => setVal(c.no, e.target.value || null)} aria-label={`Tiêu chí ${c.no}`}>

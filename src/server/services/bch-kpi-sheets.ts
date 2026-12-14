@@ -76,6 +76,9 @@ const entryOf = (s: Loaded, stage: number): (BchInput & { bksNotes?: Record<stri
   return e ? (bchInputSchema.parse(e.input) as BchInput & { bksNotes?: Record<string, string> }) : null;
 };
 
+/** Cột Lãnh đạo: phiếu đã tới / qua bước Lãnh đạo mà chưa có cột này (gửi trước khi Lãnh đạo được chấm) → lấy số BKS */
+const entryOf2 = (s: Loaded) => entryOf(s, 2) ?? (s.approverId !== null && (s.status === EvalStatus.PENDING_FINAL || s.status === EvalStatus.FINALIZED) && entryOf(s, 1) ? { ...entryOf(s, 1)!, bksNotes: {} } : null);
+
 /** Xem toàn bộ phiếu KPI chức danh: quản trị, HĐQT, người xem báo cáo toàn công ty */
 export function canViewAllBch(a: Actor) {
   return !!a.seesAllResults || canAdmin(a, "any");
@@ -95,7 +98,7 @@ export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "id" | "status" | "asse
 function results(s: Loaded, cluster: { classification: string | null; official: boolean; a: number | null; flag: string } | null) {
   const cfg = cfgOf(s);
   const dk = (s.dkkc ?? {}) as BchDkkc;
-  const inputs = [entryOf(s, 0), entryOf(s, 1), entryOf(s, 2)];
+  const inputs = [entryOf(s, 0), entryOf(s, 1), entryOf2(s)];
   const res = inputs.map((inp) => (inp ? computeBch(cfg, cfg.title, inp, dk) : null)) as (BchResult | null)[];
   const official = res[2] ?? res[1] ?? null;
   const latest = res[2] ?? res[1] ?? res[0];

@@ -138,7 +138,9 @@ export async function getEssayView(actor: Actor, id: string, opts: { part?: bool
   const cfg = cfgOf(s);
   // Cấp 1 không thấy cột / điểm BKS duyệt
   const l1 = partMode || level1Only(actor, s, canViewAll(actor) && canSeePeriod(actor, s.period));
-  const inputs = [entryOf(s, 0), l1 ? null : entryOf(s, 1), l1 ? null : entryOf(s, 2)];
+  // Cột Lãnh đạo: phiếu đã tới / qua bước Lãnh đạo mà chưa có cột này (gửi trước khi Lãnh đạo được chấm) → lấy điểm BKS
+  const e2 = entryOf(s, 2) ?? (s.approverId !== null && (s.status === EvalStatus.PENDING_FINAL || s.status === EvalStatus.FINALIZED) ? entryOf(s, 1) : null);
+  const inputs = [entryOf(s, 0), l1 ? null : entryOf(s, 1), l1 ? null : e2];
   // Phiếu gộp (BKS / Lãnh đạo): cột Cấp 1 = số liệu gộp; rê chuột xem ai chấm bao nhiêu
   const merged = !!s.grp && s.grp.primaryId === s.id && s.grp.ready && !l1;
   let l1By: Record<string, string> | null = null;
