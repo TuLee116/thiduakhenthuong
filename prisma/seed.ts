@@ -160,6 +160,8 @@ async function main() {
   if (bchCfg) {
     for (const [s, site] of sites.entries()) {
       const staff = all.filter((u) => u.siteId === site.id && u.id !== siteRep[s].id && sitePos.includes(u.positionId)).slice(0, 3);
+      // Phân công Cấp 1 (bắt buộc trước khi đề xuất): đại diện cụm chấm các CBNV này
+      await prisma.evalAssign.createMany({ data: staff.map((u) => ({ evaluatorId: siteRep[s].id, userId: u.id })), skipDuplicates: true });
       for (const [i, u] of staff.entries()) {
         const rep = actorOf(siteRep[s]);
         const { id } = await proposeBch(rep, period.id, u.id);
