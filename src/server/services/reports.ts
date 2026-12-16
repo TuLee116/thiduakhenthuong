@@ -58,8 +58,8 @@ export async function periodReport(actor: Actor, periodId: string) {
     period, all: vs.all, units,
     site: site ? { rows: siteRows, progress: progressOf(siteRows), classes: byClass(siteRows) } : null,
     bch: bch ? { rows: bchRows, totals: bch.totals, progress: progressOf(bchRows), classes: byClass(bchRows) } : null,
-    essayInd: essay ? { rows: essayInd, progress: progressOf(essayInd), classes: byClass(essayInd) } : null,
-    essayUnit: essay ? { rows: essayUnit, progress: progressOf(essayUnit), classes: byClass(essayUnit) } : null,
+    essayInd: essay ? { rows: essayInd, progress: progressOf(essayInd), classes: byClass(essayInd), sections: essay.sectionMeta.USER } : null,
+    essayUnit: essay ? { rows: essayUnit, progress: progressOf(essayUnit), classes: byClass(essayUnit), sections: essay.sectionMeta.BLOCK } : null,
   };
 }
 export type PeriodReport = Awaited<ReturnType<typeof periodReport>>;

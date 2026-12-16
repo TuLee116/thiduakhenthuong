@@ -20,7 +20,7 @@ import { evaluatorsOf, isAssigned, sheetAssessors } from "./assignments";
 import { essayWeights, syncEssayParts } from "./essay-parts";
 import { weightedScore } from "@/lib/work-parts";
 import { MERGED, gateAccess, groupOf, groupsBy, isMerged, partWeight, type Grp } from "@/lib/merge-parts";
-import { classifyEssay, computeEssay, essayChanged, mergeEssayInputs, essayConfigSchema, essayInputSchema, type EssayConfig, type EssayInput, type EssayKind } from "@/server/kpi/essay";
+import { classifyEssay, computeEssay, essayChanged, essaySections, mergeEssayInputs, essayConfigSchema, essayInputSchema, type EssayConfig, type EssayInput, type EssayKind } from "@/server/kpi/essay";
 
 /** Trạng thái chậm nhất đứng trước (điểm chung kiêm nhiệm theo phiếu chậm nhất) */
 const ORDER: EvalStatus[] = [EvalStatus.DRAFT, EvalStatus.RETURNED, EvalStatus.IN_REVIEW, EvalStatus.PENDING_FINAL, EvalStatus.FINALIZED];
@@ -354,15 +354,17 @@ export async function hasEssayAccess(actor: Actor) {
 /** Tổng hợp phiếu tự luận của đợt (theo phạm vi xem): % điểm, xếp loại, xếp hạng trong từng loại (cá nhân / tập thể) */
 export async function essaySummary(actor: Actor, periodId: string) {
   const vs = await viewScope(actor);
-  if (!vs.all && !vs.blockIds.length && !vs.assigned) return { rows: [], totals: { sheets: 0, finalized: 0 } };
+  if (!vs.all && !vs.blockIds.length && !vs.assigned) return { rows: [], totals: { sheets: 0, finalized: 0 }, sectionMeta: { USER: [] as { title: string; max: number }[], BLOCK: [] as { title: string; max: number }[] } };
   // Xếp hạng trên toàn công ty (như KPI cụm / KPI chức danh), rồi mới lọc theo đơn vị được giao
   const sheets = await prisma.essaySheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } } });
   const wide = vs.all || canViewAll(actor);
   const names = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(sheets.map((x) => x.assessorId))] } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
   const one = sheets.map((s) => {
     const l1 = !wide && !holdsLevel(actor, s.reviewerId, 2) && !holdsLevel(actor, s.approverId, 3); // Cấp 1 chỉ thấy điểm cột Cấp 1
-    const r = computeEssay(cfgOf(s), (l1 ? null : entryOf(s, 2) ?? entryOf(s, 1)) ?? entryOf(s, 0));
-    return { s, r: s.entries.length ? r : { ...r, total: null, percent: null, classification: null } }; // chưa điền → chưa có điểm
+    const inp = (l1 ? null : entryOf(s, 2) ?? entryOf(s, 1)) ?? entryOf(s, 0);
+    const r = computeEssay(cfgOf(s), inp);
+    const sec = essaySections(cfgOf(s), s.entries.length ? inp : null).map((x) => x.score);
+    return { s, sec, r: s.entries.length ? r : { ...r, total: null, percent: null, classification: null } }; // chưa điền → chưa có điểm
   });
   // Gộp theo người: kiêm nhiệm (mỗi người chấm 1 phiếu) → % điểm chung = Σ trọng số × % từng phiếu
   const groups = new Map<string, typeof one>();
@@ -389,6 +391,9 @@ export async function essaySummary(actor: Actor, periodId: string) {
       parts: multi ? list.map((x) => ({ id: x.s.id, assessor: names.get(x.s.assessorId) ?? "—", weight: w(x), percent: entryOf(x.s, 0) ? computeEssay(cfgOf(x.s), entryOf(x.s, 0)).percent : null, status: x.s.status })) : [],
       merged: !!mergedR,
       coverage,
+      /** Điểm theo từng phần của phiếu (cùng thứ tự sectionMeta) */
+      sections: mergedR ? essaySections(cfgOf(main.s), entryOf(main.s, 2) ?? entryOf(main.s, 1)).map((x) => x.score) : own ? own.sec : !multi ? main.sec
+        : complete ? main.sec.map((_, i) => weightedScore(list.map((x) => ({ weight: w(x), a: x.sec[i] ?? null })))) : main.sec.map(() => null),
     };
   });
   for (const t of ["USER", "BLOCK"]) {
@@ -397,5 +402,7 @@ export async function essaySummary(actor: Actor, periodId: string) {
   }
   // Cá nhân: CHỈ CBNV mình chấm · Tập thể: Khối/Ban mình làm đại diện
   const mine = rows.filter((r) => vs.all || (r.subjectType === "USER" ? r.mineAssessor : vs.blockIds.includes(r.blockId))).map((r) => { const { mineAssessor, ...rest } = r; void mineAssessor; return rest; });
-  return { rows: mine.sort((x, y) => x.subjectType.localeCompare(y.subjectType) || x.rank - y.rank), totals: { sheets: mine.length, finalized: mine.filter((r) => r.official).length } };
+  // Tên phần + điểm tối đa (theo mẫu của đợt) cho cá nhân / tập thể
+  const meta = (t: string) => { const x = sheets.find((y) => y.subjectType === t); return x ? essaySections(cfgOf(x), null).map(({ title, max }) => ({ title, max })) : []; };
+  return { rows: mine.sort((x, y) => x.subjectType.localeCompare(y.subjectType) || x.rank - y.rank), totals: { sheets: mine.length, finalized: mine.filter((r) => r.official).length }, sectionMeta: { USER: meta("USER"), BLOCK: meta("BLOCK") } };
 }

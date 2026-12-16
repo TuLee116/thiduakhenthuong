@@ -85,3 +85,12 @@ export function mergeEssayInputs(cfg: EssayConfig, parts: { name: string; weight
   const note = join(parts.map((p) => ({ name: p.name, text: p.input?.note })), 2000);
   return { input: { answers, ...(note ? { note } : {}) } as EssayInput, by };
 }
+
+/** Điểm theo từng phần (mục) của phiếu: điểm đạt (null khi phần chưa chấm câu nào) và điểm tối đa */
+export function essaySections(cfg: EssayConfig, inp: EssayInput | null) {
+  return cfg.sections.map((s) => {
+    const qs = s.questions.filter((q) => q.type !== "TEXT");
+    const got = qs.map((q) => inp?.answers[q.id]?.score).filter((v): v is number => typeof v === "number");
+    return { title: s.title, score: got.length ? Math.round(got.reduce((a, b) => a + b, 0) * 100) / 100 : null, max: qs.reduce((a, q) => a + (q.max ?? 0), 0) };
+  });
+}
