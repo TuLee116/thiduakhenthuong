@@ -929,3 +929,48 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
   .ov-hero { gap: 14px; }
   .app-shell .ov-title, :root[data-theme="dark"] .app-shell .ov-title { font-size: 20px; }
 }
+
+/* ===== Khung tổng thể v2: menu dọc navy đậm · thanh ngang trắng (giống các hệ thống quản trị doanh nghiệp) ===== */
+.app-shell { --side-bg: #0b1d3f; --side-bg2: #0e2a5c; --side-ink: #c9d5ea; --side-muted: #7d93bb; --side-line: rgb(255 255 255 / 8%);
+  --side-hover: rgb(255 255 255 / 6%); --side-on: rgb(255 255 255 / 11%); --side-accent: #2dd4bf; }
+:root[data-theme="dark"] .app-shell { --side-bg: #070f1f; --side-bg2: #0a1630; --side-line: rgb(255 255 255 / 7%); }
+:root .app-shell aside.shell-side { background: linear-gradient(180deg, var(--side-bg) 0%, var(--side-bg2) 100%); border-right: 0; color: var(--side-ink); }
+:root .app-shell aside.shell-side .shell-brandbar { border-bottom: 1px solid var(--side-line); }
+:root .app-shell aside.shell-side .shell-brandbar img { background: #fff; border-radius: 8px; padding: 2px 4px; }
+:root .app-shell aside.shell-side .shell-brand { color: #fff; }
+:root .app-shell aside.shell-side .shell-brand-sub { color: var(--side-accent); }
+:root .app-shell aside.shell-side .shell-group { color: var(--side-muted); }
+:root .app-shell aside.shell-side .shell-link { position: relative; color: var(--side-ink); font-weight: 500; }
+:root .app-shell aside.shell-side .shell-link:hover { background: var(--side-hover); color: #fff; }
+:root .app-shell aside.shell-side .shell-link--on { background: var(--side-on); color: #fff; font-weight: 600; }
+:root .app-shell aside.shell-side .shell-link--on::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--side-accent); }
+:root .app-shell aside.shell-side .shell-link--on svg { color: var(--side-accent); }
+:root .app-shell aside.shell-side .shell-caret { color: var(--side-muted); }
+:root .app-shell aside.shell-side .shell-caret:hover { background: var(--side-hover); color: #fff; }
+:root .app-shell aside.shell-side .shell-sub { color: var(--side-muted); }
+:root .app-shell aside.shell-side .shell-sub:hover { background: var(--side-hover); color: #fff; }
+:root .app-shell aside.shell-side .shell-sub--on { background: transparent; color: #fff; font-weight: 600; }
+:root .app-shell aside.shell-side .shell-sub--on::before { content: "•"; margin-right: 6px; color: var(--side-accent); }
+:root .app-shell aside.shell-side .border-l { border-color: var(--side-line); }
+:root .app-shell aside.shell-side .shell-badge { background: var(--side-accent); color: #062b2b; }
+:root .app-shell aside.shell-side .shell-search { background: rgb(255 255 255 / 6%); border-color: var(--side-line); color: var(--side-muted); }
+:root .app-shell aside.shell-side .shell-search input { color: #fff; }
+:root .app-shell aside.shell-side .shell-icon-btn { color: var(--side-ink); }
+:root .app-shell aside.shell-side .shell-icon-btn:hover { background: var(--side-hover); }
+:root .app-shell aside.shell-side .shell-help { border-color: var(--side-line); color: var(--side-muted); }
+.shell-help-link { color: var(--side-ink); font-weight: 600; text-decoration: none; }
+.shell-help-link:hover { color: #fff; text-decoration: underline; }
+:root .app-shell aside.shell-side nav { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 15%) transparent; }
+
+/* Thanh ngang: trắng, đường dẫn nhỏ phía trên tiêu đề, ô tìm kiếm ở giữa */
+.app-shell .shell-top { background: var(--shell-panel); box-shadow: 0 1px 0 var(--shell-line), 0 6px 18px -14px rgb(15 23 42 / 35%); border-bottom: 0; }
+.shell-crumb { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--shell-muted); line-height: 1.2; }
+.app-shell .shell-top .shell-title { line-height: 1.25; }
+.app-shell .shell-top .shell-search { background: var(--shell-bg); border-color: transparent; }
+.app-shell .shell-top .shell-search:hover { border-color: var(--shell-line); }
+.app-shell .shell-top .shell-search:focus-within { background: var(--shell-panel); border-color: #2463eb; }
+.shell-kbd { flex: none; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--shell-line); font-size: 10.5px; font-weight: 600; color: var(--shell-muted); background: var(--shell-panel); }
+.app-shell .shell-top .shell-icon-btn { border: 1px solid transparent; }
+.app-shell .shell-top .shell-icon-btn:hover { border-color: var(--shell-line); }
+.app-shell { --shell-bg: #f3f5f9; }
+:root[data-theme="dark"] .app-shell { --shell-bg: #0b1220; }

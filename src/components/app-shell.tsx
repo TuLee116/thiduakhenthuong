@@ -101,6 +101,14 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
   const on = (href: string, exact = false) => path === href || (!exact && path.startsWith(href + "/"));
   const flat = useMemo(() => groups.flatMap((g) => g.items.flatMap((i) => [{ href: i.href, label: i.label, exact: !!i.children || !!i.exact }, ...(i.children ?? []).map((c) => ({ href: c.href, label: c.label, exact: c.href === i.href }))])), [groups]);
   const title = [...flat].sort((a, b) => b.href.length - a.href.length).find((x) => on(x.href, x.exact))?.label ?? (path.startsWith("/doi-mat-khau") ? "Đổi mật khẩu" : path.startsWith("/de-xuat/") ? "Phiếu đề xuất khen thưởng" : "Thi đua – Khen thưởng");
+  // Đường dẫn ngắn phía trên tiêu đề: Nhóm menu › mục cha
+  const crumb = useMemo(() => {
+    for (const g of groups) for (const i of g.items) {
+      const kids = i.children ?? [];
+      if (kids.some((c) => on(c.href, c.href === i.href)) || on(i.href, i.exact)) return kids.length ? [g.title, i.label] : g.title === "Chính" ? [] : [g.title];
+    }
+    return [] as string[];
+  }, [groups, path]); // eslint-disable-line react-hooks/exhaustive-deps
   const results = q.trim() ? flat.filter((x) => x.label.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
   const submitSearch = () => {
     const trimmed = q.trim();
@@ -182,7 +190,8 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
         ))}
       </nav>
       <div className="shell-help shrink-0 border-t border-[var(--shell-line)] px-5 py-2.5 text-[11.5px] leading-snug">
-        Cần cấp quyền / cấp lại mật khẩu: liên hệ Ban Kiểm soát
+        <Link href="/huong-dan" className="shell-help-link">Hướng dẫn sử dụng</Link>
+        <div className="mt-0.5">Cấp quyền / cấp lại mật khẩu: liên hệ Ban Kiểm soát</div>
       </div>
     </aside>
   );
@@ -209,14 +218,18 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
                 <span aria-hidden>←</span><span className="hidden max-w-[16rem] truncate sm:inline">{back.label}</span><span className="sr-only sm:hidden">Quay lại</span>
               </Link>
             )}
-            <div className="shell-title min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.01em] md:text-lg">{title}</div>
-            <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2.5">
-              <div ref={qRef} className="shell-searchbox relative hidden md:block">
+            <div className="min-w-0 flex-1 md:max-w-[36%] md:flex-none">
+              {crumb.length > 0 && <div className="shell-crumb hidden truncate md:block">{crumb.join("  ›  ")}</div>}
+              <div className="shell-title truncate text-[16px] font-bold tracking-[-0.01em] md:text-[17px]">{title}</div>
+            </div>
+            <div className="hidden min-w-0 flex-1 justify-center px-2 md:flex">
+              <div ref={qRef} className="shell-searchbox relative w-full max-w-xl">
                 <label className="shell-search flex items-center gap-2 rounded-xl px-3 py-2">
                   <Icon name="search" size={16} />
                   <input value={q} onChange={(e) => { setQ(e.target.value); setQOpen(true); }} onFocus={() => setQOpen(true)}
                     onKeyDown={(e) => { if (e.key === "Enter") submitSearch(); }}
-                    placeholder="Tìm chức năng, họ tên…" aria-label="Tìm kiếm" className="w-48 bg-transparent text-sm outline-none lg:w-64 xl:w-72" />
+                    placeholder="Tìm chức năng, họ tên…" aria-label="Tìm kiếm" className="w-full bg-transparent text-sm outline-none" />
+                  <kbd className="shell-kbd hidden lg:inline">Enter</kbd>
                 </label>
                 {qOpen && q.trim() && (
                   <div className="shell-pop absolute right-0 mt-2 w-full overflow-hidden rounded-xl py-1">
@@ -225,6 +238,8 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
                   </div>
                 )}
               </div>
+            </div>
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2">
               <div ref={bellRef} className="relative">
                 <button type="button" className="shell-icon-btn relative" aria-label={`Thông báo: ${tasks.length} việc chờ`} aria-expanded={bell} onClick={() => setBell((v) => !v)}>
                   <Icon name="bell" />
