@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { Award, ClassBar, ClassLabel, ProgressCard, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
 import { HBarChart, Histogram } from "./charts";
-import { Empty, SecHead, avg, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
 
 const GROUPS = [["I", "An toàn"], ["II", "Chất lượng"], ["III", "Tiến độ"], ["IV", "Hiệu quả"]] as const;
 const Kn = ({ parts, coverage }: { parts: { assessor: string; weight: number }[]; coverage: number }) =>
@@ -17,7 +17,7 @@ function Overview({ r, pid }: SecProps) {
   const rows = b.rows;
   const scored = rows.filter((x) => x.a !== null);
   // Tỷ lệ đạt bình quân theo nhóm = điểm nhóm ÷ điểm tối đa nhóm
-  const groupAvg = GROUPS.map(([k, name]) => ({ id: k, label: `${k}. ${name}`, v: avg(rows.map((x) => (x.groups?.[k] !== null && x.groups?.[k] !== undefined && x.groupMax?.[k] ? (x.groups[k]! / x.groupMax[k]) * 100 : null))), cls: null }));
+  const groupAvg = GROUPS.map(([k, name]) => ({ id: k, label: `${k}. ${name}`, v: avg(rows.map((x) => (x.groups?.[k] !== null && x.groups?.[k] !== undefined && x.groupMax?.[k] ? (x.groups[k]! / x.groupMax[k]) * 100 : null))), cls: tone(avg(rows.map((x) => (x.groups?.[k] !== null && x.groups?.[k] !== undefined && x.groupMax?.[k] ? (x.groups[k]! / x.groupMax[k]) * 100 : null)))) }));
   const top = [...scored].sort((x, y) => (y.a ?? 0) - (x.a ?? 0)).slice(0, 8);
   return (
     <div className="space-y-3">
