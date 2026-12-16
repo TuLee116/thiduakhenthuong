@@ -5,7 +5,7 @@ import { myTasks } from "@/server/services/dashboard";
 import { hasSiteKpiAccess } from "@/server/services/site-kpi-sheets";
 import { hasBchAccess } from "@/server/services/bch-kpi-sheets";
 import { hasBlockKpiAccess } from "@/server/services/block-kpi-sheets";
-import { isRepresentative } from "@/server/services/proposals";
+import { isRepresentative, repKinds } from "@/server/services/proposals";
 import { hasEssayAccess } from "@/server/services/essay";
 import { canManageLeaders } from "@/server/services/leaders";
 import { env } from "@/lib/env";
@@ -33,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }, { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }] : []),
   ];
   const muc = await mucFor(a);
+  const repKind = rep ? await repKinds(a) : { site: false, block: false };
   const groups: NavGroup[] = [
     {
       title: "Chính",
@@ -45,14 +46,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ],
     },
     {
-      // Chấm điểm: đề xuất CBNV, rồi phiếu theo thứ tự giải (như Kết quả đánh giá)
+      // Chấm điểm: phiếu theo thứ tự giải (như Kết quả đánh giá); Cấp 1 chọn CBNV đề xuất khen thưởng ngay trong trang Cá nhân
       title: "Chấm điểm",
       items: [
-        ...(rep ? [{ href: "/de-xuat", label: "Đề xuất CBNV", icon: "userPlus" as const }] : []),
         ...(kpiCum ? [{ href: "/kpi-cum", label: "Tập thể Công trình", icon: "site" as const, badge: tasks.kpi }] : []),
         ...(kpiKhoi ? [{ href: "/kpi-khoi", label: "Tập thể Phòng/Ban", icon: "office" as const, badge: tasks.block }] : []),
-        ...(kpiBch ? [{ href: "/kpi-bch", label: "Cá nhân Công trình", icon: "self" as const, badge: tasks.bch }] : []),
-        ...(essay ? [{ href: "/phieu-tu-luan", label: "Cá nhân Phòng/Ban", icon: "briefcase" as const, badge: tasks.essay }] : []),
+        ...(kpiBch || repKind.site ? [{ href: "/kpi-bch", label: "Cá nhân Công trình", icon: "self" as const, badge: tasks.bch }] : []),
+        ...(essay || repKind.block ? [{ href: "/phieu-tu-luan", label: "Cá nhân Phòng/Ban", icon: "briefcase" as const, badge: tasks.essay }] : []),
       ],
     },
     ...(adminNav.length ? [{ title: "Hệ thống", items: [{ href: "/quan-tri", label: "Quản trị", icon: "admin" as const, children: adminNav }] }] : []),

@@ -16,7 +16,7 @@ const ICON = {
 /** 2 phần: Văn phòng (7 phòng ban) · Công trình (15 cụm) — vào đăng nhập rồi tới đúng phần việc */
 const PARTS = [
   { key: "office" as const, label: "Văn phòng", desc: "7 phòng ban · đánh giá phòng ban & cá nhân văn phòng", next: "/tong-quan" },
-  { key: "site" as const, label: "Công trình", desc: "15 cụm công trình · KPI cụm & KPI cá nhân theo chức danh", next: "/de-xuat" },
+  { key: "site" as const, label: "Công trình", desc: "15 cụm công trình · KPI cụm & KPI cá nhân theo chức danh", next: "/kpi-bch" },
 ];
 const Svg = ({ d, size = 22, className }: { d: React.ReactNode; size?: number; className?: string }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>{d}</svg>

@@ -59,6 +59,7 @@ const SENT = new Set<EvalStatus>([EvalStatus.IN_REVIEW, EvalStatus.PENDING_FINAL
 /** BTH của Cấp 1: theo đợt → đơn vị (cụm / Khối-Ban) → CBNV được phân công (đã chọn đề xuất hay chưa) */
 export async function nominationBoard(actor: Actor) {
   const b = await proposalBoard(actor);
+  await adoptExisting(actor, b);
   const lists = await prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: true } });
   const users = await prisma.user.findMany({ where: { id: { in: lists.flatMap((l) => l.items.map((i) => i.userId)) } }, select: { id: true, grade: { select: { name: true } }, rankText: true } });
   const grade = new Map(users.map((u) => [u.id, u.rankText || u.grade.name]));
@@ -94,6 +95,21 @@ export async function nominationBoard(actor: Actor) {
       ...pp.blocks.filter((bl) => bl.individual).map((bl) => unit(pp.period.id, "BLOCK", bl.block.id, bl.block.name, bl.members.map((m) => ({ id: m.id, name: m.name, position: m.position, selectable: true })))),
     ],
   }));
+}
+
+/** Phiếu KPI Cấp 1 đã có từ luồng "Đề xuất" trước đây (chưa có dòng BTH) → đưa vào BTH như người đã được chọn */
+async function adoptExisting(actor: Actor, b: Awaited<ReturnType<typeof proposalBoard>>) {
+  const todo: { periodId: string; unitType: "SITE" | "BLOCK"; unitId: string; userId: string; sheetType: string; sheetId: string }[] = [];
+  for (const pp of b.periods) {
+    for (const s of pp.sites) for (const m of s.members) if (m.sheet?.mine) todo.push({ periodId: pp.period.id, unitType: "SITE", unitId: s.site.id, userId: m.id, sheetType: "BCH", sheetId: m.sheet.id });
+    for (const bl of pp.blocks) if (bl.individual) for (const m of bl.members) if (m.sheet?.mine) todo.push({ periodId: pp.period.id, unitType: "BLOCK", unitId: bl.block.id, userId: m.id, sheetType: "ESSAY", sheetId: m.sheet.id });
+  }
+  if (!todo.length) return;
+  const have = new Set((await prisma.nomination.findMany({ where: { sheetId: { in: todo.map((x) => x.sheetId) } }, select: { sheetId: true } })).map((x) => x.sheetId));
+  for (const x of todo.filter((t) => !have.has(t.sheetId))) {
+    const l = await listFor(actor, x.periodId, x.unitType, x.unitId);
+    await prisma.nomination.upsert({ where: { listId_userId: { listId: l.id, userId: x.userId } }, update: {}, create: { listId: l.id, userId: x.userId, sheetType: x.sheetType, sheetId: x.sheetId } });
+  }
 }
 
 async function listFor(actor: Actor, periodId: string, unitType: "SITE" | "BLOCK", unitId: string) {

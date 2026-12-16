@@ -895,3 +895,16 @@ a.aw:hover .aw-arrow { transform: translateX(3px); color: var(--aw); }
 .sheet > section.card { border-radius: var(--shell-radius); }
 .sheet > section.card > h2:first-child, .sheet > section.card > div:first-child > h2 { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
 .aw-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+/* BTH đề xuất khen thưởng: danh sách CBNV chưa chọn */
+.nom-pick { border: 1px dashed var(--shell-line); border-radius: 12px; padding: 8px 12px; }
+.nom-pick summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--aw, var(--shell-ink)); }
+.nom-pick ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px 16px; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); }
+.nom-pick label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.nom-grid { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 10px 16px; align-items: center; font-size: 14px; }
+.nom-grid > span { color: var(--shell-muted); font-size: 13px; }
+@media (max-width: 640px) { .nom-grid { grid-template-columns: 1fr; } }
+/* Chọn người ngay trong phiếu (không quay về danh sách) */
+.peer-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--shell-radius); border: 1px solid var(--shell-line); border-left: 4px solid var(--aw, var(--shell-line)); background: var(--shell-panel); box-shadow: var(--shell-shadow); }
+.peer-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--aw, var(--shell-muted)); }
+.peer-select { flex: 1; min-width: 16rem; max-width: 44rem; width: auto !important; }
+.peer-count { font-size: 12.5px; color: var(--shell-muted); font-variant-numeric: tabular-nums; }

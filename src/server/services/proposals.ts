@@ -172,6 +172,13 @@ export async function withdrawBch(actor: Actor, sheetId: string) {
   await audit({ actorId: actor.id, action: "proposal.bch_withdrawn", entityType: "BchKpiSheet", entityId: sheetId, before: { userId: s.userId, parts: all.length } });
 }
 
+/** Loại CBNV người chấm được giao: công trường (cụm) → Cá nhân Công trình · văn phòng → Cá nhân Phòng/Ban */
+export async function repKinds(actor: Actor) {
+  const [reps, ids] = await Promise.all([prisma.unitRep.findMany({ where: { userId: actor.id }, select: { unit: true } }), assignedUserIds(actor.id)]);
+  const us = await prisma.user.findMany({ where: { id: { in: ids } }, select: { siteId: true } });
+  return { site: reps.some((r) => r.unit === "SITE") || us.some((u) => !!u.siteId), block: reps.some((r) => r.unit === "BLOCK") || us.some((u) => !u.siteId) };
+}
+
 export async function isRepresentative(actor: Actor) {
   return (await prisma.unitRep.count({ where: { userId: actor.id } })) > 0 || (await prisma.evalAssign.count({ where: { evaluatorId: actor.id } })) > 0;
 }

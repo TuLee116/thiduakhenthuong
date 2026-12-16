@@ -5,6 +5,12 @@ import { guard } from "@/lib/page";
 import { canSeeOverview } from "@/server/services/access";
 import { ClassLabel, StatusBadge } from "../bao-cao/parts";
 import { CardHead, Hero, accentOf } from "../bao-cao/visual";
+import { isRepresentative } from "@/server/services/proposals";
+import { nominationBoard, nominationReviewBoard } from "@/server/services/nominations";
+import { isLevel2, isLevel3 } from "@/lib/levels";
+import { ReviewBoard } from "../de-xuat/review-board";
+import { NominationBoard } from "../de-xuat/nomination-board";
+import { boardUnits } from "../de-xuat/units";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
 
 export const dynamic = "force-dynamic";
@@ -16,25 +22,33 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const all = canViewAllBch(a);
   const sum = await canSeeOverview(a); // tổng hợp: toàn bộ hoặc đơn vị được giao
   const rows = (await listBchSheets(a)).filter((r) => (!sp.turn || r.myTurn) && (!sp.q || `${r.snapshot.fullName} ${r.snapshot.code} ${r.snapshot.title.name} ${r.snapshot.site?.name ?? ""}`.toLowerCase().includes(sp.q.toLowerCase())));
-  const periods = [...new Map(rows.map((r) => [r.period.id, r.period])).values()];
+  // Cấp 1: BTH đề xuất khen thưởng theo cụm (chọn CBNV → phiếu đề xuất + KPI); phiếu khác (duyệt / theo dõi) bên dưới
+  // BKS / Lãnh đạo: BTH đã gửi của các đơn vị
+  const review = await nominationReviewBoard(a, "SITE");
+  const units = (await isRepresentative(a)) ? boardUnits(await nominationBoard(a), "SITE") : [];
+  const inBoard = new Set(units.flatMap((u) => u.members.flatMap((m) => (m.item?.sheetId ? [m.item.sheetId] : []))));
+  const others = rows.filter((r) => !inBoard.has(r.id));
+  const periods = [...new Map(others.map((r) => [r.period.id, r.period])).values()];
   const mine = rows.filter((r) => r.myTurn).length;
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(3) } as React.CSSProperties}>
-      <Hero eyebrow="Danh sách phiếu · Giải 3" title="KPI cá nhân theo chức danh"
+      <Hero eyebrow="Chấm điểm · Giải 3" title="Cá nhân Công trình"
         actions={<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link>}
         kpis={[
           { v: rows.length, l: "phiếu" },
           { v: rows.filter((r) => r.myTurn).length, l: "phiếu đến lượt bạn", warn: rows.some((r) => r.myTurn) },
           { v: `${rows.length ? Math.round((rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100) : 0}%`, ring: rows.length ? (rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100 : 0, l: `đã chốt ${rows.filter((r) => r.status === "FINALIZED").length}/${rows.length}` },
         ]} />
-      <form className="crit-card flex flex-wrap items-center gap-2" method="get">
+      {units.length > 0 && <NominationBoard units={units} />}
+      {review.length > 0 && <ReviewBoard lists={review} site={true} canReview={isLevel2(a) || isLevel3(a)} />}
+      {(others.length > 0 || !!sp.q || !!sp.turn) && <form className="crit-card flex flex-wrap items-center gap-2" method="get">
         <input name="q" defaultValue={sp.q ?? ""} className="input max-w-72" placeholder="Tìm tên, mã, chức danh, cụm…" />
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="turn" value="1" defaultChecked={!!sp.turn} /> Chỉ phiếu đến lượt tôi ({mine})</label>
         <button className="btn">Lọc</button>
-      </form>
-      {rows.length === 0 && <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có phiếu KPI cá nhân theo chức danh nào{all ? "" : " được giao cho bạn"}. Phiếu được tạo khi đại diện cụm đề xuất người ở mục Đề xuất CBNV.</div>}
+      </form>}
+      {rows.length === 0 && !units.length && <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có phiếu KPI cá nhân theo chức danh nào{all ? "" : " được giao cho bạn"}. Người chấm được phân công chọn CBNV đề xuất khen thưởng tại đây.</div>}
       {periods.map((p) => {
-        const list = rows.filter((r) => r.period.id === p.id);
+        const list = others.filter((r) => r.period.id === p.id);
         const done = list.filter((r) => r.status === "FINALIZED").length;
         return (
           <section key={p.id} className="crit-card">

@@ -4,6 +4,12 @@ import { requireActor } from "@/lib/auth";
 import { EVAL_STATUS } from "@/lib/labels";
 import { ClassLabel } from "../bao-cao/parts";
 import { CardHead, Hero, accentOf } from "../bao-cao/visual";
+import { isRepresentative } from "@/server/services/proposals";
+import { nominationBoard, nominationReviewBoard } from "@/server/services/nominations";
+import { isLevel2, isLevel3 } from "@/lib/levels";
+import { ReviewBoard } from "../de-xuat/review-board";
+import { NominationBoard } from "../de-xuat/nomination-board";
+import { boardUnits } from "../de-xuat/units";
 import { listEssaySheets } from "@/server/services/essay";
 
 export const dynamic = "force-dynamic";
@@ -13,21 +19,29 @@ const STEP = ["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh
 export default async function Page() {
   const a = await guard(requireActor());
   const rows = await listEssaySheets(a);
+  // Cấp 1: BTH đề xuất khen thưởng theo Khối/Ban; phiếu khác (tập thể, duyệt / theo dõi) bên dưới
+  // BKS / Lãnh đạo: BTH đã gửi của các đơn vị
+  const review = await nominationReviewBoard(a, "BLOCK");
+  const units = (await isRepresentative(a)) ? boardUnits(await nominationBoard(a), "BLOCK") : [];
+  const inBoard = new Set(units.flatMap((u) => u.members.flatMap((m) => (m.item?.sheetId ? [m.item.sheetId] : []))));
+  const others = rows.filter((r) => !inBoard.has(r.id));
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(4) } as React.CSSProperties}>
-      <Hero eyebrow="Danh sách phiếu · Giải 4 (và tự luận tập thể)" title="Phiếu tự luận văn phòng"
+      <Hero eyebrow="Chấm điểm · Giải 4 (và tự luận tập thể)" title="Cá nhân Phòng/Ban"
         kpis={[
           { v: rows.filter((r) => r.subjectType !== "BLOCK").length, l: "phiếu cá nhân", sub: `${rows.filter((r) => r.subjectType === "BLOCK").length} phiếu tập thể` },
           { v: rows.filter((r) => r.myTurn).length, l: "phiếu đến lượt bạn", warn: rows.some((r) => r.myTurn) },
           { v: `${rows.length ? Math.round((rows.filter((r) => r.official).length / rows.length) * 100) : 0}%`, ring: rows.length ? (rows.filter((r) => r.official).length / rows.length) * 100 : 0, l: `đã chốt ${rows.filter((r) => r.official).length}/${rows.length}` },
         ]} />
-      <section className="crit-card">
-      <CardHead title="Danh sách phiếu" sub={`${rows.length} phiếu`} />
+      {units.length > 0 && <NominationBoard units={units} />}
+      {review.length > 0 && <ReviewBoard lists={review} site={false} canReview={isLevel2(a) || isLevel3(a)} />}
+      {(others.length > 0 || !units.length) && <section className="crit-card">
+      <CardHead title={units.length ? "Phiếu khác (tập thể, duyệt / theo dõi)" : "Danh sách phiếu"} sub={`${others.length} phiếu`} />
       <div className="tbl-wrap">
         <table className="tbl text-sm">
           <thead><tr><th>Đợt</th><th>Loại</th><th>Đối tượng</th><th>Khối/Ban</th><th>Bước</th><th className="text-right">Điểm</th><th>Xếp loại</th><th /></tr></thead>
           <tbody>
-            {rows.map((r) => (
+            {others.map((r) => (
               <tr key={r.id} className={r.myTurn ? "row-turn" : ""}>
                 <td>{r.period.name}</td>
                 <td><span className={`badge ${r.subjectType === "BLOCK" ? "bg-teal-100 text-teal-800" : "bg-amber-100 text-amber-800"}`}>{r.subjectType === "BLOCK" ? "Tập thể" : "Cá nhân"}</span></td>
@@ -39,11 +53,11 @@ export default async function Page() {
                 <td><Link className={`btn btn-sm no-underline ${r.myTurn ? "btn-primary" : ""}`} href={`/phieu-tu-luan/${r.id}`}>{r.myTurn ? (r.stage === 0 ? "Điền" : r.stage === 1 ? "Duyệt" : "Xác nhận") : "Xem"}</Link></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={8} className="py-6 text-center text-slate-500">Chưa có phiếu tự luận nào.</td></tr>}
+            {!others.length && <tr><td colSpan={8} className="py-6 text-center text-slate-500">Chưa có phiếu tự luận nào.</td></tr>}
           </tbody>
         </table>
       </div>
-      </section>
+      </section>}
     </div>
   );
 }

@@ -37,7 +37,7 @@ export default async function Page() {
 
       <Sec id="quy-trinh" title="Quy trình đánh giá 3 cấp">
         <ol className="list-decimal space-y-1.5 pl-5">
-          <li><b>Không có tự đánh giá.</b> CBNV chỉ là danh sách; đại diện mỗi đơn vị đề xuất và chấm từng người.</li>
+          <li><b>Không có tự đánh giá.</b> CBNV chỉ là danh sách; người chấm được phân công chọn CBNV đề xuất khen thưởng, lập phiếu đề xuất và chấm KPI từng người.</li>
           <li><b>Công trình (cụm):</b> đại diện cụm chấm <b>KPI cụm</b> và đề xuất cá nhân, chấm theo <b>phiếu KPI của chức danh</b> người đó.</li>
           <li><b>Văn phòng (phòng ban):</b> đại diện Khối/Ban lập <b>phiếu tự luận tập thể</b> phòng ban và đề xuất cá nhân theo <b>phiếu tự luận cá nhân</b>.</li>
           <li><b>Cấp 2 – Ban Kiểm soát</b> rà soát, giữ nguyên hoặc điều chỉnh mọi khu vực, rồi gửi Lãnh đạo.</li>
@@ -58,10 +58,11 @@ export default async function Page() {
       {rep && (
         <Sec id="cap-1" title="Cấp 1 – Đại diện đơn vị">
           <ol className="list-decimal space-y-1.5 pl-5">
-            <li>Vào <Link href="/de-xuat">Đề xuất CBNV</Link>, chọn người trong đơn vị của bạn:
+            <li>Vào <Link href="/kpi-bch">Cá nhân Công trình</Link> hoặc <Link href="/phieu-tu-luan">Cá nhân Phòng/Ban</Link> → <b>Danh sách cá nhân được đề xuất khen thưởng</b> (BTH) của đơn vị:
               <ul className="mt-1 list-[circle] space-y-1 pl-5">
-                <li>Công trình: bấm <b>“+ Đề xuất & chấm”</b>. Hệ thống mở phiếu KPI theo chức danh của người đó.</li>
-                <li>Văn phòng: bấm <b>“+ Đề xuất & điền”</b> để mở phiếu tự luận cá nhân.</li>
+                <li>Tick chọn CBNV được đề xuất (chỉ người được chọn mới có phiếu và được thống kê).</li>
+                <li>Chọn <b>Nội dung khen thưởng</b> và <b>Ưu tiên 1 / Ưu tiên 2</b>; điền <b>Phiếu đề xuất</b> (mục I–VI) và chấm <b>Phiếu KPI</b> (Công trình: KPI chức danh · Văn phòng: phiếu tự luận) — chuyển người ngay trong phiếu.</li>
+                <li>Gửi phiếu KPI lên Cấp 2, rồi bấm <b>Gửi BKS</b> cho cả BTH. BKS / Lãnh đạo ghi chú (Đồng ý / Không đồng ý / Xem xét lại), có thể điều chỉnh ưu tiên kèm lý do hoặc trả lại.</li>
               </ul>
             </li>
             <li>Phiếu KPI chức danh: nhập <i>Thực tế</i> và <i>Diễn giải</i> từng tiêu chí <b>trực tiếp trên hệ thống</b>. Rê chuột (hoặc bấm) vào ô chấm để xem hướng dẫn cách nhập, cách tính điểm như ghi chú trong file Excel gốc. Thiếu diễn giải chỉ được 50% điểm. Nhập / xuất Excel phiếu chỉ dành cho quản trị.</li>

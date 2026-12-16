@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db";
 import { guard, viewOrDenied } from "@/lib/page";
 import { Denied } from "@/components/denied";
 import { requireActor } from "@/lib/auth";
@@ -10,5 +11,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const a = await guard(requireActor());
   const v = await viewOrDenied(getEssayView(a, (await params).id, { part: (await searchParams).ban === "cap1" }));
   if (!v) return <Denied>Bạn không có quyền xem phiếu này (phiếu do người khác chấm hoặc không thuộc phạm vi của bạn).</Denied>;
-  return <EssayForm view={JSON.parse(JSON.stringify(v))} />;
+  const nom = await prisma.nomination.findFirst({ where: { sheetType: "ESSAY", sheetId: v.id }, select: { id: true } });
+  return <EssayForm view={JSON.parse(JSON.stringify(v))} nominationId={nom?.id ?? null} />;
 }

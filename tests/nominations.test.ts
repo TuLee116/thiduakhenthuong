@@ -4,6 +4,7 @@ import { openPeriod } from "@/server/services/periods";
 import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
 import { saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
 import { getNomination, nominationBoard, nominationReviewBoard, returnNominationList, reviewNomination, saveNomination, submitNominationList, toggleNomination } from "@/server/services/nominations";
+import { proposeBch } from "@/server/services/proposals";
 import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
@@ -86,5 +87,14 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     await toggleNomination(rep, { ...key, on: false });
     expect(await prisma.bchKpiSheet.findUnique({ where: { id: r.sheetId! } })).toBeNull();
     expect(await prisma.nomination.count()).toBe(0);
+  });
+
+  it("phiếu KPI tạo từ luồng Đề xuất cũ → tự đưa vào BTH như người đã được chọn", async () => {
+    const { f, rep } = await setup();
+    const old = await proposeBch(rep, f.period.id, f.emp.id);
+    const u = (await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "SITE")!;
+    expect(u.members.find((m) => m.userId === f.emp.id)!.item).toMatchObject({ sheetId: old.id, sheetType: "BCH", award: "XS" });
+    await nominationBoard(rep);
+    expect(await prisma.nomination.count()).toBe(1); // không tạo trùng
   });
 });
