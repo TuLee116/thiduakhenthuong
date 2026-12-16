@@ -1051,3 +1051,10 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
   :root .app-shell[data-side="peek"] .shell-col, :root .app-shell[data-side="hold"] .shell-col { padding-left: 272px; }
   :root .app-shell[data-side="peek"] aside.shell-side, :root .app-shell[data-side="hold"] aside.shell-side { box-shadow: none; }
 }
+
+/* Logo chìm (watermark) giữa vùng nội dung, kiểu artifact: mờ, không bắt chuột, không in */
+.shell-watermark { position: fixed; z-index: 15; left: 50%; top: 55%; width: min(46vw, 560px); height: auto; transform: translate(-50%, -50%);
+  opacity: .05; pointer-events: none; user-select: none; mix-blend-mode: multiply; }
+@media (min-width: 1024px) { .shell-watermark { left: calc(50% + var(--wm-shift, 0px)); } }
+:root[data-theme="dark"] .shell-watermark { opacity: .06; mix-blend-mode: screen; filter: grayscale(1) invert(1); }
+@media print { .shell-watermark { display: none; } }

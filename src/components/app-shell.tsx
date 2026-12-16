@@ -298,6 +298,10 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
             </div>
           </div>
         </header>
+        {logo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logo} alt="" aria-hidden referrerPolicy="no-referrer" className="shell-watermark" />
+        )}
         <main className="shell-frame flex-1 space-y-5 py-4 lg:py-6">{children}</main>
         <footer className="shell-credit shell-frame pb-5 pt-3 text-center text-xs">{credit}</footer>
       </div>
