@@ -133,16 +133,12 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
       onFocus={() => { if (desk()) setSide((s) => (s === "rail" ? "peek" : s)); }}
       onBlur={(e) => { if (desk() && !e.currentTarget.contains(e.relatedTarget as Node)) setSide((s) => (s === "peek" ? "rail" : s)); }}
       className={`shell-side fixed inset-y-0 left-0 z-40 flex h-dvh w-[272px] flex-col transition-[transform,width,box-shadow] duration-200 lg:translate-x-0 ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
-      <div className="shell-brandbar flex h-16 shrink-0 items-center justify-between gap-2 px-4">
-        <Link href="/" className="flex min-w-0 items-center gap-2.5 no-underline">
+      <div className="shell-brandbar flex h-[88px] shrink-0 items-center justify-between gap-2 px-4">
+        <Link href="/" aria-label="Thi đua – Khen thưởng · Trang chủ" className="shell-logo flex min-w-0 flex-1 items-center justify-center no-underline">
           {logo
             // eslint-disable-next-line @next/next/no-img-element
-            ? <img src={logo} alt="Tân Minh Nhân" referrerPolicy="no-referrer" className="h-8 w-auto shrink-0 object-contain" />
-            : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-xs font-bold text-white">TMN</span>}
-          <span className="min-w-0 leading-tight">
-            <span className="shell-brand block truncate text-[13.5px] font-bold tracking-[-0.015em]">Thi đua – Khen thưởng</span>
-            <span className="shell-brand-sub block truncate text-[10.5px] font-semibold uppercase tracking-[0.12em]">Tân Minh Nhân</span>
-          </span>
+            ? <img src={logo} alt="Tân Minh Nhân" referrerPolicy="no-referrer" className="h-14 w-auto max-w-full object-contain" />
+            : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white">TMN</span>}
         </Link>
         <button type="button" className="shell-icon-btn lg:hidden" aria-label="Đóng menu" onClick={() => setMenu(false)}>
           <Icon name="close" size={18} />

@@ -1019,3 +1019,7 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
   :root .app-shell .shell-menu-btn:hover { filter: brightness(1.12); }
   :root .app-shell .shell-menu-btn .shell-menu-txt { display: inline; }
 }
+
+/* Logo menu: chỉ logo, to, căn giữa trong khung trắng */
+:root .app-shell aside.shell-side .shell-brandbar > a.shell-logo { padding: 6px 12px; }
+:root .app-shell aside.shell-side .shell-brandbar > a.shell-logo img { height: 64px; max-width: 100%; }
