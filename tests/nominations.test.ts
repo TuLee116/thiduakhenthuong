@@ -3,8 +3,9 @@ import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
 import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
 import { saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
-import { getNomination, nominationBoard, nominationReviewBoard, returnNominationList, reviewNomination, saveNomination, submitNominationList, toggleNomination } from "@/server/services/nominations";
+import { getNomination, myNominationTasks, nominationBoard, nominationReviewBoard, returnNominationList, reviewNomination, saveNomination, submitNominationList, toggleNomination } from "@/server/services/nominations";
 import { proposeBch } from "@/server/services/proposals";
+import { saveUnitReps } from "@/server/services/org";
 import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
@@ -58,6 +59,8 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     u = await unitOf();
     expect(typeof u.members.find((m) => m.userId === f.emp.id)!.item!.kpi).toBe("number"); // điểm KPI Cấp 1
     await submitNominationList(rep, u.list!.id);
+    expect((await myNominationTasks(bks)).map((x) => [x.name, x.returned])).toEqual([[f.site.name, false]]); // BKS: BTH chờ duyệt
+    expect(await myNominationTasks(rep)).toEqual([]);
     await expectCode(saveNomination(rep, it0.id, { priority: 2 }), "VALIDATION"); // đã gửi: không sửa
     await expectCode(toggleNomination(rep, { ...key, on: false }), "VALIDATION");
 
@@ -65,6 +68,7 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     await expectCode(reviewNomination(rep, it0.id, { note: "Đồng ý" }), "FORBIDDEN");
     await expectCode(reviewNomination(bks, it0.id, { priority: 2 }), "VALIDATION");
     await reviewNomination(bks, it0.id, { priority: 2, reason: "Thành tích chưa nổi bật bằng cụm khác", note: "Đồng ý" });
+    expect(await myNominationTasks(bks)).toEqual([]); // đã ghi chú hết
     const board = await nominationReviewBoard(bks, "SITE");
     expect(board[0].items[0]).toMatchObject({ priority: 1, review: { note: "Đồng ý", priority: 2, reason: "Thành tích chưa nổi bật bằng cụm khác" } });
     expect(await nominationReviewBoard(rep, "SITE")).toEqual([]);
@@ -72,6 +76,7 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     // Trả lại (bắt buộc lý do) → Cấp 1 sửa được, thấy ghi chú BKS
     await expectCode(returnNominationList(bks, u.list!.id, " "), "VALIDATION");
     await returnNominationList(bks, u.list!.id, "Bổ sung minh chứng");
+    expect((await myNominationTasks(rep)).map((x) => x.returned)).toEqual([true]); // Cấp 1: BTH bị trả lại
     u = await unitOf();
     expect([u.list!.status, u.list!.returnReason]).toEqual(["RETURNED", "Bổ sung minh chứng"]);
     await saveNomination(rep, it0.id, { priority: 2 });
@@ -96,5 +101,37 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     expect(u.members.find((m) => m.userId === f.emp.id)!.item).toMatchObject({ sheetId: old.id, sheetType: "BCH", award: "XS" });
     await nominationBoard(rep);
     expect(await prisma.nomination.count()).toBe(1); // không tạo trùng
+  });
+
+  it("kiêm nhiệm: bỏ chọn khi mọi phần chưa nhập → xoá phiếu & dòng BTH của cả 2 người chấm; đã có người nhập → chặn", async () => {
+    const f = await buildFixture({ open: false });
+    const sB = await prisma.site.create({ data: { code: "CT-B", name: "Công trình B", locationId: f.mt.id } });
+    const pA = await prisma.siteProject.create({ data: { code: "A-01", name: "Dự án A", siteId: f.site.id } });
+    const pB = await prisma.siteProject.create({ data: { code: "B-01", name: "Dự án B", siteId: sB.id } });
+    await saveUnitReps(f.adminA, "SITE", sB.id, [f.tpB.id]);
+    const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng (hiện trường)" } });
+    await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
+    await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id, projects: { set: [{ id: pA.id }, { id: pB.id }] } } });
+    await prisma.evalAssign.deleteMany({ where: { userId: f.emp.id } });
+    await prisma.evalAssign.createMany({ data: [{ evaluatorId: f.cht.id, userId: f.emp.id }, { evaluatorId: f.tpB.id, userId: f.emp.id }] });
+    await saveBchSetup(f.adminA, f.period.id, { templateId: (await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B4" } })).id });
+    await openPeriod(f.adminA, f.period.id);
+    const [repA, repB] = [await actorOf(f.cht), await actorOf(f.tpB)];
+    const unitA = (await nominationBoard(repA)).flatMap((x) => x.units).find((u) => u.members.some((m) => m.userId === f.emp.id))!;
+    const key = { periodId: f.period.id, unitType: "SITE" as const, unitId: unitA.id, userId: f.emp.id };
+    await toggleNomination(repA, { ...key, on: true });
+    expect(await prisma.bchKpiSheet.count({ where: { userId: f.emp.id } })).toBe(2);
+    const bItem = (await nominationBoard(repB)).flatMap((x) => x.units).flatMap((u) => u.members).find((m) => m.userId === f.emp.id)!.item; // phần của B tự vào BTH của B
+    expect(bItem?.sheetType).toBe("BCH");
+    expect(await prisma.nomination.count()).toBe(2);
+    await toggleNomination(repA, { ...key, on: false });
+    expect([await prisma.bchKpiSheet.count({ where: { userId: f.emp.id } }), await prisma.nomination.count()]).toEqual([0, 0]);
+    // Chọn lại; B đã nhập phần mình → A không bỏ chọn được
+    await toggleNomination(repA, { ...key, on: true });
+    await nominationBoard(repB);
+    const sb = (await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id } })).find((x) => x.assessorIds.includes(f.tpB.id))!;
+    await saveBchSheet(repB, sb.id, sb.version, input);
+    await expectCode(toggleNomination(repA, { ...key, on: false }), "VALIDATION");
+    expect(await prisma.nomination.count()).toBe(2);
   });
 });

@@ -146,11 +146,18 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
     return { id: it.id, sheetId };
   }
   if (!m.item) return { id: null, sheetId: null };
+  // Kiêm nhiệm: BTH của người chấm khác đã gửi → không bỏ chọn
+  const sent = await prisma.nomination.count({ where: { userId: b.userId, list: { periodId: b.periodId, proposerId: { not: actor.id }, status: "SUBMITTED" } } });
+  if (sent) throw invalid("Người này nằm trong BTH người chấm kiêm nhiệm khác đã gửi BKS — không bỏ chọn được");
   if (m.item.sheetId) {
     const live = sheetType === "BCH" ? await prisma.bchKpiSheet.findUnique({ where: { id: m.item.sheetId } }) : await prisma.essaySheet.findUnique({ where: { id: m.item.sheetId } });
     if (live) await (sheetType === "BCH" ? withdrawBch(actor, live.id) : withdrawEssay(actor, live.id)); // phiếu đã nhập / đã gửi → báo lỗi, không bỏ chọn
   }
-  await prisma.nomination.delete({ where: { id: m.item.id } });
+  // Bỏ dòng của mình + dòng BTH của người chấm kiêm nhiệm khác có phần phiếu KPI vừa bị xoá cùng
+  const all = await prisma.nomination.findMany({ where: { userId: b.userId, list: { periodId: b.periodId } }, select: { id: true, sheetId: true } });
+  const ids = all.filter((x) => x.sheetId).map((x) => x.sheetId!);
+  const alive = new Set([...(await prisma.bchKpiSheet.findMany({ where: { id: { in: ids } }, select: { id: true } })), ...(await prisma.essaySheet.findMany({ where: { id: { in: ids } }, select: { id: true } }))].map((x) => x.id));
+  await prisma.nomination.deleteMany({ where: { id: { in: all.filter((x) => x.id === m.item!.id || (x.sheetId && !alive.has(x.sheetId))).map((x) => x.id) } } });
   await audit({ actorId: actor.id, action: "nomination.removed", entityType: "Nomination", entityId: m.item.id, before: { userId: b.userId } });
   return { id: null, sheetId: null };
 }
@@ -269,7 +276,13 @@ export async function getNomination(actor: Actor, id: string) {
   };
 }
 
-/** Cấp 1 có BTH đề xuất (menu / trang) */
-export async function hasNominations(actor: Actor) {
-  return (await prisma.nominationList.count({ where: { proposerId: actor.id } })) > 0;
+/** Việc của tôi: Cấp 1 — BTH bị trả lại; BKS / Lãnh đạo — BTH đã gửi còn người chưa ghi chú */
+export async function myNominationTasks(actor: Actor) {
+  const where = canReview(actor)
+    ? { OR: [{ proposerId: actor.id, status: "RETURNED" }, { status: "SUBMITTED", items: { some: { reviewNote: null } } }] }
+    : { proposerId: actor.id, status: "RETURNED" };
+  const lists = await prisma.nominationList.findMany({ where: { ...where, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, ...periodScope(actor) } }, select: { id: true, status: true, unitType: true, unitId: true, proposerId: true } });
+  const sites = new Map((await prisma.site.findMany({ where: { id: { in: lists.filter((l) => l.unitType === "SITE").map((l) => l.unitId) } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
+  const blocks = new Map((await prisma.block.findMany({ where: { id: { in: lists.filter((l) => l.unitType === "BLOCK").map((l) => l.unitId) } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
+  return lists.map((l) => ({ id: l.id, unitType: l.unitType as "SITE" | "BLOCK", returned: l.status === "RETURNED", name: (l.unitType === "SITE" ? sites : blocks).get(l.unitId) ?? "—" }));
 }
