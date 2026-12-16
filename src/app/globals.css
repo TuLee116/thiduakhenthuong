@@ -1045,3 +1045,9 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 .aw-crit li { grid-template-columns: 3.6rem minmax(0, 1fr); overflow-wrap: anywhere; }
 .aw-col .aw { min-height: 0; }
 @media (max-width: 1279px) { .aw-col { grid-row: auto; grid-template-rows: auto 1fr; } .aw-add { grid-row: auto; } .aw-grid { grid-template-rows: none; } }
+/* Menu dọc hiện (rê chuột / bấm giữ): nội dung dịch sang phải theo menu, không bị che */
+@media (min-width: 1024px) {
+  :root .app-shell .shell-col { transition: padding-left .22s ease; }
+  :root .app-shell[data-side="peek"] .shell-col, :root .app-shell[data-side="hold"] .shell-col { padding-left: 272px; }
+  :root .app-shell[data-side="peek"] aside.shell-side, :root .app-shell[data-side="hold"] aside.shell-side { box-shadow: none; }
+}

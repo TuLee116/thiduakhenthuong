@@ -206,10 +206,11 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
   );
 
   return (
-    <div className="app-shell min-h-screen lg:flex">
+    <div className="app-shell min-h-screen lg:flex" data-side={side}>
       {menu && <div className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] lg:hidden" onClick={() => setMenu(false)} aria-hidden />}
       {sidebar}
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+      {/* Cột nội dung: dịch sang phải theo menu khi menu hiện (không bị menu che) */}
+      <div className="shell-col flex min-h-screen min-w-0 flex-1 flex-col">
         {notices}
         <header className="shell-top sticky top-0 z-20 h-16">
           <div className="shell-frame flex h-full items-center gap-2.5 sm:gap-3">
