@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="turn" value="1" defaultChecked={!!sp.turn} /> Chỉ phiếu đến lượt tôi ({mine})</label>
         <button className="btn">Lọc</button>
       </form>
-      {rows.length === 0 && <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có phiếu KPI cá nhân theo chức danh nào{all ? "" : " được giao cho bạn"}. Phiếu được tạo khi đại diện cụm đề xuất người ở mục Đề xuất & đánh giá.</div>}
+      {rows.length === 0 && <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có phiếu KPI cá nhân theo chức danh nào{all ? "" : " được giao cho bạn"}. Phiếu được tạo khi đại diện cụm đề xuất người ở mục Đề xuất CBNV.</div>}
       {periods.map((p) => {
         const list = rows.filter((r) => r.period.id === p.id);
         const done = list.filter((r) => r.status === "FINALIZED").length;

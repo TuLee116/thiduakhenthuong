@@ -15,7 +15,7 @@ export default async function Page() {
       <ImportTabs active="danh-gia" />
       <div className="card space-y-1 text-sm">
         <h2 className="!mb-0">② Danh sách NGƯỜI đánh giá (phân công chấm)</h2>
-        <p>Mỗi <b>người chấm</b> chỉ thấy và chấm đúng các CBNV được phân công cho mình (trang Đề xuất & đánh giá, danh sách phiếu, tổng hợp, báo cáo).</p>
+        <p>Mỗi <b>người chấm</b> chỉ thấy và chấm đúng các CBNV được phân công cho mình (trang Đề xuất CBNV, danh sách phiếu, tổng hợp, báo cáo).</p>
         <p><b>Kiêm nhiệm</b>: ô “Người đánh giá” ghi 2–3 người (mỗi người 1 dòng trong ô) → cả 2–3 người cùng thấy và <b>chấm chung 1 phiếu</b>.</p>
         <p>Ghi <b>Lãnh đạo</b> hoặc <b>Không xét</b> → người đó <b>không đánh giá</b>. Người chấm cần là <b>tài khoản đánh giá</b> đang hoạt động để đăng nhập.</p>
         <p className="text-slate-600">Khớp người theo <b>Họ và tên</b> đúng như danh sách ở ①. Người đánh giá tự chấm chính mình (Hội đồng chấm) vẫn được phân công. Ghi dữ liệu sẽ <b>thay toàn bộ</b> phân công cũ; phiếu chưa chốt trong đợt đang chạy được cập nhật người chấm theo phân công mới.</p>

@@ -58,7 +58,7 @@ export default async function Page() {
       {rep && (
         <Sec id="cap-1" title="Cấp 1 – Đại diện đơn vị">
           <ol className="list-decimal space-y-1.5 pl-5">
-            <li>Vào <Link href="/de-xuat">Đề xuất & đánh giá</Link>, chọn người trong đơn vị của bạn:
+            <li>Vào <Link href="/de-xuat">Đề xuất CBNV</Link>, chọn người trong đơn vị của bạn:
               <ul className="mt-1 list-[circle] space-y-1 pl-5">
                 <li>Công trình: bấm <b>“+ Đề xuất & chấm”</b>. Hệ thống mở phiếu KPI theo chức danh của người đó.</li>
                 <li>Văn phòng: bấm <b>“+ Đề xuất & điền”</b> để mở phiếu tự luận cá nhân.</li>

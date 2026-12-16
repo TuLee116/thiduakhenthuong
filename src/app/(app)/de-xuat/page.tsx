@@ -19,7 +19,7 @@ export default async function Page() {
   const none = !b.units.sites.length && !b.units.blocks.length;
   return (
     <>
-      <h1>Đề xuất & đánh giá</h1>
+      <h1>Đề xuất CBNV</h1>
       <p className="muted text-sm">Người chấm chọn <b>người đề xuất</b> trong danh sách được phân công rồi chấm <b>Cấp 1</b> theo bộ KPI của chức danh người đó → <b>Cấp 2 – BKS</b> (giữ nguyên hoặc điều chỉnh) → <b>Cấp 3 – Lãnh đạo</b> xác nhận (kết quả = cấp 2).</p>
       {none && <div className="card text-sm">Bạn chưa được phân công chấm CBNV nào. Quản trị phân công ở <b>Quản trị → Nhập Excel → Phân công chấm</b>.</div>}
       {!none && <p className="text-sm">Bạn được phân công chấm <b>{b.assignedCount}</b> CBNV — chỉ những người này hiển thị bên dưới. Người <b>(kiêm nhiệm)</b>: mỗi người chấm điền phiếu Cấp 1 riêng; đủ phiếu thì gộp 1 phiếu cho BKS / Lãnh đạo duyệt.</p>}

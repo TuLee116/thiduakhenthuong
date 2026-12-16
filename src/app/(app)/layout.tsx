@@ -45,13 +45,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ],
     },
     {
-      title: "Đánh giá",
+      // Chấm điểm: đề xuất CBNV, rồi phiếu theo thứ tự giải (như Kết quả đánh giá)
+      title: "Chấm điểm",
       items: [
-        ...(rep ? [{ href: "/de-xuat", label: "Đề xuất & đánh giá", icon: "people" as const }] : []),
-        ...(kpiCum ? [{ href: "/kpi-cum", label: "KPI cụm công trình", icon: "site" as const, badge: tasks.kpi }] : []),
-        ...(kpiKhoi ? [{ href: "/kpi-khoi", label: "KPI Khối / Phòng / Ban", icon: "office" as const, badge: tasks.block }] : []),
-        ...(essay ? [{ href: "/phieu-tu-luan", label: "Phiếu tự luận văn phòng", icon: "office" as const, badge: tasks.essay }] : []),
-        ...(kpiBch ? [{ href: "/kpi-bch", label: "KPI cá nhân theo chức danh", icon: "people" as const, badge: tasks.bch }] : []),
+        ...(rep ? [{ href: "/de-xuat", label: "Đề xuất CBNV", icon: "userPlus" as const }] : []),
+        ...(kpiCum ? [{ href: "/kpi-cum", label: "Tập thể Công trình", icon: "site" as const, badge: tasks.kpi }] : []),
+        ...(kpiKhoi ? [{ href: "/kpi-khoi", label: "Tập thể Phòng/Ban", icon: "office" as const, badge: tasks.block }] : []),
+        ...(kpiBch ? [{ href: "/kpi-bch", label: "Cá nhân Công trình", icon: "self" as const, badge: tasks.bch }] : []),
+        ...(essay ? [{ href: "/phieu-tu-luan", label: "Cá nhân Phòng/Ban", icon: "briefcase" as const, badge: tasks.essay }] : []),
       ],
     },
     ...(adminNav.length ? [{ title: "Hệ thống", items: [{ href: "/quan-tri", label: "Quản trị", icon: "admin" as const, children: adminNav }] }] : []),
