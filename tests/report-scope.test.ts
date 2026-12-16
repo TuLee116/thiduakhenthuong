@@ -37,7 +37,7 @@ async function setup() {
 }
 
 describe("Báo cáo & tổng quan theo phạm vi (đại diện: đơn vị được giao; BKS/Lãnh đạo/HĐQT: toàn bộ)", () => {
-  it("phạm vi xem, trang chủ, xếp hạng toàn công ty nhưng chỉ hiện đơn vị mình", async () => {
+  it("phạm vi xem, trang chủ; người chấm chỉ thấy đơn vị mình, không thấy hạng so với người khác", async () => {
     const { f, bKH, repA, repB, bks, lead, board, outsider } = await setup();
     expect(await viewScope(repA)).toEqual({ all: false, siteIds: [], blockIds: [f.block.id], assigned: 2 });
     expect(await viewScope(repB)).toEqual({ all: false, siteIds: [], blockIds: [bKH.id], assigned: 1 });
@@ -50,7 +50,7 @@ describe("Báo cáo & tổng quan theo phạm vi (đại diện: đơn vị đư
     const ra = await periodReport(repA, f.period.id);
     expect(ra.all).toBe(false);
     expect(ra.units!.blocks.map((b) => b.name)).toEqual(["Khối Thi công"]);
-    expect(ra.essayInd!.rows.map((r) => [r.snapshot.name, r.rank, r.percent])).toEqual([["EMPVP", 2, 93]]); // hạng toàn công ty
+    expect(ra.essayInd!.rows.map((r) => [r.snapshot.name, r.rank, r.percent])).toEqual([["EMPVP", 0, 93]]); // người chấm: không hiện hạng so với người khác
     expect(ra.essayUnit!.rows.map((r) => r.status)).toEqual(["IN_REVIEW"]);
     expect(ra.essayInd!.progress).toMatchObject({ total: 1 });
     const rb = await periodReport(repB, f.period.id);

@@ -407,7 +407,7 @@ export async function essaySummary(actor: Actor, periodId: string) {
   }
   // Cá nhân: CHỈ CBNV mình chấm · Tập thể: Khối/Ban mình làm đại diện
   // Người chấm Cấp 1: chỉ phiếu mình chấm / Khối được giao và đã gửi Cấp 2 (phiếu nháp không tính)
-  const mine = rows.filter((r) => vs.all || ((r.subjectType === "USER" ? r.mineAssessor : vs.blockIds.includes(r.blockId)) && (wide || r.status !== EvalStatus.DRAFT))).map((r) => { const { mineAssessor, ...rest } = r; void mineAssessor; return rest; });
+  const mine = rows.filter((r) => vs.all || ((r.subjectType === "USER" ? r.mineAssessor : vs.blockIds.includes(r.blockId)) && (wide || r.status !== EvalStatus.DRAFT))).map((r) => { const { mineAssessor, ...rest } = r; void mineAssessor; return wide ? rest : { ...rest, rank: 0 }; }); // người chấm: không lộ hạng
   // Tên phần + điểm tối đa (theo mẫu của đợt) cho cá nhân / tập thể
   const meta = (t: string) => { const x = sheets.find((y) => y.subjectType === t); return x ? essaySections(cfgOf(x), null).map(({ title, max }) => ({ title, max })) : []; };
   return { rows: mine.sort((x, y) => x.subjectType.localeCompare(y.subjectType) || x.rank - y.rank), totals: { sheets: mine.length, finalized: mine.filter((r) => r.official).length }, sectionMeta: { USER: meta("USER"), BLOCK: meta("BLOCK") } };

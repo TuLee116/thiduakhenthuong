@@ -24,6 +24,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const periodId = q && periods.some((p) => p.id === q) ? q : periods[0]?.id;
   const s = periodId ? await guard(periodSummary(a, periodId)) : null;
   const h = s ? await siteKpiHistory(a) : null;
+  /** Xem toàn bộ: có ngưỡng / bình quân phạt các cụm và hạng (người chấm: không hiển thị) */
+  const wide = s?.threshold !== null && s?.threshold !== undefined;
   const done = s ? s.rows.filter((r) => r.status === "FINALIZED").length : 0;
   const maxA = 100;
 
@@ -87,20 +89,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
 
           <section className="crit-card space-y-2">
             <CardHead title="Mục 2. So sánh tỷ lệ phạt / sản lượng giữa các cụm (TC2)" />
-            <p className="sum-note">Điểm 4.1 = {s.config.tc2.max41} × (1 – tỷ lệ phạt ÷ ngưỡng), ngưỡng = {s.config.tc2.thresholdCoef} × bình quân các cụm = <b>{pct(s.threshold, 4)}</b> (bình quân {pct(s.avgPenaltyRate, 4)}). Điểm 4.2 = {s.config.tc2.max42} × (1 – tỷ lệ chưa khắc phục được). Cụm không bị phạt: TC2 = 100.</p>
+            <p className="sum-note">Điểm 4.1 = {s.config.tc2.max41} × (1 – tỷ lệ phạt ÷ ngưỡng), ngưỡng = {s.config.tc2.thresholdCoef} × bình quân các cụm{wide && <> = <b>{pct(s.threshold, 4)}</b> (bình quân {pct(s.avgPenaltyRate, 4)})</>}. Điểm 4.2 = {s.config.tc2.max42} × (1 – tỷ lệ chưa khắc phục được). Cụm không bị phạt: TC2 = 100.</p>
             <div className="tbl-wrap">
               <table className="tbl kpi-tbl" style={{ minWidth: "92rem" }}>
                 <thead><tr><th>STT</th><th>Mã cụm</th><th className="text-right">SL hoàn thành lũy kế (tỷ)</th><th className="text-right">Tổng phạt (triệu)</th><th className="text-right">Chưa khắc phục (triệu)</th>
-                  <th className="text-right">Tỷ lệ phạt / SL</th><th className="text-right">So với BQ (lần)</th><th className="text-right">Điểm 4.1</th><th className="text-right">Tỷ lệ chưa KP</th><th className="text-right">Điểm 4.2</th><th className="text-right">TC2 (/100)</th><th className="text-right">Hạng phạt</th></tr></thead>
+                  <th className="text-right">Tỷ lệ phạt / SL</th>{wide && <th className="text-right">So với BQ (lần)</th>}<th className="text-right">Điểm 4.1</th><th className="text-right">Tỷ lệ chưa KP</th><th className="text-right">Điểm 4.2</th><th className="text-right">TC2 (/100)</th>{wide && <th className="text-right">Hạng phạt</th>}</tr></thead>
                 <tbody>
                   {s.rows.map((r, k) => (
                     <tr key={r.id}>
                       <td>{k + 1}</td><td className="whitespace-nowrap font-semibold">{r.snapshot.code}</td>
                       <td className="text-right tabular-nums">{f2(r.slCum)}</td><td className="text-right tabular-nums">{f2(r.penalty)}</td><td className="text-right tabular-nums">{f2(r.unresolved)}</td>
                       <td className="text-right tabular-nums">{pct(r.penaltyRate, 4)}</td>
-                      <td className="text-right tabular-nums">{r.penaltyRate !== null && s.avgPenaltyRate ? (r.penaltyRate / s.avgPenaltyRate).toLocaleString("vi-VN", { maximumFractionDigits: 2 }) : "—"}</td>
+                      {wide && <td className="text-right tabular-nums">{r.penaltyRate !== null && s.avgPenaltyRate ? (r.penaltyRate / s.avgPenaltyRate).toLocaleString("vi-VN", { maximumFractionDigits: 2 }) : "—"}</td>}
                       <td className="text-right tabular-nums">{f2(r.m41)}</td><td className="text-right tabular-nums">{pct(r.unresolvedRate, 1)}</td><td className="text-right tabular-nums">{f2(r.m42)}</td>
-                      <td className="text-right font-semibold tabular-nums">{f1(r.tc2)}</td><td className="text-right tabular-nums">{r.penaltyRank ?? "—"}</td>
+                      <td className="text-right font-semibold tabular-nums">{f1(r.tc2)}</td>{wide && <td className="text-right tabular-nums">{r.penaltyRank ?? "—"}</td>}
                     </tr>
                   ))}
                 </tbody>

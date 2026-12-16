@@ -79,7 +79,7 @@ function Report({ r, pid, keep }: SecProps) {
 
 export const CUM_CONG_TRINH: SecDef = {
   key: "cum", no: 1, title: "Giải Tập thể Công trình", slug: "cum-cong-trinh", award: "Giải Tập thể Công trình", criteria,
-  summary: (r) => ({ n: r.site?.rows.length ?? 0, unit: "cụm công trình", p: r.site?.progress ?? null, avgNum: avg(r.site?.rows.map((x) => x.a) ?? []), avgLabel: "Điểm A bình quân", extra: { v: r.site?.rows.filter((x) => x.flag).length ?? 0, l: "cụm có lỗi nghiêm trọng", sub: `Tỷ lệ phạt BQ ${fmt(pctOf(r.site?.avgPenaltyRate), 3)}%`, warn: !!r.site?.rows.some((x) => x.flag) } }),
+  summary: (r) => ({ n: r.site?.rows.length ?? 0, unit: "cụm công trình", p: r.site?.progress ?? null, avgNum: avg(r.site?.rows.map((x) => x.a) ?? []), avgLabel: "Điểm A bình quân", extra: { v: r.site?.rows.filter((x) => x.flag).length ?? 0, l: "cụm có lỗi nghiêm trọng", sub: r.site?.avgPenaltyRate == null ? undefined : `Tỷ lệ phạt BQ ${fmt(pctOf(r.site.avgPenaltyRate), 3)}%`, warn: !!r.site?.rows.some((x) => x.flag) } }),
   has: (r) => !!r.site, count: (r) => r.site?.rows.length ?? 0,
   Overview, Report,
 };

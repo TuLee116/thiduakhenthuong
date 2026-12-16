@@ -222,7 +222,8 @@ export async function periodSummary(actor: Actor, periodId: string) {
   const vis = own ? all.rows.filter((r) => own.has(r.id)) : all.rows;
   const valid = vis.map((r) => r.a).filter((v): v is number => typeof v === "number");
   const goodMin = [...cfg.grading].sort((x, y) => y.min - x.min)[Math.min(1, cfg.grading.length - 1)].min;
-  const sum = own ? { ...all, average: valid.length ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10 : null, goodOrBetter: valid.filter((v) => v >= goodMin).length, flagged: vis.filter((r) => r.flag).length, complete: vis.filter((r) => r.missingCount === 0).length } : all;
+  // Người chấm: không lộ hạng so với cụm khác, bình quân / ngưỡng phạt toàn công ty
+  const sum = own ? { ...all, avgPenaltyRate: null, threshold: null, rows: all.rows.map((r) => ({ ...r, overallRank: null, penaltyRank: null })), average: valid.length ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10 : null, goodOrBetter: valid.filter((v) => v >= goodMin).length, flagged: vis.filter((r) => r.flag).length, complete: vis.filter((r) => r.missingCount === 0).length } : all;
   return {
     config: cfg, official: (own ? sheets.filter((s) => own.has(s.id)) : sheets).every((s) => s.status === EvalStatus.FINALIZED), ...sum,
     rows: sum.rows.filter((r) => !own || own.has(r.id)).map((r) => {

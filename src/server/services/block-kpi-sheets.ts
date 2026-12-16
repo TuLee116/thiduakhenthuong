@@ -257,7 +257,7 @@ export async function blockSummary(actor: Actor, periodId: string) {
   for (const r of scored) r.rank = 1 + scored.filter((x) => (x.total as number) > (r.total as number)).length;
   const lvl = wide || isLevel2(actor) || isLevel3(actor);
   // Đại diện Khối (Cấp 1): chỉ Khối được giao và phiếu đã gửi Cấp 2 (phiếu nháp không tính); số liệu tổng hợp chỉ trên các phiếu này
-  const mine = rows.filter((r) => lvl || (vs.blockIds.includes(r.blockId) && r.status !== EvalStatus.DRAFT)).sort((a, b) => (a.rank || 99) - (b.rank || 99) || a.snapshot.key.localeCompare(b.snapshot.key));
+  const mine = rows.filter((r) => lvl || (vs.blockIds.includes(r.blockId) && r.status !== EvalStatus.DRAFT)).map((r) => (lvl ? r : { ...r, rank: 0 })).sort((a, b) => (a.rank || 99) - (b.rank || 99) || a.snapshot.key.localeCompare(b.snapshot.key));
   const cfg = sheets[0] ? cfgOf(sheets[0]) : null;
   return {
     rows: mine, labels: cfg?.labels ?? null, parts: cfg?.parts ?? null, threshold: cfg?.params.threshold ?? null, hasDkkc: sheets.some((x) => cfgOf(x).unit.dkkc.length > 0),

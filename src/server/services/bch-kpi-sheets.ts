@@ -415,7 +415,8 @@ export async function bchSummary(actor: Actor, periodId: string) {
     if (!own || own.status === EvalStatus.DRAFT) return [];
     // Kiêm nhiệm: chỉ điểm phần mình chấm, không lộ phần / điểm chung của người khác
     const pr = r.parts.length ? partRows.find((x) => x.sheet.id === own.id) : undefined;
-    return [pr ? { ...r, id: own.id, status: own.status, a: pr.a, classification: pr.classification, groups: pr.groups, groupMax: pr.groupMax, parts: [], coverage: 100, merged: false, award: null } : { ...r, id: own.id }];
+    // Không lộ hạng so với người khác (hạng tính trên toàn bộ)
+    return [pr ? { ...r, id: own.id, status: own.status, a: pr.a, classification: pr.classification, groups: pr.groups, groupMax: pr.groupMax, parts: [], coverage: 100, merged: false, award: null, rank: 0, tieNote: null } : { ...r, id: own.id, rank: 0, tieNote: null }];
   });
   const valid = mine.map((r) => r.a).filter((x): x is number => x !== null);
   return {
