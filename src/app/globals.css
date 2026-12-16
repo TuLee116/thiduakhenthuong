@@ -339,7 +339,6 @@
 .app-shell .btn { font-weight: 600; }
 
 /* Thu gọn menu trái trên máy tính (bấm ☰) */
-@media (min-width: 1024px) { :root[data-side="hidden"] #app-sidebar { display: none; } }
 
 /* Khung chung */
 .shell-frame { width: 100%; max-width: 1680px; margin-inline: auto; padding-inline: .75rem; }
@@ -1007,3 +1006,25 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 :root .app-shell aside.shell-side .shell-sub--on, :root[data-theme="dark"] .app-shell aside.shell-side .shell-sub--on { background: rgb(255 255 255 / 16%); color: #fff; }
 :root .app-shell aside.shell-side .shell-sub--on::before { color: #5eead4; }
 :root .app-shell aside.shell-side .shell-help { color: var(--side-muted); }
+
+/* Menu dọc tự ẩn (máy tính): rail 72px chỉ biểu tượng · rê chuột = hiện tạm · bấm = giữ · bấm ra ngoài = ẩn lại */
+@media (min-width: 1024px) {
+  :root .app-shell aside.shell-side { width: 272px; }
+  :root .app-shell aside.shell-side[data-mode="rail"] { width: 72px; overflow: hidden; }
+  :root .app-shell aside.shell-side[data-mode="peek"],
+  :root .app-shell aside.shell-side[data-mode="hold"] { box-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 12px 0 40px -8px rgb(8 20 44 / 45%); }
+  .app-shell aside.shell-side[data-mode="rail"] .shell-brandbar { padding-left: 10px; padding-right: 10px; justify-content: center; }
+  .app-shell aside.shell-side[data-mode="rail"] .shell-brandbar > a { padding: 6px; justify-content: center; }
+  .app-shell aside.shell-side[data-mode="rail"] .shell-brandbar > a > span,
+  .app-shell aside.shell-side[data-mode="rail"] .shell-label,
+  .app-shell aside.shell-side[data-mode="rail"] .shell-caret,
+  .app-shell aside.shell-side[data-mode="rail"] .shell-help,
+  .app-shell aside.shell-side[data-mode="rail"] .shell-sub { display: none; }
+  .app-shell aside.shell-side[data-mode="rail"] .shell-brandbar img { height: 26px; max-width: 40px; }
+  .app-shell aside.shell-side[data-mode="rail"] nav { padding-left: 10px; padding-right: 10px; overflow: hidden; }
+  :root .app-shell aside.shell-side[data-mode="rail"] .shell-group { font-size: 0; line-height: 0; color: transparent; height: 1px; padding: 0; margin: 10px 8px; overflow: hidden; background: var(--side-line); }
+  .app-shell aside.shell-side[data-mode="rail"] nav > div:first-child .shell-group { display: none; }
+  .app-shell aside.shell-side[data-mode="rail"] .shell-link { justify-content: center; padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; position: relative; }
+  .app-shell aside.shell-side[data-mode="rail"] .shell-badge { position: absolute; top: 3px; right: 5px; margin: 0; min-width: 0; width: 9px; height: 9px; padding: 0; font-size: 0; border-radius: 999px; }
+  .app-shell aside.shell-side[data-mode="rail"] nav [class*="ml-[1.35rem]"] { display: none; }
+}

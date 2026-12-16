@@ -49,11 +49,15 @@ export type NavItem = { href: string; label: string; icon: IconName; badge?: num
 export type NavGroup = { title: string; items: NavItem[] };
 type Task = { key: string; href: string; title: string; sub: string; tone: "info" | "warn" };
 
-function useOutside(open: boolean, close: () => void) {
-  const ref = useRef<HTMLDivElement>(null);
+function useOutside<T extends HTMLElement = HTMLDivElement>(open: boolean, close: () => void, ignore?: string) {
+  const ref = useRef<T>(null);
   useEffect(() => {
     if (!open) return;
-    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close(); };
+    const h = (e: MouseEvent) => {
+      const t = e.target as Element;
+      if (ignore && t.closest?.(ignore)) return;
+      if (ref.current && !ref.current.contains(t)) close();
+    };
     const k = (e: KeyboardEvent) => e.key === "Escape" && close();
     document.addEventListener("mousedown", h); document.addEventListener("keydown", k);
     return () => { document.removeEventListener("mousedown", h); document.removeEventListener("keydown", k); };
@@ -68,8 +72,11 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
   const path = usePathname();
   const router = useRouter();
   const [menu, setMenu] = useState(false);
-  const [sideHidden, setSideHidden] = useState(false);
-  useEffect(() => { setSideHidden(document.documentElement.dataset.side === "hidden"); }, []);
+  // Máy tính: menu tự ẩn thành dải biểu tượng; rê chuột vào thì hiện, bấm vào thì giữ, bấm ra ngoài thì ẩn lại
+  const [side, setSide] = useState<"rail" | "peek" | "hold">("rail");
+  const peekT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sideRef = useOutside<HTMLElement>(side === "hold", () => setSide("rail"), '[aria-controls="app-sidebar"]');
+  const desk = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
   const [bell, setBell] = useState(false);
   const [acct, setAcct] = useState(false);
   const [q, setQ] = useState("");
@@ -119,7 +126,12 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
   };
 
   const sidebar = (
-    <aside id="app-sidebar" className={`shell-side fixed inset-y-0 left-0 z-40 flex h-dvh w-[272px] flex-col transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:translate-x-0 ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
+    <aside id="app-sidebar" ref={sideRef} data-mode={side}
+      onMouseEnter={() => { if (!desk() || side !== "rail") return; peekT.current = setTimeout(() => setSide("peek"), 120); }}
+      onMouseLeave={() => { if (peekT.current) clearTimeout(peekT.current); setSide((s) => (s === "peek" ? "rail" : s)); }}
+      onMouseDown={() => { if (desk()) setSide("hold"); }}
+      onFocus={() => { if (desk()) setSide((s) => (s === "rail" ? "peek" : s)); }}
+      className={`shell-side fixed inset-y-0 left-0 z-40 flex h-dvh w-[272px] flex-col transition-[transform,width,box-shadow] duration-200 lg:translate-x-0 ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
       <div className="shell-brandbar flex h-16 shrink-0 items-center justify-between gap-2 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5 no-underline">
           {logo
@@ -159,7 +171,7 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
               const link = (
                 <Link href={it.children ? it.children[0].href : it.href} aria-current={active && !it.children ? "page" : undefined} className={`shell-link ${active ? "shell-link--on" : ""} ${it.children ? "pr-10" : ""}`}
                   onClick={(e) => { if (!it.children) return; if (active) { e.preventDefault(); toggle(); } else setSubOpen((m) => ({ ...m, [it.href]: true })); }}>
-                  <Icon name={it.icon} /><span className="truncate">{it.label}</span>
+                  <Icon name={it.icon} /><span className="shell-label truncate">{it.label}</span>
                   {!!it.badge && <span className="shell-badge ml-auto tabular-nums" aria-label={`${it.badge} việc chờ`}>{it.badge}</span>}
                 </Link>
               );
@@ -200,18 +212,13 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
     <div className="app-shell min-h-screen lg:flex">
       {menu && <div className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] lg:hidden" onClick={() => setMenu(false)} aria-hidden />}
       {sidebar}
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-[72px]">
         {notices}
         <header className="shell-top sticky top-0 z-20 h-16">
           <div className="shell-frame flex h-full items-center gap-2.5 sm:gap-3">
-            <button type="button" className="shell-icon-btn shrink-0" aria-label={sideHidden ? "Hiện menu" : "Ẩn/hiện menu"} title="Ẩn / hiện menu" aria-controls="app-sidebar"
-              onClick={() => {
-                if (!window.matchMedia("(min-width: 1024px)").matches) return setMenu(true);
-                const hide = document.documentElement.dataset.side !== "hidden";
-                if (hide) document.documentElement.dataset.side = "hidden"; else delete document.documentElement.dataset.side;
-                try { localStorage.setItem("tdkt-side", hide ? "hidden" : "shown"); } catch {}
-                setSideHidden(hide);
-              }}><Icon name="menu" /></button>
+            <button type="button" className="shell-icon-btn shrink-0" aria-label={side === "hold" ? "Ẩn menu" : "Hiện menu"} title="Hiện / ẩn menu" aria-controls="app-sidebar"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={() => { if (!desk()) return setMenu(true); setSide((s) => (s === "hold" ? "rail" : "hold")); }}><Icon name="menu" /></button>
             {back && (
               <Link href={back.href} className="shell-back" title={`Quay lại: ${back.label}`}
                 onClick={(e) => { if (window.history.length > 1) { e.preventDefault(); router.back(); } }}>
