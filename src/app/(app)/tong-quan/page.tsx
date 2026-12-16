@@ -23,7 +23,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
   const r = pid ? await periodReport(a, pid) : null;
   const cur = r ? pickMuc(MUC, r, sp.muc) : null;
   const scope = r ? (r.all ? "Toàn công ty" : [...(r.units?.assigned ? [`${r.units.assigned} CBNV được phân công`] : []), ...(r.units?.sites ?? []).map((s) => s.name), ...(r.units?.blocks ?? []).map((b) => b.name)].join(" · ")) : "";
-  const all = sumProgress([r?.site?.progress, r?.bch?.progress, r?.essayUnit?.progress, r?.essayInd?.progress]);
+  const all = sumProgress([r?.site?.progress, r?.bch?.progress, r?.essayUnit?.progress, r?.essayInd?.progress, r?.block?.progress]);
   const rep = (hash: string) => `/bao-cao?periodId=${pid}${hash}`;
 
   return (
@@ -53,10 +53,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
             <section className="card space-y-3 lg:col-span-2">
               <div className="flex items-center justify-between gap-2"><h2 className="!mb-0">Tiến độ chấm 3 cấp</h2><span className="text-xs text-[var(--shell-muted)]">Cấp 1 → BKS → Lãnh đạo</span></div>
               <ProgressRows rows={[
-                ...(r.site ? [{ label: "KPI cụm công trình", p: r.site.progress }] : []),
-                ...(r.bch ? [{ label: "KPI cá nhân chức danh", p: r.bch.progress }] : []),
-                ...(r.essayUnit ? [{ label: "Tập thể phòng ban", p: r.essayUnit.progress }] : []),
-                ...(r.essayInd ? [{ label: "Cá nhân văn phòng", p: r.essayInd.progress }] : []),
+                ...(r.bch ? [{ label: "1. Cá nhân công trình", p: r.bch.progress }] : []),
+                ...(r.essayInd ? [{ label: "2. Cá nhân văn phòng", p: r.essayInd.progress }] : []),
+                ...(r.site ? [{ label: "3. Cụm công trình", p: r.site.progress }] : []),
+                ...(r.block ? [{ label: "4. Phòng ban – KPI Khối", p: r.block.progress }] : []),
+                ...(r.essayUnit ? [{ label: "4. Phòng ban – tự luận", p: r.essayUnit.progress }] : []),
               ]} />
             </section>
             <section className="card flex flex-col gap-2">

@@ -48,3 +48,6 @@ export function SecHead({ title, sub, href }: { title: string; sub?: string; hre
 
 export const avg = (xs: (number | null | undefined)[]) => { const v = xs.filter((x): x is number => typeof x === "number"); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100 : null; };
 export const Empty = ({ cols }: { cols: number }) => <tr><td colSpan={cols} className="py-5 text-center text-[var(--shell-muted)]">Không có phiếu phù hợp.</td></tr>;
+
+/** Màu thanh tỷ lệ đạt theo mức (≥95 Xuất sắc · ≥85 Tốt · ≥75 Đạt · còn lại Cần cải thiện) — chỉ để đọc nhanh */
+export const tone = (v: number | null) => (v === null ? null : v >= 95 ? "Xuất sắc" : v >= 85 ? "Tốt" : v >= 75 ? "Đạt" : "Cần cải thiện");

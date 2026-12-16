@@ -15,6 +15,7 @@ import { viewScope } from "./access";
 import { periodSummary } from "./site-kpi-sheets";
 import { bchSummary } from "./bch-kpi-sheets";
 import { essaySummary } from "./essay";
+import { blockSummary } from "./block-kpi-sheets";
 
 export const STAGE_KEYS = ["DRAFT", "RETURNED", "IN_REVIEW", "PENDING_FINAL", "FINALIZED"] as const satisfies readonly EvalStatus[];
 type Progress = Record<(typeof STAGE_KEYS)[number], number> & { total: number };
@@ -40,10 +41,11 @@ export async function periodReport(actor: Actor, periodId: string) {
   const period = await prisma.period.findUnique({ where: { id: periodId } });
   if (!period) throw notFound("Đợt xét không tồn tại");
   assertSeePeriod(actor, period);
-  const [site, bch, essay] = await Promise.all([
+  const [site, bch, essay, block] = await Promise.all([
     period.siteKpiTemplateId && (vs.all || vs.siteIds.length) ? periodSummary(actor, periodId) : Promise.resolve(null),
     period.bchKpiTemplateId && (vs.all || vs.assigned) ? bchSummary(actor, periodId) : Promise.resolve(null),
     period.essayIndividualTemplateId || period.essayUnitTemplateId ? essaySummary(actor, periodId) : Promise.resolve(null),
+    period.blockKpiTemplateId && (vs.all || vs.blockIds.length) ? blockSummary(actor, periodId) : Promise.resolve(null),
   ]);
   const units = vs.all ? null : {
     sites: await prisma.site.findMany({ where: { id: { in: vs.siteIds } }, select: { code: true, name: true } }),
@@ -58,6 +60,8 @@ export async function periodReport(actor: Actor, periodId: string) {
     period, all: vs.all, units,
     site: site ? { rows: siteRows, progress: progressOf(siteRows), classes: byClass(siteRows), weights: site.config.weights, avgPenaltyRate: site.avgPenaltyRate } : null,
     bch: bch ? { rows: bchRows, totals: bch.totals, progress: progressOf(bchRows), classes: byClass(bchRows) } : null,
+    /** KPI tập thể Khối / Phòng / Ban (mẫu 7 Khối) */
+    block: block ? { ...block, progress: progressOf(block.rows), classes: byClass(block.rows.map((x) => ({ classification: x.pending ? "Chưa đánh giá" : x.result }))) } : null,
     essayInd: essay ? { rows: essayInd, progress: progressOf(essayInd), classes: byClass(essayInd), sections: essay.sectionMeta.USER } : null,
     essayUnit: essay ? { rows: essayUnit, progress: progressOf(essayUnit), classes: byClass(essayUnit), sections: essay.sectionMeta.BLOCK } : null,
   };
@@ -82,6 +86,13 @@ export async function exportReport(actor: Actor, periodId: string) {
     ws.columns = [{ header: "Chức danh", key: "title", width: 34 }, { header: "Hạng trong chức danh", key: "rank", width: 10 }, { header: "Họ tên", key: "name", width: 26 }, { header: "Cụm", key: "site", width: 28 }, { header: "Điểm A", key: "a", width: 10 }, { header: "Xếp loại", key: "cls", width: 16 }, { header: "Xét thi đua", key: "award", width: 30 }, { header: "Trạng thái", key: "st", width: 20 }];
     head(ws);
     for (const x of r.bch.rows) ws.addRow({ title: `${x.snapshot.title.no}. ${x.snapshot.title.name}`, rank: x.rank, name: x.snapshot.fullName, site: x.parts.length ? `Kiêm nhiệm: ${x.parts.map((y) => `${y.assessor} ${y.weight}%`).join("; ")}${x.coverage < 99.9 ? " — thiếu phần" : ""}` : x.snapshot.site ? `${x.snapshot.site.code} – ${x.snapshot.site.name}` : "", a: x.a, cls: x.classification, award: x.award?.text ?? "", st: st(x.status) });
+  }
+  if (r.block) {
+    const ws = wb.addWorksheet("KPI Khối - Phòng ban");
+    const parts = r.block.parts ?? [];
+    ws.columns = [{ header: "Hạng", key: "rank", width: 7 }, { header: "Khối", key: "name", width: 34 }, ...parts.map((p) => ({ header: `TC ${p.no} (/${p.weight})`, key: `p${p.no}`, width: 12 })), { header: "Tổng điểm", key: "total", width: 11 }, { header: "Kết quả", key: "res", width: 26 }, { header: "Trạng thái", key: "st", width: 20 }];
+    head(ws);
+    for (const x of r.block.rows) ws.addRow({ rank: x.rank || null, name: x.snapshot.name, ...Object.fromEntries(parts.map((p) => [`p${p.no}`, x.parts?.[p.no] ?? null])), total: x.total, res: x.result ?? "", st: st(x.status) });
   }
   for (const [label, part] of [["Tự luận cá nhân VP", r.essayInd], ["Tự luận tập thể PB", r.essayUnit]] as const) {
     if (!part || !part.rows.length) continue;

@@ -247,6 +247,8 @@ export async function blockSummary(actor: Actor, periodId: string) {
     return {
       id: s.id, blockId: s.blockId, snapshot: s.snapshot as unknown as Snap, status: s.status, official: s.status === EvalStatus.FINALIZED,
       parts: r?.parts ?? null, naWeight: r?.naWeight ?? null, total: r?.total ?? null, violations: r?.violations ?? [], result: r?.result ?? null, eligible: r?.eligible ?? null, pending: r?.pending ?? false,
+      /** Tiêu chí bình chọn: số phiếu (Xuất sắc, Tốt, tổng) · tỷ lệ quy đổi · điểm */
+      votes: l.input?.votes ?? null, bc: (() => { const c = l.cfg.unit.criteria.find((x) => x.method === "BC"); if (!c || !r) return null; const v = l.input?.values[c.code]; return { ratio: typeof v === "number" ? v : null, points: typeof r.items[c.code] === "number" ? r.items[c.code] as number : null, max: c.weight, part: c.part }; })(),
       groups: r?.groups ?? null, lowest: r ? Object.entries(r.groups).filter(([, v]) => v !== null).sort((a, b) => (a[1] as number) - (b[1] as number))[0]?.[0] ?? null : null,
       rank: 0,
     };
