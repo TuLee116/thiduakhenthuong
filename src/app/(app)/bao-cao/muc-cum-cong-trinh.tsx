@@ -1,14 +1,14 @@
 /** Mục 3 — KQĐG Cụm công trình (KPI tập thể cụm, mẫu V8): như "Mục 1. Kết quả xét thi đua và xếp hạng" của file Excel */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
-import { ClassBar, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
+import { ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
 import { HBarChart } from "./charts";
 import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
 
 const N = ({ v, d = 1, unit = "" }: { v: number | null | undefined; d?: number; unit?: string }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums">{fmt(v, d)}{unit}</span>);
 const pctOf = (v: unknown) => (typeof v === "number" ? v * 100 : null);
 
-function Overview({ r, pid }: SecProps) {
+function Overview({ r }: SecProps) {
   const s = r.site!, w = s.weights;
   const rows = [...s.rows].sort((x, y) => (x.overallRank ?? 999) - (y.overallRank ?? 999));
   const scored = rows.filter((x) => x.a !== null);
@@ -30,11 +30,6 @@ function Overview({ r, pid }: SecProps) {
         <section className="card space-y-3"><h3 className="!mb-0">Điểm A từng cụm</h3>{scored.length ? <HBarChart rows={scored.slice(0, 10).map((x) => ({ id: x.id, label: x.snapshot.name, sub: x.snapshot.code, v: x.a, cls: x.classification }))} /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có điểm.</p>}
           {scored.length > 10 && <p className="text-xs text-[var(--shell-muted)]">10 / {scored.length} cụm cao điểm nhất.</p>}</section>
       </div>
-      <section className="card space-y-2">
-        <div className="flex items-center justify-between gap-2"><h3 className="!mb-0">Xếp hạng cụm</h3><Link href={`/bao-cao?periodId=${pid}&muc=cum`} className="text-xs font-semibold no-underline">Xem tất cả →</Link></div>
-        <ClassBar classes={s.classes} />
-        <Table rows={rows.slice(0, 8)} w={w} short />
-      </section>
     </div>
   );
 }
@@ -70,7 +65,7 @@ function Report({ r, pid, keep }: SecProps) {
   const rows = s.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.code, x.snapshot.location)).sort((x, y) => (x.overallRank ?? 999) - (y.overallRank ?? 999));
   return (
     <section className="card space-y-3">
-      <SecHead title="3. KQĐG Cụm công trình" sub="KPI tập thể cụm" href={`/kpi-cum/tong-hop?periodId=${pid}`} />
+      <SecHead title="Bảng kết quả chi tiết" sub="KPI tập thể cụm" href={`/kpi-cum/tong-hop?periodId=${pid}`} />
       <Table rows={rows} w={s.weights} />
     </section>
   );
