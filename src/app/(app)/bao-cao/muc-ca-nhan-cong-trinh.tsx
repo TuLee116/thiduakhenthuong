@@ -1,7 +1,7 @@
 /** Mục 1 — KQĐG Cá nhân công trình (KPI cá nhân theo chức danh — 33 chức danh BCH) */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
-import { Award, ClassBar, ClassLabel, ProgressCard, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
+import { Award, ClassBar, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
 import { HBarChart, Histogram } from "./charts";
 import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
 
@@ -53,7 +53,6 @@ function Report({ r, pid, keep }: SecProps) {
   return (
     <section className="card space-y-3">
       <SecHead title="1. KQĐG Cá nhân công trình" sub="KPI cá nhân theo chức danh" href={`/kpi-bch/tong-hop?periodId=${pid}`} />
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,22rem)_1fr]"><ProgressCard title="Tiến độ 3 cấp" p={b.progress} empty="Chưa có ai được đề xuất." /><div className="space-y-2 self-center"><ClassBar classes={b.classes} /><p className="text-xs text-[var(--shell-muted)]">Xếp hạng trong từng chức danh · cùng điểm A: KPI cụm → nhóm chính → ít ô BKS điều chỉnh · điểm nhóm I–IV kèm điểm tối đa của chức danh · kết quả chính thức sau khi Lãnh đạo chốt.</p></div></div>
       <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "92rem" }}>
         <Cols w={["4rem", "15rem", "8rem", ...GROUPS.map(() => "6.5rem"), "8.5rem", "8.5rem", "9rem", "10rem"]} />
         <thead><tr><th>Hạng</th><th>Họ tên</th><th>Cụm</th>{GROUPS.map(([k, n]) => <th key={k} className="text-right">{k}<span className="th-sub">{n}</span></th>)}<th className="text-right">Điểm A<span className="th-sub">/100 sau ĐKKC</span></th><th>Xếp loại</th><th>Xét thi đua</th><th>Trạng thái</th></tr></thead>
