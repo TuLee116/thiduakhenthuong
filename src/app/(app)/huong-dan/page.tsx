@@ -51,7 +51,7 @@ export default async function Page() {
           <li>Chỉ <b>tài khoản đánh giá</b> đăng nhập được. <b>ID</b> là phần trước dấu @ của email công ty.</li>
           <li><b>Lần đầu:</b> nhập ID, để trống mật khẩu, rồi tự đặt mật khẩu (tối thiểu <b>{PASSWORD_MIN} ký tự</b>, có chữ thường, chữ hoa, số, ký tự đặc biệt).</li>
           <li>Quên mật khẩu: nhờ quản trị cấp <b>mã tạm</b>. Sai mật khẩu 5 lần sẽ bị tạm khóa 15 phút.</li>
-          <li>Trang <b>Tổng quan</b> và chuông 🔔 liệt kê việc đang chờ bạn.</li>
+          <li>Chuông 🔔 liệt kê việc đang chờ bạn.</li>
         </ol>
       </Sec>
 
@@ -95,7 +95,7 @@ export default async function Page() {
 
       <Sec id="bao-cao" title="Tổng quan & kết quả đánh giá">
         <ul className="list-disc space-y-1.5 pl-5">
-          <li><Link href="/tong-quan">Tổng quan</Link>: số liệu toàn đợt, tiến độ chấm 3 cấp, việc của tôi.</li>
+          <li><Link href="/tong-quan">Tổng quan</Link>: 5 box giải (bấm vào để xem kết quả đánh giá của giải) và bảng tiêu chí chấm của từng giải.</li>
           <li><Link href="/bao-cao">Kết quả đánh giá</Link>: 4 mục — 1. Cụm công trình · 2. Phòng ban · 3. Cá nhân công trình · 4. Cá nhân văn phòng. Mỗi mục có tóm tắt (số liệu, biểu đồ) và bảng kết quả chi tiết: điểm các tiêu chí chính, tổng điểm, xếp loại, xếp hạng; lọc theo trạng thái và tên; <b>Xuất Excel</b> (quản trị).</li>
           <li>{viewer ? "Bạn xem được toàn bộ các khu vực." : "Đại diện chỉ thấy số liệu đơn vị được giao. Thứ hạng vẫn tính trên toàn công ty."}</li>
         </ul>

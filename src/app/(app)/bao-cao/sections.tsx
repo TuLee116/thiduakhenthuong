@@ -10,8 +10,18 @@ export type SecProps = { r: PeriodReport; pid: string; keep: (status: string, ..
 /** 1 mục: thông tin + phần Tổng quan (gọn) + phần Báo cáo (bảng đầy đủ) */
 export type SecDef = {
   key: Muc; no: number; title: string; /** Đường dẫn riêng trên menu: /bao-cao/<slug> */ slug: string; has: (r: PeriodReport) => boolean; count: (r: PeriodReport) => number;
+  /** Tên giải trên Tổng quan */ award: string;
+  /** Tiêu chí chấm (điểm tối đa · điểm bình quân · tỷ lệ đạt) — dùng ở Tổng quan và biểu đồ của mục */
+  criteria: (r: PeriodReport) => Crit[];
+  /** Số liệu cho box giải ở Tổng quan */
+  summary: (r: PeriodReport) => { n: number; unit: string; p: Progress | null; avg: string; avgLabel: string };
   Overview: (p: SecProps) => React.ReactNode; Report: (p: SecProps) => React.ReactNode;
 };
+type Progress = NonNullable<PeriodReport["site"]>["progress"];
+/** 1 tiêu chí chấm: max = điểm tối đa (null nếu khác nhau theo đối tượng → maxNote) */
+export type Crit = { id: string; code: string; label: string; max: number | null; maxNote?: string; score: number | null; rate: number | null };
+/** Tỷ lệ đạt bình quân theo tiêu chí → hàng của biểu đồ thanh */
+export const critBars = (cs: Crit[]) => cs.map((c) => ({ id: c.id, label: `${c.code} (/${c.max ?? c.maxNote ?? "—"})`, v: c.rate, cls: tone(c.rate) }));
 
 /** Mục đang xem: theo tham số ?muc=, không có thì mục đầu tiên có dữ liệu */
 export function pickMuc(list: SecDef[], r: PeriodReport, want?: string): SecDef | null {

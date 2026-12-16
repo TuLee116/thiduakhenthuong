@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { Award, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
 import { HBarChart, Histogram } from "./charts";
-import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, avg, critBars, type Crit, type SecDef, type SecProps } from "./sections";
+import type { PeriodReport } from "@/server/services/reports";
 
 const GROUPS = [["I", "An toàn"], ["II", "Chất lượng"], ["III", "Tiến độ"], ["IV", "Hiệu quả"]] as const;
 const Kn = ({ parts, coverage }: { parts: { assessor: string; weight: number }[]; coverage: number }) =>
@@ -12,12 +13,22 @@ const Kn = ({ parts, coverage }: { parts: { assessor: string; weight: number }[]
 const G = ({ v, max }: { v: number | null | undefined; max: number | undefined }) =>
   v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums"><b>{fmt(v)}</b>{max ? <small className="text-[var(--shell-muted)]">/{fmt(max, 1)}</small> : null}</span>;
 
+/** Nhóm tiêu chí I–IV: điểm tối đa khác nhau theo chức danh → tỷ lệ đạt = BQ (điểm nhóm ÷ tối đa nhóm của từng người) */
+function criteria(r: PeriodReport): Crit[] {
+  const b = r.bch;
+  if (!b) return [];
+  return GROUPS.map(([k, name]) => {
+    const has = b.rows.filter((x) => typeof x.groups?.[k] === "number" && x.groupMax?.[k]);
+    const maxs = [...new Set(b.rows.map((x) => x.groupMax?.[k]).filter((m): m is number => !!m))];
+    return { id: k, code: `Nhóm ${k}`, label: name, max: maxs.length === 1 ? maxs[0] : null, maxNote: maxs.length > 1 ? `${fmt(Math.min(...maxs), 1)}–${fmt(Math.max(...maxs), 1)}` : undefined,
+      score: avg(has.map((x) => x.groups![k])), rate: avg(has.map((x) => (x.groups![k]! / x.groupMax![k]) * 100)) };
+  });
+}
+
 function Overview({ r }: SecProps) {
   const b = r.bch!;
   const rows = b.rows;
   const scored = rows.filter((x) => x.a !== null);
-  // Tỷ lệ đạt bình quân theo nhóm = điểm nhóm ÷ điểm tối đa nhóm
-  const groupAvg = GROUPS.map(([k, name]) => ({ id: k, label: `${k}. ${name}`, v: avg(rows.map((x) => (x.groups?.[k] !== null && x.groups?.[k] !== undefined && x.groupMax?.[k] ? (x.groups[k]! / x.groupMax[k]) * 100 : null))), cls: tone(avg(rows.map((x) => (x.groups?.[k] !== null && x.groups?.[k] !== undefined && x.groupMax?.[k] ? (x.groups[k]! / x.groupMax[k]) * 100 : null)))) }));
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -27,7 +38,7 @@ function Overview({ r }: SecProps) {
         <StatTile label="Được xét thi đua" value={rows.filter((x) => x.award?.eligible).length} sub={`ĐKKC: ${b.totals.dkkc} · Lỗi KPI CT: ${b.totals.lt}`} tone="ok" />
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
-        <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo nhóm tiêu chí <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3><HBarChart rows={groupAvg} unit="%" /></section>
+        <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo nhóm tiêu chí <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3><HBarChart rows={critBars(criteria(r))} unit="%" /></section>
         <section className="card space-y-3"><h3 className="!mb-0">Phân bố điểm A</h3><Histogram values={scored.map((x) => x.a as number)} /></section>
       </div>
     </div>
@@ -68,7 +79,8 @@ function Report({ r, pid, keep }: SecProps) {
 }
 
 export const CA_NHAN_CONG_TRINH: SecDef = {
-  key: "ct", no: 3, title: "KQĐG Cá nhân công trình", slug: "ca-nhan-cong-trinh",
+  key: "ct", no: 3, title: "KQĐG Cá nhân công trình", slug: "ca-nhan-cong-trinh", award: "Giải Cá nhân Công trình", criteria,
+  summary: (r) => ({ n: r.bch?.rows.length ?? 0, unit: "cá nhân", p: r.bch?.progress ?? null, avg: fmt(avg(r.bch?.rows.map((x) => x.a) ?? []), 2), avgLabel: "Điểm A bình quân /100" }),
   has: (r) => !!r.bch, count: (r) => r.bch?.rows.length ?? 0,
   Overview, Report,
 };

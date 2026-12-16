@@ -4,26 +4,24 @@ import { guard } from "@/lib/page";
 import { requireActor } from "@/lib/auth";
 import { PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview } from "@/server/services/access";
-import { myTasks } from "@/server/services/dashboard";
 import { periodReport, reportPeriods } from "@/server/services/reports";
-import { PeriodPicker, StatTile, pct, sumProgress } from "../bao-cao/parts";
-import { ProgressRows } from "../bao-cao/charts";
+import { PeriodPicker, StageBar, classColor, fmt, pct } from "../bao-cao/parts";
+import { tone, type Crit } from "../bao-cao/sections";
+import { MUC } from "../bao-cao/muc";
 
 /**
- * Tổng quan (theo phạm vi xem):
- *  - /tong-quan: toàn đợt — số liệu chính, tiến độ 3 cấp, việc của tôi
- *  (kết quả từng mục: Kết quả đánh giá → /bao-cao/<mục>)
+ * Tổng quan (trang gốc):
+ *  - 5 box giải (1–4 theo mục Kết quả đánh giá, 5. Giải khác — bổ sung sau); bấm box → kết quả đánh giá của giải
+ *  - phía dưới (trục dọc): tiêu chí chấm của từng giải — điểm tối đa, điểm bình quân, tỷ lệ đạt
  */
 export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   const a = await guard(requireActor());
   if (!(await canSeeOverview(a))) redirect("/huong-dan");
-  const [periods, tasks] = await Promise.all([reportPeriods(a), myTasks(a)]);
-  const base = "/tong-quan";
+  const periods = await reportPeriods(a);
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
   const r = pid ? await periodReport(a, pid) : null;
   const scope = r ? (r.all ? "Toàn công ty" : [...(r.units?.assigned ? [`${r.units.assigned} CBNV được phân công`] : []), ...(r.units?.sites ?? []).map((s) => s.name), ...(r.units?.blocks ?? []).map((b) => b.name)].join(" · ")) : "";
-  const all = sumProgress([r?.site?.progress, r?.bch?.progress, r?.essayUnit?.progress, r?.essayInd?.progress, r?.block?.progress]);
-  const rep = (hash: string) => `/bao-cao?periodId=${pid}${hash}`;
+  const href = (slug: string) => `/bao-cao/${slug}?periodId=${pid}`;
 
   return (
     <div className="space-y-5">
@@ -32,51 +30,85 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
           <h1 className="!mb-1">Tổng quan</h1>
           {r && <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--shell-muted)]"><span className="font-semibold text-[var(--shell-ink)]">{r.period.name}</span><span className={`badge ${PERIOD_STATUS[r.period.status].cls}`}>{PERIOD_STATUS[r.period.status].label}</span><span>Phạm vi: <b className="text-[var(--shell-ink)]">{scope}</b></span></p>}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {periods.length > 1 && pid && <PeriodPicker periods={periods} value={pid} action={base} />}
-          {r && <Link href={rep("")} className="btn btn-primary btn-sm no-underline">Kết quả đánh giá →</Link>}
-        </div>
+        {periods.length > 1 && pid && <PeriodPicker periods={periods} value={pid} action="/tong-quan" />}
       </header>
-
-      {/* Số liệu chính (trang Toàn đợt) */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Tổng số phiếu" value={all.total.toLocaleString("vi-VN")} sub={r ? "trong đợt đang xem" : "chưa có đợt xét"} />
-        <StatTile label="Đã chốt" value={`${pct(all.FINALIZED, all.total)}%`} sub={`${all.FINALIZED.toLocaleString("vi-VN")} / ${all.total.toLocaleString("vi-VN")} phiếu`} tone={all.total && all.FINALIZED === all.total ? "ok" : undefined} />
-        <StatTile label="Đang chờ duyệt" value={(all.IN_REVIEW + all.PENDING_FINAL).toLocaleString("vi-VN")} sub={<>BKS <b>{all.IN_REVIEW}</b> · Lãnh đạo <b>{all.PENDING_FINAL}</b>{all.RETURNED ? <> · Trả lại <b>{all.RETURNED}</b></> : null}</>} />
-        <StatTile label="Việc của tôi" value={tasks.items.length} sub={tasks.items.length ? "phiếu đang chờ bạn xử lý" : "không có việc đang chờ"} tone={tasks.items.length ? "warn" : undefined} href={tasks.items[0]?.href} />
-      </div>
 
       {!r ? <div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div> : (
         <>
-          <div className="grid gap-3 lg:grid-cols-3">
-            <section className="card space-y-3 lg:col-span-2">
-              <div className="flex items-center justify-between gap-2"><h2 className="!mb-0">Tiến độ chấm 3 cấp</h2><span className="text-xs text-[var(--shell-muted)]">Cấp 1 → BKS → Lãnh đạo</span></div>
-              <ProgressRows rows={[
-                ...(r.site ? [{ label: "1. Cụm công trình", p: r.site.progress }] : []),
-                ...(r.block ? [{ label: "2. Phòng ban – KPI Khối", p: r.block.progress }] : []),
-                ...(r.essayUnit ? [{ label: "2. Phòng ban – tự luận", p: r.essayUnit.progress }] : []),
-                ...(r.bch ? [{ label: "3. Cá nhân công trình", p: r.bch.progress }] : []),
-                ...(r.essayInd ? [{ label: "4. Cá nhân văn phòng", p: r.essayInd.progress }] : []),
-              ]} />
-            </section>
-            <section className="card flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2"><h2 className="!mb-0">Việc của tôi</h2>{tasks.items.length > 0 && <span className="badge bg-amber-100 text-amber-800">{tasks.items.length}</span>}</div>
-              {tasks.items.length ? (
-                <ul className="divide-y divide-[var(--shell-line)]">
-                  {tasks.items.slice(0, 6).map((t) => (
-                    <li key={t.key} className="flex items-center justify-between gap-3 py-2 text-sm">
-                      <span className="min-w-0"><span className="block truncate font-semibold">{t.sub}</span><span className="block truncate text-xs text-[var(--shell-muted)]">{t.title}</span></span>
-                      <Link href={t.href} className={`btn btn-sm shrink-0 no-underline ${t.tone === "warn" ? "btn-primary" : ""}`}>{t.tone === "warn" ? "Sửa" : "Mở"}</Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : <div className="grid flex-1 place-items-center py-6 text-center text-sm text-[var(--shell-muted)]"><span><span className="block text-2xl">✓</span>Không có việc đang chờ bạn.</span></div>}
-              {tasks.items.length > 6 && <p className="text-xs text-[var(--shell-muted)]">Còn {tasks.items.length - 6} việc khác ở các mục đánh giá.</p>}
-            </section>
+          {/* 5 box giải */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+            {MUC.map((m) => {
+              const s = m.summary(r);
+              const has = m.has(r);
+              return (
+                <Link key={m.key} href={href(m.slug)} className="award-box no-underline">
+                  <span className="award-no">{m.no}</span>
+                  <span className="award-name">{m.award}</span>
+                  {has ? (
+                    <>
+                      <span className="award-big"><b>{s.n.toLocaleString("vi-VN")}</b> {s.unit}</span>
+                      <span className="award-line">{s.avgLabel}: <b>{s.avg}</b></span>
+                      {s.p && s.p.total > 0 && <span className="award-prog"><StageBar p={s.p} /><em>{pct(s.p.FINALIZED, s.p.total)}% đã chốt · {s.p.FINALIZED}/{s.p.total}</em></span>}
+                    </>
+                  ) : <span className="award-line">Đợt này chưa có phiếu</span>}
+                  <span className="award-go">Xem kết quả →</span>
+                </Link>
+              );
+            })}
+            <div className="award-box award-off" aria-disabled>
+              <span className="award-no">5</span>
+              <span className="award-name">Giải khác</span>
+              <span className="award-line">Sẽ bổ sung sau</span>
+            </div>
           </div>
 
+          {/* Tiêu chí chấm từng giải — theo trục dọc */}
+          {MUC.map((m) => {
+            const cs = m.criteria(r);
+            return (
+              <section key={m.key} className="card space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="!mb-0">{m.no}. {m.award}</h2>
+                  <span className="text-sm text-[var(--shell-muted)]">· Tiêu chí chấm</span>
+                  <Link href={href(m.slug)} className="btn btn-sm ml-auto no-underline">Xem kết quả →</Link>
+                </div>
+                {cs.length ? <CritTable cs={cs} /> : <p className="text-sm text-[var(--shell-muted)]">{m.has(r) ? "Mẫu phiếu của đợt không có tiêu chí chấm theo điểm." : "Đợt này chưa có phiếu của giải."}</p>}
+              </section>
+            );
+          })}
         </>
       )}
     </div>
+  );
+}
+
+/** Bảng tiêu chí: điểm tối đa · điểm bình quân · tỷ lệ đạt (thanh) */
+function CritTable({ cs }: { cs: Crit[] }) {
+  const fixed = cs.every((c) => c.max !== null);
+  const sumMax = fixed ? cs.reduce((t, c) => t + (c.max ?? 0), 0) : null;
+  const sumScore = fixed && cs.every((c) => c.score !== null) ? cs.reduce((t, c) => t + (c.score ?? 0), 0) : null;
+  return (
+    <div className="tbl-wrap"><table className="tbl text-sm" style={{ minWidth: "44rem" }}>
+      <thead><tr><th style={{ width: "7rem" }}>Mã</th><th>Tiêu chí</th><th className="text-right" style={{ width: "8rem" }}>Điểm tối đa</th><th className="text-right" style={{ width: "8rem" }}>Điểm bình quân</th><th style={{ width: "16rem" }}>Tỷ lệ đạt bình quân</th></tr></thead>
+      <tbody>
+        {cs.map((c) => (
+          <tr key={c.id}>
+            <td className="font-semibold">{c.code}</td>
+            <td>{c.label}</td>
+            <td className="text-right tabular-nums">{c.max !== null ? fmt(c.max, 1) : <span title="Khác nhau theo chức danh">{c.maxNote ?? "—"}</span>}</td>
+            <td className="text-right font-semibold tabular-nums">{fmt(c.score)}</td>
+            <td>
+              <span className="flex items-center gap-2">
+                <span className="crit-track">{c.rate !== null && <span style={{ width: `${Math.max(0, Math.min(100, c.rate))}%`, background: classColor(tone(c.rate)) }} />}</span>
+                <b className="w-12 text-right tabular-nums">{c.rate !== null ? `${fmt(c.rate, 1)}%` : "—"}</b>
+              </span>
+            </td>
+          </tr>
+        ))}
+        {sumMax !== null && (
+          <tr className="font-semibold"><td colSpan={2}>Tổng</td><td className="text-right tabular-nums">{fmt(sumMax, 1)}</td><td className="text-right tabular-nums">{fmt(sumScore)}</td><td /></tr>
+        )}
+      </tbody>
+    </table></div>
   );
 }

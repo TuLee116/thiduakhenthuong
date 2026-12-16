@@ -3,18 +3,27 @@ import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
 import { HBarChart, Histogram } from "./charts";
-import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, avg, critBars, type Crit, type SecDef, type SecProps } from "./sections";
+import type { PeriodReport } from "@/server/services/reports";
 
 const Kn = ({ parts, coverage }: { parts: { assessor: string; weight: number }[]; coverage: number }) =>
   parts.length ? <div className="truncate text-xs text-indigo-700 dark:text-indigo-300" title={parts.map((y) => `${y.assessor} ${y.weight}%`).join(" · ")}>Kiêm nhiệm: {parts.map((y) => `${y.assessor} ${y.weight}%`).join(" · ")}{coverage < 99.9 ? " · thiếu phần" : ""}</div> : null;
 const P = ({ v }: { v: number | null | undefined }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <b className="tabular-nums">{fmt(v)}</b>);
 const isGood = (c: string | null) => !!c && ["xuất sắc", "tốt"].includes(c.trim().toLowerCase());
 
+function criteria(r: PeriodReport): Crit[] {
+  const e = r.essayInd;
+  if (!e) return [];
+  return e.sections.map((s, i) => {
+    const score = avg(e.rows.map((x) => x.sections?.[i] ?? null));
+    return { id: String(i), code: `Phần ${i + 1}`, label: s.title, max: s.max, score, rate: score !== null && s.max ? Math.round((score / s.max) * 1000) / 10 : null };
+  });
+}
+
 function Overview({ r }: SecProps) {
   const e = r.essayInd!;
   const rows = e.rows, secs = e.sections;
   const scored = rows.filter((x) => x.percent !== null);
-  const secAvg = secs.map((s, i) => ({ id: String(i), label: s.title, v: avg(rows.map((x) => (x.sections?.[i] !== null && x.sections?.[i] !== undefined && s.max ? (x.sections[i]! / s.max) * 100 : null))), cls: tone(avg(rows.map((x) => (x.sections?.[i] !== null && x.sections?.[i] !== undefined && s.max ? (x.sections[i]! / s.max) * 100 : null)))) }));
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -24,7 +33,7 @@ function Overview({ r }: SecProps) {
         <StatTile label="Xuất sắc / Tốt" value={rows.filter((x) => isGood(x.classification)).length} sub="theo xếp loại hiện tại" tone="ok" />
       </div>
       <div className="grid gap-3 lg:grid-cols-2">
-        <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo phần <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3>{secAvg.length ? <HBarChart rows={secAvg} unit="%" /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có điểm.</p>}</section>
+        <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo phần <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3>{secs.length ? <HBarChart rows={critBars(criteria(r))} unit="%" /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có điểm.</p>}</section>
         <section className="card space-y-3"><h3 className="!mb-0">Phân bố điểm <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3><Histogram values={scored.map((x) => x.percent as number)} /></section>
       </div>
     </div>
@@ -58,7 +67,8 @@ function Report({ r, keep }: SecProps) {
 }
 
 export const CA_NHAN_VAN_PHONG: SecDef = {
-  key: "vp", no: 4, title: "KQĐG Cá nhân văn phòng", slug: "ca-nhan-van-phong",
+  key: "vp", no: 4, title: "KQĐG Cá nhân văn phòng", slug: "ca-nhan-van-phong", award: "Giải Cá nhân Phòng/Ban", criteria,
+  summary: (r) => ({ n: r.essayInd?.rows.length ?? 0, unit: "cá nhân", p: r.essayInd?.progress ?? null, avg: `${fmt(avg(r.essayInd?.rows.map((x) => x.percent) ?? []), 1)}%`, avgLabel: "Tỷ lệ điểm bình quân" }),
   has: (r) => !!r.essayInd, count: (r) => r.essayInd?.rows.length ?? 0,
   Overview, Report,
 };

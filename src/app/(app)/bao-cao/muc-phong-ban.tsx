@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { ClassBar, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct, sumProgress } from "./parts";
 import { HBarChart } from "./charts";
-import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, avg, critBars, type Crit, type SecDef, type SecProps } from "./sections";
+import type { PeriodReport } from "@/server/services/reports";
 
 const N = ({ v, d = 2, unit = "" }: { v: number | null | undefined; d?: number; unit?: string }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums">{fmt(v, d)}{unit}</span>);
 type Block = NonNullable<SecProps["r"]["block"]>;
@@ -76,11 +77,23 @@ function EssayUnit({ r, keep }: Pick<SecProps, "r" | "keep">) {
   );
 }
 
+function criteria(r: PeriodReport): Crit[] {
+  const b = r.block, e = r.essayUnit;
+  // Không dùng KPI Khối → tiêu chí theo phiếu tự luận tập thể (các phần của mẫu)
+  if (!b?.parts?.length || (!b.rows.length && e?.rows.length)) return (e?.sections ?? []).map((s, i) => {
+    const score = avg(e!.rows.map((x) => x.sections?.[i] ?? null));
+    return { id: `e${i}`, code: `Phần ${i + 1}`, label: s.title, max: s.max, score, rate: score !== null && s.max ? Math.round((score / s.max) * 1000) / 10 : null };
+  });
+  return (b.parts ?? []).map((pp) => {
+    const score = avg(b.rows.filter((x) => !x.pending).map((x) => (typeof x.parts?.[pp.no] === "number" ? x.parts[pp.no] : null)));
+    return { id: String(pp.no), code: `TC ${String(pp.no).padStart(2, "0")}`, label: pp.name.replace(/^Tiêu chí \d+ – /, ""), max: pp.weight, score, rate: score !== null && pp.weight ? Math.round((score / pp.weight) * 1000) / 10 : null };
+  });
+}
+
 function Overview({ r }: SecProps) {
   const b = r.block;
   const p = sumProgress([b?.progress, r.essayUnit?.progress]);
   const done = b?.rows.filter((x) => !x.pending && x.total !== null) ?? [];
-  const parts = (b?.parts ?? []).map((pp) => ({ id: String(pp.no), label: `TC ${String(pp.no).padStart(2, "0")} (/${pp.weight})`, v: avg((b?.rows ?? []).map((x) => (typeof x.parts?.[pp.no] === "number" && pp.weight ? (x.parts[pp.no] / pp.weight) * 100 : null))), cls: tone(avg((b?.rows ?? []).map((x) => (typeof x.parts?.[pp.no] === "number" && pp.weight ? (x.parts[pp.no] / pp.weight) * 100 : null)))) }));
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -92,7 +105,7 @@ function Overview({ r }: SecProps) {
       {b && (
         <>
           <div className="grid gap-3 lg:grid-cols-2">
-            <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo tiêu chí <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3><HBarChart rows={parts} unit="%" /></section>
+            <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo tiêu chí <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3><HBarChart rows={critBars(criteria(r))} unit="%" /></section>
             <section className="card space-y-3"><h3 className="!mb-0">Tổng điểm từng Khối</h3>{done.length ? <HBarChart rows={done.map((x) => ({ id: x.id, label: x.snapshot.name, v: x.total, cls: x.eligible ? "Tốt" : "Cần cải thiện" }))} /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có Khối nào có kết quả.</p>}</section>
           </div>
         </>
@@ -119,7 +132,8 @@ function Report({ r, pid, keep }: SecProps) {
 }
 
 export const PHONG_BAN: SecDef = {
-  key: "pb", no: 2, title: "KQĐG Phòng ban", slug: "phong-ban",
+  key: "pb", no: 2, title: "KQĐG Phòng ban", slug: "phong-ban", award: "Giải Tập thể Phòng/Ban", criteria,
+  summary: (r) => ({ n: (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0), unit: "khối / phòng ban", p: r.block || r.essayUnit ? sumProgress([r.block?.progress, r.essayUnit?.progress]) : null, ...(r.block?.rows.length ? { avg: fmt(r.block.totals.average ?? null, 1), avgLabel: "Tổng điểm bình quân /100" } : { avg: `${fmt(avg(r.essayUnit?.rows.map((x) => x.percent) ?? []), 1)}%`, avgLabel: "Tỷ lệ điểm bình quân" }) }),
   has: (r) => !!r.block || !!r.essayUnit, count: (r) => (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0),
   Overview, Report,
 };
