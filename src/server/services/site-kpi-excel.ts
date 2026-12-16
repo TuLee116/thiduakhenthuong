@@ -70,7 +70,7 @@ export async function exportSiteKpiSummary(actor: Actor, periodId: string) {
 
   // Chi tiết điểm từng tiêu chí của mọi cụm (cột mới nhất)
   const ws3 = wb.addWorksheet("3. Chi tiết tiêu chí");
-  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, orderBy: { createdAt: "asc" }, select: { id: true } });
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId, site: { clusterKpi: true } }, orderBy: { createdAt: "asc" }, select: { id: true } });
   const views = await Promise.all(sheets.map((x) => getSheetView(actor, x.id)));
   const cfg = s.config as SiteKpiConfig;
   ws3.columns = [{ header: "Mã", key: "code", width: 8 }, { header: "Tiêu chí", key: "name", width: 50 }, { header: "Điểm chuẩn", key: "max", width: 9 },

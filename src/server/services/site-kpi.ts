@@ -37,7 +37,7 @@ export async function saveSiteKpiSetup(admin: Actor, periodId: string, input: Si
 /** Quy trình mới: chưa phân công tay → tự lấy theo đại diện cụm (người lập) · BKS cấp 2 (kiểm tra) · Lãnh đạo cấp 3 (chốt) của đợt */
 export async function autoSiteAssignments(db: Pick<Tx, "unitRep" | "site">, p: { isDemo?: boolean; code?: string }) {
   const demo = isSimPeriod({ isDemo: !!p.isDemo, code: p.code ?? "" });
-  const sites = await db.site.findMany({ where: { active: true, isDemo: demo }, orderBy: { code: "asc" } });
+  const sites = await db.site.findMany({ where: { active: true, isDemo: demo, clusterKpi: true }, orderBy: { code: "asc" } }); // cụm chỉ đánh giá cá nhân: không có phiếu KPI cụm
   const reps = await db.unitRep.findMany({ where: { unit: "SITE", unitId: { in: sites.map((s) => s.id) } }, orderBy: { id: "asc" } });
   const rows: { siteId: string; preparerId: string; checkerId: string; finalizerId: string }[] = [];
   const noRep: string[] = [];

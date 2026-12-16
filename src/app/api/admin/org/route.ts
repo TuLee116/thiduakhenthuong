@@ -20,6 +20,8 @@ const schema = z.object({
   defaultGradeId: z.string().nullable().optional(),
   defaultRoles: z.array(z.enum(POSITION_DEFAULT_ROLES)).optional(),
   active: z.boolean().default(true),
+  /** Cụm công trình: có chấm KPI tập thể cụm (false = chỉ đánh giá cá nhân, vd cụm nhà tư) */
+  clusterKpi: z.boolean().optional(),
   /** Cụm công trình: danh sách công trình (thay thế toàn bộ khi gửi) */
   projects: z.array(z.object({
     code: z.string().trim().min(1, "Nhập Mã CT").max(40),
@@ -59,7 +61,8 @@ export const POST = route(async (req) => {
         const siteId = b.id;
         r = await prisma.$transaction(async (tx) => {
           const prev = siteId ? await tx.site.findUnique({ where: { id: siteId } }) : null;
-          const site = siteId ? await tx.site.update({ where: { id: siteId }, data: { ...base, locationId: b.parentId! } }) : await tx.site.create({ data: { ...base, locationId: b.parentId! } });
+          const kpi = b.clusterKpi === undefined ? {} : { clusterKpi: b.clusterKpi };
+          const site = siteId ? await tx.site.update({ where: { id: siteId }, data: { ...base, ...kpi, locationId: b.parentId! } }) : await tx.site.create({ data: { ...base, ...kpi, locationId: b.parentId! } });
           // Cụm đổi khu vực → người thuộc cụm đổi khu vực theo
           if (prev && prev.locationId !== site.locationId) await tx.user.updateMany({ where: { siteId: site.id }, data: { locationId: site.locationId } });
           if (pj) await syncSiteProjects(tx, site, pj);

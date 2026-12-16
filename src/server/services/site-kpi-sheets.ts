@@ -157,10 +157,13 @@ export const reopenSheet = (actor: Actor, id: string, version: number, reason: s
 });
 
 /** Danh sách phiếu: người được phân công thấy phiếu của mình; HĐQT/quản trị/xem báo cáo thấy toàn bộ */
+/** Chỉ cụm có chấm KPI tập thể (cụm "chỉ đánh giá cá nhân" — vd nhà tư — không vào danh sách / tổng hợp) */
+const ON = { site: { clusterKpi: true } } as const;
+
 export async function listSheets(actor: Actor, periodId?: string) {
   const all = canViewAllSiteKpi(actor);
   const sheets = await prisma.siteKpiSheet.findMany({
-    where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }, ...(isLevel2(actor) ? [{ checkerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ finalizerId: BY_ROLE }] : [])] }) },
+    where: { ...ON, ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }, ...(isLevel2(actor) ? [{ checkerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ finalizerId: BY_ROLE }] : [])] }) },
     include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
     orderBy: [{ period: { startDate: "desc" } }, { createdAt: "asc" }],
   });
@@ -182,7 +185,7 @@ export async function listSheets(actor: Actor, periodId?: string) {
 /** Phiếu KPI cụm đang chờ chính người dùng xử lý (cho "Việc của tôi" và số trên menu) */
 export async function myKpiSheetTasks(actor: Actor) {
   const sheets = await prisma.siteKpiSheet.findMany({
-    where: { OR: [
+    where: { ...ON, OR: [
       { preparerId: actor.id, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] }, period: { status: PeriodStatus.OPEN } },
       { checkerId: isLevel2(actor) ? { in: [actor.id, BY_ROLE] } : actor.id, status: EvalStatus.IN_REVIEW, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
       { finalizerId: isLevel3(actor) ? { in: [actor.id, BY_ROLE] } : actor.id, status: EvalStatus.PENDING_FINAL, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } },
@@ -194,8 +197,8 @@ export async function myKpiSheetTasks(actor: Actor) {
 
 /** Có liên quan tới KPI cụm không (để hiện menu) */
 export async function hasSiteKpiAccess(actor: Actor) {
-  if (canViewAllSiteKpi(actor)) return (await prisma.siteKpiSheet.count()) > 0;
-  return (await prisma.siteKpiSheet.count({ where: { OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }, ...(isLevel2(actor) ? [{ checkerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ finalizerId: BY_ROLE }] : [])] } })) > 0;
+  if (canViewAllSiteKpi(actor)) return (await prisma.siteKpiSheet.count({ where: ON })) > 0;
+  return (await prisma.siteKpiSheet.count({ where: { ...ON, OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }, ...(isLevel2(actor) ? [{ checkerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ finalizerId: BY_ROLE }] : [])] } })) > 0;
 }
 
 /** Bảng tổng hợp các cụm của 1 đợt (dùng cột mới nhất đã có; chính thức khi mọi phiếu đã chốt) */
@@ -204,7 +207,7 @@ export async function periodSummary(actor: Actor, periodId: string) {
   const vs = await viewScope(actor);
   if (!vs.all && !vs.siteIds.length && !canViewAllSiteKpi(actor)) throw forbidden("Bạn không có quyền xem tổng hợp KPI cụm");
   assertSeePeriod(actor, await prisma.period.findUnique({ where: { id: periodId }, select: { isDemo: true, code: true } }));
-  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId, ...ON }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
   if (!sheets.length) return null;
   const cfg = parseCfg(sheets[0].config);
   const wide = vs.all || canViewAllSiteKpi(actor);
@@ -244,7 +247,7 @@ export async function siteKpiHistory(actor: Actor, limit = 5) {
   const periods = await prisma.period.findMany({
     where: { siteKpiSheets: { some: {} }, ...periodScope(actor) }, orderBy: { startDate: "desc" }, take: limit, select: { id: true, name: true, startDate: true },
   });
-  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId: { in: periods.map((p) => p.id) } }, select: { id: true, siteId: true, periodId: true, snapshot: true } });
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId: { in: periods.map((p) => p.id) }, ...ON }, select: { id: true, siteId: true, periodId: true, snapshot: true } });
   const siteOf = new Map(sheets.map((s) => [s.id, s.siteId]));
   const cells = new Map<string, Map<string, { a: number | null; classification: string | null; official: boolean; rank: number | null }>>();
   for (const p of periods) {
@@ -273,8 +276,10 @@ export async function siteKpiHistory(actor: Actor, limit = 5) {
  * official = phiếu cụm đã được BLĐ chốt; chỉ khi đó xếp loại cụm mới dùng để xét thi đua cá nhân.
  */
 export async function siteKpiResultsBySite(periodId: string) {
-  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
-  const out = new Map<string, { a: number | null; classification: string | null; flag: string; official: boolean; code: string; name: string }>();
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId, ...ON }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: { createdAt: "asc" } });
+  const out = new Map<string, { a: number | null; classification: string | null; flag: string; official: boolean; code: string; name: string; none?: boolean }>();
+  // Cụm chỉ đánh giá cá nhân (không chấm KPI cụm): đánh dấu none — xét thi đua cá nhân không phụ thuộc xếp loại cụm
+  for (const x of await prisma.site.findMany({ where: { clusterKpi: false }, select: { id: true, code: true, name: true } })) out.set(x.id, { a: null, classification: null, flag: "", official: true, code: x.code, name: x.name, none: true });
   if (!sheets.length) return out;
   const cfg = parseCfg(sheets[0].config);
   const list = sheets.map((s, i) => {

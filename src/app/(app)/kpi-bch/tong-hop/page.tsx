@@ -66,7 +66,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                     <td className="text-right tabular-nums font-semibold">{f2(r.a)}</td>
                     <td><ClassLabel label={r.classification} /></td>
                     <td className="text-xs">{r.cap < 100 ? <span className="badge bg-rose-100 text-rose-800">Vi phạm · ≤ {r.cap}</span> : r.dkkc.LT ? <span className="badge bg-rose-100 text-rose-800">Lỗi KPI CT</span> : "—"}</td>
-                    <td className="text-xs">{r.cluster ? `${r.cluster.official ? r.cluster.classification ?? "—" : "Chưa chốt"} (${f2(r.cluster.a)})` : r.snapshot.site ? "Chưa có phiếu cụm" : "—"}</td>
+                    <td className="text-xs">{r.cluster?.none ? "Không chấm KPI cụm" : r.cluster ? `${r.cluster.official ? r.cluster.classification ?? "—" : "Chưa chốt"} (${f2(r.cluster.a)})` : r.snapshot.site ? "Chưa có phiếu cụm" : "—"}</td>
                     <td className="text-xs">{r.award ? <span className={r.award.eligible ? "font-medium text-emerald-700 dark:text-emerald-400" : r.award.pending ? "text-amber-700" : "text-slate-500"}>{r.award.text}</span> : "—"}</td>
                     <td className="text-right tabular-nums">{r.changed}</td>
                     <td className="text-xs">{r.official ? "BKS đã duyệt" : "Tạm tính"}</td>

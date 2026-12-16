@@ -19,7 +19,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     prisma.essayTemplate.findMany({ where: { active: true }, orderBy: { createdAt: "asc" } }),
     levelHolders(sim),
     prisma.position.findMany({ where: { active: true, isDemo: sim, bchTitleNo: { not: null } }, select: { bchTitleNo: true } }),
-    prisma.siteKpiSheet.groupBy({ by: ["status"], where, _count: true }),
+    prisma.siteKpiSheet.groupBy({ by: ["status"], where: { ...where, site: { clusterKpi: true } }, _count: true }),
     prisma.bchKpiSheet.groupBy({ by: ["status"], where, _count: true }),
     prisma.essaySheet.groupBy({ by: ["status"], where, _count: true }),
     listBlockKpiTemplates(),

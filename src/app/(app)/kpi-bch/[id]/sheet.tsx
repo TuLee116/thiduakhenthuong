@@ -19,7 +19,7 @@ type View = {
   snapshot: { code: string; fullName: string; position: string; grade: string; department: string; site: { code: string; name: string; location: string } | null; projects?: { code: string; name: string }[]; title: { no: number; name: string; section: string; grade: string }; template: { name: string } };
   config: Cfg; dkkc: BchDkkc; visibleStages: number[]; stages: { stage: number; label: string; input: Input | null; result: BchResult | null }[];
   award: { eligible: boolean; text: string } | null; changed: string[]; changed3: string[];
-  cluster: { code: string; name: string; a: number | null; classification: string | null; flag: string; official: boolean } | null;
+  cluster: { code: string; name: string; a: number | null; classification: string | null; flag: string; official: boolean; none?: boolean } | null;
   access: { view: boolean; edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
   people: { assessor: string; reviewer: string; approver: string | null };
   /** Kiêm nhiệm nhiều cụm: các phần + điểm chung có trọng số */
@@ -312,7 +312,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
             <tr><td>3.3 Điều kiện khống chế</td>{ks.map((k) => <td key={k} className={`text-right text-sm ${res(k) && res(k)!.cap < 100 ? "font-semibold text-red-600" : ""}`}>{res(k) ? (res(k)!.cap < 100 ? `Vi phạm: tối đa ${res(k)!.cap}` : "Không vi phạm") : "—"}</td>)}</tr>
             <tr className="kpi-sum"><td className="font-semibold">3.4 ĐIỂM A (sau ĐKKC)</td>{ks.map((k) => <td key={k} className="text-right font-bold tabular-nums">{fmt(res(k)?.a)}</td>)}</tr>
             <tr><td>3.5 Xếp loại</td>{ks.map((k) => <td key={k} className="text-right font-semibold">{res(k)?.classification ?? "—"}</td>)}</tr>
-            <tr><td>3.6 Kết quả KPI cụm công trình</td><td colSpan={ks.length} className="text-right text-sm">{view.cluster ? `${view.cluster.code} – ${view.cluster.name}: ${view.cluster.classification ?? "—"} (${fmt(view.cluster.a, 1)} điểm)${view.cluster.official ? "" : " — tạm tính, chưa chốt"}` : view.snapshot.site ? "Chưa có phiếu KPI cụm trong đợt" : "Không gắn cụm"}{t.clusterManager ? " · cấp quản lý cụm: áp dụng điều kiện cụm" : ""}</td></tr>
+            <tr><td>3.6 Kết quả KPI cụm công trình</td><td colSpan={ks.length} className="text-right text-sm">{view.cluster?.none ? `${view.cluster.code} – ${view.cluster.name}: cụm không chấm KPI tập thể (chỉ đánh giá cá nhân) — không áp dụng điều kiện cụm` : view.cluster ? `${view.cluster.code} – ${view.cluster.name}: ${view.cluster.classification ?? "—"} (${fmt(view.cluster.a, 1)} điểm)${view.cluster.official ? "" : " — tạm tính, chưa chốt"}` : view.snapshot.site ? "Chưa có phiếu KPI cụm trong đợt" : "Không gắn cụm"}{t.clusterManager && !view.cluster?.none ? " · cấp quản lý cụm: áp dụng điều kiện cụm" : ""}</td></tr>
             <tr><td>3.7 Lỗi KPI công trình (I.1, II.1, IV.3, IV.5)</td><td colSpan={ks.length} className="text-right">{dk.LT ? <b className="text-red-600">Có</b> : "Không"}</td></tr>
             <tr className="kpi-sum"><td className="font-semibold">3.8 KẾT QUẢ XÉT THI ĐUA CÁ NHÂN</td><td colSpan={ks.length} className={`text-right font-bold ${view.award?.eligible ? "text-emerald-700" : ""}`}>{view.award?.text ?? "—"}</td></tr>
             <tr><td>3.9 Số tiêu chí BKS điều chỉnh so với cấp 1</td><td colSpan={ks.length} className="text-right">{view.stages[1].input ? view.changed.length : "—"}</td></tr>

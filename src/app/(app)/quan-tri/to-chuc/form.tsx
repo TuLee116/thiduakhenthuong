@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox } from "@/components/client";
 
-type Item = { id: string; code: string; name: string; active: boolean; parentId?: string; parent?: string; extra?: string; locationType?: string; level?: number; defaultGradeId?: string; defaultRoles?: string[]; holders?: number; projects?: Project[]; reps?: { id: string; name: string }[] };
+type Item = { id: string; code: string; name: string; active: boolean; parentId?: string; parent?: string; extra?: string; locationType?: string; level?: number; defaultGradeId?: string; defaultRoles?: string[]; holders?: number; projects?: Project[]; clusterKpi?: boolean; reps?: { id: string; name: string }[] };
 type Person = { id: string; name: string; sub: string; evaluator: boolean };
 type Project = { code: string; name: string; parts: string };
 type Kind = "block" | "department" | "location" | "site" | "position" | "grade";
@@ -29,7 +29,7 @@ export default function OrgForm({ data, people = [] }: { data: Record<Kind, Item
     e.preventDefault();
     setErr(null); setMsg(null);
     try {
-      const r = await api<{ rolesAdded?: number }>("/api/admin/org", { body: { type: kind, id: form.id, code: form.code, name: form.name, parentId: form.parentId, locationType: form.locationType, level: form.level ? Number(form.level) : undefined, defaultGradeId: kind === "position" ? form.defaultGradeId || null : undefined, defaultRoles: kind === "position" ? form.defaultRoles ?? [] : undefined, projects: kind === "site" ? (form.projects ?? []).filter((x) => x.code.trim() || x.name.trim()) : undefined, active: form.active ?? true } });
+      const r = await api<{ rolesAdded?: number }>("/api/admin/org", { body: { type: kind, id: form.id, code: form.code, name: form.name, parentId: form.parentId, locationType: form.locationType, level: form.level ? Number(form.level) : undefined, defaultGradeId: kind === "position" ? form.defaultGradeId || null : undefined, defaultRoles: kind === "position" ? form.defaultRoles ?? [] : undefined, projects: kind === "site" ? (form.projects ?? []).filter((x) => x.code.trim() || x.name.trim()) : undefined, clusterKpi: kind === "site" ? form.clusterKpi ?? true : undefined, active: form.active ?? true } });
       if (r?.rolesAdded) setMsg(`Đã cấp bổ sung ${r.rolesAdded} vai trò cho người đang giữ chức vụ “${form.name}”.`);
       setForm({});
       router.refresh();
@@ -86,6 +86,7 @@ export default function OrgForm({ data, people = [] }: { data: Record<Kind, Item
             <p className="muted mt-1 text-xs">Tự cấp khi nhập Excel và khi lưu tại đây{form.id && form.holders ? ` (cấp bổ sung cho ${form.holders} người đang giữ chức vụ)` : ""}. Bỏ tích không gỡ vai trò đã cấp — gỡ ở Tài khoản.</p>
           </div>
         )}
+        {kind === "site" && <label className="flex items-end gap-1 pb-2 text-sm" title="Bỏ tích: cụm chỉ đánh giá cá nhân (vd nhà tư) — không tạo phiếu KPI cụm, không vào tổng hợp Giải Tập thể Công trình"><input type="checkbox" checked={form.clusterKpi ?? true} onChange={(e) => setForm({ ...form, clusterKpi: e.target.checked })} /> Chấm KPI tập thể cụm</label>}
         {kind === "site" && <ProjectsEditor value={form.projects ?? []} onChange={(projects) => setForm({ ...form, projects })} />}
         {kind === "grade" && <div><label className="label">Thứ tự sắp xếp (lớn = cấp cao hơn)</label><input className="input" type="number" value={form.level ?? 0} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} /></div>}
         <label className="flex items-end gap-1 pb-2 text-sm"><input type="checkbox" checked={form.active ?? true} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Đang dùng</label>
@@ -117,7 +118,7 @@ export default function OrgForm({ data, people = [] }: { data: Record<Kind, Item
                     <button className="btn btn-sm ml-1" onClick={() => setRepFor(x)}>Chọn</button>
                   </td>
                 )}<td className="text-xs">{kind === "site" ? <ProjectList items={x.projects ?? []} /> : x.extra ?? (x.level !== undefined ? `Thứ tự ${x.level}` : "")}</td>
-                <td>{x.active ? "Đang dùng" : "Ngừng dùng"}</td>
+                <td>{x.active ? "Đang dùng" : "Ngừng dùng"}{kind === "site" && x.clusterKpi === false && <div className="text-xs text-amber-700">Chỉ đánh giá cá nhân</div>}</td>
                 <td className="whitespace-nowrap">
                   <button className="btn btn-sm" onClick={() => setForm(x)}>Sửa</button>
                   <button className="btn btn-sm ml-1 border-red-200 text-red-700 hover:bg-red-50" onClick={() => remove(x)}>Xoá</button>

@@ -166,11 +166,12 @@ export function computeBch(cfg: Pick<BchConfig, "grading" | "fallback" | "dkkcCa
 }
 
 /** Kết quả xét thi đua cá nhân (mục 3.8) */
-export function awardBch(cfg: Pick<BchConfig, "grading" | "fallback">, title: Pick<BchTitle, "clusterManager">, r: Pick<BchResult, "cap" | "classification">, dk: BchDkkc, clusterClass: string | null) {
+export function awardBch(cfg: Pick<BchConfig, "grading" | "fallback">, title: Pick<BchTitle, "clusterManager">, r: Pick<BchResult, "cap" | "classification">, dk: BchDkkc, clusterClass: string | null, noCluster = false) {
   if (dk.LT) return { eligible: false, text: "KHÔNG XÉT – lỗi KPI công trình" };
   if (r.cap < 100) return { eligible: false, text: "KHÔNG XÉT – vi phạm ĐKKC" };
-  if (title.clusterManager && clusterClass === cfg.fallback) return { eligible: false, text: `KHÔNG XÉT – cụm ${cfg.fallback}` };
-  if (title.clusterManager && !clusterClass) return { eligible: false, text: "CHƯA XÉT – chưa có xếp loại cụm", pending: true };
+  // Cụm không chấm KPI tập thể (chỉ đánh giá cá nhân): bỏ điều kiện xếp loại cụm
+  if (title.clusterManager && !noCluster && clusterClass === cfg.fallback) return { eligible: false, text: `KHÔNG XÉT – cụm ${cfg.fallback}` };
+  if (title.clusterManager && !noCluster && !clusterClass) return { eligible: false, text: "CHƯA XÉT – chưa có xếp loại cụm", pending: true };
   const g = cfg.grading.find((x) => x.label === r.classification);
   return g?.award ? { eligible: true, text: "ĐƯỢC XÉT THI ĐUA" } : { eligible: false, text: `KHÔNG XÉT – xếp loại ${r.classification}` };
 }

@@ -95,7 +95,7 @@ export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "id" | "status" | "asse
 }
 
 /** Kết quả 1 phiếu: cấp 1, BKS, điểm chính thức (BKS), xét thi đua theo xếp loại cụm */
-function results(s: Loaded, cluster: { classification: string | null; official: boolean; a: number | null; flag: string } | null) {
+function results(s: Loaded, cluster: { classification: string | null; official: boolean; a: number | null; flag: string; none?: boolean } | null) {
   const cfg = cfgOf(s);
   const dk = (s.dkkc ?? {}) as BchDkkc;
   const inputs = [entryOf(s, 0), entryOf(s, 1), entryOf2(s)];
@@ -103,7 +103,7 @@ function results(s: Loaded, cluster: { classification: string | null; official: 
   const official = res[2] ?? res[1] ?? null;
   const latest = res[2] ?? res[1] ?? res[0];
   const clusterClass = cluster?.official ? cluster.classification : null;
-  const award = latest ? awardBch(cfg, cfg.title, latest, dk, clusterClass) : null;
+  const award = latest ? awardBch(cfg, cfg.title, latest, dk, clusterClass, !!cluster?.none) : null;
   const changed = inputs[0] && inputs[1] ? bchChanged(cfg.title, inputs[0], inputs[1]) : [];
   /** Tiêu chí Lãnh đạo chỉnh so với BKS */
   const changed3 = inputs[1] && inputs[2] ? bchChanged(cfg.title, inputs[1], inputs[2]) : [];
@@ -359,7 +359,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
       return {
         id: prim.sheet.id, userId: prim.sheet.userId, status: prim.sheet.status, official: list0.every((x) => x.sheet.status === EvalStatus.FINALIZED), snapshot: snap, titleNo: prim.sheet.titleNo,
         a: prim.a, total: prim.total, cap: prim.cap, classification: prim.classification, award: prim.award as ReturnType<typeof awardBch> | null, dkkc: prim.dkkc, changed: prim.changed, missing: prim.missing,
-        cluster: prim.cluster ? { code: prim.cluster.code, name: prim.cluster.name, a: prim.cluster.a, classification: prim.cluster.classification, official: prim.cluster.official } : null,
+        cluster: prim.cluster ? { code: prim.cluster.code, name: prim.cluster.name, a: prim.cluster.a, classification: prim.cluster.classification, official: prim.cluster.official, none: prim.cluster.none } : null,
         parts: list0.map((x) => ({ id: x.sheet.id, siteId: x.sheet.siteId, assessor: names.get(x.sheet.assessorId) ?? "—", site: (x.sheet.snapshot as unknown as Snap).site, weight: w(x), a: x.a0, classification: x.a0 === null ? null : classifyBch(x.cfg, x.a0), status: x.sheet.status })),
         coverage: 100, merged: true, groups: prim.groups, groupMax: prim.groupMax,
         tie: { clusterA: prim.cluster?.a ?? -1, mainGroup: prim.mainGroup, mainGroupScore: prim.mainGroupScore },
@@ -386,7 +386,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
     return {
       id: main.sheet.id, userId: main.sheet.userId, status, official: complete && list.every((x) => x.sheet.status === EvalStatus.FINALIZED), snapshot: snap, titleNo: main.sheet.titleNo,
       a, total, cap, classification, award: award as ReturnType<typeof awardBch> | null, dkkc, changed: list.reduce((s, x) => s + x.changed, 0), missing: list.reduce((s, x) => s + x.missing, 0),
-      cluster: main.cluster ? { code: main.cluster.code, name: main.cluster.name, a: main.cluster.a, classification: main.cluster.classification, official: main.cluster.official } : null,
+      cluster: main.cluster ? { code: main.cluster.code, name: main.cluster.name, a: main.cluster.a, classification: main.cluster.classification, official: main.cluster.official, none: main.cluster.none } : null,
       /** Kiêm nhiệm: các phần theo cụm (rỗng khi 1 phiếu) · coverage < 100 = còn phần chưa đề xuất */
       parts: multi ? list.map((x) => ({ id: x.sheet.id, siteId: x.sheet.siteId, assessor: names.get(x.sheet.assessorId) ?? "—", site: (x.sheet.snapshot as unknown as Snap).site, weight: Math.round(w(x) * 100) / 100, a: x.a, classification: x.classification, status: x.sheet.status })) : [],
       coverage, merged: false, groupMax: main.groupMax,

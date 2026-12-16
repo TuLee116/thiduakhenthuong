@@ -67,6 +67,8 @@ model Site {
   locationId    String
   location      Location       @relation(fields: [locationId], references: [id])
   active        Boolean        @default(true)
+  /// Chấm KPI tập thể cụm (Giải Tập thể Công trình). false = chỉ đánh giá cá nhân (vd cụm nhà tư): không tạo phiếu KPI cụm, không vào tổng hợp / bình quân
+  clusterKpi    Boolean        @default(true)
   users         User[]
   siteKpiSheets SiteKpiSheet[]
   bchKpiSheets  BchKpiSheet[]
