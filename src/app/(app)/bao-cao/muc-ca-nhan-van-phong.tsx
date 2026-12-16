@@ -1,7 +1,7 @@
 /** Mục 2 — KQĐG Cá nhân văn phòng (phiếu tự luận cá nhân) */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
-import { ClassBar, ClassLabel, ProgressCard, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
+import { ClassBar, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
 import { HBarChart, Histogram } from "./charts";
 import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
 
@@ -50,8 +50,6 @@ function Report({ r, keep }: SecProps) {
   return (
     <section className="card space-y-3">
       <SecHead title="2. KQĐG Cá nhân văn phòng" sub="Phiếu tự luận cá nhân" />
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,22rem)_1fr]"><ProgressCard title="Tiến độ 3 cấp" p={e.progress} empty="Chưa có ai được đề xuất." /><div className="space-y-2 self-center"><ClassBar classes={e.classes} />
-        {secs.length > 0 && <ol className="list-decimal space-y-0.5 pl-5 text-xs text-[var(--shell-muted)]">{secs.map((s, i) => <li key={i}>{s.title} <span className="tabular-nums">(tối đa {fmt(s.max, 1)})</span></li>)}</ol>}</div></div>
       <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: `${58 + secs.length * 7}rem` }}>
         <Cols w={["4rem", null, "12rem", ...secs.map(() => "7rem"), "7rem", "9rem", "9rem", "10rem"]} />
         <thead><tr><th>Hạng</th><th>Họ tên</th><th>Khối / Ban</th>{secs.map((s, i) => <th key={i} className="text-right" title={s.title}>Phần {i + 1}<span className="th-sub">/{fmt(s.max, 1)}</span></th>)}<th className="text-right">Điểm</th><th className="text-right">Tỷ lệ</th><th>Xếp loại</th><th>Trạng thái</th></tr></thead>
