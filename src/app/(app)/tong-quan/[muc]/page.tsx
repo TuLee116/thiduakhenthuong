@@ -1,12 +1,7 @@
-import { notFound } from "next/navigation";
-import { OverviewView } from "../overview-view";
-import { MUC } from "../../bao-cao/muc";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-/** Tổng quan từng mục (menu trái): /tong-quan/ca-nhan-cong-trinh · ca-nhan-van-phong · cum-cong-trinh · phong-ban */
+/** Đường dẫn cũ /tong-quan/<mục> → Kết quả đánh giá của mục đó */
 export default async function Page({ params, searchParams }: { params: Promise<{ muc: string }>; searchParams: Promise<{ periodId?: string }> }) {
-  const { muc } = await params;
-  if (!MUC.some((m) => m.slug === muc)) notFound();
-  return <OverviewView sp={await searchParams} slug={muc} />;
+  const [{ muc }, { periodId }] = await Promise.all([params, searchParams]);
+  redirect(`/bao-cao/${encodeURIComponent(muc)}${periodId ? `?periodId=${encodeURIComponent(periodId)}` : ""}`);
 }

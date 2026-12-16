@@ -50,7 +50,7 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
   }
 
   const links = st.periodId ? [
-    ["/tong-quan", "Tổng quan"], [`/bao-cao?periodId=${st.periodId}`, "Báo cáo"], [`/kpi-bch/tong-hop?periodId=${st.periodId}`, "KPI chức danh – tổng hợp"],
+    ["/tong-quan", "Tổng quan"], [`/bao-cao?periodId=${st.periodId}`, "Kết quả đánh giá"], [`/kpi-bch/tong-hop?periodId=${st.periodId}`, "KPI chức danh – tổng hợp"],
     [`/kpi-cum/tong-hop?periodId=${st.periodId}`, "KPI cụm – tổng hợp"], [`/quan-tri/dot-xet/${st.periodId}`, "Cấu hình đợt"], ["/quan-tri/tai-khoan?demo=1", "Tài khoản mô phỏng"],
   ] : [];
 

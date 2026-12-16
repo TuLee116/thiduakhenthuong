@@ -11,14 +11,14 @@ import { MUC } from "./muc";
 
 export type SP = { periodId?: string; status?: string; q?: string; muc?: string };
 
-/** Báo cáo chi tiết theo phạm vi xem — 4 mục: Cá nhân công trình · Cá nhân văn phòng · Cụm công trình · Phòng ban */
+/** Kết quả đánh giá theo phạm vi xem — 4 mục (Cá nhân công trình · Cá nhân văn phòng · Cụm công trình · Phòng ban): tóm tắt + bảng chi tiết */
 export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
   const a = await guard(requireActor());
   if (!(await canSeeOverview(a))) redirect("/huong-dan");
   const base = slug ? `/bao-cao/${slug}` : "/bao-cao";
   const periods = await reportPeriods(a);
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
-  if (!pid) return <><h1>Báo cáo</h1><div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div></>;
+  if (!pid) return <><h1>Kết quả đánh giá</h1><div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div></>;
   const r = await guard(periodReport(a, pid));
   const q = (sp.q ?? "").trim().toLowerCase();
   const filtered = !!(sp.status || q);
@@ -32,7 +32,7 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
     <div className="space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="!mb-1">Báo cáo</h1>
+          <h1 className="!mb-1">Kết quả đánh giá{cur ? ` · ${cur.no}. ${cur.title.replace(/^KQĐG /, "")}` : ""}</h1>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--shell-muted)]"><span className="font-semibold text-[var(--shell-ink)]">{r.period.name}</span><span className={`badge ${PERIOD_STATUS[r.period.status].cls}`}>{PERIOD_STATUS[r.period.status].label}</span><span>Phạm vi: <b className="text-[var(--shell-ink)]">{scope}</b></span></p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -40,6 +40,9 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
           {canExcel(a) && <a className="btn btn-primary btn-sm no-underline" href={`/api/reports/export?periodId=${pid}`}>⬇ Xuất Excel</a>}
         </div>
       </header>
+
+      {/* Phần trên: tóm tắt (số liệu chính, biểu đồ) · phần dưới: bảng kết quả chi tiết có lọc */}
+      {cur && cur.has(r) && <cur.Overview r={r} pid={pid} keep={keep} />}
 
       {cur && cur.has(r) && (
         <div className="card flex flex-wrap items-end gap-3 !py-3">
