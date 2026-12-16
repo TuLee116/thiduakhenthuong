@@ -33,7 +33,7 @@ export async function mucFor(actor: Pick<Actor, "id" | "seesAllResults">) {
   const s = await viewScope(actor);
   const list = mucOf(s);
   if (s.all || s.blockIds.length || !list.includes("vp")) return list;
-  const n = await prisma.essaySheet.count({ where: { assessorId: actor.id, subjectType: "USER" } });
+  const n = await prisma.essaySheet.count({ where: { subjectType: "USER", OR: [{ assessorId: actor.id }, { assessorIds: { has: actor.id } }] } });
   return n ? list : list.filter((k) => k !== "vp");
 }
 

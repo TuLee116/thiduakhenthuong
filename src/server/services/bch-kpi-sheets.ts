@@ -128,7 +128,8 @@ export async function getBchView(actor: Actor, id: string, opts: { part?: boolea
   const people = await prisma.user.findMany({ where: { id: { in: [...new Set([s.assessorId, ...s.assessorIds]), s.reviewerId, ...(s.approverId ? [s.approverId] : [])] } }, select: { id: true, fullName: true, email: true, code: true } });
   const who = (uid: string, level?: 2 | 3) => { if (uid === BY_ROLE && level) return levelLabel(level); const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
   // Cấp 1 không thấy cột / điểm BKS duyệt
-  const l1 = partMode || level1Only(actor, s, canViewAllBch(actor) && canSeePeriod(actor, s.period));
+  const viewerL1 = level1Only(actor, s, canViewAllBch(actor) && canSeePeriod(actor, s.period));
+  const l1 = partMode || viewerL1;
   const visibleStages = l1 ? [0] : s.approverId !== null ? [0, 1, 2] : [0, 1];
   // Phiếu gộp (BKS / Lãnh đạo): cột Cấp 1 = số liệu gộp các người chấm; rê chuột xem ai chấm bao nhiêu
   const merged = !!s.grp && s.grp.primaryId === s.id && s.grp.ready && !l1;
@@ -152,8 +153,8 @@ export async function getBchView(actor: Actor, id: string, opts: { part?: boolea
     const a = pm ? pm.a : coverage >= 99.9 ? weightedScore(parts) : null;
     const names = await prisma.user.findMany({ where: { id: { in: parts.map((x) => x.assessor) } }, select: { id: true, fullName: true } });
     // Người chấm Cấp 1 (kiêm nhiệm): chỉ thấy phần mình chấm — không thấy điểm / tên người chấm khác, không có điểm chung
-    const shown = l1 ? parts.filter((x) => isAssessor(actor, sibs.find((y) => y.id === x.id)!)) : parts;
-    const ga = l1 ? null : a;
+    const shown = viewerL1 ? parts.filter((x) => isAssessor(actor, sibs.find((y) => y.id === x.id)!)) : parts;
+    const ga = viewerL1 ? null : a;
     group = {
       parts: shown.map(({ assessor, ...x }) => ({ ...x, assessor: names.find((n) => n.id === assessor)?.fullName ?? "—" })),
       coverage, a: ga, classification: ga === null ? null : classifyBch(r.cfg, ga), hidden: parts.length - shown.length, weight: partWeight(s, sibs.length),

@@ -16,6 +16,9 @@ export async function guard<T>(p: Promise<T>): Promise<T> {
   }
 }
 
+/** Trang phiếu: không có quyền xem → null (trang hiện màn "Chưa được cấp quyền" thay cho lỗi hệ thống) */
+export const viewOrDenied = <T,>(p: Promise<T>) => adminPage(p);
+
 /**
  * Trang Quản trị: không đủ quyền → null (layout Quản trị đã hiện màn "Chưa được cấp quyền"),
  * tránh ném lỗi làm server ghi nhận lỗi 500. Hết phiên / cần MFA → chuyển trang như guard.
