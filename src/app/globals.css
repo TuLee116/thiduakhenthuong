@@ -889,3 +889,8 @@ a.aw:hover .aw-arrow { transform: translateX(3px); color: var(--aw); }
 .ov-hero > div:first-child { min-width: min(24rem, 100%); }
 .tbl tr.row-turn > td { background: color-mix(in srgb, #f59e0b 9%, transparent); }
 .tbl tr.row-turn > td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
+/* Trang chấm phiếu: bước đang xử lý & khung theo màu giải */
+.sheet .kpi-flow-step--on { border-color: var(--aw); box-shadow: 0 0 0 3px color-mix(in srgb, var(--aw) 18%, transparent); }
+.sheet .kpi-flow-step--on .kpi-flow-num { background: var(--aw); }
+.sheet > section.card { border-radius: var(--shell-radius); }
+.sheet > section.card > h2:first-child, .sheet > section.card > div:first-child > h2 { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }

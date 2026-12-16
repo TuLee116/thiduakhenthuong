@@ -2,6 +2,7 @@
 import { useLocalDraft } from "@/components/local-draft";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Hero, accentOf } from "../../bao-cao/visual";
 import { useRouter } from "next/navigation";
 import { CellGuide } from "@/components/cell-guide";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -125,14 +126,13 @@ export default function BlockSheet({ view }: { view: View }) {
   const stepIdx = (k: number) => (view.skipBks && k === 2 ? 1 : k);
 
   return (
-    <div className="space-y-4 pb-24">
+    <div style={{ "--aw": accentOf(2) } as React.CSSProperties} className="sheet space-y-4 pb-24">
       {local.banner}
-      <div className="text-sm"><Link href="/kpi-khoi" className="no-underline">← Danh sách phiếu KPI Khối</Link></div>
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="!mb-0">KPI tập thể – {view.snapshot.name}</h1>
-        <span className={`badge ${st.cls}`}>{st.label}</span>
-      </div>
-      <p className="muted text-sm">{view.period.name} · {view.snapshot.template.name} · Tổng điểm thang 100 = {cfg.parts.map((p) => `Tiêu chí ${p.no} (${p.weight})`).join(" + ")} · Được xét thi đua từ {cfg.params.threshold} điểm</p>
+      <Hero eyebrow="Phiếu chấm · Giải 2 · KPI tập thể Khối / Phòng / Ban" title={view.snapshot.name}
+        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.period.name} · {view.snapshot.template.name} · Tổng điểm thang 100 = {cfg.parts.map((p) => `TC ${p.no} (${p.weight})`).join(" + ")} · Được xét thi đua từ {cfg.params.threshold} điểm</span></>}
+        actions={<Link href="/kpi-khoi" className="btn btn-sm no-underline">← Danh sách phiếu</Link>}
+        kpis={[{ v: `${view.status === "FINALIZED" ? steps.length : stepIdx(view.stage)}/${steps.length}`, ring: (view.status === "FINALIZED" ? steps.length : stepIdx(view.stage)) / (steps.length) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã chốt" : `Đang ở: ${steps[stepIdx(view.stage)]?.[0] ?? ""}` }]} />
+
       <div className="kpi-flow">
         {steps.map(([lbl, p], i) => {
           const cur = view.status === "FINALIZED" ? 99 : stepIdx(view.stage);

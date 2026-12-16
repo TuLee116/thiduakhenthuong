@@ -2,6 +2,7 @@
 import { useLocalDraft } from "@/components/local-draft";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Hero, accentOf } from "../../bao-cao/visual";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
@@ -156,14 +157,12 @@ export default function BchSheet({ view }: { view: View }) {
   const gw = (g: string) => t.criteria.filter((c) => c.group === g).reduce((a, c) => a + c.weight, 0);
 
   return (
-    <div className="space-y-4 pb-24">
+    <div style={{ "--aw": accentOf(3) } as React.CSSProperties} className="sheet space-y-4 pb-24">
       {local.banner}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-bch" className="no-underline">← Danh sách phiếu KPI cá nhân theo chức danh</Link><span className="flex items-center gap-3">{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="no-underline">? Hướng dẫn</Link></span></div>
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="!mb-0">KPI cá nhân – {view.snapshot.fullName}</h1>
-        <span className={`badge ${st.cls}`}>{st.label}</span>
-      </div>
-      <p className="muted text-sm">{view.snapshot.title.no}. {view.snapshot.title.name} (cấp {view.snapshot.title.grade}) · {view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"}{view.snapshot.projects?.length ? (view.snapshot.projects.length > 1 ? ` · ${view.snapshot.projects.length} công trình trong cụm: ${view.snapshot.projects.map((x) => x.code).join(", ")}` : ` · ${view.snapshot.projects[0].name}`) : ""} · {view.period.name} · {view.snapshot.template.name}</p>
+      <Hero eyebrow={`Phiếu chấm · Giải 3 · ${view.snapshot.title.no}. ${view.snapshot.title.name} (cấp ${view.snapshot.title.grade})`} title={view.snapshot.fullName}
+        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"}{view.snapshot.projects?.length ? (view.snapshot.projects.length > 1 ? ` · ${view.snapshot.projects.length} công trình trong cụm: ${view.snapshot.projects.map((x) => x.code).join(", ")}` : ` · ${view.snapshot.projects[0].name}`) : ""} · {view.period.name} · {view.snapshot.template.name}</span></>}
+        actions={<><Link href="/kpi-bch" className="btn btn-sm no-underline">← Danh sách phiếu</Link>{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link></>}
+        kpis={[{ v: `${view.status === "FINALIZED" ? 3 : view.stage}/${3}`, ring: (view.status === "FINALIZED" ? 3 : view.stage) / (3) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã duyệt" : `Đang ở: ${["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"][view.stage]}` }]} />
       {view.group && (
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
           <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : view.group.part ? <>Kiêm nhiệm — bản chấm Cấp 1 độc lập của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b> (chỉ xem)</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b>{view.group.weight}%</b></>}</div>

@@ -3,6 +3,7 @@ import { useLocalDraft } from "@/components/local-draft";
 import { CellGuide } from "@/components/cell-guide";
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { Hero, accentOf } from "../../bao-cao/visual";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
@@ -52,14 +53,13 @@ export default function EssayForm({ view }: { view: View }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div style={{ "--aw": accentOf(view.subjectType === "BLOCK" ? 2 : 4) } as React.CSSProperties} className="sheet space-y-4">
       {local.banner}
-      <Link href="/phieu-tu-luan" className="text-sm">← Danh sách phiếu tự luận</Link>
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="!mb-0">{view.subjectType === "BLOCK" ? "Phiếu tập thể" : "Phiếu cá nhân"} – {view.snapshot.name}</h1>
-        <span className={`badge ${EVAL_STATUS[view.status].cls}`}>{EVAL_STATUS[view.status].label}</span>
-      </div>
-      <p className="muted text-sm">{[view.snapshot.position, view.snapshot.department, view.snapshot.block].filter(Boolean).join(" · ")} · {view.period.name} · {view.snapshot.template.name}</p>
+      <Hero eyebrow={`Phiếu chấm · ${view.subjectType === "BLOCK" ? "Giải 2 · Tự luận tập thể phòng ban" : "Giải 4 · Tự luận cá nhân văn phòng"}`} title={view.snapshot.name}
+        meta={<><span className={`badge ${EVAL_STATUS[view.status].cls}`}>{EVAL_STATUS[view.status].label}</span><span>{[view.snapshot.position, view.snapshot.department, view.snapshot.block].filter(Boolean).join(" · ")} · {view.period.name} · {view.snapshot.template.name}</span></>}
+        actions={<Link href="/phieu-tu-luan" className="btn btn-sm no-underline">← Danh sách phiếu</Link>}
+        kpis={[{ v: `${view.status === "FINALIZED" ? (view.people.approver ? 3 : 2) : view.stage}/${view.people.approver ? 3 : 2}`, ring: (view.status === "FINALIZED" ? (view.people.approver ? 3 : 2) : view.stage) / (view.people.approver ? 3 : 2) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã chốt" : `Đang ở: Cấp ${view.stage + 1}` }]} />
+
       <div className="kpi-flow">
         {[["Cấp 1 – Đại diện", view.people.assessor], [view.people.approver ? "Cấp 2 – BKS (điều chỉnh nếu có)" : "Cấp 2 – BKS duyệt (chốt)", view.people.reviewer], ...(view.people.approver ? [["Cấp 3 – Lãnh đạo duyệt (điều chỉnh nếu có)", view.people.approver]] : [])].map(([lbl, p], k) => (
           <div key={lbl} className={`kpi-flow-step ${view.status === "FINALIZED" || view.stage > k ? "kpi-flow-step--done" : view.stage === k ? "kpi-flow-step--on" : ""}`}>

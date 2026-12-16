@@ -2,6 +2,7 @@
 import { useLocalDraft } from "@/components/local-draft";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { Hero, accentOf } from "../../bao-cao/visual";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
@@ -166,14 +167,12 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   const plan = cols[es ?? 2].input?.plan ?? cols[0].input?.plan;
 
   return (
-    <div className="space-y-4 pb-24">
+    <div style={{ "--aw": accentOf(1) } as React.CSSProperties} className="sheet space-y-4 pb-24">
       {local.banner}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-cum" className="no-underline">← Danh sách phiếu KPI cụm</Link><Link href="/kpi-cum/huong-dan" className="no-underline">? Hướng dẫn chấm</Link></div>
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="!mb-0">Phiếu KPI – {view.snapshot.code} · {view.snapshot.name}</h1>
-        <span className={`badge ${st.cls}`}>{st.label}</span>
-      </div>
-      <p className="muted text-sm">{view.period.name} · {view.snapshot.location} · Mẫu {view.snapshot.template.name}</p>
+      <Hero eyebrow="Phiếu chấm · Giải 1 · KPI tập thể Cụm công trình" title={`${view.snapshot.code} · ${view.snapshot.name}`}
+        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.period.name} · {view.snapshot.location} · Mẫu {view.snapshot.template.name}</span></>}
+        actions={<><Link href="/kpi-cum" className="btn btn-sm no-underline">← Danh sách phiếu</Link><Link href="/kpi-cum/huong-dan" className="btn btn-sm no-underline">? Hướng dẫn chấm</Link></>}
+        kpis={[{ v: `${view.status === "FINALIZED" ? 3 : view.stage}/${3}`, ring: (view.status === "FINALIZED" ? 3 : view.stage) / (3) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã chốt" : `Đang ở: ${["BCH tự đánh giá", "BKS kiểm tra", "BLĐ chốt"][view.stage]}` }]} />
 
       <div className="kpi-flow">
         {[["BCH tự đánh giá", view.people.preparer], ["BKS kiểm tra", view.people.checker], ["BLĐ chốt", view.people.finalizer]].map(([t, p], k) => (
