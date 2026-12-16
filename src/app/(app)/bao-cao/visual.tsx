@@ -63,27 +63,65 @@ export function CritList({ cs }: { cs: Crit[] }) {
   );
 }
 
-type Kpi = { v: string | number; l: React.ReactNode; sub?: React.ReactNode; ring?: number; warn?: boolean };
-/** Dải đầu trang dùng chung (Kết quả đánh giá, Bảng tổng hợp đầy đủ): tiêu đề + đợt + thao tác bên trái, chỉ số bên phải; màu theo giải */
+export type Kpi = { v: string | number; l: React.ReactNode; sub?: React.ReactNode; ring?: number; warn?: boolean; tone?: Tone; icon?: KpiIcon };
+type Tone = "accent" | "teal" | "amber" | "green" | "red";
+type KpiIcon = "people" | "clock" | "check" | "chart" | "award" | "alert";
+const TONE: Record<Tone, string> = { accent: "var(--aw, #2563eb)", teal: "#0d9488", amber: "#d97706", green: "#059669", red: "#dc2626" };
+const ICON: Record<KpiIcon, string> = {
+  people: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
+  check: "M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4 12 14.01l-3-3",
+  chart: "M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3",
+  award: "M12 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 12.9 7 22l5-3 5 3-1.2-9.1",
+  alert: "M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01",
+};
+/** Đoán biểu tượng / màu theo nội dung chỉ số (không cần khai báo ở từng trang) */
+function guess(k: Kpi, i: number): { tone: Tone; icon: KpiIcon } {
+  const t = typeof k.l === "string" ? k.l.toLowerCase() : "";
+  const icon: KpiIcon = k.icon ?? (k.warn ? "alert" : /chốt|duyệt|bước|xong/.test(t) ? "check" : /chờ|lượt/.test(t) ? "clock" : /bình quân|điểm|tỷ lệ/.test(t) ? "chart" : /thi đua|tốt|xuất sắc|đạt|lỗi|khống chế/.test(t) ? "award" : "people");
+  const tone: Tone = k.tone ?? (k.warn ? "amber" : icon === "check" ? "green" : icon === "clock" ? "amber" : icon === "award" ? "teal" : i === 0 ? "accent" : icon === "chart" ? "accent" : "teal");
+  return { tone, icon };
+}
+
+/** Hàng thẻ chỉ số (tách khỏi dải đầu trang): số to, biểu tượng / vòng tiến độ theo màu */
+export function KpiRow({ kpis }: { kpis?: Kpi[] }) {
+  if (!kpis?.length) return null;
+  return (
+    <div className="kpi-row">
+      {kpis.map((k, i) => {
+        const g = guess(k, i);
+        const c = TONE[g.tone];
+        return (
+          <div key={i} className="kpi-card" style={{ "--k": c } as React.CSSProperties}>
+            {k.ring !== undefined
+              ? <Ring v={k.ring} size={62} stroke={7} color={c} track="var(--shell-line)"><b className="kpi-ring-v">{k.v}</b></Ring>
+              : <span className="kpi-ic" aria-hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={ICON[g.icon]} /></svg></span>}
+            <div className="min-w-0">
+              {k.ring === undefined && <div className="kpi-v">{k.v}</div>}
+              <div className="kpi-l">{k.l}</div>
+              {k.sub && <div className="kpi-s">{k.sub}</div>}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Dải đầu trang dùng chung (Kết quả đánh giá, Bảng tổng hợp, danh sách / phiếu): tiêu đề + đợt + thao tác; chỉ số tách thành hàng thẻ bên dưới; màu theo giải */
 export function Hero({ eyebrow, title, meta, actions, kpis }: { eyebrow: string; title: string; meta?: React.ReactNode; actions?: React.ReactNode; kpis?: Kpi[] }) {
   return (
-    <section className="ov-hero rv-hero">
-      <div className="min-w-0 flex-1">
-        <div className="ov-eyebrow">{eyebrow}</div>
-        <h1 className="ov-title">{title}</h1>
-        {meta && <div className="ov-meta">{meta}</div>}
-        {actions && <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
-      </div>
-      {!!kpis?.length && (
-        <div className="ov-kpis">
-          {kpis.map((k, i) => k.ring !== undefined ? (
-            <div key={i} className="ov-kpi ov-kpi-ring"><Ring v={k.ring} size={70} stroke={7} color={i % 2 ? "#5eead4" : "#fff"} track="rgba(255,255,255,.18)"><b>{k.v}</b></Ring><span className="ov-kpi-l">{k.l}{k.sub && <><br /><small>{k.sub}</small></>}</span></div>
-          ) : (
-            <div key={i} className="ov-kpi"><span className={`ov-kpi-v ${k.warn ? "!text-amber-300" : ""}`}>{k.v}</span><span className="ov-kpi-l">{k.l}{k.sub && <><br /><small>{k.sub}</small></>}</span></div>
-          ))}
+    <>
+      <section className="ov-hero rv-hero">
+        <div className="min-w-0 flex-1">
+          <div className="ov-eyebrow">{eyebrow}</div>
+          <h1 className="ov-title">{title}</h1>
+          {meta && <div className="ov-meta">{meta}</div>}
+          {actions && <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
-      )}
-    </section>
+      </section>
+      <KpiRow kpis={kpis} />
+    </>
   );
 }
 

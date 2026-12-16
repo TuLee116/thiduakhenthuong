@@ -6,7 +6,7 @@ import { PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview, mucFor } from "@/server/services/access";
 import { periodReport, reportPeriods } from "@/server/services/reports";
 import { PeriodPicker, fmt, pct, sumProgress } from "../bao-cao/parts";
-import { Ring, accentOf } from "../bao-cao/visual";
+import { KpiRow, Ring, accentOf } from "../bao-cao/visual";
 import { MUC } from "../bao-cao/muc";
 
 /**
@@ -39,14 +39,12 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
           {r && <p className="ov-meta"><span className={`badge ${PERIOD_STATUS[r.period.status].cls}`}>{PERIOD_STATUS[r.period.status].label}</span><span>Phạm vi: <b>{scope}</b></span></p>}
           {periods.length > 1 && pid && <div className="mt-3"><PeriodPicker periods={periods} value={pid} action="/tong-quan" /></div>}
         </div>
-        {r && (
-          <div className="ov-kpis">
-            <div className="ov-kpi"><span className="ov-kpi-v">{objects.toLocaleString("vi-VN")}</span><span className="ov-kpi-l">đối tượng được đánh giá</span></div>
-            <div className="ov-kpi"><span className="ov-kpi-v">{(all.IN_REVIEW + all.PENDING_FINAL).toLocaleString("vi-VN")}</span><span className="ov-kpi-l">phiếu chờ duyệt<br /><small>BKS {all.IN_REVIEW} · Lãnh đạo {all.PENDING_FINAL}</small></span></div>
-            <div className="ov-kpi ov-kpi-ring"><Ring v={done} size={76} stroke={8} color="#5eead4" track="rgba(255,255,255,.18)"><b>{done}%</b></Ring><span className="ov-kpi-l">đã chốt<br /><small>{all.FINALIZED}/{all.total} phiếu</small></span></div>
-          </div>
-        )}
       </section>
+      {r && <KpiRow kpis={[
+        { v: objects.toLocaleString("vi-VN"), l: "Đối tượng được đánh giá", icon: "people", tone: "accent" },
+        { v: (all.IN_REVIEW + all.PENDING_FINAL).toLocaleString("vi-VN"), l: "Phiếu chờ duyệt", sub: `BKS ${all.IN_REVIEW} · Lãnh đạo ${all.PENDING_FINAL}`, icon: "clock", tone: "amber" },
+        { v: `${done}%`, ring: done, l: "Đã chốt", sub: `${all.FINALIZED}/${all.total} phiếu`, tone: "green" },
+      ]} />}
 
       {!r ? <div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div> : (
         <>

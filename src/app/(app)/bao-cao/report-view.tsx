@@ -6,7 +6,7 @@ import { EVAL_STATUS, PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview, mucFor } from "@/server/services/access";
 import { periodReport, reportPeriods } from "@/server/services/reports";
 import { PeriodPicker, fmt, pct } from "./parts";
-import { Ring, accentOf } from "./visual";
+import { KpiRow, accentOf } from "./visual";
 import { pickMuc } from "./sections";
 import { MUC } from "./muc";
 
@@ -44,15 +44,13 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
             {canExcel(a) && <a className="btn btn-sm no-underline" href={`/api/reports/export?periodId=${pid}`}>⬇ Xuất Excel</a>}
           </div>
         </div>
-        {sum && cur?.has(r) && (
-          <div className="ov-kpis">
-            <div className="ov-kpi"><span className="ov-kpi-v">{sum.n.toLocaleString("vi-VN")}</span><span className="ov-kpi-l">{sum.unit}</span></div>
-            <div className="ov-kpi ov-kpi-ring"><Ring v={sum.avgNum ?? 0} size={70} stroke={7} color="#fff" track="rgba(255,255,255,.18)"><b>{sum.avgNum === null ? "–" : fmt(sum.avgNum, 1)}</b></Ring><span className="ov-kpi-l">{sum.avgLabel}</span></div>
-            {sum.p && <div className="ov-kpi ov-kpi-ring"><Ring v={pct(sum.p.FINALIZED, sum.p.total)} size={70} stroke={7} color="#5eead4" track="rgba(255,255,255,.18)"><b>{pct(sum.p.FINALIZED, sum.p.total)}%</b></Ring><span className="ov-kpi-l">đã chốt {sum.p.FINALIZED}/{sum.p.total}<br /><small>BKS {sum.p.IN_REVIEW} · Lãnh đạo {sum.p.PENDING_FINAL}</small></span></div>}
-            {sum.extra && <div className="ov-kpi"><span className={`ov-kpi-v ${sum.extra.warn ? "!text-amber-300" : ""}`}>{sum.extra.v.toLocaleString("vi-VN")}</span><span className="ov-kpi-l">{sum.extra.l}{sum.extra.sub && <><br /><small>{sum.extra.sub}</small></>}</span></div>}
-          </div>
-        )}
       </section>
+      {sum && cur?.has(r) && <KpiRow kpis={[
+        { v: sum.n.toLocaleString("vi-VN"), l: sum.unit, icon: "people", tone: "accent" },
+        { v: sum.avgNum === null ? "–" : fmt(sum.avgNum, 1), ring: sum.avgNum ?? 0, l: sum.avgLabel, tone: "accent" },
+        ...(sum.p ? [{ v: `${pct(sum.p.FINALIZED, sum.p.total)}%`, ring: pct(sum.p.FINALIZED, sum.p.total), l: `Đã chốt ${sum.p.FINALIZED}/${sum.p.total}`, sub: `Chờ BKS ${sum.p.IN_REVIEW} · Chờ Lãnh đạo ${sum.p.PENDING_FINAL}`, tone: "green" as const }] : []),
+        ...(sum.extra ? [{ v: sum.extra.v.toLocaleString("vi-VN"), l: sum.extra.l, sub: sum.extra.sub, warn: sum.extra.warn, icon: sum.extra.warn ? "alert" as const : "award" as const }] : []),
+      ]} />}
 
       {/* Phần trên: tóm tắt (số liệu chính, biểu đồ) · phần dưới: bảng kết quả chi tiết có lọc */}
       {cur && cur.has(r) && <cur.Overview r={r} pid={pid} keep={keep} />}
