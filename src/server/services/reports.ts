@@ -56,7 +56,7 @@ export async function periodReport(actor: Actor, periodId: string) {
   const bchRows = bch?.rows ?? [];
   return {
     period, all: vs.all, units,
-    site: site ? { rows: siteRows, progress: progressOf(siteRows), classes: byClass(siteRows) } : null,
+    site: site ? { rows: siteRows, progress: progressOf(siteRows), classes: byClass(siteRows), weights: site.config.weights, avgPenaltyRate: site.avgPenaltyRate } : null,
     bch: bch ? { rows: bchRows, totals: bch.totals, progress: progressOf(bchRows), classes: byClass(bchRows) } : null,
     essayInd: essay ? { rows: essayInd, progress: progressOf(essayInd), classes: byClass(essayInd), sections: essay.sectionMeta.USER } : null,
     essayUnit: essay ? { rows: essayUnit, progress: progressOf(essayUnit), classes: byClass(essayUnit), sections: essay.sectionMeta.BLOCK } : null,
