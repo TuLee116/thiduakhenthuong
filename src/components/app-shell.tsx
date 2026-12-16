@@ -77,6 +77,21 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
   const acctRef = useOutside(acct, () => setAcct(false));
   const qRef = useOutside(qOpen, () => setQOpen(false));
   useEffect(() => { setMenu(false); setBell(false); setAcct(false); setQOpen(false); setSubOpen({}); }, [path]);
+  // Nút "Quay lại": ghi lối đi trong phiên (giữ cả đợt / bộ lọc ở tham số), quay về trang trước đó trong hệ thống
+  const [back, setBack] = useState<{ href: string; label: string } | null>(null);
+  useEffect(() => {
+    const here = location.pathname + location.search;
+    let st: string[] = [];
+    try { st = JSON.parse(sessionStorage.getItem("tdkt-nav") ?? "[]"); } catch {}
+    if (st[st.length - 1] !== here) { if (st.length >= 2 && st[st.length - 2] === here) st.pop(); else st.push(here); }
+    st = st.slice(-30);
+    try { sessionStorage.setItem("tdkt-nav", JSON.stringify(st)); } catch {}
+    const prev = st.length >= 2 ? st[st.length - 2] : null;
+    const prevPath = prev?.split("?")[0] ?? "";
+    const hit = [...flat].sort((a, b) => b.href.length - a.href.length).find((x) => prevPath === x.href || prevPath.startsWith(x.href + "/"));
+    const parent = groups.flatMap((g) => g.items).find((i) => i.children?.some((c) => c.href === hit?.href) && i.href !== hit?.href);
+    setBack(prev && prevPath !== location.pathname ? { href: prev, label: hit ? (parent ? `${parent.label} · ${hit.label}` : hit.label) : "trang trước" } : null);
+  }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const on = (href: string, exact = false) => path === href || (!exact && path.startsWith(href + "/"));
   const flat = useMemo(() => groups.flatMap((g) => g.items.flatMap((i) => [{ href: i.href, label: i.label, exact: !!i.children || !!i.exact }, ...(i.children ?? []).map((c) => ({ href: c.href, label: c.label, exact: c.href === i.href }))])), [groups]);
@@ -183,6 +198,12 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
                 try { localStorage.setItem("tdkt-side", hide ? "hidden" : "shown"); } catch {}
                 setSideHidden(hide);
               }}><Icon name="menu" /></button>
+            {back && (
+              <Link href={back.href} className="shell-back" title={`Quay lại: ${back.label}`}
+                onClick={(e) => { if (window.history.length > 1) { e.preventDefault(); router.back(); } }}>
+                <span aria-hidden>←</span><span className="hidden max-w-[16rem] truncate sm:inline">{back.label}</span><span className="sr-only sm:hidden">Quay lại</span>
+              </Link>
+            )}
             <div className="shell-title min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.01em] md:text-lg">{title}</div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2.5">
               <div ref={qRef} className="shell-searchbox relative hidden md:block">

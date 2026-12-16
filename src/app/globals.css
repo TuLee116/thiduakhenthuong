@@ -805,3 +805,7 @@
 
 /* Tổng quan & Báo cáo: 4 mục kết quả đánh giá */
 .tbl th .th-sub { display: block; font-weight: 500; text-transform: none; letter-spacing: 0; opacity: .75; }
+
+/* Nút quay lại trang trước (thanh tiêu đề) */
+.shell-back { display: inline-flex; align-items: center; gap: 6px; flex: none; max-width: 40%; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--shell-line); background: var(--shell-panel); color: var(--shell-ink); font-size: 13px; font-weight: 600; text-decoration: none; }
+.shell-back:hover { border-color: var(--c-teal); color: var(--c-teal); }
