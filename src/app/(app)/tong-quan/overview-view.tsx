@@ -6,14 +6,14 @@ import { PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview, mucFor } from "@/server/services/access";
 import { periodReport, reportPeriods } from "@/server/services/reports";
 import { PeriodPicker, fmt, pct, sumProgress } from "../bao-cao/parts";
-import { CritList, Ring, accentOf } from "../bao-cao/visual";
+import { Ring, accentOf } from "../bao-cao/visual";
 import { MUC } from "../bao-cao/muc";
 
 /**
  * Tổng quan (trang gốc):
  *  - dải tổng quan đợt: số đối tượng, % đã chốt toàn đợt, chờ duyệt
  *  - 5 thẻ giải (1–4 theo Kết quả đánh giá, 5. Giải khác — bổ sung sau); bấm thẻ → kết quả của giải
- *  - tiêu chí chấm từng giải (lưới 2 cột): điểm bình quân / tối đa, tỷ lệ đạt
+ *  - mỗi giải 1 cột: thẻ giải + tên các tiêu chí chấm (số liệu xem ở Kết quả đánh giá)
  */
 export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   const a = await guard(requireActor());
@@ -50,52 +50,50 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
 
       {!r ? <div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div> : (
         <>
-          {/* 5 thẻ giải */}
+          {/* Mỗi giải 1 cột dọc: thẻ giải (số liệu chính) + danh sách tiêu chí chấm (chỉ tên — bấm vào xem kết quả có số liệu) */}
           <div className="aw-grid">
-            {sums.map(({ m, s, has }) => {
+            {sums.map(({ m, s, has, cs }) => {
               const c = accentOf(m.no);
               const score = s.avgNum;
               return (
-                <Link key={m.key} href={href(m.slug)} className="aw no-underline" style={{ "--aw": c } as React.CSSProperties}>
-                  <div className="aw-top"><span className="aw-no">{m.no}</span><span className="aw-kind">{m.no <= 2 ? "Tập thể" : "Cá nhân"}</span><span className="aw-arrow" aria-hidden>→</span></div>
-                  <div className="aw-name">{m.award}</div>
-                  {has ? (
-                    <div className="aw-mid">
-                      <Ring v={score ?? 0} size={68} stroke={7} color={c} track="var(--shell-line)"><b className="text-[15px]">{score === null ? "–" : fmt(score, 1)}</b></Ring>
-                      <div className="min-w-0">
-                        <div className="aw-n"><b>{s.n.toLocaleString("vi-VN")}</b> {s.unit}</div>
-                        <div className="aw-sub">{s.avgLabel}</div>
+                <div key={m.key} className="aw-col" style={{ "--aw": c } as React.CSSProperties}>
+                  <Link href={href(m.slug)} className="aw no-underline">
+                    <div className="aw-top"><span className="aw-no">{m.no}</span><span className="aw-kind">{m.no <= 2 ? "Tập thể" : "Cá nhân"}</span><span className="aw-arrow" aria-hidden>→</span></div>
+                    <div className="aw-name">{m.award}</div>
+                    {has ? (
+                      <div className="aw-mid">
+                        <Ring v={score ?? 0} size={68} stroke={7} color={c} track="var(--shell-line)"><b className="text-[15px]">{score === null ? "–" : fmt(score, 1)}</b></Ring>
+                        <div className="min-w-0">
+                          <div className="aw-n"><b>{s.n.toLocaleString("vi-VN")}</b> {s.unit}</div>
+                          <div className="aw-sub">{s.avgLabel}</div>
+                        </div>
                       </div>
-                    </div>
-                  ) : <div className="aw-empty">Đợt này chưa có phiếu</div>}
-                  {s.p && s.p.total > 0 && (
-                    <div className="aw-prog">
-                      <div className="aw-bar"><span style={{ width: `${pct(s.p.FINALIZED, s.p.total)}%` }} /></div>
-                      <div className="aw-prog-l"><span>Đã chốt</span><b>{s.p.FINALIZED}/{s.p.total}</b></div>
-                    </div>
-                  )}
-                </Link>
+                    ) : <div className="aw-empty">Đợt này chưa có phiếu</div>}
+                    {s.p && s.p.total > 0 && (
+                      <div className="aw-prog">
+                        <div className="aw-bar"><span style={{ width: `${pct(s.p.FINALIZED, s.p.total)}%` }} /></div>
+                        <div className="aw-prog-l"><span>Đã chốt</span><b>{s.p.FINALIZED}/{s.p.total}</b></div>
+                      </div>
+                    )}
+                  </Link>
+                  <Link href={href(m.slug)} className="aw-crit no-underline" title="Xem kết quả (có số liệu từng tiêu chí)">
+                    <div className="aw-crit-head"><span>Tiêu chí chấm</span><span aria-hidden>→</span></div>
+                    {cs.length ? (
+                      <ol>{cs.map((x) => <li key={x.id}><b>{x.code}</b><span>{x.label}</span></li>)}</ol>
+                    ) : <p className="crit-none !m-0">{has ? "Mẫu phiếu không có tiêu chí chấm theo điểm." : "Đợt này chưa có phiếu."}</p>}
+                  </Link>
+                </div>
               );
             })}
-            {r.all && <div className="aw aw-off" aria-disabled>
-              <div className="aw-top"><span className="aw-no">5</span><span className="aw-kind">Khác</span></div>
-              <div className="aw-name">Giải khác</div>
-              <div className="aw-empty">Sẽ bổ sung sau</div>
-            </div>}
-          </div>
-
-          {/* Tiêu chí chấm từng giải */}
-          <div className="grid gap-3 xl:grid-cols-2">
-            {sums.map(({ m, s, has, cs }) => (
-              <section key={m.key} className="crit-card" style={{ "--aw": accentOf(m.no) } as React.CSSProperties}>
-                <header className="crit-head">
-                  <span className="aw-no">{m.no}</span>
-                  <div className="min-w-0"><h2 className="crit-title">{m.award}</h2><span className="crit-sub">Tiêu chí chấm · bình quân {s.n.toLocaleString("vi-VN")} {s.unit}</span></div>
-                  <Link href={href(m.slug)} className="crit-link no-underline">Xem kết quả →</Link>
-                </header>
-                {cs.length ? <CritList cs={cs} /> : <p className="crit-none">{has ? "Mẫu phiếu của đợt không có tiêu chí chấm theo điểm." : "Đợt này chưa có phiếu của giải."}</p>}
-              </section>
-            ))}
+            {r.all && (
+              <div className="aw-col">
+                <div className="aw aw-off" aria-disabled>
+                  <div className="aw-top"><span className="aw-no">5</span><span className="aw-kind">Khác</span></div>
+                  <div className="aw-name">Giải khác</div>
+                  <div className="aw-empty">Sẽ bổ sung sau</div>
+                </div>
+              </div>
+            )}
           </div>
         </>
       )}

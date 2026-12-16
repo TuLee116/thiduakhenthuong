@@ -17,7 +17,7 @@
   --color-teal-brand: #14b8a6;
   --color-tmn-red: #e8343a; /* đỏ logo TMN — điểm nhấn */
   --font-sans: "Montserrat Variable", "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-body: "Be Vietnam Pro", "Montserrat Variable", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-body: "Montserrat Variable", "Montserrat", "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 /* ===== Token màu ngữ nghĩa — theo mẫu "Quản trị tài chính": Navy #1F3A6E · Teal #0FA3A3 · nền pastel / đêm — Light / Dark ===== */
@@ -331,7 +331,8 @@
 :root[data-theme="dark"] .app-shell .shell-brandbar img { background: #fff; border-radius: 8px; padding: 2px 4px; }
 
 /* ===== Phông chữ ===== */
-.app-shell { font-family: var(--font-body); }
+.app-shell { font-family: var(--font-body); font-weight: 500; }
+.app-shell b, .app-shell strong, .app-shell th { font-weight: 700; }
 .app-shell h1, .app-shell h2, .app-shell h3, .app-shell .shell-brand, .app-shell .shell-title, .app-shell .dash-hero-title,
 .app-shell .dash-eyebrow, .app-shell .dash-action-title, .app-shell .dash-kpi .text-2xl, .app-shell .text-2xl, .app-shell .dash-rk,
 .app-shell .shell-brand-sub, .app-shell .shell-group { font-family: var(--font-sans); }
@@ -908,3 +909,12 @@ a.aw:hover .aw-arrow { transform: translateX(3px); color: var(--aw); }
 .peer-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--aw, var(--shell-muted)); }
 .peer-select { flex: 1; min-width: 16rem; max-width: 44rem; width: auto !important; }
 .peer-count { font-size: 12.5px; color: var(--shell-muted); font-variant-numeric: tabular-nums; }
+/* Tổng quan: mỗi giải 1 cột dọc — thẻ giải + tên tiêu chí chấm */
+.aw-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.aw-crit { flex: 1; display: block; padding: 14px 16px; border-radius: var(--shell-radius); border: 1px solid var(--shell-line); border-top: 3px solid var(--aw); background: var(--shell-panel); color: var(--shell-ink); box-shadow: var(--shell-shadow); }
+a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-line)); border-top-color: var(--aw); }
+.aw-crit-head { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--aw); }
+.aw-crit ol { list-style: none; margin: 0; padding: 0; }
+.aw-crit li { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr); gap: 8px; padding: 8px 0; border-top: 1px dashed var(--shell-line); font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.aw-crit li:first-child { border-top: 0; }
+.aw-crit li b { font-size: 12px; font-weight: 800; color: var(--aw); }
