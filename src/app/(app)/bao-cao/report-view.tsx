@@ -52,8 +52,6 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
         ...(sum.extra ? [{ v: sum.extra.v.toLocaleString("vi-VN"), l: sum.extra.l, sub: sum.extra.sub, warn: sum.extra.warn, icon: sum.extra.warn ? "alert" as const : "award" as const }] : []),
       ]} />}
 
-      {/* Phần trên: tóm tắt (số liệu chính, biểu đồ) · phần dưới: bảng kết quả chi tiết có lọc */}
-      {cur && cur.has(r) && <cur.Overview r={r} pid={pid} keep={keep} />}
 
       {cur && cur.has(r) && (
         <div className="crit-card rv-filter flex flex-wrap items-end gap-3">
@@ -69,6 +67,9 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
 
       {cur && cur.has(r) ? <cur.Report r={r} pid={pid} keep={keep} />
         : <div className="crit-card text-sm text-[var(--shell-muted)]">{cur ? `${cur.no}. ${cur.title}: đợt này chưa có phiếu trong phạm vi của bạn.` : "Đợt này chưa có phiếu đánh giá trong phạm vi của bạn."}</div>}
+
+      {/* Bảng kết quả chi tiết (có lọc) ở trên · tiêu chí chấm & biểu đồ ở dưới */}
+      {cur && cur.has(r) && <cur.Overview r={r} pid={pid} keep={keep} />}
     </div>
   );
 }
