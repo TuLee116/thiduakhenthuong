@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { ClassBar, ClassLabel, ProgressCard, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
 import { HBarChart, Histogram } from "./charts";
-import { Empty, SecHead, avg, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
 
 const Kn = ({ parts, coverage }: { parts: { assessor: string; weight: number }[]; coverage: number }) =>
   parts.length ? <div className="truncate text-xs text-indigo-700 dark:text-indigo-300" title={parts.map((y) => `${y.assessor} ${y.weight}%`).join(" · ")}>Kiêm nhiệm: {parts.map((y) => `${y.assessor} ${y.weight}%`).join(" · ")}{coverage < 99.9 ? " · thiếu phần" : ""}</div> : null;
@@ -14,7 +14,7 @@ function Overview({ r, pid }: SecProps) {
   const e = r.essayInd!;
   const rows = e.rows, secs = e.sections;
   const scored = rows.filter((x) => x.percent !== null);
-  const secAvg = secs.map((s, i) => ({ id: String(i), label: s.title, v: avg(rows.map((x) => (x.sections?.[i] !== null && x.sections?.[i] !== undefined && s.max ? (x.sections[i]! / s.max) * 100 : null))), cls: null }));
+  const secAvg = secs.map((s, i) => ({ id: String(i), label: s.title, v: avg(rows.map((x) => (x.sections?.[i] !== null && x.sections?.[i] !== undefined && s.max ? (x.sections[i]! / s.max) * 100 : null))), cls: tone(avg(rows.map((x) => (x.sections?.[i] !== null && x.sections?.[i] !== undefined && s.max ? (x.sections[i]! / s.max) * 100 : null)))) }));
   const top = scored.slice(0, 8);
   return (
     <div className="space-y-3">
