@@ -1,7 +1,7 @@
 /** Mục 3 — KQĐG Cụm công trình (KPI tập thể cụm, mẫu V8): như "Mục 1. Kết quả xét thi đua và xếp hạng" của file Excel */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
-import { ClassBar, ClassLabel, ProgressCard, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
+import { ClassBar, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
 import { HBarChart } from "./charts";
 import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
 
@@ -71,7 +71,6 @@ function Report({ r, pid, keep }: SecProps) {
   return (
     <section className="card space-y-3">
       <SecHead title="3. KQĐG Cụm công trình" sub="KPI tập thể cụm" href={`/kpi-cum/tong-hop?periodId=${pid}`} />
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,22rem)_1fr]"><ProgressCard title="Tiến độ 3 cấp" p={s.progress} /><div className="space-y-2 self-center"><ClassBar classes={s.classes} /><p className="text-xs text-[var(--shell-muted)]">Tổng điểm = TC 01 sản lượng ({s.weights.tc1}) + TC 02 biên bản phạt CĐT ({s.weights.tc2}) + TC 03 An toàn – Chất lượng – Tiến độ – Hiệu quả ({s.weights.tc3}) · xếp hạng theo điểm A (bằng điểm cùng hạng) · tỷ lệ phạt bình quân {fmt(pctOf(s.avgPenaltyRate), 3)}%.</p></div></div>
       <Table rows={rows} w={s.weights} />
     </section>
   );
