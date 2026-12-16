@@ -5,7 +5,8 @@ import { canExcel, requireActor } from "@/lib/auth";
 import { EVAL_STATUS, PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview } from "@/server/services/access";
 import { periodReport, reportPeriods } from "@/server/services/reports";
-import { PeriodPicker } from "./parts";
+import { PeriodPicker, fmt, pct } from "./parts";
+import { Ring, accentOf } from "./visual";
 import { pickMuc } from "./sections";
 import { MUC } from "./muc";
 
@@ -27,25 +28,35 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
   // Vào từ menu (/bao-cao/<mục>): đúng mục đó, kể cả khi đợt chưa có phiếu của mục
   const fixed = slug ? MUC.find((m) => m.slug === slug) ?? null : null;
   const cur = fixed ?? pickMuc(MUC, r, sp.muc);
+  const sum = cur ? cur.summary(r) : null;
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="!mb-1">Kết quả đánh giá{cur ? ` · ${cur.no}. ${cur.title.replace(/^KQĐG /, "")}` : ""}</h1>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--shell-muted)]"><span className="font-semibold text-[var(--shell-ink)]">{r.period.name}</span><span className={`badge ${PERIOD_STATUS[r.period.status].cls}`}>{PERIOD_STATUS[r.period.status].label}</span><span>Phạm vi: <b className="text-[var(--shell-ink)]">{scope}</b></span></p>
+    <div className="space-y-4" style={{ "--aw": cur ? accentOf(cur.no) : undefined } as React.CSSProperties}>
+      <section className="ov-hero rv-hero">
+        <div className="min-w-0 flex-1">
+          <div className="ov-eyebrow">Kết quả đánh giá{cur ? ` · Giải ${cur.no}/${MUC.length}` : ""}</div>
+          <h1 className="ov-title">{cur ? cur.award : "Kết quả đánh giá"}</h1>
+          <p className="ov-meta"><b>{r.period.name}</b><span className={`badge ${PERIOD_STATUS[r.period.status].cls}`}>{PERIOD_STATUS[r.period.status].label}</span><span>Phạm vi: <b>{scope}</b></span></p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {periods.length > 1 && <PeriodPicker periods={periods} value={pid} action={base} />}
+            {canExcel(a) && <a className="btn btn-sm no-underline" href={`/api/reports/export?periodId=${pid}`}>⬇ Xuất Excel</a>}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {periods.length > 1 && <PeriodPicker periods={periods} value={pid} action={base} />}
-          {canExcel(a) && <a className="btn btn-primary btn-sm no-underline" href={`/api/reports/export?periodId=${pid}`}>⬇ Xuất Excel</a>}
-        </div>
-      </header>
+        {sum && cur?.has(r) && (
+          <div className="ov-kpis">
+            <div className="ov-kpi"><span className="ov-kpi-v">{sum.n.toLocaleString("vi-VN")}</span><span className="ov-kpi-l">{sum.unit}</span></div>
+            <div className="ov-kpi ov-kpi-ring"><Ring v={sum.avgNum ?? 0} size={70} stroke={7} color="#fff" track="rgba(255,255,255,.18)"><b>{sum.avgNum === null ? "–" : fmt(sum.avgNum, 1)}</b></Ring><span className="ov-kpi-l">{sum.avgLabel}</span></div>
+            {sum.p && <div className="ov-kpi ov-kpi-ring"><Ring v={pct(sum.p.FINALIZED, sum.p.total)} size={70} stroke={7} color="#5eead4" track="rgba(255,255,255,.18)"><b>{pct(sum.p.FINALIZED, sum.p.total)}%</b></Ring><span className="ov-kpi-l">đã chốt {sum.p.FINALIZED}/{sum.p.total}<br /><small>BKS {sum.p.IN_REVIEW} · Lãnh đạo {sum.p.PENDING_FINAL}</small></span></div>}
+            {sum.extra && <div className="ov-kpi"><span className={`ov-kpi-v ${sum.extra.warn ? "!text-amber-300" : ""}`}>{sum.extra.v.toLocaleString("vi-VN")}</span><span className="ov-kpi-l">{sum.extra.l}{sum.extra.sub && <><br /><small>{sum.extra.sub}</small></>}</span></div>}
+          </div>
+        )}
+      </section>
 
       {/* Phần trên: tóm tắt (số liệu chính, biểu đồ) · phần dưới: bảng kết quả chi tiết có lọc */}
       {cur && cur.has(r) && <cur.Overview r={r} pid={pid} keep={keep} />}
 
       {cur && cur.has(r) && (
-        <div className="card flex flex-wrap items-end gap-3 !py-3">
+        <div className="crit-card rv-filter flex flex-wrap items-end gap-3">
           <form action={base} className="flex flex-1 flex-wrap items-end gap-2 text-sm">
             <input type="hidden" name="periodId" value={pid} />{!slug && <input type="hidden" name="muc" value={cur.key} />}
             <label><span className="label">Trạng thái</span><select name="status" defaultValue={sp.status ?? ""} className="input !w-auto"><option value="">Tất cả</option>{Object.entries(EVAL_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
@@ -57,7 +68,7 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
       )}
 
       {cur && cur.has(r) ? <cur.Report r={r} pid={pid} keep={keep} />
-        : <div className="card text-sm text-[var(--shell-muted)]">{cur ? `${cur.no}. ${cur.title}: đợt này chưa có phiếu trong phạm vi của bạn.` : "Đợt này chưa có phiếu đánh giá trong phạm vi của bạn."}</div>}
+        : <div className="crit-card text-sm text-[var(--shell-muted)]">{cur ? `${cur.no}. ${cur.title}: đợt này chưa có phiếu trong phạm vi của bạn.` : "Đợt này chưa có phiếu đánh giá trong phạm vi của bạn."}</div>}
     </div>
   );
 }

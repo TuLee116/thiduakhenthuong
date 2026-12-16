@@ -14,14 +14,12 @@ export type SecDef = {
   /** Tiêu chí chấm (điểm tối đa · điểm bình quân · tỷ lệ đạt) — dùng ở Tổng quan và biểu đồ của mục */
   criteria: (r: PeriodReport) => Crit[];
   /** Số liệu cho box giải ở Tổng quan */
-  summary: (r: PeriodReport) => { n: number; unit: string; p: Progress | null; /** điểm bình quân thang 100 (hoặc %) */ avgNum: number | null; avgLabel: string };
+  summary: (r: PeriodReport) => { n: number; unit: string; p: Progress | null; /** điểm bình quân thang 100 (hoặc %) */ avgNum: number | null; avgLabel: string; /** chỉ số riêng của giải */ extra?: { v: number; l: string; sub?: string; warn?: boolean } };
   Overview: (p: SecProps) => React.ReactNode; Report: (p: SecProps) => React.ReactNode;
 };
 type Progress = NonNullable<PeriodReport["site"]>["progress"];
 /** 1 tiêu chí chấm: max = điểm tối đa (null nếu khác nhau theo đối tượng → maxNote) */
 export type Crit = { id: string; code: string; label: string; max: number | null; maxNote?: string; score: number | null; rate: number | null };
-/** Tỷ lệ đạt bình quân theo tiêu chí → hàng của biểu đồ thanh */
-export const critBars = (cs: Crit[]) => cs.map((c) => ({ id: c.id, label: `${c.code} (/${c.max ?? c.maxNote ?? "—"})`, v: c.rate, cls: tone(c.rate) }));
 
 /** Mục đang xem: theo tham số ?muc=, không có thì mục đầu tiên có dữ liệu */
 export function pickMuc(list: SecDef[], r: PeriodReport, want?: string): SecDef | null {
@@ -32,11 +30,10 @@ export function pickMuc(list: SecDef[], r: PeriodReport, want?: string): SecDef 
 /** Đầu mục: tiêu đề + liên kết bảng tổng hợp đầy đủ */
 export function SecHead({ title, sub, href }: { title: string; sub?: string; href?: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <h2 className="!mb-0">{title}</h2>
-      {sub && <span className="text-sm text-[var(--shell-muted)]">{sub}</span>}
-      {href && <Link href={href} className="btn btn-sm ml-auto no-underline">Bảng tổng hợp đầy đủ →</Link>}
-    </div>
+    <header className="crit-head !mb-1">
+      <div className="min-w-0"><h2 className="crit-title">{title}</h2>{sub && <span className="crit-sub">{sub}</span>}</div>
+      {href && <Link href={href} className="crit-link no-underline">Bảng tổng hợp đầy đủ →</Link>}
+    </header>
   );
 }
 

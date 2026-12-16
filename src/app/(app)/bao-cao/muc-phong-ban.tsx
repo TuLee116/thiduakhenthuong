@@ -1,9 +1,10 @@
 /** Mục 2 — KQĐG Phòng ban: KPI tập thể Khối / Phòng / Ban (mẫu 7 Khối) + phiếu tự luận tập thể (nếu đợt dùng) */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
-import { ClassBar, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct, sumProgress } from "./parts";
+import { ClassBar, ClassLabel, Rank, Score, StatusBadge, fmt, sumProgress } from "./parts";
 import { HBarChart } from "./charts";
-import { Empty, SecHead, avg, critBars, type Crit, type SecDef, type SecProps } from "./sections";
+import { CritList, Panel } from "./visual";
+import { Empty, SecHead, avg, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 
 const N = ({ v, d = 2, unit = "" }: { v: number | null | undefined; d?: number; unit?: string }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums">{fmt(v, d)}{unit}</span>);
@@ -92,24 +93,14 @@ function criteria(r: PeriodReport): Crit[] {
 
 function Overview({ r }: SecProps) {
   const b = r.block;
-  const p = sumProgress([b?.progress, r.essayUnit?.progress]);
   const done = b?.rows.filter((x) => !x.pending && x.total !== null) ?? [];
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Số Khối / phòng ban" value={(b?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0)} sub={`${p.FINALIZED} đã chốt`} />
-        <StatTile label="Đã chốt" value={`${pct(p.FINALIZED, p.total)}%`} sub={`BKS ${p.IN_REVIEW} · Lãnh đạo ${p.PENDING_FINAL}`} />
-        <StatTile label="Tổng điểm bình quân" value={fmt(b?.totals.average ?? null, 1)} sub={`${done.length} Khối đã có kết quả`} />
-        <StatTile label={b?.labels?.pass ?? "Được xét thi đua"} value={b?.totals.eligible ?? 0} sub={b?.threshold ? `ngưỡng ${b.threshold} điểm` : undefined} tone="ok" />
+      <div className="grid gap-3 lg:grid-cols-2">
+        <Panel title="Tiêu chí chấm" sub="điểm bình quân / tối đa · tỷ lệ đạt"><CritList cs={criteria(r)} /></Panel>
+        {b && <Panel title="Tổng điểm từng Khối">{done.length ? <HBarChart rows={done.map((x) => ({ id: x.id, label: x.snapshot.name, v: x.total, cls: x.eligible ? "Tốt" : "Cần cải thiện" }))} /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có Khối nào có kết quả.</p>}</Panel>}
+        {!b && r.essayUnit && <Panel title="Tỷ lệ điểm từng phòng ban" sub="% điểm tối đa">{r.essayUnit.rows.some((x) => x.percent !== null) ? <HBarChart rows={r.essayUnit.rows.filter((x) => x.percent !== null).sort((x, y) => (y.percent ?? 0) - (x.percent ?? 0)).map((x) => ({ id: x.id, label: x.snapshot.name, v: x.percent, cls: x.classification }))} unit="%" /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có điểm.</p>}</Panel>}
       </div>
-      {b && (
-        <>
-          <div className="grid gap-3 lg:grid-cols-2">
-            <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo tiêu chí <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3><HBarChart rows={critBars(criteria(r))} unit="%" /></section>
-            <section className="card space-y-3"><h3 className="!mb-0">Tổng điểm từng Khối</h3>{done.length ? <HBarChart rows={done.map((x) => ({ id: x.id, label: x.snapshot.name, v: x.total, cls: x.eligible ? "Tốt" : "Cần cải thiện" }))} /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có Khối nào có kết quả.</p>}</section>
-          </div>
-        </>
-      )}
     </div>
   );
 }
@@ -118,7 +109,7 @@ function Report({ r, pid, keep }: SecProps) {
   const b = r.block;
   const rows = b?.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.code)) ?? [];
   return (
-    <section className="card space-y-4">
+    <section className="crit-card space-y-4">
       <SecHead title="Bảng kết quả chi tiết" sub="KPI tập thể Khối / Phòng / Ban" href={b ? `/kpi-khoi/tong-hop?periodId=${pid}` : undefined} />
       {b && (
         <>
@@ -133,7 +124,7 @@ function Report({ r, pid, keep }: SecProps) {
 
 export const PHONG_BAN: SecDef = {
   key: "pb", no: 2, title: "Giải Tập thể Phòng/Ban", slug: "phong-ban", award: "Giải Tập thể Phòng/Ban", criteria,
-  summary: (r) => ({ n: (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0), unit: "khối / phòng ban", p: r.block || r.essayUnit ? sumProgress([r.block?.progress, r.essayUnit?.progress]) : null, ...(r.block?.rows.length ? { avgNum: r.block.totals.average ?? null, avgLabel: "Tổng điểm bình quân" } : { avgNum: avg(r.essayUnit?.rows.map((x) => x.percent) ?? []), avgLabel: "Tỷ lệ bình quân (%)" }) }),
+  summary: (r) => ({ n: (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0), unit: "khối / phòng ban", p: r.block || r.essayUnit ? sumProgress([r.block?.progress, r.essayUnit?.progress]) : null, ...(r.block?.rows.length ? { avgNum: r.block.totals.average ?? null, avgLabel: "Tổng điểm bình quân", extra: { v: r.block.totals.eligible ?? 0, l: (r.block.labels?.pass ?? "Được xét thi đua").toLowerCase(), sub: r.block.threshold ? `ngưỡng ${r.block.threshold} điểm` : undefined } } : { avgNum: avg(r.essayUnit?.rows.map((x) => x.percent) ?? []), avgLabel: "Tỷ lệ bình quân (%)" }) }),
   has: (r) => !!r.block || !!r.essayUnit, count: (r) => (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0),
   Overview, Report,
 };

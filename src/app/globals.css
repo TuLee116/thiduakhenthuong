@@ -880,3 +880,8 @@ a.aw:hover .aw-arrow { transform: translateX(3px); color: var(--aw); }
 .crit-total b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .crit-none { margin: 12px 0 2px; font-size: 13px; color: var(--shell-muted); }
 @media (max-width: 639px) { .crit-bar-row { padding-left: 0; } .ov-hero { padding: 18px; } }
+
+/* Kết quả đánh giá: dải đầu trang theo màu giải, khung lọc gọn */
+.rv-hero { background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--aw, #2dd4bf) 45%, transparent), transparent 60%), linear-gradient(115deg, #0b1d3f 0%, color-mix(in srgb, var(--aw, #163a7a) 55%, #0b1d3f) 100%); }
+.rv-filter { padding-top: 12px; padding-bottom: 12px; }
+.crit-card .tbl-wrap { border-radius: 12px; }

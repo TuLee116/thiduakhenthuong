@@ -1,9 +1,10 @@
 /** Mục 3 — KQĐG Cá nhân công trình (KPI cá nhân theo chức danh — 33 chức danh BCH) */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
-import { Award, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
-import { HBarChart, Histogram } from "./charts";
-import { Empty, SecHead, avg, critBars, type Crit, type SecDef, type SecProps } from "./sections";
+import { Award, ClassLabel, Rank, Score, StatusBadge, fmt } from "./parts";
+import { Histogram } from "./charts";
+import { CritList, Panel } from "./visual";
+import { Empty, SecHead, avg, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 
 const GROUPS = [["I", "An toàn"], ["II", "Chất lượng"], ["III", "Tiến độ"], ["IV", "Hiệu quả"]] as const;
@@ -31,15 +32,9 @@ function Overview({ r }: SecProps) {
   const scored = rows.filter((x) => x.a !== null);
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Số người được đánh giá" value={rows.length} sub={`${b.progress.FINALIZED} đã chốt`} />
-        <StatTile label="Đã chốt" value={`${pct(b.progress.FINALIZED, b.progress.total)}%`} sub={`BKS ${b.progress.IN_REVIEW} · Lãnh đạo ${b.progress.PENDING_FINAL}`} />
-        <StatTile label="Điểm A bình quân" value={fmt(avg(scored.map((x) => x.a)), 2)} sub={`${scored.length} người có điểm`} />
-        <StatTile label="Được xét thi đua" value={rows.filter((x) => x.award?.eligible).length} sub={`ĐKKC: ${b.totals.dkkc} · Lỗi KPI CT: ${b.totals.lt}`} tone="ok" />
-      </div>
       <div className="grid gap-3 lg:grid-cols-2">
-        <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo nhóm tiêu chí <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3><HBarChart rows={critBars(criteria(r))} unit="%" /></section>
-        <section className="card space-y-3"><h3 className="!mb-0">Phân bố điểm A</h3><Histogram values={scored.map((x) => x.a as number)} /></section>
+        <Panel title="Tiêu chí chấm" sub="điểm bình quân / tối đa · tỷ lệ đạt"><CritList cs={criteria(r)} /></Panel>
+        <Panel title="Phân bố điểm A"><Histogram values={scored.map((x) => x.a as number)} /></Panel>
       </div>
     </div>
   );
@@ -50,7 +45,7 @@ function Report({ r, pid, keep }: SecProps) {
   const list = b.rows.filter((x) => keep(x.status, x.snapshot.fullName, x.snapshot.title.name, x.snapshot.site?.code, x.snapshot.site?.name));
   const titles = [...new Set(list.map((x) => x.snapshot.title.no))].sort((x, y) => x - y);
   return (
-    <section className="card space-y-3">
+    <section className="crit-card space-y-3">
       <SecHead title="Bảng kết quả chi tiết" sub="KPI cá nhân theo chức danh" href={`/kpi-bch/tong-hop?periodId=${pid}`} />
       <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "92rem" }}>
         <Cols w={["4rem", "15rem", "8rem", ...GROUPS.map(() => "6.5rem"), "8.5rem", "8.5rem", "9rem", "10rem"]} />
@@ -80,7 +75,7 @@ function Report({ r, pid, keep }: SecProps) {
 
 export const CA_NHAN_CONG_TRINH: SecDef = {
   key: "ct", no: 3, title: "Giải Cá nhân Công trình", slug: "ca-nhan-cong-trinh", award: "Giải Cá nhân Công trình", criteria,
-  summary: (r) => ({ n: r.bch?.rows.length ?? 0, unit: "cá nhân", p: r.bch?.progress ?? null, avgNum: avg(r.bch?.rows.map((x) => x.a) ?? []), avgLabel: "Điểm A bình quân" }),
+  summary: (r) => ({ n: r.bch?.rows.length ?? 0, unit: "cá nhân", p: r.bch?.progress ?? null, avgNum: avg(r.bch?.rows.map((x) => x.a) ?? []), avgLabel: "Điểm A bình quân", extra: { v: r.bch?.rows.filter((x) => x.award?.eligible).length ?? 0, l: "được xét thi đua", sub: r.bch ? `ĐKKC ${r.bch.totals.dkkc} · Lỗi KPI CT ${r.bch.totals.lt}` : undefined } }),
   has: (r) => !!r.bch, count: (r) => r.bch?.rows.length ?? 0,
   Overview, Report,
 };

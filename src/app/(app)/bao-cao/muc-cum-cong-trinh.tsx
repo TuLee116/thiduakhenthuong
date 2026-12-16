@@ -1,9 +1,10 @@
 /** Mục 1 — KQĐG Cụm công trình (KPI tập thể cụm, mẫu V8): như "Mục 1. Kết quả xét thi đua và xếp hạng" của file Excel */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
-import { ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
+import { ClassLabel, Rank, Score, StatusBadge, fmt } from "./parts";
 import { HBarChart } from "./charts";
-import { Empty, SecHead, avg, critBars, type Crit, type SecDef, type SecProps } from "./sections";
+import { CritList, Panel } from "./visual";
+import { Empty, SecHead, avg, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 
 const N = ({ v, d = 1, unit = "" }: { v: number | null | undefined; d?: number; unit?: string }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums">{fmt(v, d)}{unit}</span>);
@@ -30,16 +31,10 @@ function Overview({ r }: SecProps) {
   const scored = rows.filter((x) => x.a !== null);
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Số cụm" value={rows.length} sub={`${s.progress.FINALIZED} đã chốt`} />
-        <StatTile label="Đã chốt" value={`${pct(s.progress.FINALIZED, s.progress.total)}%`} sub={`BKS ${s.progress.IN_REVIEW} · Lãnh đạo ${s.progress.PENDING_FINAL}`} />
-        <StatTile label="Điểm A bình quân" value={fmt(avg(scored.map((x) => x.a)), 1)} sub={`Tỷ lệ phạt bình quân ${fmt(pctOf(s.avgPenaltyRate), 3)}%`} />
-        <StatTile label="Lỗi nghiêm trọng" value={rows.filter((x) => x.flag).length} sub="cụm bị gắn cờ" tone={rows.some((x) => x.flag) ? "warn" : "ok"} />
-      </div>
       <div className="grid gap-3 lg:grid-cols-2">
-        <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo tiêu chí <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3><HBarChart rows={critBars(criteria(r))} unit="%" /></section>
-        <section className="card space-y-3"><h3 className="!mb-0">Điểm A từng cụm</h3>{scored.length ? <HBarChart rows={scored.slice(0, 10).map((x) => ({ id: x.id, label: x.snapshot.name, sub: x.snapshot.code, v: x.a, cls: x.classification }))} /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có điểm.</p>}
-          {scored.length > 10 && <p className="text-xs text-[var(--shell-muted)]">10 / {scored.length} cụm cao điểm nhất.</p>}</section>
+        <Panel title="Tiêu chí chấm" sub="điểm bình quân / tối đa · tỷ lệ đạt"><CritList cs={criteria(r)} /></Panel>
+        <Panel title="Điểm A từng cụm">{scored.length ? <HBarChart rows={scored.slice(0, 10).map((x) => ({ id: x.id, label: x.snapshot.name, sub: x.snapshot.code, v: x.a, cls: x.classification }))} /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có điểm.</p>}
+          {scored.length > 10 && <p className="text-xs text-[var(--shell-muted)]">10 / {scored.length} cụm cao điểm nhất.</p>}</Panel>
       </div>
     </div>
   );
@@ -75,7 +70,7 @@ function Report({ r, pid, keep }: SecProps) {
   const s = r.site!;
   const rows = s.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.code, x.snapshot.location)).sort((x, y) => (x.overallRank ?? 999) - (y.overallRank ?? 999));
   return (
-    <section className="card space-y-3">
+    <section className="crit-card space-y-3">
       <SecHead title="Bảng kết quả chi tiết" sub="KPI tập thể cụm" href={`/kpi-cum/tong-hop?periodId=${pid}`} />
       <Table rows={rows} w={s.weights} />
     </section>
@@ -84,7 +79,7 @@ function Report({ r, pid, keep }: SecProps) {
 
 export const CUM_CONG_TRINH: SecDef = {
   key: "cum", no: 1, title: "Giải Tập thể Công trình", slug: "cum-cong-trinh", award: "Giải Tập thể Công trình", criteria,
-  summary: (r) => ({ n: r.site?.rows.length ?? 0, unit: "cụm công trình", p: r.site?.progress ?? null, avgNum: avg(r.site?.rows.map((x) => x.a) ?? []), avgLabel: "Điểm A bình quân" }),
+  summary: (r) => ({ n: r.site?.rows.length ?? 0, unit: "cụm công trình", p: r.site?.progress ?? null, avgNum: avg(r.site?.rows.map((x) => x.a) ?? []), avgLabel: "Điểm A bình quân", extra: { v: r.site?.rows.filter((x) => x.flag).length ?? 0, l: "cụm có lỗi nghiêm trọng", sub: `Tỷ lệ phạt BQ ${fmt(pctOf(r.site?.avgPenaltyRate), 3)}%`, warn: !!r.site?.rows.some((x) => x.flag) } }),
   has: (r) => !!r.site, count: (r) => r.site?.rows.length ?? 0,
   Overview, Report,
 };

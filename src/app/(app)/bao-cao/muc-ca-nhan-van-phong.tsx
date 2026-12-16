@@ -1,9 +1,10 @@
 /** Mục 4 — KQĐG Cá nhân văn phòng (phiếu tự luận cá nhân) */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
-import { ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
-import { HBarChart, Histogram } from "./charts";
-import { Empty, SecHead, avg, critBars, type Crit, type SecDef, type SecProps } from "./sections";
+import { ClassLabel, Rank, Score, StatusBadge, fmt } from "./parts";
+import { Histogram } from "./charts";
+import { CritList, Panel } from "./visual";
+import { Empty, SecHead, avg, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 
 const Kn = ({ parts, coverage }: { parts: { assessor: string; weight: number }[]; coverage: number }) =>
@@ -22,19 +23,13 @@ function criteria(r: PeriodReport): Crit[] {
 
 function Overview({ r }: SecProps) {
   const e = r.essayInd!;
-  const rows = e.rows, secs = e.sections;
+  const rows = e.rows;
   const scored = rows.filter((x) => x.percent !== null);
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Số người được đánh giá" value={rows.length} sub={`${e.progress.FINALIZED} đã chốt`} />
-        <StatTile label="Đã chốt" value={`${pct(e.progress.FINALIZED, e.progress.total)}%`} sub={`BKS ${e.progress.IN_REVIEW} · Lãnh đạo ${e.progress.PENDING_FINAL}`} />
-        <StatTile label="Tỷ lệ điểm bình quân" value={`${fmt(avg(scored.map((x) => x.percent)), 1)}%`} sub={`${scored.length} người có điểm`} />
-        <StatTile label="Xuất sắc / Tốt" value={rows.filter((x) => isGood(x.classification)).length} sub="theo xếp loại hiện tại" tone="ok" />
-      </div>
       <div className="grid gap-3 lg:grid-cols-2">
-        <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo phần <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3>{secs.length ? <HBarChart rows={critBars(criteria(r))} unit="%" /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có điểm.</p>}</section>
-        <section className="card space-y-3"><h3 className="!mb-0">Phân bố điểm <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3><Histogram values={scored.map((x) => x.percent as number)} /></section>
+        <Panel title="Tiêu chí chấm" sub="điểm bình quân / tối đa · tỷ lệ đạt"><CritList cs={criteria(r)} /></Panel>
+        <Panel title="Phân bố điểm" sub="% điểm tối đa"><Histogram values={scored.map((x) => x.percent as number)} /></Panel>
       </div>
     </div>
   );
@@ -45,7 +40,7 @@ function Report({ r, keep }: SecProps) {
   const secs = e.sections;
   const list = e.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.block, x.snapshot.position));
   return (
-    <section className="card space-y-3">
+    <section className="crit-card space-y-3">
       <SecHead title="Bảng kết quả chi tiết" sub="Phiếu tự luận cá nhân" />
       <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: `${58 + secs.length * 7}rem` }}>
         <Cols w={["4rem", null, "12rem", ...secs.map(() => "7rem"), "7rem", "9rem", "9rem", "10rem"]} />
@@ -68,7 +63,7 @@ function Report({ r, keep }: SecProps) {
 
 export const CA_NHAN_VAN_PHONG: SecDef = {
   key: "vp", no: 4, title: "Giải Cá nhân Phòng/Ban", slug: "ca-nhan-van-phong", award: "Giải Cá nhân Phòng/Ban", criteria,
-  summary: (r) => ({ n: r.essayInd?.rows.length ?? 0, unit: "cá nhân", p: r.essayInd?.progress ?? null, avgNum: avg(r.essayInd?.rows.map((x) => x.percent) ?? []), avgLabel: "Tỷ lệ bình quân (%)" }),
+  summary: (r) => ({ n: r.essayInd?.rows.length ?? 0, unit: "cá nhân", p: r.essayInd?.progress ?? null, avgNum: avg(r.essayInd?.rows.map((x) => x.percent) ?? []), avgLabel: "Tỷ lệ bình quân (%)", extra: { v: r.essayInd?.rows.filter((x) => isGood(x.classification)).length ?? 0, l: "xếp loại Xuất sắc / Tốt" } }),
   has: (r) => !!r.essayInd, count: (r) => r.essayInd?.rows.length ?? 0,
   Overview, Report,
 };
