@@ -129,7 +129,7 @@ function Report({ r, pid, keep }: SecProps) {
 }
 
 export const PHONG_BAN: SecDef = {
-  key: "pb", no: 4, title: "KQĐG Phòng ban",
+  key: "pb", no: 4, title: "KQĐG Phòng ban", slug: "phong-ban",
   has: (r) => !!r.block || !!r.essayUnit, count: (r) => (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0),
   Overview, Report,
 };

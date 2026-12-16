@@ -9,7 +9,7 @@ export type Muc = "ct" | "vp" | "cum" | "pb";
 export type SecProps = { r: PeriodReport; pid: string; keep: (status: string, ...names: (string | null | undefined)[]) => boolean };
 /** 1 mục: thông tin + phần Tổng quan (gọn) + phần Báo cáo (bảng đầy đủ) */
 export type SecDef = {
-  key: Muc; no: number; title: string; has: (r: PeriodReport) => boolean; count: (r: PeriodReport) => number;
+  key: Muc; no: number; title: string; /** Đường dẫn riêng trên menu: /bao-cao/<slug> */ slug: string; has: (r: PeriodReport) => boolean; count: (r: PeriodReport) => number;
   Overview: (p: SecProps) => React.ReactNode; Report: (p: SecProps) => React.ReactNode;
 };
 
@@ -20,10 +20,11 @@ export function pickMuc(list: SecDef[], r: PeriodReport, want?: string): SecDef 
 }
 
 /** Thanh chọn mục (giữ đợt + bộ lọc) */
-export function SecTabs({ list, r, base, cur, query }: { list: SecDef[]; r: PeriodReport; base: string; cur: Muc | null; query: Record<string, string | undefined> }) {
+export function SecTabs({ list, r, base, cur, query, path = false }: { list: SecDef[]; r: PeriodReport; base: string; cur: Muc | null; query: Record<string, string | undefined>; path?: boolean }) {
   const avail = list.filter((s) => s.has(r));
   if (!avail.length) return null;
-  const href = (k: Muc) => `${base}?${new URLSearchParams(Object.entries({ ...query, muc: k }).filter(([, v]) => v) as [string, string][]).toString()}`;
+  // path: mỗi mục 1 đường dẫn (/bao-cao/<slug>, khớp menu trái) · không: tham số ?muc=
+  const href = (k: Muc) => { const d = list.find((x) => x.key === k)!; return `${path ? `${base}/${d.slug}` : base}?${new URLSearchParams(Object.entries(path ? query : { ...query, muc: k }).filter(([, v]) => v) as [string, string][]).toString()}`; };
   return (
     <nav className="sec-tabs" aria-label="Các mục kết quả đánh giá">
       {avail.map((s) => (

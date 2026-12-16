@@ -78,7 +78,7 @@ function Report({ r, pid, keep }: SecProps) {
 }
 
 export const CUM_CONG_TRINH: SecDef = {
-  key: "cum", no: 3, title: "KQĐG Cụm công trình",
+  key: "cum", no: 3, title: "KQĐG Cụm công trình", slug: "cum-cong-trinh",
   has: (r) => !!r.site, count: (r) => r.site?.rows.length ?? 0,
   Overview, Report,
 };

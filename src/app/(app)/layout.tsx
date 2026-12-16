@@ -17,6 +17,7 @@ import { AppShell, type NavGroup } from "@/components/app-shell";
 import { ADMIN_MODULES, OWNER_ONLY } from "@/config/admin-modules";
 import { themeImage } from "@/lib/theme";
 import { Credit } from "@/components/credit";
+import { MUC } from "./bao-cao/muc";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       title: "Chính",
       items: [
         // Tổng quan / Báo cáo: toàn bộ (BKS, Lãnh đạo, HĐQT, Xem báo cáo, quản trị) hoặc đơn vị được giao (đại diện)
-        ...(overview ? [{ href: "/tong-quan", label: "Tổng quan", icon: "home" as const }, { href: "/bao-cao", label: "Báo cáo", icon: "report" as const }] : []),
+        ...(overview ? [{ href: "/tong-quan", label: "Tổng quan", icon: "home" as const }, { href: "/bao-cao", label: "Báo cáo", icon: "report" as const, children: MUC.map((m) => ({ href: `/bao-cao/${m.slug}`, label: `${m.no}. ${m.title.replace(/^KQĐG /, "")}` })) }] : []),
         ...(tasks.votesTotal ? [{ href: "/binh-chon", label: "Bình chọn", icon: "chart" as const, badge: tasks.votes }] : []),
         ...(canManageLeaders(a) ? [{ href: "/ban-lanh-dao", label: "Ban Lãnh đạo", icon: "people" as const }] : []),
         { href: "/huong-dan", label: "Hướng dẫn", icon: "help" },

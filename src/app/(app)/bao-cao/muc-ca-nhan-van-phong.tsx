@@ -72,7 +72,7 @@ function Report({ r, keep }: SecProps) {
 }
 
 export const CA_NHAN_VAN_PHONG: SecDef = {
-  key: "vp", no: 2, title: "KQĐG Cá nhân văn phòng",
+  key: "vp", no: 2, title: "KQĐG Cá nhân văn phòng", slug: "ca-nhan-van-phong",
   has: (r) => !!r.essayInd, count: (r) => r.essayInd?.rows.length ?? 0,
   Overview, Report,
 };
