@@ -329,6 +329,9 @@ export async function bchSummary(actor: Actor, periodId: string) {
       sheet: s, l1, cfg: r.cfg, cluster: l1 ? null : cluster, award: r.award, a: r.latest?.a ?? null, total: r.latest?.total ?? null, cap: r.latest?.cap ?? 100, classification: r.latest?.classification ?? null,
       dkkc: r.dk, changed: r.changed.length, missing: r.latest?.missing.length ?? t.criteria.length, mainGroup: mainGroup ?? "", mainGroupScore: typeof g === "number" ? g : -1,
       a0: full.res[0]?.a ?? null, merged: !l1 && isMerged(s.entries.find((e) => e.stage === 1)?.input),
+      /** Điểm theo nhóm I–IV (An toàn, Chất lượng, Tiến độ, Hiệu quả) · điểm tối đa từng nhóm */
+      groups: Object.fromEntries(t.groups.map((x) => { const v = r.latest?.groups[x.code]; return [x.code, typeof v === "number" ? v : null]; })) as Record<string, number | null>,
+      groupMax: gw as Record<string, number>,
     };
   });
   // Gộp theo người: kiêm nhiệm nhiều cụm → điểm chung = Σ trọng số × điểm phần
@@ -347,7 +350,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
         a: prim.a, total: prim.total, cap: prim.cap, classification: prim.classification, award: prim.award as ReturnType<typeof awardBch> | null, dkkc: prim.dkkc, changed: prim.changed, missing: prim.missing,
         cluster: prim.cluster ? { code: prim.cluster.code, name: prim.cluster.name, a: prim.cluster.a, classification: prim.cluster.classification, official: prim.cluster.official } : null,
         parts: list0.map((x) => ({ id: x.sheet.id, siteId: x.sheet.siteId, assessor: names.get(x.sheet.assessorId) ?? "—", site: (x.sheet.snapshot as unknown as Snap).site, weight: w(x), a: x.a0, classification: x.a0 === null ? null : classifyBch(x.cfg, x.a0), status: x.sheet.status })),
-        coverage: 100, merged: true,
+        coverage: 100, merged: true, groups: prim.groups, groupMax: prim.groupMax,
         tie: { clusterA: prim.cluster?.a ?? -1, mainGroup: prim.mainGroup, mainGroupScore: prim.mainGroupScore },
         rank: 0, tieNote: null as string | null,
       };
@@ -375,7 +378,9 @@ export async function bchSummary(actor: Actor, periodId: string) {
       cluster: main.cluster ? { code: main.cluster.code, name: main.cluster.name, a: main.cluster.a, classification: main.cluster.classification, official: main.cluster.official } : null,
       /** Kiêm nhiệm: các phần theo cụm (rỗng khi 1 phiếu) · coverage < 100 = còn phần chưa đề xuất */
       parts: multi ? list.map((x) => ({ id: x.sheet.id, siteId: x.sheet.siteId, assessor: names.get(x.sheet.assessorId) ?? "—", site: (x.sheet.snapshot as unknown as Snap).site, weight: Math.round(w(x) * 100) / 100, a: x.a, classification: x.classification, status: x.sheet.status })) : [],
-      coverage, merged: false,
+      coverage, merged: false, groupMax: main.groupMax,
+      // Kiêm nhiệm chưa gộp: điểm nhóm = Σ trọng số × điểm nhóm từng phần (đủ phần mới tính)
+      groups: !multi ? main.groups : Object.fromEntries(Object.keys(main.groups).map((k) => [k, complete ? weightedScore(list.map((x) => ({ weight: w(x), a: x.groups[k] ?? null }))) : null])) as Record<string, number | null>,
       tie: {
         clusterA: cl.length ? cl.reduce((s, x) => s + w(x) * (x.cluster!.a as number), 0) / cl.reduce((s, x) => s + w(x), 0) : -1,
         mainGroup: main.mainGroup, mainGroupScore: list.every((x) => x.mainGroupScore >= 0) ? list.reduce((s, x) => s + (w(x) * x.mainGroupScore) / 100, 0) : -1,
