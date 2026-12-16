@@ -14,7 +14,7 @@ export type SecDef = {
   /** Tiêu chí chấm (điểm tối đa · điểm bình quân · tỷ lệ đạt) — dùng ở Tổng quan và biểu đồ của mục */
   criteria: (r: PeriodReport) => Crit[];
   /** Số liệu cho box giải ở Tổng quan */
-  summary: (r: PeriodReport) => { n: number; unit: string; p: Progress | null; avg: string; avgLabel: string };
+  summary: (r: PeriodReport) => { n: number; unit: string; p: Progress | null; /** điểm bình quân thang 100 (hoặc %) */ avgNum: number | null; avgLabel: string };
   Overview: (p: SecProps) => React.ReactNode; Report: (p: SecProps) => React.ReactNode;
 };
 type Progress = NonNullable<PeriodReport["site"]>["progress"];

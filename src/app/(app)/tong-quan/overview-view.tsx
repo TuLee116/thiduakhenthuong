@@ -5,14 +5,18 @@ import { requireActor } from "@/lib/auth";
 import { PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview } from "@/server/services/access";
 import { periodReport, reportPeriods } from "@/server/services/reports";
-import { PeriodPicker, StageBar, classColor, fmt, pct } from "../bao-cao/parts";
-import { tone, type Crit } from "../bao-cao/sections";
+import { PeriodPicker, fmt, pct, sumProgress } from "../bao-cao/parts";
+import type { Crit } from "../bao-cao/sections";
 import { MUC } from "../bao-cao/muc";
+
+/** Màu nhận diện từng giải (theo thứ tự, cố định) */
+const ACCENT = ["#2563eb", "#0d9488", "#7c3aed", "#d97706"];
 
 /**
  * Tổng quan (trang gốc):
- *  - 5 box giải (1–4 theo mục Kết quả đánh giá, 5. Giải khác — bổ sung sau); bấm box → kết quả đánh giá của giải
- *  - phía dưới (trục dọc): tiêu chí chấm của từng giải — điểm tối đa, điểm bình quân, tỷ lệ đạt
+ *  - dải tổng quan đợt: số đối tượng, % đã chốt toàn đợt, chờ duyệt
+ *  - 5 thẻ giải (1–4 theo Kết quả đánh giá, 5. Giải khác — bổ sung sau); bấm thẻ → kết quả của giải
+ *  - tiêu chí chấm từng giải (lưới 2 cột): điểm bình quân / tối đa, tỷ lệ đạt
  */
 export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   const a = await guard(requireActor());
@@ -22,93 +26,122 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   const r = pid ? await periodReport(a, pid) : null;
   const scope = r ? (r.all ? "Toàn công ty" : [...(r.units?.assigned ? [`${r.units.assigned} CBNV được phân công`] : []), ...(r.units?.sites ?? []).map((s) => s.name), ...(r.units?.blocks ?? []).map((b) => b.name)].join(" · ")) : "";
   const href = (slug: string) => `/bao-cao/${slug}?periodId=${pid}`;
+  const sums = r ? MUC.map((m) => ({ m, s: m.summary(r), has: m.has(r), cs: m.criteria(r) })) : [];
+  const all = sumProgress(sums.map((x) => x.s.p));
+  const objects = sums.reduce((t, x) => t + x.s.n, 0);
+  const done = pct(all.FINALIZED, all.total);
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="!mb-1">Tổng quan</h1>
-          {r && <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--shell-muted)]"><span className="font-semibold text-[var(--shell-ink)]">{r.period.name}</span><span className={`badge ${PERIOD_STATUS[r.period.status].cls}`}>{PERIOD_STATUS[r.period.status].label}</span><span>Phạm vi: <b className="text-[var(--shell-ink)]">{scope}</b></span></p>}
+    <div className="space-y-4">
+      {/* Dải tổng quan đợt */}
+      <section className="ov-hero">
+        <div className="min-w-0 flex-1">
+          <div className="ov-eyebrow">Tổng quan đợt xét</div>
+          <h1 className="ov-title">{r?.period.name ?? "Chưa có đợt xét"}</h1>
+          {r && <p className="ov-meta"><span className={`badge ${PERIOD_STATUS[r.period.status].cls}`}>{PERIOD_STATUS[r.period.status].label}</span><span>Phạm vi: <b>{scope}</b></span></p>}
+          {periods.length > 1 && pid && <div className="mt-3"><PeriodPicker periods={periods} value={pid} action="/tong-quan" /></div>}
         </div>
-        {periods.length > 1 && pid && <PeriodPicker periods={periods} value={pid} action="/tong-quan" />}
-      </header>
+        {r && (
+          <div className="ov-kpis">
+            <div className="ov-kpi"><span className="ov-kpi-v">{objects.toLocaleString("vi-VN")}</span><span className="ov-kpi-l">đối tượng được đánh giá</span></div>
+            <div className="ov-kpi"><span className="ov-kpi-v">{(all.IN_REVIEW + all.PENDING_FINAL).toLocaleString("vi-VN")}</span><span className="ov-kpi-l">phiếu chờ duyệt<br /><small>BKS {all.IN_REVIEW} · Lãnh đạo {all.PENDING_FINAL}</small></span></div>
+            <div className="ov-kpi ov-kpi-ring"><Ring v={done} size={76} stroke={8} color="#5eead4" track="rgba(255,255,255,.18)"><b>{done}%</b></Ring><span className="ov-kpi-l">đã chốt<br /><small>{all.FINALIZED}/{all.total} phiếu</small></span></div>
+          </div>
+        )}
+      </section>
 
       {!r ? <div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div> : (
         <>
-          {/* 5 box giải */}
+          {/* 5 thẻ giải */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-            {MUC.map((m) => {
-              const s = m.summary(r);
-              const has = m.has(r);
+            {sums.map(({ m, s, has }, i) => {
+              const c = ACCENT[i % ACCENT.length];
+              const score = s.avgNum;
               return (
-                <Link key={m.key} href={href(m.slug)} className="award-box no-underline">
-                  <span className="award-no">{m.no}</span>
-                  <span className="award-name">{m.award}</span>
+                <Link key={m.key} href={href(m.slug)} className="aw no-underline" style={{ "--aw": c } as React.CSSProperties}>
+                  <div className="aw-top"><span className="aw-no">{m.no}</span><span className="aw-kind">{m.no <= 2 ? "Tập thể" : "Cá nhân"}</span><span className="aw-arrow" aria-hidden>→</span></div>
+                  <div className="aw-name">{m.award}</div>
                   {has ? (
-                    <>
-                      <span className="award-big"><b>{s.n.toLocaleString("vi-VN")}</b> {s.unit}</span>
-                      <span className="award-line">{s.avgLabel}: <b>{s.avg}</b></span>
-                      {s.p && s.p.total > 0 && <span className="award-prog"><StageBar p={s.p} /><em>{pct(s.p.FINALIZED, s.p.total)}% đã chốt · {s.p.FINALIZED}/{s.p.total}</em></span>}
-                    </>
-                  ) : <span className="award-line">Đợt này chưa có phiếu</span>}
-                  <span className="award-go">Xem kết quả →</span>
+                    <div className="aw-mid">
+                      <Ring v={score ?? 0} size={68} stroke={7} color={c} track="var(--shell-line)"><b className="text-[15px]">{score === null ? "–" : fmt(score, 1)}</b></Ring>
+                      <div className="min-w-0">
+                        <div className="aw-n"><b>{s.n.toLocaleString("vi-VN")}</b> {s.unit}</div>
+                        <div className="aw-sub">{s.avgLabel}</div>
+                      </div>
+                    </div>
+                  ) : <div className="aw-empty">Đợt này chưa có phiếu</div>}
+                  {s.p && s.p.total > 0 && (
+                    <div className="aw-prog">
+                      <div className="aw-bar"><span style={{ width: `${pct(s.p.FINALIZED, s.p.total)}%` }} /></div>
+                      <div className="aw-prog-l"><span>Đã chốt</span><b>{s.p.FINALIZED}/{s.p.total}</b></div>
+                    </div>
+                  )}
                 </Link>
               );
             })}
-            <div className="award-box award-off" aria-disabled>
-              <span className="award-no">5</span>
-              <span className="award-name">Giải khác</span>
-              <span className="award-line">Sẽ bổ sung sau</span>
+            <div className="aw aw-off" aria-disabled>
+              <div className="aw-top"><span className="aw-no">5</span><span className="aw-kind">Khác</span></div>
+              <div className="aw-name">Giải khác</div>
+              <div className="aw-empty">Sẽ bổ sung sau</div>
             </div>
           </div>
 
-          {/* Tiêu chí chấm từng giải — theo trục dọc */}
-          {MUC.map((m) => {
-            const cs = m.criteria(r);
-            return (
-              <section key={m.key} className="card space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="!mb-0">{m.no}. {m.award}</h2>
-                  <span className="text-sm text-[var(--shell-muted)]">· Tiêu chí chấm</span>
-                  <Link href={href(m.slug)} className="btn btn-sm ml-auto no-underline">Xem kết quả →</Link>
-                </div>
-                {cs.length ? <CritTable cs={cs} /> : <p className="text-sm text-[var(--shell-muted)]">{m.has(r) ? "Mẫu phiếu của đợt không có tiêu chí chấm theo điểm." : "Đợt này chưa có phiếu của giải."}</p>}
+          {/* Tiêu chí chấm từng giải */}
+          <div className="grid gap-3 xl:grid-cols-2">
+            {sums.map(({ m, s, has, cs }, i) => (
+              <section key={m.key} className="crit-card" style={{ "--aw": ACCENT[i % ACCENT.length] } as React.CSSProperties}>
+                <header className="crit-head">
+                  <span className="aw-no">{m.no}</span>
+                  <div className="min-w-0"><h2 className="crit-title">{m.award}</h2><span className="crit-sub">Tiêu chí chấm · bình quân {s.n.toLocaleString("vi-VN")} {s.unit}</span></div>
+                  <Link href={href(m.slug)} className="crit-link no-underline">Xem kết quả →</Link>
+                </header>
+                {cs.length ? <CritList cs={cs} /> : <p className="crit-none">{has ? "Mẫu phiếu của đợt không có tiêu chí chấm theo điểm." : "Đợt này chưa có phiếu của giải."}</p>}
               </section>
-            );
-          })}
+            ))}
+          </div>
         </>
       )}
     </div>
   );
 }
 
-/** Bảng tiêu chí: điểm tối đa · điểm bình quân · tỷ lệ đạt (thanh) */
-function CritTable({ cs }: { cs: Crit[] }) {
+/** Vòng tròn tỷ lệ (0–100) */
+function Ring({ v, size, stroke, color, track, children }: { v: number; size: number; stroke: number; color: string; track: string; children: React.ReactNode }) {
+  const rr = (size - stroke) / 2, c = 2 * Math.PI * rr, f = Math.max(0, Math.min(100, v)) / 100;
+  return (
+    <span className="pring" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={rr} fill="none" stroke={track} strokeWidth={stroke} />
+        {f > 0 && <circle cx={size / 2} cy={size / 2} r={rr} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${c * f} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />}
+      </svg>
+      <span className="pring-in">{children}</span>
+    </span>
+  );
+}
+
+/** Danh sách tiêu chí: mã · tên · điểm BQ/tối đa · thanh tỷ lệ đạt */
+function CritList({ cs }: { cs: Crit[] }) {
   const fixed = cs.every((c) => c.max !== null);
   const sumMax = fixed ? cs.reduce((t, c) => t + (c.max ?? 0), 0) : null;
   const sumScore = fixed && cs.every((c) => c.score !== null) ? cs.reduce((t, c) => t + (c.score ?? 0), 0) : null;
   return (
-    <div className="tbl-wrap"><table className="tbl text-sm" style={{ minWidth: "44rem" }}>
-      <thead><tr><th style={{ width: "7rem" }}>Mã</th><th>Tiêu chí</th><th className="text-right" style={{ width: "8rem" }}>Điểm tối đa</th><th className="text-right" style={{ width: "8rem" }}>Điểm bình quân</th><th style={{ width: "16rem" }}>Tỷ lệ đạt bình quân</th></tr></thead>
-      <tbody>
+    <div>
+      <ul className="crit-list">
         {cs.map((c) => (
-          <tr key={c.id}>
-            <td className="font-semibold">{c.code}</td>
-            <td>{c.label}</td>
-            <td className="text-right tabular-nums">{c.max !== null ? fmt(c.max, 1) : <span title="Khác nhau theo chức danh">{c.maxNote ?? "—"}</span>}</td>
-            <td className="text-right font-semibold tabular-nums">{fmt(c.score)}</td>
-            <td>
-              <span className="flex items-center gap-2">
-                <span className="crit-track">{c.rate !== null && <span style={{ width: `${Math.max(0, Math.min(100, c.rate))}%`, background: classColor(tone(c.rate)) }} />}</span>
-                <b className="w-12 text-right tabular-nums">{c.rate !== null ? `${fmt(c.rate, 1)}%` : "—"}</b>
-              </span>
-            </td>
-          </tr>
+          <li key={c.id} title={c.max === null && c.maxNote ? `Điểm tối đa khác nhau theo chức danh: ${c.maxNote}` : undefined}>
+            <div className="crit-row">
+              <span className="crit-code">{c.code}</span>
+              <span className="crit-label">{c.label}</span>
+              <span className="crit-score"><b>{fmt(c.score)}</b><small>/{c.max !== null ? fmt(c.max, 1) : c.maxNote ?? "—"}</small></span>
+            </div>
+            <div className="crit-bar-row">
+              <span className="crit-bar">{c.rate !== null && <span style={{ width: `${Math.max(0, Math.min(100, c.rate))}%` }} />}</span>
+              <span className="crit-rate">{c.rate !== null ? `${fmt(c.rate, 1)}%` : "Chưa có điểm"}</span>
+            </div>
+          </li>
         ))}
-        {sumMax !== null && (
-          <tr className="font-semibold"><td colSpan={2}>Tổng</td><td className="text-right tabular-nums">{fmt(sumMax, 1)}</td><td className="text-right tabular-nums">{fmt(sumScore)}</td><td /></tr>
-        )}
-      </tbody>
-    </table></div>
+      </ul>
+      {sumMax !== null && <div className="crit-total"><span>Tổng điểm bình quân</span><span><b>{fmt(sumScore)}</b><small>/{fmt(sumMax, 1)}</small></span></div>}
+    </div>
   );
 }
