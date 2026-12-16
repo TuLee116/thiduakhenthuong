@@ -1007,24 +1007,15 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 :root .app-shell aside.shell-side .shell-sub--on::before { color: #5eead4; }
 :root .app-shell aside.shell-side .shell-help { color: var(--side-muted); }
 
-/* Menu dọc tự ẩn (máy tính): rail 72px chỉ biểu tượng · rê chuột = hiện tạm · bấm = giữ · bấm ra ngoài = ẩn lại */
+/* Menu dọc tự ẩn (máy tính) — kiểu artifact: ẩn hẳn, nút "☰ Menu" · rê chuột = hiện tạm · bấm = giữ · bấm ra ngoài = ẩn */
+.shell-menu-txt { display: none; }
 @media (min-width: 1024px) {
-  :root .app-shell aside.shell-side { width: 272px; }
-  :root .app-shell aside.shell-side[data-mode="rail"] { width: 72px; overflow: hidden; }
+  :root .app-shell aside.shell-side { transition: transform .22s ease, box-shadow .22s ease; }
+  :root .app-shell aside.shell-side[data-mode="rail"] { transform: translateX(-100%); box-shadow: none; visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
   :root .app-shell aside.shell-side[data-mode="peek"],
-  :root .app-shell aside.shell-side[data-mode="hold"] { box-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 12px 0 40px -8px rgb(8 20 44 / 45%); }
-  .app-shell aside.shell-side[data-mode="rail"] .shell-brandbar { padding-left: 10px; padding-right: 10px; justify-content: center; }
-  .app-shell aside.shell-side[data-mode="rail"] .shell-brandbar > a { padding: 6px; justify-content: center; }
-  .app-shell aside.shell-side[data-mode="rail"] .shell-brandbar > a > span,
-  .app-shell aside.shell-side[data-mode="rail"] .shell-label,
-  .app-shell aside.shell-side[data-mode="rail"] .shell-caret,
-  .app-shell aside.shell-side[data-mode="rail"] .shell-help,
-  .app-shell aside.shell-side[data-mode="rail"] .shell-sub { display: none; }
-  .app-shell aside.shell-side[data-mode="rail"] .shell-brandbar img { height: 26px; max-width: 40px; }
-  .app-shell aside.shell-side[data-mode="rail"] nav { padding-left: 10px; padding-right: 10px; overflow: hidden; }
-  :root .app-shell aside.shell-side[data-mode="rail"] .shell-group { font-size: 0; line-height: 0; color: transparent; height: 1px; padding: 0; margin: 10px 8px; overflow: hidden; background: var(--side-line); }
-  .app-shell aside.shell-side[data-mode="rail"] nav > div:first-child .shell-group { display: none; }
-  .app-shell aside.shell-side[data-mode="rail"] .shell-link { justify-content: center; padding-left: 0; padding-right: 0; margin-left: 0; margin-right: 0; position: relative; }
-  .app-shell aside.shell-side[data-mode="rail"] .shell-badge { position: absolute; top: 3px; right: 5px; margin: 0; min-width: 0; width: 9px; height: 9px; padding: 0; font-size: 0; border-radius: 999px; }
-  .app-shell aside.shell-side[data-mode="rail"] nav [class*="ml-[1.35rem]"] { display: none; }
+  :root .app-shell aside.shell-side[data-mode="hold"] { transform: translateX(0); visibility: visible; box-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 16px 0 48px -10px rgb(8 20 44 / 50%); }
+  :root .app-shell .shell-menu-btn { width: auto; gap: 6px; padding: 0 14px 0 11px; height: 38px; border-radius: 12px; color: #fff; font-weight: 700; font-size: 14px;
+    background: linear-gradient(135deg, #0b1d3f 0%, #12386a 55%, #0f6a72 100%); box-shadow: 0 6px 16px -6px rgb(11 29 63 / 55%); border: 0; }
+  :root .app-shell .shell-menu-btn:hover { filter: brightness(1.12); }
+  :root .app-shell .shell-menu-btn .shell-menu-txt { display: inline; }
 }

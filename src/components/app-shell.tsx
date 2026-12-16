@@ -61,7 +61,7 @@ function useOutside<T extends HTMLElement = HTMLDivElement>(open: boolean, close
     const k = (e: KeyboardEvent) => e.key === "Escape" && close();
     document.addEventListener("mousedown", h); document.addEventListener("keydown", k);
     return () => { document.removeEventListener("mousedown", h); document.removeEventListener("keydown", k); };
-  }, [open, close]);
+  }, [open, close, ignore]);
   return ref;
 }
 
@@ -127,10 +127,11 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
 
   const sidebar = (
     <aside id="app-sidebar" ref={sideRef} data-mode={side}
-      onMouseEnter={() => { if (!desk() || side !== "rail") return; peekT.current = setTimeout(() => setSide("peek"), 120); }}
-      onMouseLeave={() => { if (peekT.current) clearTimeout(peekT.current); setSide((s) => (s === "peek" ? "rail" : s)); }}
+      onMouseEnter={() => { if (peekT.current) clearTimeout(peekT.current); }}
+      onMouseLeave={() => { if (peekT.current) clearTimeout(peekT.current); peekT.current = setTimeout(() => setSide((s) => (s === "peek" ? "rail" : s)), 150); }}
       onMouseDown={() => { if (desk()) setSide("hold"); }}
       onFocus={() => { if (desk()) setSide((s) => (s === "rail" ? "peek" : s)); }}
+      onBlur={(e) => { if (desk() && !e.currentTarget.contains(e.relatedTarget as Node)) setSide((s) => (s === "peek" ? "rail" : s)); }}
       className={`shell-side fixed inset-y-0 left-0 z-40 flex h-dvh w-[272px] flex-col transition-[transform,width,box-shadow] duration-200 lg:translate-x-0 ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
       <div className="shell-brandbar flex h-16 shrink-0 items-center justify-between gap-2 px-4">
         <Link href="/" className="flex min-w-0 items-center gap-2.5 no-underline">
@@ -212,13 +213,14 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
     <div className="app-shell min-h-screen lg:flex">
       {menu && <div className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] lg:hidden" onClick={() => setMenu(false)} aria-hidden />}
       {sidebar}
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:pl-[72px]">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         {notices}
         <header className="shell-top sticky top-0 z-20 h-16">
           <div className="shell-frame flex h-full items-center gap-2.5 sm:gap-3">
-            <button type="button" className="shell-icon-btn shrink-0" aria-label={side === "hold" ? "Ẩn menu" : "Hiện menu"} title="Hiện / ẩn menu" aria-controls="app-sidebar"
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={() => { if (!desk()) return setMenu(true); setSide((s) => (s === "hold" ? "rail" : "hold")); }}><Icon name="menu" /></button>
+            <button type="button" className="shell-icon-btn shell-menu-btn shrink-0" aria-label={side === "hold" ? "Ẩn menu" : "Hiện menu"} aria-expanded={side !== "rail"} aria-controls="app-sidebar"
+              onMouseEnter={() => { if (!desk()) return; if (peekT.current) clearTimeout(peekT.current); setSide((s) => (s === "rail" ? "peek" : s)); }}
+              onMouseLeave={() => { if (!desk()) return; if (peekT.current) clearTimeout(peekT.current); peekT.current = setTimeout(() => setSide((s) => (s === "peek" ? "rail" : s)), 250); }}
+              onClick={() => { if (!desk()) return setMenu(true); setSide((s) => (s === "hold" ? "rail" : "hold")); }}><Icon name="menu" /><span className="shell-menu-txt">Menu</span></button>
             {back && (
               <Link href={back.href} className="shell-back" title={`Quay lại: ${back.label}`}
                 onClick={(e) => { if (window.history.length > 1) { e.preventDefault(); router.back(); } }}>
