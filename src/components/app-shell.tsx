@@ -83,7 +83,10 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
     const here = location.pathname + location.search;
     let st: string[] = [];
     try { st = JSON.parse(sessionStorage.getItem("tdkt-nav") ?? "[]"); } catch {}
-    if (st[st.length - 1] !== here) { if (st.length >= 2 && st[st.length - 2] === here) st.pop(); else st.push(here); }
+    // Tổng quan là trang gốc: không có nút quay lại, lối đi bắt đầu lại từ đây
+    const home = location.pathname === "/" || location.pathname === "/tong-quan";
+    if (home) st = [here];
+    else if (st[st.length - 1] !== here) { if (st.length >= 2 && st[st.length - 2] === here) st.pop(); else st.push(here); }
     st = st.slice(-30);
     try { sessionStorage.setItem("tdkt-nav", JSON.stringify(st)); } catch {}
     const prev = st.length >= 2 ? st[st.length - 2] : null;
