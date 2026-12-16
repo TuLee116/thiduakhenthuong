@@ -76,7 +76,7 @@ function EssayUnit({ r, keep }: Pick<SecProps, "r" | "keep">) {
   );
 }
 
-function Overview({ r, pid }: SecProps) {
+function Overview({ r }: SecProps) {
   const b = r.block;
   const p = sumProgress([b?.progress, r.essayUnit?.progress]);
   const done = b?.rows.filter((x) => !x.pending && x.total !== null) ?? [];
@@ -95,13 +95,8 @@ function Overview({ r, pid }: SecProps) {
             <section className="card space-y-3"><h3 className="!mb-0">Tỷ lệ đạt bình quân theo tiêu chí <span className="text-sm font-normal text-[var(--shell-muted)]">(% điểm tối đa)</span></h3><HBarChart rows={parts} unit="%" /></section>
             <section className="card space-y-3"><h3 className="!mb-0">Tổng điểm từng Khối</h3>{done.length ? <HBarChart rows={done.map((x) => ({ id: x.id, label: x.snapshot.name, v: x.total, cls: x.eligible ? "Tốt" : "Cần cải thiện" }))} /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có Khối nào có kết quả.</p>}</section>
           </div>
-          <section className="card space-y-2">
-            <div className="flex items-center justify-between gap-2"><h3 className="!mb-0">Kết quả xét thi đua và xếp hạng</h3><Link href={`/bao-cao?periodId=${pid}&muc=pb`} className="text-xs font-semibold no-underline">Xem chi tiết →</Link></div>
-            <BlockTable b={b} rows={b.rows} short />
-          </section>
         </>
       )}
-      {!b && r.essayUnit && <section className="card"><EssayUnit r={r} keep={() => true} /></section>}
     </div>
   );
 }
@@ -111,7 +106,7 @@ function Report({ r, pid, keep }: SecProps) {
   const rows = b?.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.code)) ?? [];
   return (
     <section className="card space-y-4">
-      <SecHead title="4. KQĐG Phòng ban" sub="KPI tập thể Khối / Phòng / Ban" href={b ? `/kpi-khoi/tong-hop?periodId=${pid}` : undefined} />
+      <SecHead title="Bảng kết quả chi tiết" sub="KPI tập thể Khối / Phòng / Ban" href={b ? `/kpi-khoi/tong-hop?periodId=${pid}` : undefined} />
       {b && (
         <>
           <BlockTable b={b} rows={rows} />
