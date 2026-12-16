@@ -21,7 +21,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(3) } as React.CSSProperties}>
       <Hero eyebrow="Danh sách phiếu · Giải 3" title="KPI cá nhân theo chức danh"
-        meta={<span>Mỗi người 1 phiếu theo chức danh: Đại diện (cấp 1) chấm → BKS (cấp 2) điều chỉnh nếu có → Lãnh đạo (cấp 3) duyệt — kết quả chính thức = cột Lãnh đạo.{all ? " Bạn xem được toàn bộ phiếu." : " Danh sách phiếu bạn được giao."}</span>}
         actions={<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link>}
         kpis={[
           { v: rows.length, l: "phiếu" },

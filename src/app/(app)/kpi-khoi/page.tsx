@@ -17,7 +17,6 @@ export default async function Page() {
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(2) } as React.CSSProperties}>
       <Hero eyebrow="Danh sách phiếu · Giải 2" title="KPI tập thể Khối / Phòng / Ban"
-        meta={<span>Mỗi Khối 1 phiếu: Khối tự đánh giá (cấp 1) → BKS đánh giá (cấp 2) → Ban lãnh đạo chốt (cấp 3). Ban Kiểm soát: tự đánh giá → Ban lãnh đạo.{all ? " Bạn xem được toàn bộ phiếu." : " Danh sách phiếu bạn được giao."}</span>}
         kpis={[
           { v: rows.length, l: "phiếu" },
           { v: rows.filter((r) => r.myTurn).length, l: "phiếu đến lượt bạn", warn: rows.some((r) => r.myTurn) },

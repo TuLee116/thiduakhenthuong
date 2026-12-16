@@ -56,7 +56,7 @@ export default function EssayForm({ view }: { view: View }) {
     <div style={{ "--aw": accentOf(view.subjectType === "BLOCK" ? 2 : 4) } as React.CSSProperties} className="sheet space-y-4">
       {local.banner}
       <Hero eyebrow={`Phiếu chấm · ${view.subjectType === "BLOCK" ? "Giải 2 · Tự luận tập thể phòng ban" : "Giải 4 · Tự luận cá nhân văn phòng"}`} title={view.snapshot.name}
-        meta={<><span className={`badge ${EVAL_STATUS[view.status].cls}`}>{EVAL_STATUS[view.status].label}</span><span>{[view.snapshot.position, view.snapshot.department, view.snapshot.block].filter(Boolean).join(" · ")} · {view.period.name} · {view.snapshot.template.name}</span></>}
+        meta={<><span className={`badge ${EVAL_STATUS[view.status].cls}`}>{EVAL_STATUS[view.status].label}</span><span>{[view.snapshot.position, view.snapshot.block].filter(Boolean).join(" · ")}</span></>}
         actions={<Link href="/phieu-tu-luan" className="btn btn-sm no-underline">← Danh sách phiếu</Link>}
         kpis={[{ v: `${view.status === "FINALIZED" ? (view.people.approver ? 3 : 2) : view.stage}/${view.people.approver ? 3 : 2}`, ring: (view.status === "FINALIZED" ? (view.people.approver ? 3 : 2) : view.stage) / (view.people.approver ? 3 : 2) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã chốt" : `Đang ở: Cấp ${view.stage + 1}` }]} />
 

@@ -129,7 +129,7 @@ export default function BlockSheet({ view }: { view: View }) {
     <div style={{ "--aw": accentOf(2) } as React.CSSProperties} className="sheet space-y-4 pb-24">
       {local.banner}
       <Hero eyebrow="Phiếu chấm · Giải 2 · KPI tập thể Khối / Phòng / Ban" title={view.snapshot.name}
-        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.period.name} · {view.snapshot.template.name} · Tổng điểm thang 100 = {cfg.parts.map((p) => `TC ${p.no} (${p.weight})`).join(" + ")} · Được xét thi đua từ {cfg.params.threshold} điểm</span></>}
+        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.period.name}</span></>}
         actions={<Link href="/kpi-khoi" className="btn btn-sm no-underline">← Danh sách phiếu</Link>}
         kpis={[{ v: `${view.status === "FINALIZED" ? steps.length : stepIdx(view.stage)}/${steps.length}`, ring: (view.status === "FINALIZED" ? steps.length : stepIdx(view.stage)) / (steps.length) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã chốt" : `Đang ở: ${steps[stepIdx(view.stage)]?.[0] ?? ""}` }]} />
 

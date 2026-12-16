@@ -170,7 +170,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
     <div style={{ "--aw": accentOf(1) } as React.CSSProperties} className="sheet space-y-4 pb-24">
       {local.banner}
       <Hero eyebrow="Phiếu chấm · Giải 1 · KPI tập thể Cụm công trình" title={`${view.snapshot.code} · ${view.snapshot.name}`}
-        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.period.name} · {view.snapshot.location} · Mẫu {view.snapshot.template.name}</span></>}
+        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.period.name} · {view.snapshot.location}</span></>}
         actions={<><Link href="/kpi-cum" className="btn btn-sm no-underline">← Danh sách phiếu</Link><Link href="/kpi-cum/huong-dan" className="btn btn-sm no-underline">? Hướng dẫn chấm</Link></>}
         kpis={[{ v: `${view.status === "FINALIZED" ? 3 : view.stage}/${3}`, ring: (view.status === "FINALIZED" ? 3 : view.stage) / (3) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã chốt" : `Đang ở: ${["BCH tự đánh giá", "BKS kiểm tra", "BLĐ chốt"][view.stage]}` }]} />
 

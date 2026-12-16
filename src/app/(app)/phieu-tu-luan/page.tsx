@@ -16,7 +16,6 @@ export default async function Page() {
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(4) } as React.CSSProperties}>
       <Hero eyebrow="Danh sách phiếu · Giải 4 (và tự luận tập thể)" title="Phiếu tự luận văn phòng"
-        meta={<span>Cấp 1 – Đại diện phòng ban điền → Cấp 2 – BKS giữ nguyên / điều chỉnh → Cấp 3 – Lãnh đạo duyệt (kết quả chính thức = cột Lãnh đạo).</span>}
         kpis={[
           { v: rows.filter((r) => r.subjectType !== "BLOCK").length, l: "phiếu cá nhân", sub: `${rows.filter((r) => r.subjectType === "BLOCK").length} phiếu tập thể` },
           { v: rows.filter((r) => r.myTurn).length, l: "phiếu đến lượt bạn", warn: rows.some((r) => r.myTurn) },

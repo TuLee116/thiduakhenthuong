@@ -160,7 +160,7 @@ export default function BchSheet({ view }: { view: View }) {
     <div style={{ "--aw": accentOf(3) } as React.CSSProperties} className="sheet space-y-4 pb-24">
       {local.banner}
       <Hero eyebrow={`Phiếu chấm · Giải 3 · ${view.snapshot.title.no}. ${view.snapshot.title.name} (cấp ${view.snapshot.title.grade})`} title={view.snapshot.fullName}
-        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.snapshot.site ? `${view.snapshot.site.code} – ${view.snapshot.site.name}` : "Chưa gắn cụm"}{view.snapshot.projects?.length ? (view.snapshot.projects.length > 1 ? ` · ${view.snapshot.projects.length} công trình trong cụm: ${view.snapshot.projects.map((x) => x.code).join(", ")}` : ` · ${view.snapshot.projects[0].name}`) : ""} · {view.period.name} · {view.snapshot.template.name}</span></>}
+        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.snapshot.site ? view.snapshot.site.name : "Chưa gắn cụm"} · {view.period.name}</span></>}
         actions={<><Link href="/kpi-bch" className="btn btn-sm no-underline">← Danh sách phiếu</Link>{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link></>}
         kpis={[{ v: `${view.status === "FINALIZED" ? 3 : view.stage}/${3}`, ring: (view.status === "FINALIZED" ? 3 : view.stage) / (3) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã duyệt" : `Đang ở: ${["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"][view.stage]}` }]} />
       {view.group && (
