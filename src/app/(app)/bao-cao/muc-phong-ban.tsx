@@ -1,7 +1,7 @@
 /** Mục 4 — KQĐG Phòng ban: KPI tập thể Khối / Phòng / Ban (mẫu 7 Khối) + phiếu tự luận tập thể (nếu đợt dùng) */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
-import { ClassBar, ClassLabel, ProgressCard, Rank, Score, StatTile, StatusBadge, fmt, pct, sumProgress } from "./parts";
+import { ClassBar, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct, sumProgress } from "./parts";
 import { HBarChart } from "./charts";
 import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
 
@@ -114,11 +114,6 @@ function Report({ r, pid, keep }: SecProps) {
       <SecHead title="4. KQĐG Phòng ban" sub="KPI tập thể Khối / Phòng / Ban" href={b ? `/kpi-khoi/tong-hop?periodId=${pid}` : undefined} />
       {b && (
         <>
-          <div className="grid gap-3 lg:grid-cols-[minmax(0,22rem)_1fr]"><ProgressCard title="Tiến độ 3 cấp" p={b.progress} /><div className="space-y-1 self-center text-xs text-[var(--shell-muted)]">
-            <p>Tổng điểm (thang 100) = {(b.parts ?? []).map((p) => `${p.name.replace(/^Tiêu chí \d+ – /, "")} (${p.weight})`).join(" + ")}.</p>
-            <p>Được xét thi đua từ {b.threshold ?? "—"} điểm · xếp hạng theo tổng điểm (bằng điểm cùng hạng) · Khối chưa đủ số liệu: Chưa đánh giá, không xếp hạng.</p>
-            <p><b className="text-[var(--shell-ink)]">Đã đánh giá {b.rows.filter((x) => !x.pending && x.total !== null).length}/{b.rows.length}</b> · {b.labels?.pass ?? "Được xét"}: {b.totals.eligible} · Bình quân: {fmt(b.totals.average, 1)}</p>
-          </div></div>
           <BlockTable b={b} rows={rows} />
           <VoteTable b={b} />
         </>
