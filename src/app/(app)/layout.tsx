@@ -59,22 +59,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ];
   const visibleGroups = groups.filter((g) => g.items.length > 0);
   const roles = [...a.roles].filter((r) => r !== "EMPLOYEE").map((r) => ROLE_LABEL[r]);
-  return (
+  const notices = (
     <>
       {paused && (
         <div className="bg-amber-100 px-3 py-1.5 text-center text-sm font-medium text-amber-900">
-          ⏸ Đợt “{paused.name}” đang tạm dừng — chỉ xem được, chưa lưu/gửi/duyệt/chốt. Vui lòng chờ thông báo tiếp tục.
+          ⏸ Đợt “{paused.name}” đang tạm dừng — chỉ xem được, chưa lưu/gửi/duyệt/chốt.
         </div>
       )}
       {env.appEnv !== "production" && (
-        <div className="bg-amber-400 px-3 py-1 text-center text-xs font-semibold text-amber-950">
-          MÔI TRƯỜNG {env.appEnv.toUpperCase()} – DỮ LIỆU MINH HỌA, KHÔNG DÙNG CHO QUYẾT ĐỊNH KHEN THƯỞNG
+        <div className="bg-amber-400 px-3 py-1 text-center text-[11px] font-semibold text-amber-950 sm:text-xs" title="Dữ liệu minh họa, không dùng cho quyết định khen thưởng">
+          <span className="sm:hidden">{env.appEnv.toUpperCase()} · dữ liệu minh họa</span>
+          <span className="hidden sm:inline">MÔI TRƯỜNG {env.appEnv.toUpperCase()} – DỮ LIỆU MINH HỌA, KHÔNG DÙNG CHO QUYẾT ĐỊNH KHEN THƯỞNG</span>
         </div>
       )}
-      <AppShell groups={visibleGroups} logo={logo} tasks={tasks.items} credit={<Credit />}
-        user={{ name: a.fullName, id: a.email ? loginId(a.email) : a.code, roles: roles.join(", ") }}>
-        {children}
-      </AppShell>
     </>
+  );
+  return (
+    <AppShell groups={visibleGroups} logo={logo} tasks={tasks.items} credit={<Credit />} notices={notices}
+      user={{ name: a.fullName, id: a.email ? loginId(a.email) : a.code, roles: roles.join(", ") }}>
+      {children}
+    </AppShell>
   );
 }

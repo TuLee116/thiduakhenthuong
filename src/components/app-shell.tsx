@@ -62,8 +62,8 @@ function useOutside(open: boolean, close: () => void) {
 }
 
 /** Khung ứng dụng 3 phần: menu dọc trái · thanh trên · nội dung giữa */
-export function AppShell({ groups, user, logo, tasks, credit, children }: {
-  groups: NavGroup[]; user: { name: string; id: string; roles: string }; logo: string | null; tasks: Task[]; credit: React.ReactNode; children: React.ReactNode;
+export function AppShell({ groups, user, logo, tasks, credit, notices, children }: {
+  groups: NavGroup[]; user: { name: string; id: string; roles: string }; logo: string | null; tasks: Task[]; credit: React.ReactNode; notices?: React.ReactNode; children: React.ReactNode;
 }) {
   const path = usePathname();
   const router = useRouter();
@@ -181,9 +181,8 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
           </div>
         ))}
       </nav>
-      <div className="mx-3 mb-4 rounded-xl border border-[var(--shell-line)] p-3 shell-card-soft">
-        <div className="text-xs font-semibold">Cần hỗ trợ?</div>
-        <div className="mt-0.5 text-xs opacity-75">Xem <Link href="/huong-dan" className="underline">Hướng dẫn sử dụng</Link>, hoặc liên hệ Ban Kiểm soát để được cấp quyền / cấp lại mật khẩu.</div>
+      <div className="shell-help shrink-0 border-t border-[var(--shell-line)] px-5 py-2.5 text-[11.5px] leading-snug">
+        Cần cấp quyền / cấp lại mật khẩu: liên hệ Ban Kiểm soát
       </div>
     </aside>
   );
@@ -193,6 +192,7 @@ export function AppShell({ groups, user, logo, tasks, credit, children }: {
       {menu && <div className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] lg:hidden" onClick={() => setMenu(false)} aria-hidden />}
       {sidebar}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        {notices}
         <header className="shell-top sticky top-0 z-20 h-16">
           <div className="shell-frame flex h-full items-center gap-2.5 sm:gap-3">
             <button type="button" className="shell-icon-btn shrink-0" aria-label={sideHidden ? "Hiện menu" : "Ẩn/hiện menu"} title="Ẩn / hiện menu" aria-controls="app-sidebar"
