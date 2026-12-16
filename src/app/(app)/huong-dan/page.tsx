@@ -37,9 +37,9 @@ export default async function Page() {
 
       <Sec id="quy-trinh" title="Quy trình đánh giá 3 cấp">
         <ol className="list-decimal space-y-1.5 pl-5">
-          <li><b>Không có tự đánh giá.</b> CBNV chỉ là danh sách; đại diện mỗi đơn vị đề xuất và chấm từng người.</li>
-          <li><b>Công trình (cụm):</b> đại diện cụm chấm <b>KPI cụm</b> và đề xuất cá nhân, chấm theo <b>phiếu KPI của chức danh</b> người đó.</li>
-          <li><b>Văn phòng (phòng ban):</b> đại diện Khối/Ban lập <b>phiếu tự luận tập thể</b> phòng ban và đề xuất cá nhân theo <b>phiếu tự luận cá nhân</b>.</li>
+          <li><b>Không có tự đánh giá.</b> CBNV chỉ là danh sách; người chấm được phân công chọn CBNV trong danh sách và đánh giá trực tiếp.</li>
+          <li><b>Công trình (cụm):</b> đại diện cụm chấm <b>KPI cụm</b> và đánh giá cá nhân theo <b>phiếu KPI của chức danh</b> người đó.</li>
+          <li><b>Văn phòng (phòng ban):</b> đại diện Khối/Ban lập <b>phiếu tự luận tập thể</b> phòng ban và đánh giá cá nhân theo <b>phiếu tự luận cá nhân</b>.</li>
           <li><b>Cấp 2 – Ban Kiểm soát</b> rà soát, giữ nguyên hoặc điều chỉnh mọi khu vực, rồi gửi Lãnh đạo.</li>
           <li><b>Cấp 3 – Ban Lãnh đạo</b> xác nhận và chốt: kết quả chính thức bằng cấp 2.</li>
           <li><b>Phạm vi xem:</b> đại diện chỉ thấy đơn vị được giao. Ban Kiểm soát, Ban Lãnh đạo, HĐQT và người được cấp <i>Xem báo cáo</i> xem toàn bộ.</li>
@@ -58,14 +58,10 @@ export default async function Page() {
       {rep && (
         <Sec id="cap-1" title="Cấp 1 – Đại diện đơn vị">
           <ol className="list-decimal space-y-1.5 pl-5">
-            <li>Vào <Link href="/de-xuat">Đề xuất CBNV</Link>, chọn người trong đơn vị của bạn:
-              <ul className="mt-1 list-[circle] space-y-1 pl-5">
-                <li>Công trình: bấm <b>“+ Đề xuất & chấm”</b>. Hệ thống mở phiếu KPI theo chức danh của người đó.</li>
-                <li>Văn phòng: bấm <b>“+ Đề xuất & điền”</b> để mở phiếu tự luận cá nhân.</li>
-              </ul>
-            </li>
+            <li>Vào <Link href="/kpi-bch">Cá nhân Công trình</Link> hoặc <Link href="/phieu-tu-luan">Cá nhân Phòng/Ban</Link>: danh sách CBNV được phân công, bấm <b>Đánh giá</b> để mở phiếu (phiếu KPI theo chức danh hoặc phiếu tự luận).</li>
+            <li>Trong màn hình đánh giá, ô <b>CBNV đánh giá</b> (họ tên · chức vụ · trạng thái) và nút ← → để chuyển sang người khác, không cần quay về danh sách.</li>
             <li>Phiếu KPI chức danh: nhập <i>Thực tế</i> và <i>Diễn giải</i> từng tiêu chí <b>trực tiếp trên hệ thống</b>. Rê chuột (hoặc bấm) vào ô chấm để xem hướng dẫn cách nhập, cách tính điểm như ghi chú trong file Excel gốc. Thiếu diễn giải chỉ được 50% điểm. Nhập / xuất Excel phiếu chỉ dành cho quản trị.</li>
-            <li><b>Kiêm nhiệm nhiều cụm:</b> đề xuất ở 1 cụm sẽ tạo phần phiếu cho từng cụm người đó làm việc; mỗi đại diện chấm phần cụm mình (đủ 3 cấp). <b>Điểm chung = Σ trọng số × điểm từng phần</b> (trọng số % theo thời gian làm việc; chưa có thì chia đều). Người được thêm kiêm nhiệm sau → đại diện cụm mới bấm đề xuất để bổ sung phần.</li>
+            <li><b>Kiêm nhiệm nhiều cụm:</b> đánh giá ở 1 cụm sẽ tạo phần phiếu cho từng cụm người đó làm việc; mỗi đại diện chấm phần cụm mình (đủ 3 cấp). <b>Điểm chung = Σ trọng số × điểm từng phần</b> (trọng số % theo thời gian làm việc; chưa có thì chia đều). Người được thêm kiêm nhiệm sau → người chấm mới bấm Đánh giá để bổ sung phần.</li>
             <li><Link href="/kpi-cum">KPI cụm</Link>: lập phiếu của cụm mình, nhập tay hoặc nhập Excel mẫu V8 (<Link href="/kpi-cum/huong-dan">cách tính điểm</Link>).</li>
             <li><Link href="/phieu-tu-luan">Phiếu tự luận</Link>: điền phiếu tập thể của phòng ban.</li>
             <li>Xong thì <b>Gửi Ban Kiểm soát</b>. Bị trả lại thì sửa và gửi lại.</li>

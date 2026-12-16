@@ -4,6 +4,8 @@ import { CellGuide } from "@/components/cell-guide";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Hero, accentOf } from "../../bao-cao/visual";
+import { PeerPicker } from "../../de-xuat/peer-picker";
+import type { Peer } from "../../de-xuat/board";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
@@ -11,7 +13,7 @@ import { computeEssay, type EssayConfig, type EssayInput } from "@/server/kpi/es
 
 type View = {
   id: string; version: number; status: keyof typeof EVAL_STATUS; stage: number; returnReason: string | null; subjectType: "USER" | "BLOCK";
-  period: { name: string }; snapshot: { name: string; position?: string; department?: string; block: string; template: { name: string } };
+  period: { id: string; name: string }; snapshot: { name: string; position?: string; department?: string; block: string; template: { name: string } };
   config: EssayConfig; stages: { stage: number; input: EssayInput | null; result: ReturnType<typeof computeEssay> | null }[]; changed: string[]; changed3: string[]; visibleStages: number[];
   access: { edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
   people: { assessor: string; reviewer: string; approver: string | null };
@@ -22,7 +24,7 @@ type View = {
 const LBL = ["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"];
 
 /** Phiếu tự luận 3 cấp: cấp 1 điền → cấp 2 giữ / điều chỉnh → cấp 3 duyệt / điều chỉnh (kết quả chính thức) */
-export default function EssayForm({ view }: { view: View }) {
+export default function EssayForm({ view, peers = [] }: { view: View; peers?: Peer[] }) {
   const router = useRouter();
   const es = view.access.editStage;
   const init = useMemo(() => (es === null ? null : view.stages[es]?.input ?? { answers: {} }), [es, view.stages]);
@@ -57,8 +59,9 @@ export default function EssayForm({ view }: { view: View }) {
       {local.banner}
       <Hero eyebrow={`Phiếu chấm · ${view.subjectType === "BLOCK" ? "Giải 2 · Tự luận tập thể phòng ban" : "Giải 4 · Tự luận cá nhân văn phòng"}`} title={view.snapshot.name}
         meta={<><span className={`badge ${EVAL_STATUS[view.status].cls}`}>{EVAL_STATUS[view.status].label}</span><span>{[view.snapshot.position, view.snapshot.block].filter(Boolean).join(" · ")}</span></>}
-        actions={<Link href="/phieu-tu-luan" className="btn btn-sm no-underline">← Danh sách phiếu</Link>}
+        actions={<Link href="/phieu-tu-luan" className="btn btn-sm no-underline">← Danh sách</Link>}
         kpis={[{ v: `${view.status === "FINALIZED" ? (view.people.approver ? 3 : 2) : view.stage}/${view.people.approver ? 3 : 2}`, ring: (view.status === "FINALIZED" ? (view.people.approver ? 3 : 2) : view.stage) / (view.people.approver ? 3 : 2) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã chốt" : `Đang ở: Cấp ${view.stage + 1}` }]} />
+      {view.subjectType === "USER" && <PeerPicker peers={peers} currentSheetId={view.id} kind="essay" periodId={view.period.id} dirty={dirty} />}
 
       <div className="kpi-flow">
         {[["Cấp 1 – Đại diện", view.people.assessor], [view.people.approver ? "Cấp 2 – BKS (điều chỉnh nếu có)" : "Cấp 2 – BKS duyệt (chốt)", view.people.reviewer], ...(view.people.approver ? [["Cấp 3 – Lãnh đạo duyệt (điều chỉnh nếu có)", view.people.approver]] : [])].map(([lbl, p], k) => (

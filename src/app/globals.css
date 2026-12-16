@@ -895,3 +895,8 @@ a.aw:hover .aw-arrow { transform: translateX(3px); color: var(--aw); }
 .sheet > section.card { border-radius: var(--shell-radius); }
 .sheet > section.card > h2:first-child, .sheet > section.card > div:first-child > h2 { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
 .aw-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+/* Chọn CBNV trong màn hình đánh giá */
+.peer-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--shell-radius); border: 1px solid var(--shell-line); border-left: 4px solid var(--aw, var(--shell-line)); background: var(--shell-panel); box-shadow: var(--shell-shadow); }
+.peer-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--aw, var(--shell-muted)); }
+.peer-select { flex: 1; min-width: 16rem; max-width: 44rem; }
+.peer-count { font-size: 12.5px; color: var(--shell-muted); font-variant-numeric: tabular-nums; }

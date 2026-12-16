@@ -3,6 +3,8 @@ import { useLocalDraft } from "@/components/local-draft";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Hero, accentOf } from "../../bao-cao/visual";
+import { PeerPicker } from "../../de-xuat/peer-picker";
+import type { Peer } from "../../de-xuat/board";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
@@ -15,7 +17,7 @@ type View = {
   /** Nhập / xuất Excel phiếu: chỉ quản trị */
   excel: boolean;
   id: string; version: number; status: keyof typeof EVAL_STATUS; stage: number; returnReason: string | null;
-  period: { name: string };
+  period: { id: string; name: string };
   snapshot: { code: string; fullName: string; position: string; grade: string; department: string; site: { code: string; name: string; location: string } | null; projects?: { code: string; name: string }[]; title: { no: number; name: string; section: string; grade: string }; template: { name: string } };
   config: Cfg; dkkc: BchDkkc; visibleStages: number[]; stages: { stage: number; label: string; input: Input | null; result: BchResult | null }[];
   award: { eligible: boolean; text: string } | null; changed: string[]; changed3: string[];
@@ -42,7 +44,7 @@ const showNorm = (c: BchCriterion, projects: number | null | undefined) => {
 };
 const toNum = (s: string) => { const t = s.trim().replace(/\s/g, "").replace(",", "."); return t === "" ? null : Number.isFinite(Number(t)) ? Number(t) : null; };
 
-export default function BchSheet({ view }: { view: View }) {
+export default function BchSheet({ view, peers = [] }: { view: View; peers?: Peer[] }) {
   const router = useRouter();
   const cfg = view.config, t = cfg.title;
   const es = view.access.editStage;
@@ -160,9 +162,10 @@ export default function BchSheet({ view }: { view: View }) {
     <div style={{ "--aw": accentOf(3) } as React.CSSProperties} className="sheet space-y-4 pb-24">
       {local.banner}
       <Hero eyebrow={`Phiếu chấm · Giải 3 · ${view.snapshot.title.no}. ${view.snapshot.title.name} (cấp ${view.snapshot.title.grade})`} title={view.snapshot.fullName}
-        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.snapshot.site ? view.snapshot.site.name : "Chưa gắn cụm"} · {view.period.name}</span></>}
-        actions={<><Link href="/kpi-bch" className="btn btn-sm no-underline">← Danh sách phiếu</Link>{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link></>}
+        meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span><b>{view.snapshot.position}</b> · {view.snapshot.site ? view.snapshot.site.name : "Chưa gắn cụm"} · {view.period.name}</span></>}
+        actions={<><Link href="/kpi-bch" className="btn btn-sm no-underline">← Danh sách</Link>{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link></>}
         kpis={[{ v: `${view.status === "FINALIZED" ? 3 : view.stage}/${3}`, ring: (view.status === "FINALIZED" ? 3 : view.stage) / (3) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã duyệt" : `Đang ở: ${["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"][view.stage]}` }]} />
+      <PeerPicker peers={peers} currentSheetId={view.id} kind="bch" periodId={view.period.id} dirty={dirty} />
       {view.group && (
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
           <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : view.group.part ? <>Kiêm nhiệm — bản chấm Cấp 1 độc lập của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b> (chỉ xem)</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b>{view.group.weight}%</b></>}</div>

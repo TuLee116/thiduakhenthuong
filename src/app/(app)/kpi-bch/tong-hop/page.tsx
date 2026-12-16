@@ -88,7 +88,7 @@ function PartsCell({ parts, coverage }: { parts: { id: string; assessor: string;
     <div className="text-xs">
       <div className="font-medium text-indigo-700">Kiêm nhiệm · {parts.length} người chấm</div>
       {parts.map((x) => <div key={x.id}>{x.assessor} ({x.site?.code ?? "—"}) · {x.weight}% · A {f2(x.a)}</div>)}
-      {coverage < 99.9 && <div className="text-amber-700">Còn {Math.round((100 - coverage) * 100) / 100}% chưa đề xuất</div>}
+      {coverage < 99.9 && <div className="text-amber-700">Còn {Math.round((100 - coverage) * 100) / 100}% chưa có phiếu</div>}
     </div>
   );
 }

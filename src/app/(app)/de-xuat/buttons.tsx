@@ -11,7 +11,7 @@ export function ProposeButton({ periodId, userId }: { periodId: string; userId: 
       setBusy(true);
       try { const r = await api<{ id: string }>("/api/de-xuat", { body: { periodId, userId } }); router.push(`/kpi-bch/${r.id}`); }
       catch (e) { window.alert((e as Error).message); setBusy(false); }
-    }}>{busy ? "Đang tạo…" : "+ Đề xuất & chấm"}</button>
+    }}>{busy ? "Đang tạo…" : "Đánh giá"}</button>
   );
 }
 
@@ -19,9 +19,9 @@ export function WithdrawButton({ sheetId, name, parts = 1 }: { sheetId: string; 
   const router = useRouter();
   return (
     <button className="btn btn-sm ml-1 text-red-700" onClick={async () => {
-      if (!window.confirm(`Bỏ đề xuất ${name}? (phiếu chưa nhập gì sẽ bị xoá${parts > 1 ? ` — kể cả ${parts - 1} phiếu của người chấm kiêm nhiệm khác` : ""})`)) return;
+      if (!window.confirm(`Huỷ phiếu đánh giá ${name}? (phiếu chưa nhập gì sẽ bị xoá${parts > 1 ? ` — kể cả ${parts - 1} phiếu của người chấm kiêm nhiệm khác` : ""})`)) return;
       try { await api("/api/de-xuat", { method: "DELETE", body: { sheetId } }); router.refresh(); } catch (e) { window.alert((e as Error).message); }
-    }}>Bỏ đề xuất</button>
+    }}>Huỷ</button>
   );
 }
 
@@ -41,8 +41,8 @@ export function EssayWithdraw({ sheetId, name, parts = 1 }: { sheetId: string; n
   const router = useRouter();
   return (
     <button className="btn btn-sm ml-1 text-red-700" onClick={async () => {
-      if (!window.confirm(`Bỏ đề xuất ${name}? (phiếu chưa điền sẽ bị xoá${parts > 1 ? ` — kể cả ${parts - 1} phiếu của người chấm kiêm nhiệm khác` : ""})`)) return;
+      if (!window.confirm(`Huỷ phiếu đánh giá ${name}? (phiếu chưa điền sẽ bị xoá${parts > 1 ? ` — kể cả ${parts - 1} phiếu của người chấm kiêm nhiệm khác` : ""})`)) return;
       try { await api("/api/de-xuat/tu-luan", { method: "DELETE", body: { sheetId } }); router.refresh(); } catch (e) { window.alert((e as Error).message); }
-    }}>Bỏ đề xuất</button>
+    }}>Huỷ</button>
   );
 }
