@@ -6,13 +6,16 @@ import { PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview, mucFor } from "@/server/services/access";
 import { periodReport, reportPeriods } from "@/server/services/reports";
 import { PeriodPicker, fmt, pct, sumProgress } from "../bao-cao/parts";
-import { KpiRow, Ring, accentOf } from "../bao-cao/visual";
+import { CritLabel, KpiRow, Ring, accentOf } from "../bao-cao/visual";
+import { listCustomAwards } from "@/server/services/custom-awards";
+import { canAdmin } from "@/lib/auth";
+import { AwardEditor } from "./award-editor";
 import { MUC } from "../bao-cao/muc";
 
 /**
  * Tổng quan (trang gốc):
  *  - dải tổng quan đợt: số đối tượng, % đã chốt toàn đợt, chờ duyệt
- *  - 5 thẻ giải (1–4 theo Kết quả đánh giá, 5. Giải khác — bổ sung sau); bấm thẻ → kết quả của giải
+ *  - thẻ giải 1–4 (theo Kết quả đánh giá) + giải bổ sung của đợt (quản trị thêm bằng dấu +); bấm thẻ → kết quả của giải
  *  - mỗi giải 1 cột: thẻ giải + tên các tiêu chí chấm (số liệu xem ở Kết quả đánh giá)
  */
 export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
@@ -23,6 +26,9 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   const r = pid ? await periodReport(a, pid) : null;
   const scope = r?.all ? "Toàn công ty" : "Phiếu bạn được giao chấm";
   const allow = await mucFor(a);
+  // Giải thưởng bổ sung của đợt (quản trị mục Đợt xét thêm bằng dấu +)
+  const extra = r && pid ? await listCustomAwards(pid) : [];
+  const admin = canAdmin(a, "dot-xet");
   const href = (slug: string) => `/bao-cao/${slug}?periodId=${pid}`;
   const sums = r ? MUC.filter((m) => allow.includes(m.key)).map((m) => ({ m, s: m.summary(r), has: m.has(r), cs: m.criteria(r) })) : [];
   const all = sumProgress(sums.map((x) => x.s.p));
@@ -49,7 +55,7 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
       {!r ? <div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div> : (
         <>
           {/* Mỗi giải 1 cột dọc: thẻ giải (số liệu chính) + danh sách tiêu chí chấm (chỉ tên — bấm vào xem kết quả có số liệu) */}
-          <div className="aw-grid">
+          <div className="aw-grid" style={{ "--n": sums.length + extra.length } as React.CSSProperties}>
             {sums.map(({ m, s, has, cs }) => {
               const c = accentOf(m.no);
               const score = s.avgNum;
@@ -77,21 +83,29 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
                   <Link href={href(m.slug)} className="aw-crit no-underline" title="Xem kết quả (có số liệu từng tiêu chí)">
                     <div className="aw-crit-head"><span>Tiêu chí chấm</span><span aria-hidden>→</span></div>
                     {cs.length ? (
-                      <ol>{cs.map((x) => <li key={x.id}><b>{x.code}</b><span>{x.label}</span></li>)}</ol>
+                      <ol>{cs.map((x) => <li key={x.id}><b>{x.code}</b><CritLabel text={x.label} /></li>)}</ol>
                     ) : <p className="crit-none !m-0">{has ? "Mẫu phiếu không có tiêu chí chấm theo điểm." : "Đợt này chưa có phiếu."}</p>}
                   </Link>
                 </div>
               );
             })}
-            {r.all && (
-              <div className="aw-col">
-                <div className="aw aw-off" aria-disabled>
-                  <div className="aw-top"><span className="aw-no">5</span><span className="aw-kind">Khác</span></div>
-                  <div className="aw-name">Giải khác</div>
-                  <div className="aw-empty">Sẽ bổ sung sau</div>
+            {extra.map((x, k) => {
+              const no = MUC.length + 1 + k;
+              return (
+                <div key={x.id} className="aw-col" style={{ "--aw": accentOf(no) } as React.CSSProperties}>
+                  <div className="aw">
+                    <div className="aw-top"><span className="aw-no">{no}</span><span className="aw-kind">{x.kind === "TAP_THE" ? "Tập thể" : "Cá nhân"}</span>{admin && <span className="ml-auto"><AwardEditor periodId={pid!} award={x} mode="edit" /></span>}</div>
+                    <div className="aw-name">{x.name}</div>
+                    <div className="aw-empty">Chưa có phiếu chấm — bổ sung sau</div>
+                  </div>
+                  <div className="aw-crit">
+                    <div className="aw-crit-head"><span>Tiêu chí chấm</span></div>
+                    {x.criteria.length ? <ol>{x.criteria.map((c, i) => <li key={i}><b>{c.code}</b><CritLabel text={c.name} /></li>)}</ol> : <p className="crit-none !m-0">Chưa có tiêu chí.</p>}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })}
+            {admin && pid && <AwardEditor periodId={pid} mode="add" />}
           </div>
         </>
       )}

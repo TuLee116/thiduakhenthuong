@@ -4,8 +4,24 @@ import { fmt } from "./parts";
 import type { Crit } from "./sections";
 
 /** Màu nhận diện từng giải (theo thứ tự giải, cố định) */
-export const ACCENT = ["#2563eb", "#0d9488", "#7c3aed", "#d97706"];
+export const ACCENT = ["#2563eb", "#0d9488", "#7c3aed", "#d97706", "#db2777", "#0891b2", "#65a30d", "#4f46e5"];
 export const accentOf = (no: number) => ACCENT[(no - 1) % ACCENT.length];
+
+/**
+ * Tên tiêu chí xuống dòng hợp lý: phần trong ngoặc sang dòng phụ (chữ nhỏ);
+ * các ý ngăn bởi " – " / ", " không bị cắt giữa chừng, dấu ngăn ở cuối dòng
+ */
+export function CritLabel({ text }: { text: string }) {
+  const m = text.match(/^(.*?)\s*(\([^()]*\))\s*$/);
+  const main = m && m[1] ? m[1] : text, sub = m && m[1] ? m[2] : null;
+  const parts = main.split(/(\s[–-]\s|,\s)/);
+  return (
+    <span className="cl">
+      <span className="cl-main">{parts.map((p, i) => (i % 2 ? <span key={i}>{p.replace(/^\s/, "\u00a0")}</span> : <span key={i} className={parts.length > 1 && p.length <= 16 ? "cl-seg" : undefined}>{p}</span>))}</span>
+      {sub && <span className="cl-sub">{sub}</span>}
+    </span>
+  );
+}
 
 /** Khung nội dung: tiêu đề + mô tả + liên kết (màu theo --aw của trang) */
 export function Panel({ title, sub, href, link = "Xem →", no, children }: { title: string; sub?: string; href?: string; link?: string; no?: number; children: React.ReactNode }) {
@@ -48,7 +64,7 @@ export function CritList({ cs }: { cs: Crit[] }) {
           <li key={c.id} title={c.max === null && c.maxNote ? `Điểm tối đa khác nhau theo chức danh: ${c.maxNote}` : undefined}>
             <div className="crit-row">
               <span className="crit-code">{c.code}</span>
-              <span className="crit-label">{c.label}</span>
+              <span className="crit-label"><CritLabel text={c.label} /></span>
               <span className="crit-score"><b>{fmt(c.score)}</b><small>/{c.max !== null ? fmt(c.max, 1) : c.maxNote ?? "—"}</small></span>
             </div>
             <div className="crit-bar-row">

@@ -293,6 +293,7 @@ model Period {
   blockKpiPlans             Json                @default("{}")
   blockKpiSheets            BlockKpiSheet[]
   nominationLists           NominationList[]
+  customAwards              CustomAward[]
 }
 
 // ───────────────────────── Hồ sơ / phiếu ─────────────────────────
@@ -766,4 +767,21 @@ model Nomination {
   updatedAt      DateTime       @updatedAt
 
   @@unique([listId, userId])
+}
+
+/// GIẢI THƯỞNG BỔ SUNG của đợt (ngoài 4 giải chính): tên, loại, danh sách tiêu chí — hiện ở Tổng quan (chấm điểm bổ sung sau)
+model CustomAward {
+  id        String   @id @default(cuid())
+  periodId  String
+  period    Period   @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  name      String
+  /// TAP_THE | CA_NHAN
+  kind      String   @default("CA_NHAN")
+  /// [{ code, name, max }] — max (điểm tối đa) có thể để trống
+  criteria  Json     @default("[]")
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([periodId])
 }
