@@ -83,7 +83,7 @@ function Report({ r, pid, keep }: SecProps) {
 }
 
 export const CUM_CONG_TRINH: SecDef = {
-  key: "cum", no: 1, title: "KQĐG Cụm công trình", slug: "cum-cong-trinh", award: "Giải Tập thể Công trình", criteria,
+  key: "cum", no: 1, title: "Giải Tập thể Công trình", slug: "cum-cong-trinh", award: "Giải Tập thể Công trình", criteria,
   summary: (r) => ({ n: r.site?.rows.length ?? 0, unit: "cụm công trình", p: r.site?.progress ?? null, avg: fmt(avg(r.site?.rows.map((x) => x.a) ?? []), 1), avgLabel: "Điểm A bình quân /100" }),
   has: (r) => !!r.site, count: (r) => r.site?.rows.length ?? 0,
   Overview, Report,

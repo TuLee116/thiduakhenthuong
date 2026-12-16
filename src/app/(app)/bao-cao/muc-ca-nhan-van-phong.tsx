@@ -67,7 +67,7 @@ function Report({ r, keep }: SecProps) {
 }
 
 export const CA_NHAN_VAN_PHONG: SecDef = {
-  key: "vp", no: 4, title: "KQĐG Cá nhân văn phòng", slug: "ca-nhan-van-phong", award: "Giải Cá nhân Phòng/Ban", criteria,
+  key: "vp", no: 4, title: "Giải Cá nhân Phòng/Ban", slug: "ca-nhan-van-phong", award: "Giải Cá nhân Phòng/Ban", criteria,
   summary: (r) => ({ n: r.essayInd?.rows.length ?? 0, unit: "cá nhân", p: r.essayInd?.progress ?? null, avg: `${fmt(avg(r.essayInd?.rows.map((x) => x.percent) ?? []), 1)}%`, avgLabel: "Tỷ lệ điểm bình quân" }),
   has: (r) => !!r.essayInd, count: (r) => r.essayInd?.rows.length ?? 0,
   Overview, Report,

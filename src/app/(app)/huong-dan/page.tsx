@@ -96,7 +96,7 @@ export default async function Page() {
       <Sec id="bao-cao" title="Tổng quan & kết quả đánh giá">
         <ul className="list-disc space-y-1.5 pl-5">
           <li><Link href="/tong-quan">Tổng quan</Link>: 5 box giải (bấm vào để xem kết quả đánh giá của giải) và bảng tiêu chí chấm của từng giải.</li>
-          <li><Link href="/bao-cao">Kết quả đánh giá</Link>: 4 mục — 1. Cụm công trình · 2. Phòng ban · 3. Cá nhân công trình · 4. Cá nhân văn phòng. Mỗi mục có tóm tắt (số liệu, biểu đồ) và bảng kết quả chi tiết: điểm các tiêu chí chính, tổng điểm, xếp loại, xếp hạng; lọc theo trạng thái và tên; <b>Xuất Excel</b> (quản trị).</li>
+          <li><Link href="/bao-cao">Kết quả đánh giá</Link>: 4 giải — 1. Giải Tập thể Công trình · 2. Giải Tập thể Phòng/Ban · 3. Giải Cá nhân Công trình · 4. Giải Cá nhân Phòng/Ban. Mỗi mục có tóm tắt (số liệu, biểu đồ) và bảng kết quả chi tiết: điểm các tiêu chí chính, tổng điểm, xếp loại, xếp hạng; lọc theo trạng thái và tên; <b>Xuất Excel</b> (quản trị).</li>
           <li>{viewer ? "Bạn xem được toàn bộ các khu vực." : "Đại diện chỉ thấy số liệu đơn vị được giao. Thứ hạng vẫn tính trên toàn công ty."}</li>
         </ul>
       </Sec>

@@ -1,6 +1,6 @@
 /**
  * Khung 4 mục của Tổng quan & Báo cáo (mỗi mục 1 file riêng):
- *  1. KQĐG Cụm công trình · 2. KQĐG Phòng ban · 3. KQĐG Cá nhân công trình · 4. KQĐG Cá nhân văn phòng
+ *  1. Giải Tập thể Công trình · 2. Giải Tập thể Phòng/Ban · 3. Giải Cá nhân Công trình · 4. Giải Cá nhân Phòng/Ban
  */
 import Link from "next/link";
 import type { PeriodReport } from "@/server/services/reports";

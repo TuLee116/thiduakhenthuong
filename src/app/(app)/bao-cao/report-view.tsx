@@ -11,7 +11,7 @@ import { MUC } from "./muc";
 
 export type SP = { periodId?: string; status?: string; q?: string; muc?: string };
 
-/** Kết quả đánh giá theo phạm vi xem — 4 mục (Cụm công trình · Phòng ban · Cá nhân công trình · Cá nhân văn phòng): tóm tắt + bảng chi tiết */
+/** Kết quả đánh giá theo phạm vi xem — 4 giải (Tập thể Công trình · Tập thể Phòng/Ban · Cá nhân Công trình · Cá nhân Phòng/Ban): tóm tắt + bảng chi tiết */
 export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
   const a = await guard(requireActor());
   if (!(await canSeeOverview(a))) redirect("/huong-dan");
