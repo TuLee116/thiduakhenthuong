@@ -273,9 +273,9 @@ export async function proposeEssay(actor: Actor, periodId: string, subjectType: 
     if (!(await isAssigned(actor.id, subjectId))) throw forbidden("Bạn không được phân công chấm người này");
     assessorIds = await sheetAssessors(subjectId, actor.id);
     evs = (await evaluatorsOf([subjectId])).get(subjectId) ?? [];
-    const u = await prisma.user.findUnique({ where: { id: subjectId }, include: { department: { include: { block: true } }, position: true } });
+    const u = await prisma.user.findUnique({ where: { id: subjectId }, include: { department: { include: { block: true } }, position: true, location: { select: { type: true } }, _count: { select: { projects: true } } } });
     if (!u || !u.active || u.isDemo !== isSimPeriod(p)) throw notFound();
-    if (u.siteId && p.bchKpiTemplateId) throw invalid("Người này làm ở công trường — đợt này chấm bằng KPI cá nhân theo chức danh");
+    if ((u.siteId || u._count.projects > 0 || u.location.type === "CLUSTER") && p.bchKpiTemplateId) throw invalid("Người này làm ở công trường — đợt này chấm bằng KPI cá nhân theo chức danh");
     if (await prisma.bchKpiSheet.findFirst({ where: { periodId, userId: subjectId } })) throw conflict("Người này đã có phiếu KPI chức danh trong đợt");
     blockId = u.department.blockId;
     snapshot = { name: u.fullName, code: u.code, position: u.titleText || u.position.name, department: u.department.isDirect ? `Trực thuộc ${u.department.block.name}` : u.department.name, block: u.department.block.name, template: { code: tpl.code, name: tpl.name, kind: "INDIVIDUAL" } };

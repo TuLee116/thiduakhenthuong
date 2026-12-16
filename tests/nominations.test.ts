@@ -134,4 +134,17 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     await expectCode(toggleNomination(repA, { ...key, on: false }), "VALIDATION");
     expect(await prisma.nomination.count()).toBe(2);
   });
+
+  it("CBNV chỉ gắn công trình làm việc / nơi làm việc là Khu vực (chưa có cụm chính) → thuộc Cá nhân Công trình, không sang Phòng/Ban", async () => {
+    const { f, rep } = await setup();
+    const pA = await prisma.siteProject.create({ data: { code: "A-01", name: "Dự án A", siteId: f.site.id } });
+    await prisma.user.update({ where: { id: f.emp.id }, data: { siteId: null, projects: { set: [{ id: pA.id }] } } });
+    const where = async () => (await nominationBoard(rep)).flatMap((x) => x.units).filter((u) => u.members.some((m) => m.userId === f.emp.id)).map((u) => u.type);
+    expect(await where()).toEqual(["SITE"]);
+    // Không có cụm, không công trình, nhưng nơi làm việc là Khu vực/Cụm
+    const cl = await prisma.location.findFirstOrThrow({ where: { type: "CLUSTER" } });
+    await prisma.user.update({ where: { id: f.emp.id }, data: { locationId: cl.id, projects: { set: [] } } });
+    expect(await where()).toEqual(["SITE"]);
+    await expectCode(toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId: (await nominationBoard(rep)).flatMap((x) => x.units).find((u) => u.members.some((m) => m.userId === f.emp.id))!.id, userId: f.emp.id, on: true }), "VALIDATION"); // chưa gắn cụm: báo quản trị cập nhật
+  });
 });

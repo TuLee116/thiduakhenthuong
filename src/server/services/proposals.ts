@@ -41,8 +41,11 @@ export async function proposalBoard(actor: Actor) {
   const periods = await activePeriods(actor);
   // CBNV được phân công cho mình: công trường (có cụm) → nhóm theo cụm; văn phòng → nhóm theo Khối/Ban
   const mineIds = await assignedUserIds(actor.id); // gồm cả chính mình nếu file phân công ghi tự chấm
-  const assigned = await prisma.user.findMany({ where: { id: { in: mineIds }, active: true, deletedAt: null }, select: { id: true, isDemo: true, siteId: true, department: { select: { blockId: true } } } });
-  const siteIdsAll = [...new Set([...units.sites.map((s) => s.id), ...assigned.filter((u) => u.siteId).map((u) => u.siteId!)])];
+  const assigned = await prisma.user.findMany({ where: { id: { in: mineIds }, active: true, deletedAt: null }, select: { id: true, isDemo: true, siteId: true, department: { select: { blockId: true } }, projects: { select: { siteId: true }, orderBy: { order: "asc" } }, location: { select: { type: true, sites: { select: { id: true }, orderBy: { code: "asc" }, take: 1 } } } } });
+  // CBNV CÔNG TRƯỜNG: có cụm chính, hoặc công trình làm việc, hoặc nơi làm việc là Khu vực/Cụm.
+  // Cụm hiển thị: cụm chính → cụm của công trình đầu tiên → cụm mình làm đại diện → cụm đầu tiên của khu vực
+  const homeSite = (u: (typeof assigned)[number]) => u.siteId ?? u.projects[0]?.siteId ?? (u.location.type === "CLUSTER" ? units.sites[0]?.id ?? u.location.sites[0]?.id ?? null : null);
+  const siteIdsAll = [...new Set([...units.sites.map((s) => s.id), ...assigned.flatMap((u) => (homeSite(u) ? [homeSite(u)!] : []))])];
   const blockIdsAll = [...new Set([...units.blocks.map((b) => b.id), ...assigned.map((u) => u.department.blockId)])];
   const [sitesAll, blocksAll] = await Promise.all([
     prisma.site.findMany({ where: { id: { in: siteIdsAll } }, include: { location: true }, orderBy: { code: "asc" } }),
@@ -52,13 +55,13 @@ export async function proposalBoard(actor: Actor) {
   const out = [];
   for (const p of periods) {
     // CBNV công trường chấm bằng KPI chức danh khi đợt có; đợt không có → chấm bằng phiếu tự luận cá nhân như văn phòng
-    const bySite = (u: (typeof assigned)[number]) => !!u.siteId && !!p.bchKpiTemplateId;
+    const bySite = (u: (typeof assigned)[number]) => !!homeSite(u) && !!p.bchKpiTemplateId;
     const tpl = p.bchKpiTemplateId ? await prisma.bchKpiTemplate.findUnique({ where: { id: p.bchKpiTemplateId } }) : null;
     const cfg = tpl ? parseBchConfig(tpl.config) : null;
     const titleName = (no: number | null) => (no ? cfg?.titles.find((t) => t.no === no)?.name ?? null : null);
     const siteRows = [];
     for (const s of p.bchKpiTemplateId || p.siteKpiTemplateId ? sitesAll : []) {
-      const ids = assigned.filter((u) => bySite(u) && u.siteId === s.id && u.isDemo === isSimPeriod(p)).map((u) => u.id);
+      const ids = assigned.filter((u) => bySite(u) && homeSite(u) === s.id && u.isDemo === isSimPeriod(p)).map((u) => u.id);
       if (!ids.length && !repSite.has(s.id)) continue;
       const members = await prisma.user.findMany({
         where: { id: { in: ids } },
@@ -132,10 +135,10 @@ export async function proposeBch(actor: Actor, periodId: string, userId: string)
   if (!p) throw notFound();
   if (p.status !== PeriodStatus.OPEN || p.paused) throw invalid("Đợt không mở để đề xuất");
   if (!p.bchKpiTemplateId) throw invalid("Đợt chưa cấu hình KPI cá nhân theo chức danh — liên hệ quản trị");
-  const u = await prisma.user.findUnique({ where: { id: userId }, include: { position: true, projects: { select: { id: true, code: true, name: true, siteId: true }, orderBy: { order: "asc" } } } });
+  const u = await prisma.user.findUnique({ where: { id: userId }, include: { position: true, location: { select: { type: true } }, projects: { select: { id: true, code: true, name: true, siteId: true }, orderBy: { order: "asc" } } } });
   if (!u || !u.active || u.isDemo !== isSimPeriod(p)) throw notFound();
   await assertAssignedTo(actor, userId);
-  if (!u.siteId && !u.projects.length) throw invalid("Người này làm ở văn phòng — chấm bằng phiếu tự luận cá nhân");
+  if (!u.siteId && !u.projects.length) throw invalid(u.location.type === "CLUSTER" ? "Người này chưa gắn cụm / công trình làm việc — quản trị cập nhật ở Quản trị → Tài khoản" : "Người này làm ở văn phòng — chấm bằng phiếu tự luận cá nhân");
   if (await prisma.essaySheet.findFirst({ where: { periodId, subjectType: "USER", subjectId: userId } })) throw conflict("Người này đã có phiếu tự luận trong đợt");
   const tpl = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { id: p.bchKpiTemplateId } });
   const no = u.position.bchTitleNo;
@@ -175,8 +178,9 @@ export async function withdrawBch(actor: Actor, sheetId: string) {
 /** Loại CBNV người chấm được giao: công trường (cụm) → Cá nhân Công trình · văn phòng → Cá nhân Phòng/Ban */
 export async function repKinds(actor: Actor) {
   const [reps, ids] = await Promise.all([prisma.unitRep.findMany({ where: { userId: actor.id }, select: { unit: true } }), assignedUserIds(actor.id)]);
-  const us = await prisma.user.findMany({ where: { id: { in: ids } }, select: { siteId: true } });
-  return { site: reps.some((r) => r.unit === "SITE") || us.some((u) => !!u.siteId), block: reps.some((r) => r.unit === "BLOCK") || us.some((u) => !u.siteId) };
+  const us = await prisma.user.findMany({ where: { id: { in: ids } }, select: { siteId: true, location: { select: { type: true } }, _count: { select: { projects: true } } } });
+  const site = (u: (typeof us)[number]) => !!u.siteId || u._count.projects > 0 || u.location.type === "CLUSTER"; // công trường: có cụm, công trình làm việc hoặc nơi làm việc là Khu vực/Cụm
+  return { site: reps.some((r) => r.unit === "SITE") || us.some(site), block: reps.some((r) => r.unit === "BLOCK") || us.some((u) => !site(u)) };
 }
 
 export async function isRepresentative(actor: Actor) {
