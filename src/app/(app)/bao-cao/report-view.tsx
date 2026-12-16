@@ -6,7 +6,7 @@ import { EVAL_STATUS, PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview } from "@/server/services/access";
 import { periodReport, reportPeriods } from "@/server/services/reports";
 import { PeriodPicker } from "./parts";
-import { SecTabs, pickMuc } from "./sections";
+import { pickMuc } from "./sections";
 import { MUC } from "./muc";
 
 export type SP = { periodId?: string; status?: string; q?: string; muc?: string };
@@ -40,8 +40,6 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
           {canExcel(a) && <a className="btn btn-primary btn-sm no-underline" href={`/api/reports/export?periodId=${pid}`}>⬇ Xuất Excel</a>}
         </div>
       </header>
-
-      <SecTabs list={MUC} r={r} base="/bao-cao" cur={cur?.key ?? null} query={{ periodId: pid, status: sp.status, q: sp.q }} path />
 
       {cur && cur.has(r) && (
         <div className="card flex flex-wrap items-end gap-3 !py-3">
