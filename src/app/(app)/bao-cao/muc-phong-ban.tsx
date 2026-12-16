@@ -1,4 +1,4 @@
-/** Mục 4 — KQĐG Phòng ban: KPI tập thể Khối / Phòng / Ban (mẫu 7 Khối) + phiếu tự luận tập thể (nếu đợt dùng) */
+/** Mục 2 — KQĐG Phòng ban: KPI tập thể Khối / Phòng / Ban (mẫu 7 Khối) + phiếu tự luận tập thể (nếu đợt dùng) */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { ClassBar, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct, sumProgress } from "./parts";
@@ -119,7 +119,7 @@ function Report({ r, pid, keep }: SecProps) {
 }
 
 export const PHONG_BAN: SecDef = {
-  key: "pb", no: 4, title: "KQĐG Phòng ban", slug: "phong-ban",
+  key: "pb", no: 2, title: "KQĐG Phòng ban", slug: "phong-ban",
   has: (r) => !!r.block || !!r.essayUnit, count: (r) => (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0),
   Overview, Report,
 };

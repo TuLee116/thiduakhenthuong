@@ -1,4 +1,4 @@
-/** Mục 1 — KQĐG Cá nhân công trình (KPI cá nhân theo chức danh — 33 chức danh BCH) */
+/** Mục 3 — KQĐG Cá nhân công trình (KPI cá nhân theo chức danh — 33 chức danh BCH) */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { Award, ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
@@ -68,7 +68,7 @@ function Report({ r, pid, keep }: SecProps) {
 }
 
 export const CA_NHAN_CONG_TRINH: SecDef = {
-  key: "ct", no: 1, title: "KQĐG Cá nhân công trình", slug: "ca-nhan-cong-trinh",
+  key: "ct", no: 3, title: "KQĐG Cá nhân công trình", slug: "ca-nhan-cong-trinh",
   has: (r) => !!r.bch, count: (r) => r.bch?.rows.length ?? 0,
   Overview, Report,
 };

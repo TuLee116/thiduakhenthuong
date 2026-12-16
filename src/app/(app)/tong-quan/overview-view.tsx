@@ -52,11 +52,11 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
             <section className="card space-y-3 lg:col-span-2">
               <div className="flex items-center justify-between gap-2"><h2 className="!mb-0">Tiến độ chấm 3 cấp</h2><span className="text-xs text-[var(--shell-muted)]">Cấp 1 → BKS → Lãnh đạo</span></div>
               <ProgressRows rows={[
-                ...(r.bch ? [{ label: "1. Cá nhân công trình", p: r.bch.progress }] : []),
-                ...(r.essayInd ? [{ label: "2. Cá nhân văn phòng", p: r.essayInd.progress }] : []),
-                ...(r.site ? [{ label: "3. Cụm công trình", p: r.site.progress }] : []),
-                ...(r.block ? [{ label: "4. Phòng ban – KPI Khối", p: r.block.progress }] : []),
-                ...(r.essayUnit ? [{ label: "4. Phòng ban – tự luận", p: r.essayUnit.progress }] : []),
+                ...(r.site ? [{ label: "1. Cụm công trình", p: r.site.progress }] : []),
+                ...(r.block ? [{ label: "2. Phòng ban – KPI Khối", p: r.block.progress }] : []),
+                ...(r.essayUnit ? [{ label: "2. Phòng ban – tự luận", p: r.essayUnit.progress }] : []),
+                ...(r.bch ? [{ label: "3. Cá nhân công trình", p: r.bch.progress }] : []),
+                ...(r.essayInd ? [{ label: "4. Cá nhân văn phòng", p: r.essayInd.progress }] : []),
               ]} />
             </section>
             <section className="card flex flex-col gap-2">

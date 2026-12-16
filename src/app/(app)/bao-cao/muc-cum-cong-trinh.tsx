@@ -1,4 +1,4 @@
-/** Mục 3 — KQĐG Cụm công trình (KPI tập thể cụm, mẫu V8): như "Mục 1. Kết quả xét thi đua và xếp hạng" của file Excel */
+/** Mục 1 — KQĐG Cụm công trình (KPI tập thể cụm, mẫu V8): như "Mục 1. Kết quả xét thi đua và xếp hạng" của file Excel */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { ClassLabel, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
@@ -72,7 +72,7 @@ function Report({ r, pid, keep }: SecProps) {
 }
 
 export const CUM_CONG_TRINH: SecDef = {
-  key: "cum", no: 3, title: "KQĐG Cụm công trình", slug: "cum-cong-trinh",
+  key: "cum", no: 1, title: "KQĐG Cụm công trình", slug: "cum-cong-trinh",
   has: (r) => !!r.site, count: (r) => r.site?.rows.length ?? 0,
   Overview, Report,
 };
