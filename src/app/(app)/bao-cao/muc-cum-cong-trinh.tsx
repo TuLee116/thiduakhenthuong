@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { ClassBar, ClassLabel, ProgressCard, Rank, Score, StatTile, StatusBadge, fmt, pct } from "./parts";
 import { HBarChart } from "./charts";
-import { Empty, SecHead, avg, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, avg, tone, type SecDef, type SecProps } from "./sections";
 
 const N = ({ v, d = 1, unit = "" }: { v: number | null | undefined; d?: number; unit?: string }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums">{fmt(v, d)}{unit}</span>);
 const pctOf = (v: unknown) => (typeof v === "number" ? v * 100 : null);
@@ -13,9 +13,9 @@ function Overview({ r, pid }: SecProps) {
   const rows = [...s.rows].sort((x, y) => (x.overallRank ?? 999) - (y.overallRank ?? 999));
   const scored = rows.filter((x) => x.a !== null);
   const parts = [
-    { id: "1", label: `TC 01 – Sản lượng (/${w.tc1})`, v: avg(rows.map((x) => (w.tc1 && x.h !== null ? (x.h / w.tc1) * 100 : null))), cls: null },
-    { id: "2", label: `TC 02 – Phạt CĐT (/${w.tc2})`, v: avg(rows.map((x) => (w.tc2 && x.i !== null ? (x.i / w.tc2) * 100 : null))), cls: null },
-    { id: "3", label: `TC 03 – AT-CL-TĐ-HQ (/${w.tc3})`, v: avg(rows.map((x) => (w.tc3 && x.j !== null ? (x.j / w.tc3) * 100 : null))), cls: null },
+    { id: "1", label: `TC 01 – Sản lượng (/${w.tc1})`, v: avg(rows.map((x) => (w.tc1 && x.h !== null ? (x.h / w.tc1) * 100 : null))), cls: tone(avg(rows.map((x) => (w.tc1 && x.h !== null ? (x.h / w.tc1) * 100 : null)))) },
+    { id: "2", label: `TC 02 – Phạt CĐT (/${w.tc2})`, v: avg(rows.map((x) => (w.tc2 && x.i !== null ? (x.i / w.tc2) * 100 : null))), cls: tone(avg(rows.map((x) => (w.tc2 && x.i !== null ? (x.i / w.tc2) * 100 : null)))) },
+    { id: "3", label: `TC 03 – AT-CL-TĐ-HQ (/${w.tc3})`, v: avg(rows.map((x) => (w.tc3 && x.j !== null ? (x.j / w.tc3) * 100 : null))), cls: tone(avg(rows.map((x) => (w.tc3 && x.j !== null ? (x.j / w.tc3) * 100 : null)))) },
   ];
   return (
     <div className="space-y-3">
@@ -42,8 +42,8 @@ function Overview({ r, pid }: SecProps) {
 type Row = NonNullable<SecProps["r"]["site"]>["rows"][number];
 function Table({ rows, w, short = false }: { rows: Row[]; w: { tc1: number; tc2: number; tc3: number }; short?: boolean }) {
   return (
-    <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: short ? "58rem" : "76rem" }}>
-      <Cols w={["4rem", null, "7.5rem", "7.5rem", "7rem", "7.5rem", "7rem", "7rem", "7.5rem", "9rem", ...(short ? [] : ["10rem"])]} />
+    <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: short ? "84rem" : "95rem" }}>
+      <Cols w={["4rem", "18rem", "7.5rem", "7.5rem", "7rem", "7.5rem", "7rem", "7rem", "7.5rem", "9rem", ...(short ? [] : ["10rem"])]} />
       <thead>
         <tr><th rowSpan={2}>Hạng</th><th rowSpan={2}>Cụm công trình</th><th colSpan={3} className="text-center">TC 01 – Theo sản lượng</th><th colSpan={2} className="text-center">TC 02 – Biên bản phạt CĐT</th><th className="text-center">TC 03</th><th rowSpan={2} className="text-right">Tổng điểm<span className="th-sub">/100</span></th><th rowSpan={2}>Kết quả</th>{!short && <th rowSpan={2}>Trạng thái</th>}</tr>
         <tr><th className="text-right">Cam kết<span className="th-sub">tỷ đồng</span></th><th className="text-right">Thực hiện<span className="th-sub">tỷ đồng</span></th><th className="text-right">Điểm<span className="th-sub">/{w.tc1}</span></th><th className="text-right">Phạt / SL<span className="th-sub">%</span></th><th className="text-right">Điểm<span className="th-sub">/{w.tc2}</span></th><th className="text-right">AT-CL-TĐ-HQ<span className="th-sub">/{w.tc3}</span></th></tr>
