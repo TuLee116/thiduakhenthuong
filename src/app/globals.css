@@ -894,3 +894,4 @@ a.aw:hover .aw-arrow { transform: translateX(3px); color: var(--aw); }
 .sheet .kpi-flow-step--on .kpi-flow-num { background: var(--aw); }
 .sheet > section.card { border-radius: var(--shell-radius); }
 .sheet > section.card > h2:first-child, .sheet > section.card > div:first-child > h2 { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.aw-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }

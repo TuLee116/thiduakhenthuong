@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 import { guard } from "@/lib/page";
 import { requireActor } from "@/lib/auth";
 import { PERIOD_STATUS } from "@/lib/labels";
-import { canSeeOverview } from "@/server/services/access";
+import { canSeeOverview, mucFor } from "@/server/services/access";
 import { periodReport, reportPeriods } from "@/server/services/reports";
 import { PeriodPicker, fmt, pct, sumProgress } from "../bao-cao/parts";
-import { ACCENT, CritList, Ring } from "../bao-cao/visual";
+import { CritList, Ring, accentOf } from "../bao-cao/visual";
 import { MUC } from "../bao-cao/muc";
 
 /**
@@ -21,9 +21,10 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   const periods = await reportPeriods(a);
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
   const r = pid ? await periodReport(a, pid) : null;
-  const scope = r ? (r.all ? "Toàn công ty" : [...(r.units?.assigned ? [`${r.units.assigned} CBNV được phân công`] : []), ...(r.units?.sites ?? []).map((s) => s.name), ...(r.units?.blocks ?? []).map((b) => b.name)].join(" · ")) : "";
+  const scope = r?.all ? "Toàn công ty" : "Phiếu bạn được giao chấm";
+  const allow = await mucFor(a);
   const href = (slug: string) => `/bao-cao/${slug}?periodId=${pid}`;
-  const sums = r ? MUC.map((m) => ({ m, s: m.summary(r), has: m.has(r), cs: m.criteria(r) })) : [];
+  const sums = r ? MUC.filter((m) => allow.includes(m.key)).map((m) => ({ m, s: m.summary(r), has: m.has(r), cs: m.criteria(r) })) : [];
   const all = sumProgress(sums.map((x) => x.s.p));
   const objects = sums.reduce((t, x) => t + x.s.n, 0);
   const done = pct(all.FINALIZED, all.total);
@@ -50,9 +51,9 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
       {!r ? <div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div> : (
         <>
           {/* 5 thẻ giải */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
-            {sums.map(({ m, s, has }, i) => {
-              const c = ACCENT[i % ACCENT.length];
+          <div className="aw-grid">
+            {sums.map(({ m, s, has }) => {
+              const c = accentOf(m.no);
               const score = s.avgNum;
               return (
                 <Link key={m.key} href={href(m.slug)} className="aw no-underline" style={{ "--aw": c } as React.CSSProperties}>
@@ -76,17 +77,17 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
                 </Link>
               );
             })}
-            <div className="aw aw-off" aria-disabled>
+            {r.all && <div className="aw aw-off" aria-disabled>
               <div className="aw-top"><span className="aw-no">5</span><span className="aw-kind">Khác</span></div>
               <div className="aw-name">Giải khác</div>
               <div className="aw-empty">Sẽ bổ sung sau</div>
-            </div>
+            </div>}
           </div>
 
           {/* Tiêu chí chấm từng giải */}
           <div className="grid gap-3 xl:grid-cols-2">
-            {sums.map(({ m, s, has, cs }, i) => (
-              <section key={m.key} className="crit-card" style={{ "--aw": ACCENT[i % ACCENT.length] } as React.CSSProperties}>
+            {sums.map(({ m, s, has, cs }) => (
+              <section key={m.key} className="crit-card" style={{ "--aw": accentOf(m.no) } as React.CSSProperties}>
                 <header className="crit-head">
                   <span className="aw-no">{m.no}</span>
                   <div className="min-w-0"><h2 className="crit-title">{m.award}</h2><span className="crit-sub">Tiêu chí chấm · bình quân {s.n.toLocaleString("vi-VN")} {s.unit}</span></div>

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { canAdmin, getActor } from "@/lib/auth";
-import { canSeeOverview } from "@/server/services/access";
+import { canSeeOverview, mucFor } from "@/server/services/access";
 import { myTasks } from "@/server/services/dashboard";
 import { hasSiteKpiAccess } from "@/server/services/site-kpi-sheets";
 import { hasBchAccess } from "@/server/services/bch-kpi-sheets";
@@ -32,12 +32,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
     ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }, { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }] : []),
   ];
+  const muc = await mucFor(a);
   const groups: NavGroup[] = [
     {
       title: "Chính",
       items: [
         // Tổng quan / Báo cáo: toàn bộ (BKS, Lãnh đạo, HĐQT, Xem báo cáo, quản trị) hoặc đơn vị được giao (đại diện)
-        ...(overview ? [{ href: "/tong-quan", label: "Tổng quan", icon: "home" as const }, { href: "/bao-cao", label: "Kết quả đánh giá", icon: "report" as const, children: MUC.map((m) => ({ href: `/bao-cao/${m.slug}`, label: `${m.no}. ${m.title.replace(/^KQĐG /, "")}` })) }] : []),
+        ...(overview ? [{ href: "/tong-quan", label: "Tổng quan", icon: "home" as const }, { href: "/bao-cao", label: "Kết quả đánh giá", icon: "report" as const, children: MUC.filter((m) => muc.includes(m.key)).map((m) => ({ href: `/bao-cao/${m.slug}`, label: `${m.no}. ${m.title.replace(/^KQĐG /, "")}` })) }] : []),
         ...(tasks.votesTotal ? [{ href: "/binh-chon", label: "Bình chọn", icon: "chart" as const, badge: tasks.votes }] : []),
         ...(canManageLeaders(a) ? [{ href: "/ban-lanh-dao", label: "Ban Lãnh đạo", icon: "people" as const }] : []),
         { href: "/huong-dan", label: "Hướng dẫn", icon: "help" },

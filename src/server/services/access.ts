@@ -21,6 +21,22 @@ export async function canSeeOverview(actor: Pick<Actor, "id" | "seesAllResults">
   return s.all || s.siteIds.length + s.blockIds.length + s.assigned > 0;
 }
 
+/** Giải được xem ở Tổng quan / Kết quả đánh giá: xem toàn bộ → cả 4; còn lại chỉ giải có phiếu mình chấm
+ *  (cụm được giao → Giải 1 · Khối-Ban được giao → Giải 2, 4 · CBNV được phân công → Giải 3, 4) */
+export function mucOf(s: ViewScope): ("cum" | "pb" | "ct" | "vp")[] {
+  if (s.all) return ["cum", "pb", "ct", "vp"];
+  return [...(s.siteIds.length ? ["cum" as const] : []), ...(s.blockIds.length ? ["pb" as const] : []), ...(s.assigned ? ["ct" as const] : []), ...(s.blockIds.length || s.assigned ? ["vp" as const] : [])];
+}
+
+/** Như mucOf, Giải 4 chỉ khi có Khối-Ban được giao hoặc thực sự chấm phiếu tự luận cá nhân */
+export async function mucFor(actor: Pick<Actor, "id" | "seesAllResults">) {
+  const s = await viewScope(actor);
+  const list = mucOf(s);
+  if (s.all || s.blockIds.length || !list.includes("vp")) return list;
+  const n = await prisma.essaySheet.count({ where: { assessorId: actor.id, subjectType: "USER" } });
+  return n ? list : list.filter((k) => k !== "vp");
+}
+
 /** Trang mặc định sau đăng nhập */
 export async function homeFor(actor: Pick<Actor, "id" | "seesAllResults">) {
   return (await canSeeOverview(actor)) ? "/tong-quan" : "/huong-dan";

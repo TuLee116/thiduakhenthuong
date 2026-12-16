@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { guard } from "@/lib/page";
 import { canExcel, requireActor } from "@/lib/auth";
 import { EVAL_STATUS, PERIOD_STATUS } from "@/lib/labels";
-import { canSeeOverview } from "@/server/services/access";
+import { canSeeOverview, mucFor } from "@/server/services/access";
 import { periodReport, reportPeriods } from "@/server/services/reports";
 import { PeriodPicker, fmt, pct } from "./parts";
 import { Ring, accentOf } from "./visual";
@@ -24,10 +24,12 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
   const q = (sp.q ?? "").trim().toLowerCase();
   const filtered = !!(sp.status || q);
   const keep = (status: string, ...names: (string | null | undefined)[]) => (!sp.status || status === sp.status) && (!q || names.some((n) => (n ?? "").toLowerCase().includes(q)));
-  const scope = r.all ? "Toàn công ty" : [...(r.units?.assigned ? [`${r.units.assigned} CBNV được phân công`] : []), ...(r.units?.sites ?? []).map((s) => `${s.code} – ${s.name}`), ...(r.units?.blocks ?? []).map((b) => b.name)].join(" · ");
+  const scope = r.all ? "Toàn công ty" : "Phiếu bạn được giao chấm";
+  const muc = await mucFor(a);
+  const allow = MUC.filter((m) => muc.includes(m.key));
   // Vào từ menu (/bao-cao/<mục>): đúng mục đó, kể cả khi đợt chưa có phiếu của mục
-  const fixed = slug ? MUC.find((m) => m.slug === slug) ?? null : null;
-  const cur = fixed ?? pickMuc(MUC, r, sp.muc);
+  const fixed = slug ? allow.find((m) => m.slug === slug) ?? null : null;
+  const cur = slug ? fixed : pickMuc(allow, r, sp.muc);
   const sum = cur ? cur.summary(r) : null;
 
   return (
