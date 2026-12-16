@@ -110,6 +110,13 @@ function results(s: Loaded, cluster: { classification: string | null; official: 
   return { cfg, dk, inputs, res, official, latest, award, changed, changed3 };
 }
 
+/** Điểm A Cấp 1 của các phiếu (BTH đề xuất khen thưởng: "Điểm KPI BCH đánh giá" — không gồm điểm BKS) */
+export async function level1Scores(ids: string[]) {
+  if (!ids.length) return new Map<string, number | null>();
+  const ss = await prisma.bchKpiSheet.findMany({ where: { id: { in: ids } }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } } });
+  return new Map(ss.map((s) => [s.id, results(s, null).res[0]?.a ?? null]));
+}
+
 export async function getBchView(actor: Actor, id: string, opts: { part?: boolean } = {}) {
   let s = await load(id);
   // Kiêm nhiệm đã gộp: phần của người chấm khác (hoặc ?ban=cap1) = BẢN CHẤM CẤP 1 ĐỘC LẬP, chỉ xem; chấm theo luồng chỉ trên phiếu gộp

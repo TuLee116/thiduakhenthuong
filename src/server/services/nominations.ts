@@ -1,0 +1,259 @@
+/**
+ * ĐỀ XUẤT KHEN THƯỞNG CÁ NHÂN (BTH đề xuất — mẫu "Danh sách cá nhân được đề xuất khen thưởng" + "Phiếu đề xuất khen thưởng"):
+ *  - Cấp 1 (người chấm được phân công) chọn CBNV trong danh sách → mỗi người: 1 phiếu đề xuất (trên hệ thống) + phiếu KPI
+ *    (Công trình: KPI chức danh · Văn phòng: phiếu tự luận cá nhân). Người không được chọn: không có phiếu, không thống kê.
+ *  - BTH theo đơn vị (cụm / Khối-Ban): nội dung khen thưởng, Ưu tiên 1 / 2 (không giới hạn số người), điểm KPI Cấp 1 (Công trình).
+ *  - Gửi BKS: cả BTH. BKS / Lãnh đạo: Ghi chú (Đồng ý / Không đồng ý / Xem xét lại), điều chỉnh ưu tiên KÈM LÝ DO, trả lại kèm lý do.
+ *  - Cấp 1 không thấy điểm KPI của BKS.
+ */
+import { EvalStatus, PeriodStatus } from "@prisma/client";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { audit } from "@/lib/audit";
+import { AppError, forbidden, invalid, notFound } from "@/lib/errors";
+import type { Actor } from "@/lib/auth";
+import { isAssessor, isLevel2, isLevel3 } from "@/lib/levels";
+import { periodScope } from "@/lib/demo";
+import { proposalBoard, proposeBch, withdrawBch } from "./proposals";
+import { proposeEssay, withdrawEssay } from "./essay";
+import { level1Scores } from "./bch-kpi-sheets";
+
+export const AWARDS = { XS: "Hoàn thành xuất sắc nhiệm vụ", TOT: "Hoàn thành tốt nhiệm vụ", KHAC: "Khác" } as const;
+export const REVIEW_NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"] as const;
+export const CONDITIONS = [
+  "Đã ký HĐLĐ chính thức, có thâm niên từ 1 năm trở lên",
+  "Không bị kỷ luật, biên bản xử phạt trong năm",
+  "Không gây thiệt hại tài chính, pháp lý cho Công ty",
+  "Không vi phạm trung thực, đạo đức",
+  "CBQL: đạt “Chuẩn Thủ lĩnh – Vững Quy trình”",
+] as const;
+
+const txt = (n: number) => z.string().trim().max(n).optional().default("");
+export const formSchema = z.object({
+  seniority: txt(200),
+  reason: txt(2000),
+  achievements: z.array(z.object({ content: txt(1000), result: txt(1000), evidence: txt(500), note: txt(500) })).max(10).optional().default([]),
+  strengths: txt(2000),
+  weaknesses: txt(2000),
+  conditions: z.array(z.boolean()).max(CONDITIONS.length).optional().default([]),
+  headComment: txt(2000),
+});
+export type NominationForm = z.infer<typeof formSchema>;
+export const itemSchema = z.object({
+  award: z.enum(["XS", "TOT", "KHAC"]).optional(),
+  awardOther: z.string().trim().max(200).nullable().optional(),
+  priority: z.union([z.literal(1), z.literal(2)]).nullable().optional(),
+  form: formSchema.optional(),
+});
+export const reviewSchema = z.object({
+  note: z.enum(REVIEW_NOTES).nullable().optional(),
+  priority: z.union([z.literal(1), z.literal(2)]).nullable().optional(),
+  reason: z.string().trim().max(1000).nullable().optional(),
+});
+
+const canReview = (a: Actor) => isLevel2(a) || isLevel3(a);
+const editable = (status: string) => status === "DRAFT" || status === "RETURNED";
+const openPeriod = (p: { status: PeriodStatus; paused: boolean }) => p.status === PeriodStatus.OPEN && !p.paused;
+const SENT = new Set<EvalStatus>([EvalStatus.IN_REVIEW, EvalStatus.PENDING_FINAL, EvalStatus.FINALIZED]);
+
+/** BTH của Cấp 1: theo đợt → đơn vị (cụm / Khối-Ban) → CBNV được phân công (đã chọn đề xuất hay chưa) */
+export async function nominationBoard(actor: Actor) {
+  const b = await proposalBoard(actor);
+  const lists = await prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: true } });
+  const users = await prisma.user.findMany({ where: { id: { in: lists.flatMap((l) => l.items.map((i) => i.userId)) } }, select: { id: true, grade: { select: { name: true } }, rankText: true } });
+  const grade = new Map(users.map((u) => [u.id, u.rankText || u.grade.name]));
+  const scores = await level1Scores(lists.flatMap((l) => l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!)));
+  const sheetStatus = new Map<string, EvalStatus>();
+  for (const pp of b.periods) {
+    for (const s of pp.sites) for (const m of s.members) if (m.sheet) sheetStatus.set(m.sheet.id, m.sheet.status as EvalStatus);
+    for (const bl of pp.blocks) for (const m of bl.members) if (m.sheet) sheetStatus.set(m.sheet.id, m.sheet.status as EvalStatus);
+  }
+  const unit = (periodId: string, type: "SITE" | "BLOCK", id: string, name: string, members: { id: string; name: string; position: string; title?: string | null; selectable: boolean }[]) => {
+    const l = lists.find((x) => x.periodId === periodId && x.unitType === type && x.unitId === id) ?? null;
+    return {
+      type, id, name,
+      list: l ? { id: l.id, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt } : null,
+      members: members.map((m) => {
+        const it = l?.items.find((i) => i.userId === m.id) ?? null;
+        return {
+          userId: m.id, name: m.name, position: m.position, title: m.title ?? null, grade: grade.get(m.id) ?? null, selectable: m.selectable,
+          item: it ? {
+            id: it.id, award: it.award, awardOther: it.awardOther, priority: it.priority, sheetId: it.sheetId, sheetType: it.sheetType,
+            sheetStatus: it.sheetId ? sheetStatus.get(it.sheetId) ?? null : null, kpi: it.sheetType === "BCH" && it.sheetId ? scores.get(it.sheetId) ?? null : null,
+            formDone: !!(it.form as NominationForm | null)?.reason?.trim(),
+            review: { note: it.reviewNote, priority: it.reviewPriority, reason: it.reviewReason },
+          } : null,
+        };
+      }),
+    };
+  };
+  return b.periods.map((pp) => ({
+    period: pp.period, open: openPeriod({ status: pp.period.status as PeriodStatus, paused: pp.period.paused }),
+    units: [
+      ...pp.sites.map((s) => unit(pp.period.id, "SITE", s.site.id, s.site.name, s.members.map((m) => ({ id: m.id, name: m.name, position: m.position, title: m.titleNo ? `${String(m.titleNo).padStart(2, "0")}. ${m.title}` : null, selectable: !!m.titleNo && pp.period.bch })))),
+      ...pp.blocks.filter((bl) => bl.individual).map((bl) => unit(pp.period.id, "BLOCK", bl.block.id, bl.block.name, bl.members.map((m) => ({ id: m.id, name: m.name, position: m.position, selectable: true })))),
+    ],
+  }));
+}
+
+async function listFor(actor: Actor, periodId: string, unitType: "SITE" | "BLOCK", unitId: string) {
+  return prisma.nominationList.upsert({ where: { periodId_unitType_unitId_proposerId: { periodId, unitType, unitId, proposerId: actor.id } }, update: {}, create: { periodId, unitType, unitId, proposerId: actor.id } });
+}
+
+/** Cấp 1 chọn / bỏ chọn CBNV: chọn → tạo phiếu KPI (nếu chưa có) + dòng BTH; bỏ → xoá dòng và phiếu KPI (khi phiếu chưa nhập gì) */
+export async function toggleNomination(actor: Actor, b: { periodId: string; unitType: "SITE" | "BLOCK"; unitId: string; userId: string; on: boolean }) {
+  const p = await prisma.period.findUnique({ where: { id: b.periodId } });
+  if (!p) throw notFound();
+  if (!openPeriod(p)) throw invalid("Đợt không mở để đề xuất");
+  // Chỉ CBNV mình được phân công trong đơn vị này
+  const board = await nominationBoard(actor);
+  const u = board.find((x) => x.period.id === b.periodId)?.units.find((x) => x.type === b.unitType && x.id === b.unitId);
+  const m = u?.members.find((x) => x.userId === b.userId);
+  if (!u || !m) throw forbidden("Bạn không được phân công đánh giá người này");
+  const l = await listFor(actor, b.periodId, b.unitType, b.unitId);
+  if (!editable(l.status)) throw invalid("BTH đã gửi BKS — chờ duyệt hoặc trả lại mới sửa được");
+  const sheetType = b.unitType === "SITE" ? "BCH" : "ESSAY";
+  if (b.on) {
+    if (m.item) return { id: m.item.id, sheetId: m.item.sheetId };
+    if (!m.selectable) throw invalid("Chức vụ của người này chưa gắn chức danh KPI — liên hệ quản trị");
+    let sheetId: string | null = null;
+    try {
+      sheetId = sheetType === "BCH" ? (await proposeBch(actor, b.periodId, b.userId)).id : (await proposeEssay(actor, b.periodId, "USER", b.userId)).id;
+    } catch (e) {
+      if (!(e instanceof AppError && e.code === "CONFLICT")) throw e; // đã có phiếu → dùng phiếu của mình
+      sheetId = sheetType === "BCH"
+        ? (await prisma.bchKpiSheet.findMany({ where: { periodId: b.periodId, userId: b.userId } })).find((x) => isAssessor(actor, x))?.id ?? null
+        : (await prisma.essaySheet.findMany({ where: { periodId: b.periodId, subjectType: "USER", subjectId: b.userId } })).find((x) => isAssessor(actor, x))?.id ?? null;
+    }
+    const it = await prisma.nomination.create({ data: { listId: l.id, userId: b.userId, sheetType, sheetId } });
+    await audit({ actorId: actor.id, action: "nomination.added", entityType: "Nomination", entityId: it.id, after: { userId: b.userId, unit: `${b.unitType}:${b.unitId}` } });
+    return { id: it.id, sheetId };
+  }
+  if (!m.item) return { id: null, sheetId: null };
+  if (m.item.sheetId) {
+    const live = sheetType === "BCH" ? await prisma.bchKpiSheet.findUnique({ where: { id: m.item.sheetId } }) : await prisma.essaySheet.findUnique({ where: { id: m.item.sheetId } });
+    if (live) await (sheetType === "BCH" ? withdrawBch(actor, live.id) : withdrawEssay(actor, live.id)); // phiếu đã nhập / đã gửi → báo lỗi, không bỏ chọn
+  }
+  await prisma.nomination.delete({ where: { id: m.item.id } });
+  await audit({ actorId: actor.id, action: "nomination.removed", entityType: "Nomination", entityId: m.item.id, before: { userId: b.userId } });
+  return { id: null, sheetId: null };
+}
+
+async function loadItem(id: string) {
+  const it = await prisma.nomination.findUnique({ where: { id }, include: { list: { include: { period: true } } } });
+  if (!it) throw notFound("Không tìm thấy đề xuất");
+  return it;
+}
+
+/** Cấp 1 lưu dòng BTH / phiếu đề xuất (khi BTH chưa gửi hoặc bị trả lại) */
+export async function saveNomination(actor: Actor, id: string, input: unknown) {
+  const it = await loadItem(id);
+  if (it.list.proposerId !== actor.id) throw forbidden();
+  if (!editable(it.list.status) || !openPeriod(it.list.period)) throw invalid("BTH đã gửi BKS hoặc đợt không mở");
+  const d = itemSchema.parse(input);
+  await prisma.nomination.update({ where: { id }, data: {
+    ...(d.award ? { award: d.award } : {}), ...(d.awardOther !== undefined ? { awardOther: d.awardOther || null } : {}),
+    ...(d.priority !== undefined ? { priority: d.priority } : {}), ...(d.form ? { form: d.form } : {}),
+  } });
+  return { ok: true };
+}
+
+/** Cấp 1 gửi BTH cho BKS: mỗi người cần nội dung khen thưởng, lý do (mục II) và phiếu KPI đã gửi Cấp 2 */
+export async function submitNominationList(actor: Actor, listId: string) {
+  const l = await prisma.nominationList.findUnique({ where: { id: listId }, include: { items: true, period: true } });
+  if (!l) throw notFound();
+  if (l.proposerId !== actor.id) throw forbidden();
+  if (!editable(l.status) || !openPeriod(l.period)) throw invalid("BTH đã gửi hoặc đợt không mở");
+  if (!l.items.length) throw invalid("Chưa chọn CBNV nào để đề xuất");
+  const names = new Map((await prisma.user.findMany({ where: { id: { in: l.items.map((i) => i.userId) } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
+  const bch = await prisma.bchKpiSheet.findMany({ where: { id: { in: l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!) } }, select: { id: true, status: true } });
+  const ess = await prisma.essaySheet.findMany({ where: { id: { in: l.items.filter((i) => i.sheetType === "ESSAY" && i.sheetId).map((i) => i.sheetId!) } }, select: { id: true, status: true } });
+  const st = new Map([...bch, ...ess].map((x) => [x.id, x.status]));
+  const miss: string[] = [];
+  for (const i of l.items) {
+    const f = i.form as NominationForm | null;
+    const why = [
+      ...(i.award === "KHAC" && !i.awardOther?.trim() ? ["ghi rõ nội dung khen thưởng"] : []),
+      ...(!f?.reason?.trim() ? ["phiếu đề xuất (mục II)"] : []),
+      ...(!i.sheetId || !SENT.has(st.get(i.sheetId) as EvalStatus) ? ["phiếu KPI chưa gửi Cấp 2"] : []),
+    ];
+    if (why.length) miss.push(`${names.get(i.userId) ?? "—"}: ${why.join(", ")}`);
+  }
+  if (miss.length) throw invalid(`Chưa gửi được BTH — ${miss.join(" · ")}`);
+  await prisma.nominationList.update({ where: { id: listId }, data: { status: "SUBMITTED", submittedAt: new Date(), returnReason: null } });
+  await audit({ actorId: actor.id, action: "nomination.submitted", entityType: "NominationList", entityId: listId, after: { items: l.items.length } });
+  return { ok: true };
+}
+
+/** BKS / Lãnh đạo: ghi chú + điều chỉnh ưu tiên (đổi so với Cấp 1 thì bắt buộc lý do) */
+export async function reviewNomination(actor: Actor, id: string, input: unknown) {
+  if (!canReview(actor)) throw forbidden("Chỉ Ban Kiểm soát / Lãnh đạo duyệt BTH đề xuất");
+  const it = await loadItem(id);
+  if (it.list.status !== "SUBMITTED") throw invalid("BTH chưa gửi hoặc đã trả lại");
+  const d = reviewSchema.parse(input);
+  const pr = d.priority === undefined ? it.reviewPriority : d.priority;
+  const changed = pr !== null && pr !== it.priority;
+  const reason = d.reason === undefined ? it.reviewReason : d.reason?.trim() || null;
+  if (changed && !reason) throw invalid("Điều chỉnh mức độ ưu tiên cần ghi lý do");
+  await prisma.nomination.update({ where: { id }, data: { reviewNote: d.note === undefined ? it.reviewNote : d.note, reviewPriority: changed ? pr : null, reviewReason: reason, reviewedById: actor.id, reviewedAt: new Date() } });
+  await audit({ actorId: actor.id, action: "nomination.reviewed", entityType: "Nomination", entityId: id, before: { note: it.reviewNote, priority: it.reviewPriority }, after: { note: d.note, priority: changed ? pr : null, reason } });
+  return { ok: true };
+}
+
+/** BKS / Lãnh đạo trả lại BTH cho Cấp 1 (bắt buộc lý do) */
+export async function returnNominationList(actor: Actor, listId: string, reason: string) {
+  if (!canReview(actor)) throw forbidden("Chỉ Ban Kiểm soát / Lãnh đạo trả lại BTH đề xuất");
+  if (!reason.trim()) throw invalid("Cần ghi lý do trả lại");
+  const l = await prisma.nominationList.findUnique({ where: { id: listId } });
+  if (!l) throw notFound();
+  if (l.status !== "SUBMITTED") throw invalid("BTH chưa gửi");
+  await prisma.nominationList.update({ where: { id: listId }, data: { status: "RETURNED", returnReason: reason.trim() } });
+  await audit({ actorId: actor.id, action: "nomination.returned", entityType: "NominationList", entityId: listId, after: { reason } });
+  return { ok: true };
+}
+
+/** BTH đã gửi của mọi đơn vị (BKS / Lãnh đạo duyệt; người xem toàn bộ chỉ xem) — có điểm KPI Cấp 1 (Công trình) */
+export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BLOCK") {
+  if (!canReview(actor) && !actor.seesAllResults) return [];
+  const lists = await prisma.nominationList.findMany({ where: { unitType, status: { in: ["SUBMITTED", "RETURNED"] }, period: periodScope(actor) }, include: { items: { orderBy: { createdAt: "asc" } }, period: { select: { id: true, name: true, isDemo: true } } }, orderBy: [{ submittedAt: "desc" }] });
+  const vis = lists;
+  const uids = vis.flatMap((l) => [l.proposerId, ...l.items.map((i) => i.userId)]);
+  const users = new Map((await prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, rankText: true, position: { select: { name: true } }, grade: { select: { name: true } } } })).map((u) => [u.id, u]));
+  const units = unitType === "SITE" ? await prisma.site.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } }) : await prisma.block.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } });
+  const scores = await level1Scores(vis.flatMap((l) => l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!)));
+  return vis.map((l) => ({
+    id: l.id, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt, period: l.period.name,
+    unit: units.find((x) => x.id === l.unitId)?.name ?? "—", proposer: users.get(l.proposerId)?.fullName ?? "—",
+    items: l.items.map((i) => {
+      const u = users.get(i.userId);
+      return { id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.rankText || u?.grade.name || "", award: i.award, awardOther: i.awardOther, priority: i.priority, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } };
+    }),
+  }));
+}
+
+/** Phiếu đề xuất 1 người: Cấp 1 (người đề xuất) sửa; BKS / Lãnh đạo / người xem toàn bộ xem */
+export async function getNomination(actor: Actor, id: string) {
+  const it = await loadItem(id);
+  const mine = it.list.proposerId === actor.id;
+  if (!mine && !canReview(actor) && !actor.seesAllResults) throw forbidden("Bạn không có quyền xem phiếu đề xuất này");
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: it.userId }, select: { fullName: true, titleText: true, rankText: true, position: { select: { name: true } }, grade: { select: { name: true } } } });
+  const unit = it.list.unitType === "SITE" ? await prisma.site.findUnique({ where: { id: it.list.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: it.list.unitId }, select: { name: true } });
+  const peers = await prisma.nomination.findMany({ where: { listId: it.listId }, orderBy: { createdAt: "asc" }, select: { id: true, userId: true } });
+  const pn = new Map((await prisma.user.findMany({ where: { id: { in: peers.map((x) => x.userId) } }, select: { id: true, fullName: true, titleText: true, position: { select: { name: true } } } })).map((x) => [x.id, x]));
+  const kpi = it.sheetType === "BCH" && it.sheetId ? (await level1Scores([it.sheetId])).get(it.sheetId) ?? null : null;
+  return {
+    id: it.id, listId: it.listId, listStatus: it.list.status, returnReason: it.list.returnReason, period: { id: it.list.periodId, name: it.list.period.name },
+    unitType: it.list.unitType, unit: unit?.name ?? "—",
+    person: { name: u.fullName, position: u.titleText || u.position.name, grade: u.rankText || u.grade.name },
+    award: it.award, awardOther: it.awardOther, priority: it.priority, form: formSchema.parse(it.form ?? {}),
+    sheetId: it.sheetId, sheetType: it.sheetType, kpi,
+    review: { note: it.reviewNote, priority: it.reviewPriority, reason: it.reviewReason },
+    canEdit: mine && editable(it.list.status) && openPeriod(it.list.period),
+    peers: peers.map((x) => ({ id: x.id, name: pn.get(x.userId)?.fullName ?? "—", position: pn.get(x.userId)?.titleText || pn.get(x.userId)?.position.name || "" })),
+  };
+}
+
+/** Cấp 1 có BTH đề xuất (menu / trang) */
+export async function hasNominations(actor: Actor) {
+  return (await prisma.nominationList.count({ where: { proposerId: actor.id } })) > 0;
+}

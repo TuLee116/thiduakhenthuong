@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db";
+import { openPeriod } from "@/server/services/periods";
+import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
+import { saveBchSheet, submitBch } from "@/server/services/bch-kpi-sheets";
+import { getNomination, nominationBoard, nominationReviewBoard, returnNominationList, reviewNomination, saveNomination, submitNominationList, toggleNomination } from "@/server/services/nominations";
+import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
+import { actorOf, buildFixture, expectCode } from "./helpers";
+
+const t4 = BCH_KPI_B4.titles.find((t) => t.no === 4)!;
+const input = {
+  values: Object.fromEntries(t4.criteria.map((c) => [String(c.no), c.method === "PASS" ? "Đạt" : c.method === "RATIO" || c.method === "DOWN" ? (c.norm as number) : 0])),
+  notes: Object.fromEntries(t4.criteria.map((c) => [String(c.no), "Có văn bản"])),
+};
+
+/** EMP (công trường, chức danh 4) được phân công cho CHT chấm */
+async function setup() {
+  const f = await buildFixture({ open: false });
+  const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng (hiện trường)" } });
+  await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
+  await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id, siteId: f.site.id } });
+  await prisma.evalAssign.deleteMany({ where: { userId: f.emp.id } });
+  await prisma.evalAssign.create({ data: { evaluatorId: f.cht.id, userId: f.emp.id } });
+  await saveBchSetup(f.adminA, f.period.id, { templateId: (await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B4" } })).id });
+  await openPeriod(f.adminA, f.period.id);
+  return { f, rep: await actorOf(f.cht), other: await actorOf(f.tpB), bks: await actorOf(f.viewer), lead: await actorOf(f.gd) };
+}
+
+describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề xuất + KPI → BTH gửi BKS → BKS ghi chú, điều chỉnh ưu tiên (kèm lý do), trả lại", () => {
+  it("luồng đầy đủ Công trình", async () => {
+    const { f, rep, other, bks } = await setup();
+    const unitOf = async () => (await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.units.find((u) => u.type === "SITE" && u.id === f.site.id)!;
+    let u = await unitOf();
+    expect(u.members.find((m) => m.userId === f.emp.id)).toMatchObject({ selectable: true, item: null });
+    const key = { periodId: f.period.id, unitType: "SITE" as const, unitId: f.site.id, userId: f.emp.id };
+
+    // Người không được phân công: không chọn được
+    await expectCode(toggleNomination(other, { ...key, on: true }), "FORBIDDEN");
+    // Chọn → tạo phiếu KPI chức danh + dòng BTH
+    const r = await toggleNomination(rep, { ...key, on: true });
+    expect(r.sheetId).toBeTruthy();
+    u = await unitOf();
+    const it0 = u.members.find((m) => m.userId === f.emp.id)!.item!;
+    expect([it0.sheetType, it0.sheetId, u.list!.status]).toEqual(["BCH", r.sheetId, "DRAFT"]);
+
+    // BTH: nội dung khen thưởng, ưu tiên 1; phiếu đề xuất
+    await saveNomination(rep, it0.id, { award: "TOT", priority: 1, form: { reason: "Hoàn thành vượt tiến độ 2 công trình", achievements: [{ content: "Bàn giao sớm", result: "Sớm 30 ngày", evidence: "BB bàn giao" }], conditions: [true, true, true, true] } });
+    const g = await getNomination(rep, it0.id);
+    expect([g.award, g.priority, g.form.reason, g.form.achievements.length, g.canEdit, g.person.name]).toEqual(["TOT", 1, "Hoàn thành vượt tiến độ 2 công trình", 1, true, f.emp.fullName]);
+    await expectCode(getNomination(other, it0.id), "FORBIDDEN");
+
+    // Gửi BKS: phiếu KPI chưa gửi Cấp 2 → chặn
+    await expectCode(submitNominationList(rep, u.list!.id), "VALIDATION");
+    const sh = await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: r.sheetId! } });
+    const v = (await saveBchSheet(rep, sh.id, sh.version, input)).version;
+    await submitBch(rep, sh.id, v);
+    u = await unitOf();
+    expect(typeof u.members.find((m) => m.userId === f.emp.id)!.item!.kpi).toBe("number"); // điểm KPI Cấp 1
+    await submitNominationList(rep, u.list!.id);
+    await expectCode(saveNomination(rep, it0.id, { priority: 2 }), "VALIDATION"); // đã gửi: không sửa
+    await expectCode(toggleNomination(rep, { ...key, on: false }), "VALIDATION");
+
+    // BKS: đổi ưu tiên phải có lý do; ghi chú
+    await expectCode(reviewNomination(rep, it0.id, { note: "Đồng ý" }), "FORBIDDEN");
+    await expectCode(reviewNomination(bks, it0.id, { priority: 2 }), "VALIDATION");
+    await reviewNomination(bks, it0.id, { priority: 2, reason: "Thành tích chưa nổi bật bằng cụm khác", note: "Đồng ý" });
+    const board = await nominationReviewBoard(bks, "SITE");
+    expect(board[0].items[0]).toMatchObject({ priority: 1, review: { note: "Đồng ý", priority: 2, reason: "Thành tích chưa nổi bật bằng cụm khác" } });
+    expect(await nominationReviewBoard(rep, "SITE")).toEqual([]);
+
+    // Trả lại (bắt buộc lý do) → Cấp 1 sửa được, thấy ghi chú BKS
+    await expectCode(returnNominationList(bks, u.list!.id, " "), "VALIDATION");
+    await returnNominationList(bks, u.list!.id, "Bổ sung minh chứng");
+    u = await unitOf();
+    expect([u.list!.status, u.list!.returnReason]).toEqual(["RETURNED", "Bổ sung minh chứng"]);
+    await saveNomination(rep, it0.id, { priority: 2 });
+    expect((await getNomination(rep, it0.id)).review).toEqual({ note: "Đồng ý", priority: 2, reason: "Thành tích chưa nổi bật bằng cụm khác" });
+    // Phiếu KPI đã gửi → không bỏ chọn được
+    await expectCode(toggleNomination(rep, { ...key, on: false }), "VALIDATION");
+  });
+
+  it("bỏ chọn khi phiếu KPI chưa nhập: xoá dòng BTH và phiếu", async () => {
+    const { f, rep } = await setup();
+    const key = { periodId: f.period.id, unitType: "SITE" as const, unitId: f.site.id, userId: f.emp.id };
+    const r = await toggleNomination(rep, { ...key, on: true });
+    await toggleNomination(rep, { ...key, on: false });
+    expect(await prisma.bchKpiSheet.findUnique({ where: { id: r.sheetId! } })).toBeNull();
+    expect(await prisma.nomination.count()).toBe(0);
+  });
+});

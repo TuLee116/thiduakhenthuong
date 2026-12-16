@@ -290,6 +290,7 @@ model Period {
   /// Kế hoạch năm theo mã Khối (Tiêu chí 1 theo kế hoạch), vd { "KTKH": 1200, "HTNT": 150 } — tỷ đồng
   blockKpiPlans             Json                @default("{}")
   blockKpiSheets            BlockKpiSheet[]
+  nominationLists           NominationList[]
 }
 
 // ───────────────────────── Hồ sơ / phiếu ─────────────────────────
@@ -712,4 +713,55 @@ model BlockKpiEntry {
   updatedAt DateTime      @updatedAt
 
   @@unique([sheetId, stage])
+}
+
+/// BTH ĐỀ XUẤT KHEN THƯỞNG CÁ NHÂN: 1 bảng / đợt / đơn vị (cụm công trình hoặc Khối-Ban) / người đề xuất (Cấp 1)
+/// Cấp 1 chọn CBNV → mỗi người 1 phiếu đề xuất + phiếu KPI (chức danh / tự luận) → gửi BKS; BKS / Lãnh đạo ghi chú, điều chỉnh ưu tiên (kèm lý do) hoặc trả lại
+model NominationList {
+  id           String       @id @default(cuid())
+  periodId     String
+  period       Period       @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  /// SITE (cụm công trình) | BLOCK (Khối/Ban văn phòng)
+  unitType     String
+  unitId       String
+  proposerId   String
+  /// DRAFT (đang lập) | SUBMITTED (đã gửi BKS) | RETURNED (BKS / Lãnh đạo trả lại)
+  status       String       @default("DRAFT")
+  returnReason String?
+  submittedAt  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  items        Nomination[]
+
+  @@unique([periodId, unitType, unitId, proposerId])
+  @@index([proposerId])
+}
+
+/// 1 CBNV được đề xuất: nội dung khen thưởng, ưu tiên, phiếu đề xuất (mục II–VI) và kết quả duyệt của BKS / Lãnh đạo
+model Nomination {
+  id             String         @id @default(cuid())
+  listId         String
+  list           NominationList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  userId         String
+  /// BCH (phiếu KPI chức danh) | ESSAY (phiếu tự luận cá nhân) — phiếu KPI Cấp 1 của người đề xuất
+  sheetType      String
+  sheetId        String?
+  /// XS = Hoàn thành xuất sắc nhiệm vụ · TOT = Hoàn thành tốt nhiệm vụ · KHAC = Khác (awardOther)
+  award          String         @default("XS")
+  awardOther     String?
+  /// Thứ tự ưu tiên trong đơn vị do Cấp 1 chọn: 1 | 2 | null
+  priority       Int?
+  /// Phiếu đề xuất: thâm niên, lý do (II), thành tích (III), ưu / nhược điểm (IV), điều kiện đề cử (V), nhận xét (VI)
+  form           Json           @default("{}")
+  /// BKS / Lãnh đạo: Đồng ý | Không đồng ý | Xem xét lại
+  reviewNote     String?
+  /// Ưu tiên do BKS / Lãnh đạo điều chỉnh (null = giữ của Cấp 1) + lý do bắt buộc khi đổi
+  reviewPriority Int?
+  reviewReason   String?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([listId, userId])
 }
