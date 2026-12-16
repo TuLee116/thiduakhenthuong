@@ -887,3 +887,5 @@ a.aw:hover .aw-arrow { transform: translateX(3px); color: var(--aw); }
 .crit-card .tbl-wrap { border-radius: 12px; }
 .sum-note { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; color: var(--shell-muted); border: 1px solid var(--shell-line); border-left: 4px solid var(--aw, var(--shell-line)); background: var(--shell-panel); }
 .ov-hero > div:first-child { min-width: min(24rem, 100%); }
+.tbl tr.row-turn > td { background: color-mix(in srgb, #f59e0b 9%, transparent); }
+.tbl tr.row-turn > td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
