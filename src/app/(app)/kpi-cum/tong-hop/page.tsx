@@ -5,7 +5,9 @@ import { canExcel, requireActor } from "@/lib/auth";
 import { canSeeOverview } from "@/server/services/access";
 import { guard } from "@/lib/page";
 import { prisma } from "@/lib/db";
-import { EVAL_STATUS } from "@/lib/labels";
+import { Cols } from "@/components/cols";
+import { ClassLabel, PeriodPicker, Rank, StatusBadge } from "../../bao-cao/parts";
+import { CardHead, Hero, accentOf } from "../../bao-cao/visual";
 import { periodSummary, siteKpiHistory } from "@/server/services/site-kpi-sheets";
 
 export const dynamic = "force-dynamic";
@@ -26,41 +28,32 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const maxA = 100;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><Link href="/kpi-cum" className="no-underline">← Danh sách phiếu KPI cụm</Link><Link href="/kpi-cum/huong-dan" className="no-underline">? Hướng dẫn chấm</Link></div>
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="!mb-0">Bảng tổng hợp KPI tập thể Cụm công trình</h1>
-        {s && <span className={`badge ${s.official ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{s.official ? "Điểm chính thức" : "Tạm tính"}</span>}
-      </div>
-      {periods.length > 1 && (
-        <div className="flex flex-wrap gap-2 text-sm">
-          {periods.map((p) => <Link key={p.id} href={`/kpi-cum/tong-hop?periodId=${p.id}`} className={`btn btn-sm no-underline ${p.id === periodId ? "btn-primary" : ""}`}>{p.name}</Link>)}
-        </div>
-      )}
-      {!s ? <div className="card text-sm text-slate-600">Chưa có đợt nào chấm KPI cụm.</div> : (
+    <div className="space-y-4" style={{ "--aw": accentOf(1) } as React.CSSProperties}>
+      <Hero eyebrow="Bảng tổng hợp đầy đủ · Giải 1" title="KPI tập thể Cụm công trình"
+        meta={<>{periods.find((p) => p.id === periodId) && <b>{periods.find((p) => p.id === periodId)!.name}</b>}{s && <span className={`badge ${s.official ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{s.official ? "Điểm chính thức" : "Tạm tính"}</span>}</>}
+        actions={<>
+          {periods.length > 1 && periodId && <PeriodPicker periods={periods.map((p) => ({ ...p, code: "" }))} value={periodId} action="/kpi-cum/tong-hop" />}
+          {s && canExcel(a) && <a href={`/api/kpi-cum/tong-hop/export?periodId=${periodId}`} className="btn btn-sm no-underline">⬇ Xuất Excel</a>}
+          <Link href="/kpi-cum" className="btn btn-sm no-underline">Danh sách phiếu</Link>
+          <Link href="/kpi-cum/huong-dan" className="btn btn-sm no-underline">? Hướng dẫn chấm</Link>
+        </>}
+        kpis={s ? [
+          { v: s.rows.length, l: "cụm công trình", sub: `${s.complete}/${s.rows.length} phiếu nhập đủ` },
+          { v: f1(s.average), ring: s.average ?? 0, l: "Điểm A bình quân" },
+          { v: `${s.rows.length ? Math.round((done / s.rows.length) * 100) : 0}%`, ring: s.rows.length ? (done / s.rows.length) * 100 : 0, l: `đã chốt ${done}/${s.rows.length}` },
+          { v: s.goodOrBetter, l: `${[...s.config.grading].sort((x, y) => y.min - x.min)[1]?.label ?? "Tốt"} trở lên`, sub: `${s.flagged} cụm có lỗi nghiêm trọng`, warn: false },
+        ] : undefined} />
+      {!s ? <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có đợt nào chấm KPI cụm.</div> : (
         <>
-          <p className="muted text-sm">
+          <p className="sum-note">
             Điểm A = TC1 × {s.config.weights.tc1}% + TC2 × {s.config.weights.tc2}% + TC3 × {s.config.weights.tc3}%. {s.official ? "Mọi phiếu đã được BLĐ chốt." : `Còn ${s.rows.length - done} phiếu chưa chốt — số liệu lấy cột mới nhất của từng phiếu, mục 4.1 (TC2) tính theo bình quân các cụm hiện có.`}
           </p>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-            {([
-              ["Số cụm", `${s.rows.length}`, `${done} phiếu đã chốt`],
-              ["Bình quân điểm A", f1(s.average), "/100"],
-              [`${[...s.config.grading].sort((x, y) => y.min - x.min)[1]?.label ?? "Tốt"} trở lên`, `${s.goodOrBetter}`, "cụm"],
-              ["Có lỗi nghiêm trọng", `${s.flagged}`, "cụm — BLĐ xem xét"],
-              ["Phiếu đã nhập đủ", `${s.complete}/${s.rows.length}`, "ô để trống tính 0 điểm"],
-            ] as const).map(([t, v, sub]) => (
-              <div key={t} className="card !p-4"><div className="text-xs text-slate-500">{t}</div><div className="text-2xl font-bold tabular-nums">{v}</div><div className="text-xs text-slate-500">{sub}</div></div>
-            ))}
-          </div>
 
-          <section className="card space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="!mb-0">Mục 1. Kết quả xếp loại và hạng xếp loại</h2>
-              {canExcel(a) && <a href={`/api/kpi-cum/tong-hop/export?periodId=${periodId}`} className="btn btn-sm ml-auto no-underline">⬇ Xuất Excel</a>}
-            </div>
+          <section className="crit-card">
+            <CardHead title="Mục 1. Kết quả xếp loại và hạng xếp loại" sub="Điểm từng tiêu chí, điểm A, xếp loại, hạng" />
             <div className="tbl-wrap">
-              <table className="tbl kpi-tbl">
+              <table className="tbl tbl-fixed kpi-tbl" style={{ minWidth: "104rem" }}>
+                <Cols w={["3.5rem", "17rem", "8.5rem", "6.5rem", "6.5rem", "6rem", "6rem", "6rem", "11rem", "9.5rem", "10rem", "7rem", "10.5rem"]} />
                 <thead>
                   <tr><th>STT</th><th>Cụm công trình</th><th>Quy mô (K)</th><th className="text-right">KH (tỷ)</th><th className="text-right">TH (tỷ)</th>
                     <th className="text-right">TC1 (/{s.config.weights.tc1})</th><th className="text-right">TC2 (/{s.config.weights.tc2})</th><th className="text-right">TC3 (/{s.config.weights.tc3})</th>
@@ -70,7 +63,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                   {[...s.rows].sort((x, y) => (x.order ?? 1e9) - (y.order ?? 1e9)).map((r, k) => (
                     <tr key={r.id}>
                       <td>{k + 1}</td>
-                      <td><Link href={`/kpi-cum/${r.id}`} className="font-medium">{r.snapshot.code} · {r.snapshot.name}</Link><div className="text-xs text-slate-500">{r.snapshot.location}</div></td>
+                      <td><Link href={`/kpi-cum/${r.id}`} className="row-link">{r.snapshot.name}</Link><div className="truncate text-xs text-[var(--shell-muted)]" title={r.snapshot.location}>{r.snapshot.code} · {r.snapshot.location}</div></td>
                       <td className="text-xs">{r.kLabel ? `${r.kLabel} · K ${(r.kApplied ?? 0).toLocaleString("vi-VN", { minimumFractionDigits: 2 })}` : "—"}</td>
                       <td className="text-right tabular-nums">{f2(r.plan)}</td><td className="text-right tabular-nums">{f2(r.actualSL)}</td>
                       <td className="text-right tabular-nums">{f1(r.h)}</td><td className="text-right tabular-nums">{f1(r.i)}</td><td className="text-right tabular-nums">{f1(r.j)}</td>
@@ -80,10 +73,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                           <b className="w-10 text-right tabular-nums">{f1(r.a)}</b>
                         </div>
                       </td>
-                      <td>{r.classification ?? "—"}</td>
+                      <td><ClassLabel label={r.classification} /></td>
                       <td className={r.flag ? "text-sm font-semibold text-red-600" : "text-slate-400"}>{r.flag || "—"}</td>
-                      <td className="text-right font-bold tabular-nums">{r.overallRank ?? "—"}{r.missingCount > 0 && <div className="text-[11px] font-normal text-amber-700">thiếu {r.missingCount} mục</div>}</td>
-                      <td><span className={`badge ${EVAL_STATUS[r.status].cls}`}>{EVAL_STATUS[r.status].label}</span></td>
+                      <td className="text-right font-bold tabular-nums"><Rank n={r.overallRank} />{r.missingCount > 0 && <div className="text-[11px] font-normal text-amber-700">thiếu {r.missingCount} mục</div>}</td>
+                      <td><StatusBadge s={r.status} /></td>
                     </tr>
                   ))}
                   <tr className="kpi-sum"><td></td><td colSpan={7}>BÌNH QUÂN CÁC CỤM</td><td className="text-right">{f1(s.average)}</td><td colSpan={4}></td></tr>
@@ -92,17 +85,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
             </div>
           </section>
 
-          <section className="card space-y-2">
-            <h2 className="!mb-0">Mục 2. So sánh tỷ lệ phạt / sản lượng giữa các cụm (TC2)</h2>
-            <p className="muted text-sm">Điểm 4.1 = {s.config.tc2.max41} × (1 – tỷ lệ phạt ÷ ngưỡng), ngưỡng = {s.config.tc2.thresholdCoef} × bình quân các cụm = <b>{pct(s.threshold, 4)}</b> (bình quân {pct(s.avgPenaltyRate, 4)}). Điểm 4.2 = {s.config.tc2.max42} × (1 – tỷ lệ chưa khắc phục được). Cụm không bị phạt: TC2 = 100.</p>
+          <section className="crit-card space-y-2">
+            <CardHead title="Mục 2. So sánh tỷ lệ phạt / sản lượng giữa các cụm (TC2)" />
+            <p className="sum-note">Điểm 4.1 = {s.config.tc2.max41} × (1 – tỷ lệ phạt ÷ ngưỡng), ngưỡng = {s.config.tc2.thresholdCoef} × bình quân các cụm = <b>{pct(s.threshold, 4)}</b> (bình quân {pct(s.avgPenaltyRate, 4)}). Điểm 4.2 = {s.config.tc2.max42} × (1 – tỷ lệ chưa khắc phục được). Cụm không bị phạt: TC2 = 100.</p>
             <div className="tbl-wrap">
-              <table className="tbl kpi-tbl">
+              <table className="tbl kpi-tbl" style={{ minWidth: "92rem" }}>
                 <thead><tr><th>STT</th><th>Mã cụm</th><th className="text-right">SL hoàn thành lũy kế (tỷ)</th><th className="text-right">Tổng phạt (triệu)</th><th className="text-right">Chưa khắc phục (triệu)</th>
                   <th className="text-right">Tỷ lệ phạt / SL</th><th className="text-right">So với BQ (lần)</th><th className="text-right">Điểm 4.1</th><th className="text-right">Tỷ lệ chưa KP</th><th className="text-right">Điểm 4.2</th><th className="text-right">TC2 (/100)</th><th className="text-right">Hạng phạt</th></tr></thead>
                 <tbody>
                   {s.rows.map((r, k) => (
                     <tr key={r.id}>
-                      <td>{k + 1}</td><td>{r.snapshot.code}</td>
+                      <td>{k + 1}</td><td className="whitespace-nowrap font-semibold">{r.snapshot.code}</td>
                       <td className="text-right tabular-nums">{f2(r.slCum)}</td><td className="text-right tabular-nums">{f2(r.penalty)}</td><td className="text-right tabular-nums">{f2(r.unresolved)}</td>
                       <td className="text-right tabular-nums">{pct(r.penaltyRate, 4)}</td>
                       <td className="text-right tabular-nums">{r.penaltyRate !== null && s.avgPenaltyRate ? (r.penaltyRate / s.avgPenaltyRate).toLocaleString("vi-VN", { maximumFractionDigits: 2 }) : "—"}</td>
@@ -115,8 +108,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
             </div>
           </section>
 
-          <section className="card space-y-2">
-            <h2 className="!mb-0">Mục 3. Diễn biến điểm A qua các đợt</h2>
+          <section className="crit-card space-y-2">
+            <CardHead title="Mục 3. Diễn biến điểm A qua các đợt" />
             {!h || h.periods.length < 2 ? (
               <p className="muted text-sm">Cần ít nhất 2 đợt có chấm KPI cụm để so sánh. Hiện có {h?.periods.length ?? 0} đợt.</p>
             ) : (

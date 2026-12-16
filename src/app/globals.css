@@ -885,3 +885,5 @@ a.aw:hover .aw-arrow { transform: translateX(3px); color: var(--aw); }
 .rv-hero { background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--aw, #2dd4bf) 45%, transparent), transparent 60%), linear-gradient(115deg, #0b1d3f 0%, color-mix(in srgb, var(--aw, #163a7a) 55%, #0b1d3f) 100%); }
 .rv-filter { padding-top: 12px; padding-bottom: 12px; }
 .crit-card .tbl-wrap { border-radius: 12px; }
+.sum-note { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; color: var(--shell-muted); border: 1px solid var(--shell-line); border-left: 4px solid var(--aw, var(--shell-line)); background: var(--shell-panel); }
+.ov-hero > div:first-child { min-width: min(24rem, 100%); }

@@ -4,7 +4,8 @@ import { requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
 import { prisma } from "@/lib/db";
 import { periodScope } from "@/lib/demo";
-import { EVAL_STATUS } from "@/lib/labels";
+import { PeriodPicker, Rank, StatusBadge } from "../../bao-cao/parts";
+import { CardHead, Hero, accentOf } from "../../bao-cao/visual";
 import { BLOCK_GROUPS } from "@/server/kpi/block-kpi";
 import { blockSummary } from "@/server/services/block-kpi-sheets";
 
@@ -17,27 +18,30 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const a = await guard(requireActor());
   const sp = await searchParams;
   const periods = await prisma.period.findMany({ where: { blockKpiSheets: { some: {} }, ...periodScope(a) }, orderBy: { startDate: "desc" }, select: { id: true, name: true } });
-  const pid = sp.periodId ?? periods[0]?.id;
-  if (!pid) return <div className="card text-sm">Chưa có đợt nào chấm KPI Khối.</div>;
+  const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : periods[0]?.id;
+  if (!pid) return <div className="crit-card text-sm">Chưa có đợt nào chấm KPI Khối.</div>;
   const s = await guard(blockSummary(a, pid));
   const groups = Object.entries(BLOCK_GROUPS);
+  const per = periods.find((p) => p.id === pid);
+  const official = s.totals.sheets > 0 && s.totals.finalized === s.totals.sheets;
   return (
-    <div className="space-y-4">
-      <div className="text-sm"><Link href="/kpi-khoi" className="no-underline">← Danh sách phiếu KPI Khối</Link></div>
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="!mb-0">Tổng hợp KPI Khối / Phòng / Ban</h1>
-        <form className="ml-auto flex items-center gap-2"><select name="periodId" defaultValue={pid} className="input !w-auto" aria-label="Đợt xét">{periods.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select><button className="btn">Xem</button></form>
-      </div>
-      <p className="muted text-sm">Điểm lấy theo cột mới nhất ({s.labels?.lead ?? "Ban lãnh đạo"} là chính thức khi đã chốt). Được xét thi đua từ {s.threshold ?? "—"} điểm{s.hasDkkc ? `; vi phạm điều kiện khống chế: ${s.labels?.dkkc ?? "—"}` : ""}. Xếp hạng: bằng điểm cùng hạng; phiếu chưa nhập đủ (“Chưa đánh giá”) không xếp hạng.</p>
-      <div className="flex flex-wrap gap-2 text-sm">
-        <span className="badge bg-slate-100 text-slate-700">{s.totals.finalized}/{s.totals.sheets} phiếu đã chốt</span>
-        <span className="badge bg-emerald-100 text-emerald-800">{s.labels?.pass ?? "Được xét"}: {s.totals.eligible} Khối</span>
-        {s.hasDkkc && <span className="badge bg-red-100 text-red-700">Vi phạm khống chế: {s.totals.dkkc}</span>}
-        <span className="badge bg-slate-100 text-slate-700">Bình quân: {f(s.totals.average, 1)}</span>
-      </div>
+    <div className="space-y-4" style={{ "--aw": accentOf(2) } as React.CSSProperties}>
+      <Hero eyebrow="Bảng tổng hợp đầy đủ · Giải 2" title="KPI tập thể Khối / Phòng / Ban"
+        meta={<>{per && <b>{per.name}</b>}<span className={`badge ${official ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{official ? "Điểm chính thức" : "Tạm tính"}</span></>}
+        actions={<>
+          {periods.length > 1 && <PeriodPicker periods={periods.map((p) => ({ ...p, code: "" }))} value={pid} action="/kpi-khoi/tong-hop" />}
+          <Link href="/kpi-khoi" className="btn btn-sm no-underline">Danh sách phiếu</Link>
+        </>}
+        kpis={[
+          { v: s.rows.length, l: "khối / phòng ban" },
+          { v: f(s.totals.average, 1), ring: s.totals.average ?? 0, l: "Tổng điểm bình quân" },
+          { v: `${s.totals.sheets ? Math.round((s.totals.finalized / s.totals.sheets) * 100) : 0}%`, ring: s.totals.sheets ? (s.totals.finalized / s.totals.sheets) * 100 : 0, l: `đã chốt ${s.totals.finalized}/${s.totals.sheets}` },
+          { v: s.totals.eligible, l: (s.labels?.pass ?? "Được xét thi đua").toLowerCase(), sub: s.hasDkkc ? `Vi phạm khống chế: ${s.totals.dkkc}` : s.threshold ? `ngưỡng ${s.threshold} điểm` : undefined },
+        ]} />
+      <p className="sum-note">Điểm lấy theo cột mới nhất ({s.labels?.lead ?? "Ban lãnh đạo"} là chính thức khi đã chốt). Được xét thi đua từ {s.threshold ?? "—"} điểm{s.hasDkkc ? `; vi phạm điều kiện khống chế: ${s.labels?.dkkc ?? "—"}` : ""}. Xếp hạng: bằng điểm cùng hạng; phiếu chưa nhập đủ (“Chưa đánh giá”) không xếp hạng.</p>
 
-      <section className="card space-y-2">
-        <h2 className="!mb-0">Mục 1. Kết quả xét thi đua và xếp hạng</h2>
+      <section className="crit-card">
+        <CardHead title="Mục 1. Kết quả xét thi đua và xếp hạng" sub="Điểm từng tiêu chí, tổng điểm, kết quả" />
         <div className="tbl-wrap">
           <table className="tbl tbl-fixed text-sm" style={{ minWidth: "68rem" }}>
             <Cols w={["6%", "20%", "7%", "7%", "7%", "8%", "8%", "9%", "14%", "14%"]} />
@@ -45,14 +49,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
             <tbody>
               {s.rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="font-bold">{r.rank ? `#${r.rank}` : "—"}</td>
+                  <td><Rank n={r.rank || null} /></td>
                   <td><Link href={`/kpi-khoi/${r.id}`}>{r.snapshot.name}</Link><div className="text-xs text-slate-500">{r.snapshot.code}</div></td>
                   {(s.parts ?? []).map((p) => <td key={p.no} className="text-right tabular-nums">{f(r.parts?.[p.no])}</td>)}
                   <td className="text-right">{r.naWeight ?? "—"}</td>
                   <td className="text-right font-bold tabular-nums">{f(r.total, 1)}</td>
                   <td className={r.violations.length ? "font-semibold text-red-700" : ""}>{r.total === null || !s.hasDkkc ? "—" : r.violations.length ? `Có (${r.violations.join(", ")})` : "Không"}</td>
                   <td className={r.eligible ? "text-emerald-700" : r.pending ? "text-amber-700" : "text-red-700"}>{r.result ?? "—"}</td>
-                  <td><span className={`badge ${EVAL_STATUS[r.status].cls}`}>{EVAL_STATUS[r.status].label}</span></td>
+                  <td><StatusBadge s={r.status} /></td>
                 </tr>
               ))}
               {!s.rows.length && <tr><td colSpan={10} className="py-4 text-center text-slate-500">Không có phiếu phù hợp.</td></tr>}
@@ -61,8 +65,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         </div>
       </section>
 
-      <section className="card space-y-2">
-        <h2 className="!mb-0">Mục 2. Tỷ lệ đạt theo nhóm (điểm đạt ÷ trọng số được chấm)</h2>
+      <section className="crit-card">
+        <CardHead title="Mục 2. Tỷ lệ đạt theo nhóm" sub="điểm đạt ÷ trọng số được chấm · đỏ = nhóm thấp nhất của Khối" />
         <div className="tbl-wrap">
           <table className="tbl tbl-fixed text-sm" style={{ minWidth: "52rem" }}>
             <Cols w={["24%", ...groups.map(() => "10%"), "16%"]} />

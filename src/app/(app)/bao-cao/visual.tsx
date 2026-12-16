@@ -62,3 +62,37 @@ export function CritList({ cs }: { cs: Crit[] }) {
     </div>
   );
 }
+
+type Kpi = { v: string | number; l: React.ReactNode; sub?: React.ReactNode; ring?: number; warn?: boolean };
+/** Dải đầu trang dùng chung (Kết quả đánh giá, Bảng tổng hợp đầy đủ): tiêu đề + đợt + thao tác bên trái, chỉ số bên phải; màu theo giải */
+export function Hero({ eyebrow, title, meta, actions, kpis }: { eyebrow: string; title: string; meta?: React.ReactNode; actions?: React.ReactNode; kpis?: Kpi[] }) {
+  return (
+    <section className="ov-hero rv-hero">
+      <div className="min-w-0 flex-1">
+        <div className="ov-eyebrow">{eyebrow}</div>
+        <h1 className="ov-title">{title}</h1>
+        {meta && <div className="ov-meta">{meta}</div>}
+        {actions && <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      {!!kpis?.length && (
+        <div className="ov-kpis">
+          {kpis.map((k, i) => k.ring !== undefined ? (
+            <div key={i} className="ov-kpi ov-kpi-ring"><Ring v={k.ring} size={70} stroke={7} color={i % 2 ? "#5eead4" : "#fff"} track="rgba(255,255,255,.18)"><b>{k.v}</b></Ring><span className="ov-kpi-l">{k.l}{k.sub && <><br /><small>{k.sub}</small></>}</span></div>
+          ) : (
+            <div key={i} className="ov-kpi"><span className={`ov-kpi-v ${k.warn ? "!text-amber-300" : ""}`}>{k.v}</span><span className="ov-kpi-l">{k.l}{k.sub && <><br /><small>{k.sub}</small></>}</span></div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Đầu khung: tiêu đề + mô tả + thao tác (bên phải) */
+export function CardHead({ title, sub, children }: { title: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <header className="crit-head !mb-2">
+      <div className="min-w-0"><h2 className="crit-title">{title}</h2>{sub && <span className="crit-sub">{sub}</span>}</div>
+      {children && <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">{children}</div>}
+    </header>
+  );
+}
