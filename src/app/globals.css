@@ -984,3 +984,4 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 .kpi-ring-v { font-family: var(--font-sans); font-size: 15px; font-weight: 800; color: var(--shell-ink); }
 .kpi-l { margin-top: 2px; font-size: 13.5px; font-weight: 700; color: var(--shell-ink); line-height: 1.3; }
 .kpi-s { margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--shell-muted); }
+@media (max-width: 639px) { .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .kpi-card { padding: 12px; gap: 10px; min-height: 0; } .kpi-v { font-size: 24px; } .kpi-ic { width: 40px; height: 40px; } }
