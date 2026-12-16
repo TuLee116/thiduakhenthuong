@@ -1053,7 +1053,7 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 }
 
 /* Logo chìm (watermark) giữa vùng nội dung, kiểu artifact: mờ, không bắt chuột, không in */
-.shell-watermark { position: fixed; z-index: 0; left: 50%; top: 55%; width: min(92vw, 1280px); height: auto; transform: translate(-50%, -50%);
+.shell-watermark { position: fixed; z-index: 0; left: 50%; top: 55%; width: min(72vw, 920px); height: auto; transform: translate(-50%, -50%);
   opacity: .05; pointer-events: none; user-select: none; mix-blend-mode: multiply; }
 @media (min-width: 1024px) { .shell-watermark { left: calc(50% + var(--wm-shift, 0px)); } }
 :root[data-theme="dark"] .shell-watermark { opacity: .06; mix-blend-mode: screen; filter: grayscale(1) invert(1); }
