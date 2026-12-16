@@ -84,23 +84,27 @@ describe("Kiêm nhiệm nhiều cụm — mỗi cụm 1 phần, đại diện c�
     await saveBchSheet(repB, sBh.id, await ver(sBh.id), input(2));
     let v = await getBchView(repA, sA.id);
     expect(v.group).toMatchObject({ coverage: 100, weight: 70 });
-    const [aA, aB] = [v.group!.parts.find((x) => x.id === sA.id)!.a!, v.group!.parts.find((x) => x.id === sBh.id)!.a!];
-    expect(aA).toBeGreaterThan(aB);
-    expect(v.group!.a).toBe(weightedScore([{ weight: 70, a: aA }, { weight: 30, a: aB }]));
-    expect(v.group!.parts.find((x) => x.id === sBh.id)!.canOpen).toBe(false); // phần cụm khác: không mở được
+    // Người chấm Cấp 1 chỉ thấy phần mình — không thấy điểm phần cụm khác, không có điểm chung
+    expect([v.group!.parts.map((x) => x.id), v.group!.hidden, v.group!.a]).toEqual([[sA.id], 1, null]);
 
     // Tổng hợp: 1 dòng / người, điểm chung; đại diện mở phần của cụm mình
     const all = await bchSummary(f.adminA, f.period.id);
     expect(all.rows.length).toBe(1);
-    expect(all.rows[0]).toMatchObject({ a: v.group!.a, coverage: 100, official: false, status: "DRAFT" });
+    const [aA, aB] = [all.rows[0].parts.find((x) => x.id === sA.id)!.a!, all.rows[0].parts.find((x) => x.id === sBh.id)!.a!];
+    expect(aA).toBeGreaterThan(aB);
+    expect(all.rows[0]).toMatchObject({ a: weightedScore([{ weight: 70, a: aA }, { weight: 30, a: aB }]), coverage: 100, official: false, status: "DRAFT" });
     expect(all.rows[0].parts.map((x) => x.weight)).toEqual([70, 30]);
-    expect((await bchSummary(repA, f.period.id)).rows.map((x) => x.id)).toEqual([sA.id]);
-    expect((await bchSummary(repB, f.period.id)).rows.map((x) => x.id)).toEqual([sBh.id]);
+    // Phiếu nháp: chưa thống kê cho người chấm
+    expect((await bchSummary(repA, f.period.id)).rows).toEqual([]);
+    expect((await bchSummary(repB, f.period.id)).rows).toEqual([]);
 
     // Cấp 1 tách: mỗi người gửi phần mình; chưa đủ phần → BKS chưa có việc, chưa thao tác được
     const pid = (await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }))[0].id;
     const other = pid === sA.id ? sBh.id : sA.id;
     await submitBch(repA, sA.id, await ver(sA.id));
+    // Đã gửi: người chấm thấy dòng của mình, chỉ điểm phần mình chấm
+    expect((await bchSummary(repA, f.period.id)).rows.map((x) => [x.id, x.a, x.parts.length])).toEqual([[sA.id, aA, 0]]);
+    expect((await bchSummary(repB, f.period.id)).rows).toEqual([]);
     expect(await myBchTasks(bks)).toEqual([]);
     if (pid === sA.id) await expectCode(forwardBch(bks, pid, await ver(pid)), "FORBIDDEN");
     await submitBch(repB, sBh.id, await ver(sBh.id));

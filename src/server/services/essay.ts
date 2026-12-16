@@ -169,9 +169,14 @@ async function essayGroup(actor: Actor, s: Loaded & { grp: Grp | null }, merged:
   const coverage = Math.round(parts.reduce((t, x) => t + x.weight, 0) * 100) / 100;
   // Đã gộp: điểm chung = phiếu gộp (BKS) · chưa gộp / Cấp 1: Σ trọng số × % Cấp 1 từng phiếu
   const prim = s.grp ? sibs.find((x) => x.id === s.grp!.primaryId) : null;
-  const pm = prim && !viewerL1 && isMerged(prim.entries.find((e) => e.stage === 1)?.input) ? computeEssay(cfgOf(prim), entryOf(prim, 2) ?? entryOf(prim, 1)).percent : null;
+  // Người chấm Cấp 1 (kiêm nhiệm): chỉ thấy phiếu mình chấm — không thấy điểm / tên người chấm khác, không có điểm chung
+  if (viewerL1) {
+    const mine = parts.filter((x) => isAssessor(actor, sibs.find((y) => y.id === x.id)!));
+    return { parts: mine, coverage, percent: null, classification: null, weight: w(s), primaryId: s.grp?.primaryId ?? s.id, ready: s.grp?.ready ?? false, merged, waiting, part, hidden: parts.length - mine.length };
+  }
+  const pm = prim && isMerged(prim.entries.find((e) => e.stage === 1)?.input) ? computeEssay(cfgOf(prim), entryOf(prim, 2) ?? entryOf(prim, 1)).percent : null;
   const percent = pm ?? (coverage >= 99.9 ? weightedScore(parts.map((x) => ({ weight: x.weight, a: x.percent }))) : null);
-  return { parts, coverage, percent, classification: classifyEssay(cfgOf(s), percent), weight: w(s), primaryId: s.grp?.primaryId ?? s.id, ready: s.grp?.ready ?? false, merged, waiting, part };
+  return { parts, coverage, percent, classification: classifyEssay(cfgOf(s), percent), weight: w(s), primaryId: s.grp?.primaryId ?? s.id, ready: s.grp?.ready ?? false, merged, waiting, part, hidden: 0 };
 }
 
 export async function saveEssaySheet(actor: Actor, id: string, version: number, input: unknown) {
@@ -383,12 +388,12 @@ export async function essaySummary(actor: Actor, periodId: string) {
     const own = !wide && multi && mineSheet && !mergedR ? mineSheet : null;
     const percent = mergedR ? mergedR.percent : own ? own.r.percent : !multi ? main.r.percent : complete ? weightedScore(list.map((x) => ({ weight: w(x), a: x.r.percent }))) : null;
     const total = mergedR ? mergedR.total : own ? own.r.total : !multi ? main.r.total : complete ? weightedScore(list.map((x) => ({ weight: w(x), a: x.r.total }))) : null;
-    const status = list.map((x) => x.s.status).sort((x, y) => ORDER.indexOf(x) - ORDER.indexOf(y))[0];
+    const status = own ? own.s.status : list.map((x) => x.s.status).sort((x, y) => ORDER.indexOf(x) - ORDER.indexOf(y))[0];
     return {
       id: (mineSheet ?? main).s.id, subjectType: main.s.subjectType, blockId: main.s.blockId, mineAssessor: !!mineSheet, status, official: complete && list.every((x) => x.s.status === EvalStatus.FINALIZED),
       snapshot: main.s.snapshot as unknown as Snap, total, max: main.r.max, percent, classification: mergedR ? mergedR.classification : own ? own.r.classification : !multi ? main.r.classification : classifyEssay(cfgOf(main.s), percent), rank: 0,
       /** Kiêm nhiệm: từng phiếu theo người chấm (rỗng khi 1 phiếu) */
-      parts: multi ? list.map((x) => ({ id: x.s.id, assessor: names.get(x.s.assessorId) ?? "—", weight: w(x), percent: entryOf(x.s, 0) ? computeEssay(cfgOf(x.s), entryOf(x.s, 0)).percent : null, status: x.s.status })) : [],
+      parts: multi && !own ? list.map((x) => ({ id: x.s.id, assessor: names.get(x.s.assessorId) ?? "—", weight: w(x), percent: entryOf(x.s, 0) ? computeEssay(cfgOf(x.s), entryOf(x.s, 0)).percent : null, status: x.s.status })) : [],
       merged: !!mergedR,
       coverage,
       /** Điểm theo từng phần của phiếu (cùng thứ tự sectionMeta) */
@@ -401,7 +406,8 @@ export async function essaySummary(actor: Actor, periodId: string) {
     list.forEach((r, i) => { r.rank = i > 0 && list[i - 1].percent === r.percent ? list[i - 1].rank : i + 1; });
   }
   // Cá nhân: CHỈ CBNV mình chấm · Tập thể: Khối/Ban mình làm đại diện
-  const mine = rows.filter((r) => vs.all || (r.subjectType === "USER" ? r.mineAssessor : vs.blockIds.includes(r.blockId))).map((r) => { const { mineAssessor, ...rest } = r; void mineAssessor; return rest; });
+  // Người chấm Cấp 1: chỉ phiếu mình chấm / Khối được giao và đã gửi Cấp 2 (phiếu nháp không tính)
+  const mine = rows.filter((r) => vs.all || ((r.subjectType === "USER" ? r.mineAssessor : vs.blockIds.includes(r.blockId)) && (wide || r.status !== EvalStatus.DRAFT))).map((r) => { const { mineAssessor, ...rest } = r; void mineAssessor; return rest; });
   // Tên phần + điểm tối đa (theo mẫu của đợt) cho cá nhân / tập thể
   const meta = (t: string) => { const x = sheets.find((y) => y.subjectType === t); return x ? essaySections(cfgOf(x), null).map(({ title, max }) => ({ title, max })) : []; };
   return { rows: mine.sort((x, y) => x.subjectType.localeCompare(y.subjectType) || x.rank - y.rank), totals: { sheets: mine.length, finalized: mine.filter((r) => r.official).length }, sectionMeta: { USER: meta("USER"), BLOCK: meta("BLOCK") } };

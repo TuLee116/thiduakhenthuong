@@ -25,7 +25,7 @@ type View = {
   /** Kiêm nhiệm nhiều cụm: các phần + điểm chung có trọng số */
   /** Phiếu gộp kiêm nhiệm: ai chấm bao nhiêu (theo số thứ tự tiêu chí) */
   l1By: Record<string, string> | null;
-  group: { primaryId: string; ready: boolean; merged: boolean; waiting: boolean; part: boolean; parts: { id: string; current: boolean; site: { code: string; name: string } | null; weight: number; status: keyof typeof EVAL_STATUS; a: number | null; canOpen: boolean; assessor: string }[]; coverage: number; a: number | null; classification: string | null; weight: number } | null;
+  group: { hidden?: number; primaryId: string; ready: boolean; merged: boolean; waiting: boolean; part: boolean; parts: { id: string; current: boolean; site: { code: string; name: string } | null; weight: number; status: keyof typeof EVAL_STATUS; a: number | null; canOpen: boolean; assessor: string }[]; coverage: number; a: number | null; classification: string | null; weight: number } | null;
 };
 const COLS = ["NGƯỜI ĐÁNH GIÁ CẤP 1", "BKS DUYỆT", "LÃNH ĐẠO DUYỆT (chính thức)"];
 /** Ghi chú cột như trong file Excel gốc (mẫu B4) */
@@ -185,11 +185,11 @@ export default function BchSheet({ view }: { view: View }) {
               ))}
             </tbody>
           </table>
-          <div className="mt-2">
+          {view.group.hidden ? <div className="mt-2 text-[var(--shell-muted)]">Phần do người chấm khác đảm nhận không hiển thị với bạn.</div> : <div className="mt-2">
             {view.group.coverage < 99.9
               ? <span className="text-amber-700">Còn {Math.round((100 - view.group.coverage) * 100) / 100}% chưa có phiếu (người chấm chưa đề xuất) — chưa tính điểm chung.</span>
               : <>Điểm chung (tạm tính theo số liệu mới nhất): <b>{fmt(view.group.a)}</b>{view.group.classification ? ` · ${view.group.classification}` : ""}</>}
-          </div>
+          </div>}
         </div>
       )}
       <div className="kpi-flow">

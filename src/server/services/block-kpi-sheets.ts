@@ -255,11 +255,13 @@ export async function blockSummary(actor: Actor, periodId: string) {
   });
   const scored = rows.filter((r) => r.total !== null && !r.pending); // v04: "Chưa đánh giá" không xếp hạng, không tính bình quân
   for (const r of scored) r.rank = 1 + scored.filter((x) => (x.total as number) > (r.total as number)).length;
-  const mine = rows.filter((r) => wide || isLevel2(actor) || isLevel3(actor) || vs.blockIds.includes(r.blockId)).sort((a, b) => (a.rank || 99) - (b.rank || 99) || a.snapshot.key.localeCompare(b.snapshot.key));
+  const lvl = wide || isLevel2(actor) || isLevel3(actor);
+  // Đại diện Khối (Cấp 1): chỉ Khối được giao và phiếu đã gửi Cấp 2 (phiếu nháp không tính); số liệu tổng hợp chỉ trên các phiếu này
+  const mine = rows.filter((r) => lvl || (vs.blockIds.includes(r.blockId) && r.status !== EvalStatus.DRAFT)).sort((a, b) => (a.rank || 99) - (b.rank || 99) || a.snapshot.key.localeCompare(b.snapshot.key));
   const cfg = sheets[0] ? cfgOf(sheets[0]) : null;
   return {
     rows: mine, labels: cfg?.labels ?? null, parts: cfg?.parts ?? null, threshold: cfg?.params.threshold ?? null, hasDkkc: sheets.some((x) => cfgOf(x).unit.dkkc.length > 0),
     totals: { sheets: mine.length, finalized: mine.filter((r) => r.official).length, eligible: mine.filter((r) => r.eligible).length, dkkc: mine.filter((r) => r.violations.length).length,
-      average: scored.length ? Math.round((scored.reduce((a, r) => a + (r.total as number), 0) / scored.length) * 10) / 10 : null },
+      average: (() => { const sc = lvl ? scored : scored.filter((r) => mine.includes(r)); return sc.length ? Math.round((sc.reduce((a, r) => a + (r.total as number), 0) / sc.length) * 10) / 10 : null; })() },
   };
 }

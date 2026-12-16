@@ -80,16 +80,18 @@ describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
     await saveEssaySheet(cht, id, rows[0].version, { answers: { 1: { text: "CHT ghi", score: 30 } } });
     await saveEssaySheet(tpA, idA, rows[1].version, { answers: { 1: { text: "TPA ghi", score: 50 } } });
     const g = (await getEssayView(tpA, idA)).group!;
-    expect(g.parts.map((x) => [x.assessor, x.weight, x.canOpen])).toEqual([["CHT", 50, false], ["TPA", 50, true]]);
-    expect(g.percent).toBe(Math.round(((g.parts[0].percent! + g.parts[1].percent!) / 2) * 100) / 100);
+    // Người chấm Cấp 1 chỉ thấy phần mình — không thấy điểm người chấm khác, không có điểm chung
+    expect(g.parts.map((x) => [x.assessor, x.weight, x.canOpen])).toEqual([["TPA", 50, true]]);
+    expect([g.hidden, g.percent]).toEqual([1, null]);
     await expectCode(getEssayView(tpA, id), "FORBIDDEN");
     await expectCode(getEssayView(tpB, idA), "FORBIDDEN");
     expect((await listEssaySheets(tpB)).map((x) => x.id)).not.toContain(id);
     // Tổng hợp: 1 dòng / người, điểm chung; người chấm mở phiếu của mình
     const sum = (await essaySummary(f.adminA, f.period.id)).rows.filter((r) => r.subjectType === "USER");
     expect(sum.length).toBe(1);
-    expect(sum[0]).toMatchObject({ percent: g.percent, coverage: 100, official: false });
-    expect((await essaySummary(tpA, f.period.id)).rows.map((r) => r.id)).toEqual([idA]);
+    expect(sum[0]).toMatchObject({ coverage: 100, official: false });
+    expect(sum[0].percent).toBe(Math.round(((sum[0].parts[0].percent! + sum[0].parts[1].percent!) / 2) * 100) / 100);
+    expect((await essaySummary(tpA, f.period.id)).rows.map((r) => r.id)).toEqual([]); // phiếu nháp: chưa thống kê cho người chấm
     expect((await essaySummary(tpB, f.period.id)).rows.map((r) => r.id)).not.toContain(id);
 
     // Gửi: chưa đủ phiếu → BKS chưa có việc; đủ → 1 phiếu gộp (điểm bình quân, nội dung ghép theo người chấm)

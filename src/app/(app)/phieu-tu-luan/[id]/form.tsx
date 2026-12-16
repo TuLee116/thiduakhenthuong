@@ -17,7 +17,7 @@ type View = {
   people: { assessor: string; reviewer: string; approver: string | null };
   /** Kiêm nhiệm: mỗi người chấm 1 phiếu riêng, điểm chung theo trọng số */
   l1By: Record<string, string> | null; merged: boolean;
-  group: { primaryId: string; ready: boolean; merged: boolean; waiting: boolean; part: boolean; parts: { id: string; current: boolean; assessor: string; weight: number; status: keyof typeof EVAL_STATUS; percent: number | null; canOpen: boolean }[]; coverage: number; percent: number | null; classification: string | null; weight: number } | null;
+  group: { hidden?: number; primaryId: string; ready: boolean; merged: boolean; waiting: boolean; part: boolean; parts: { id: string; current: boolean; assessor: string; weight: number; status: keyof typeof EVAL_STATUS; percent: number | null; canOpen: boolean }[]; coverage: number; percent: number | null; classification: string | null; weight: number } | null;
 };
 const LBL = ["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"];
 
@@ -92,11 +92,11 @@ export default function EssayForm({ view }: { view: View }) {
               ))}
             </tbody>
           </table>
-          <div className="mt-2">
+          {view.group.hidden ? <div className="mt-2 text-[var(--shell-muted)]">Phần do người chấm khác đảm nhận không hiển thị với bạn.</div> : <div className="mt-2">
             {view.group.coverage < 99.9
               ? <span className="text-amber-700">Còn {Math.round((100 - view.group.coverage) * 100) / 100}% chưa có phiếu (người chấm chưa đề xuất) — chưa tính điểm chung.</span>
               : <>Điểm chung (tạm tính theo số liệu mới nhất): <b>{view.group.percent === null ? "—" : `${view.group.percent}%`}</b>{view.group.classification ? ` · ${view.group.classification}` : ""}</>}
-          </div>
+          </div>}
         </div>
       )}
 

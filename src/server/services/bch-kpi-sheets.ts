@@ -151,9 +151,12 @@ export async function getBchView(actor: Actor, id: string, opts: { part?: boolea
     const pm = prim && isMerged(prim.entries.find((e) => e.stage === 1)?.input) && !l1 ? results(prim, null).latest : null;
     const a = pm ? pm.a : coverage >= 99.9 ? weightedScore(parts) : null;
     const names = await prisma.user.findMany({ where: { id: { in: parts.map((x) => x.assessor) } }, select: { id: true, fullName: true } });
+    // Người chấm Cấp 1 (kiêm nhiệm): chỉ thấy phần mình chấm — không thấy điểm / tên người chấm khác, không có điểm chung
+    const shown = l1 ? parts.filter((x) => isAssessor(actor, sibs.find((y) => y.id === x.id)!)) : parts;
+    const ga = l1 ? null : a;
     group = {
-      parts: parts.map(({ assessor, ...x }) => ({ ...x, assessor: names.find((n) => n.id === assessor)?.fullName ?? "—" })),
-      coverage, a, classification: a === null ? null : classifyBch(r.cfg, a), weight: partWeight(s, sibs.length),
+      parts: shown.map(({ assessor, ...x }) => ({ ...x, assessor: names.find((n) => n.id === assessor)?.fullName ?? "—" })),
+      coverage, a: ga, classification: ga === null ? null : classifyBch(r.cfg, ga), hidden: parts.length - shown.length, weight: partWeight(s, sibs.length),
       primaryId: s.grp?.primaryId ?? s.id, ready: s.grp?.ready ?? false, merged, waiting: acc.waiting, part: partMode,
     };
   }
@@ -407,7 +410,11 @@ export async function bchSummary(actor: Actor, periodId: string) {
   // Người chấm: CHỈ CBNV được phân công cho mình (xếp hạng vẫn tính trên toàn bộ); kiêm nhiệm → liên kết mở phần mình chấm
   const mine = wide ? rows : rows.flatMap((r) => {
     const own = sheets.find((x) => x.userId === r.userId && isAssessor(actor, x));
-    return own ? [{ ...r, id: own.id }] : [];
+    // Người chấm Cấp 1: chỉ thống kê phiếu đã gửi Cấp 2 (phiếu nháp không tính)
+    if (!own || own.status === EvalStatus.DRAFT) return [];
+    // Kiêm nhiệm: chỉ điểm phần mình chấm, không lộ phần / điểm chung của người khác
+    const pr = r.parts.length ? partRows.find((x) => x.sheet.id === own.id) : undefined;
+    return [pr ? { ...r, id: own.id, status: own.status, a: pr.a, classification: pr.classification, groups: pr.groups, groupMax: pr.groupMax, parts: [], coverage: 100, merged: false, award: null } : { ...r, id: own.id }];
   });
   const valid = mine.map((r) => r.a).filter((x): x is number => x !== null);
   return {

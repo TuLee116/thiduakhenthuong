@@ -217,14 +217,15 @@ export async function periodSummary(actor: Actor, periodId: string) {
   });
   const all = summarize(cfg, list);
   // Không xem toàn bộ: số liệu tổng hợp (bình quân, số cụm tốt, gắn cờ, đủ số liệu) chỉ tính trên cụm được giao — không lộ cụm khác
-  const own = wide ? null : new Set(sheets.filter((s) => vs.siteIds.includes(s.siteId)).map((s) => s.id));
+  // Người chấm Cấp 1: chỉ thống kê phiếu đã gửi Cấp 2 (phiếu nháp không tính)
+  const own = wide ? null : new Set(sheets.filter((s) => vs.siteIds.includes(s.siteId) && s.status !== EvalStatus.DRAFT).map((s) => s.id));
   const vis = own ? all.rows.filter((r) => own.has(r.id)) : all.rows;
   const valid = vis.map((r) => r.a).filter((v): v is number => typeof v === "number");
   const goodMin = [...cfg.grading].sort((x, y) => y.min - x.min)[Math.min(1, cfg.grading.length - 1)].min;
   const sum = own ? { ...all, average: valid.length ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10 : null, goodOrBetter: valid.filter((v) => v >= goodMin).length, flagged: vis.filter((r) => r.flag).length, complete: vis.filter((r) => r.missingCount === 0).length } : all;
   return {
     config: cfg, official: (own ? sheets.filter((s) => own.has(s.id)) : sheets).every((s) => s.status === EvalStatus.FINALIZED), ...sum,
-    rows: sum.rows.filter((r) => vs.all || canViewAllSiteKpi(actor) || vs.siteIds.includes(sheets.find((x) => x.id === r.id)!.siteId)).map((r) => {
+    rows: sum.rows.filter((r) => !own || own.has(r.id)).map((r) => {
       const s = sheets.find((x) => x.id === r.id)!;
       const it = list.find((x) => x.id === r.id)!;
       return { ...r, status: s.status, siteId: s.siteId, snapshot: s.snapshot as { code: string; name: string; location: string }, kLabel: it.stage.kTier?.label ?? null, kApplied: it.stage.kApplied, plan: it.input.plan, actualSL: it.input.actualSL, slCum: it.input.slCum, penalty: it.input.penalty, unresolved: it.input.unresolved };
