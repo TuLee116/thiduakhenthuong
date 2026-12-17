@@ -6,7 +6,7 @@ import { ROLE_LABEL, fmtDateTime } from "@/lib/labels";
 import { CredentialModal, type Cred } from "./credential";
 
 type Role = keyof typeof ROLE_LABEL;
-type U = { id: string; loginId: string; fullName: string; active: boolean; roles: Role[]; status: string; evaluator?: boolean; titleText?: string | null; rankText?: string | null; repUnits?: string[] };
+type U = { id: string; loginId: string; email?: string | null; fullName: string; active: boolean; roles: Role[]; status: string; evaluator?: boolean; titleText?: string | null; rankText?: string | null; repUnits?: string[] };
 export type Unit = { key: string; name: string; kind: "SITE" | "BLOCK" };
 /** Mô tả từng vai trò — nhóm theo việc người đó làm */
 const ROLE_GROUPS: { title: string; items: { r: Role; name: string; desc: string }[] }[] = [
@@ -60,7 +60,7 @@ export default function AccountActions({ user, units = [] }: { user: U; units?: 
     try { await api(`/api/admin/accounts/${user.id}/evaluator`, { body: { evaluator: true, titleText, rankText } }); router.refresh(); } catch (e) { setErr(e as Error); }
   }
   async function remove() {
-    const reason = window.prompt(`XOÁ SẠCH tài khoản ${user.fullName} (${user.loginId})?\n\nXoá tài khoản cùng hồ sơ, điểm, minh chứng, phiếu KPI, bình chọn của người này. Ở hồ sơ người khác mà người này từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”.\nChỉ giữ: Nhật ký + bản sao trong kho GitHub riêng. Không khôi phục trên hệ thống.\n\nLý do xoá:`);
+    const reason = window.prompt(`XOÁ SẠCH tài khoản ${user.fullName} (${user.email ?? "chưa có email"})?\n\nXoá tài khoản cùng hồ sơ, điểm, minh chứng, phiếu KPI, bình chọn của người này. Ở hồ sơ người khác mà người này từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”.\nChỉ giữ: Nhật ký + bản sao trong kho GitHub riêng. Không khôi phục trên hệ thống.\n\nLý do xoá:`);
     if (!reason?.trim()) return;
     try {
       const r = await api<{ done: number; skipped: { why: string }[] }>("/api/admin/accounts/bulk", { body: { action: "delete", ids: [user.id], reason } });
@@ -93,7 +93,7 @@ export default function AccountActions({ user, units = [] }: { user: U; units?: 
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4" onClick={() => setHist(null)}>
           <div className="card w-full max-w-md space-y-2" onClick={(e) => e.stopPropagation()}>
             <h3>Lịch sử đăng nhập – {user.fullName}</h3>
-            <div className="text-xs text-slate-500">ID: {user.loginId} · 30 sự kiện gần nhất</div>
+            <div className="text-xs text-slate-500">{user.email ?? "Chưa có email"} · 30 sự kiện gần nhất</div>
             {hist.length === 0 ? <p className="muted">Chưa có lịch sử.</p> : (
               <div className="max-h-80 overflow-auto">
                 <table className="tbl">
@@ -113,7 +113,7 @@ export default function AccountActions({ user, units = [] }: { user: U; units?: 
           <div className="card max-h-[92vh] w-full max-w-2xl space-y-4 overflow-auto" onClick={(e) => e.stopPropagation()}>
             <div>
               <h3 className="!mb-0.5">Vai trò – {user.fullName}</h3>
-              <div className="text-xs text-slate-500">ID: {user.loginId} · Không chọn vai trò = <b>CBNV</b> (chỉ có trong danh sách được đánh giá, không đăng nhập). Chọn vai trò → thành tài khoản đánh giá (được đăng nhập).</div>
+              <div className="text-xs text-slate-500">{user.email ?? "Chưa có email"} · Không chọn vai trò = <b>CBNV</b> (chỉ có trong danh sách được đánh giá, không đăng nhập). Chọn vai trò → thành tài khoản đánh giá (được đăng nhập).</div>
             </div>
             {ROLE_GROUPS.map((g) => (
               <div key={g.title} className="space-y-1.5">

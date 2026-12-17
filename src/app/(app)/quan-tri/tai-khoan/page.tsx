@@ -99,7 +99,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td className="text-right tabular-nums text-slate-500">{data.offset + i + 1}</td>
                 <td>
                   <div className="font-medium">{u.fullName}{!u.active && <span className="badge ml-1 bg-red-100 text-red-700">Khóa</span>}{u.evaluator && <span className="badge ml-1 bg-emerald-100 text-emerald-800" title="Được đăng nhập">Đánh giá</span>}</div>
-                  <div className="text-xs text-slate-500">ID: {u.loginId}</div>
+                  <div className="text-xs text-slate-500">{u.email ?? <i>Chưa có email</i>}</div>
                   {u.note && <div className="mt-0.5 max-w-56 text-xs italic text-slate-500">{u.note}</div>}
                 </td>
                 <td className="text-sm">{u.position}</td>
