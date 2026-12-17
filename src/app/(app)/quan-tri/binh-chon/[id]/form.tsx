@@ -107,7 +107,7 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
             {!f.requireAll && <span>đơn vị</span>}
           </div>
           <div className="space-y-1.5">
-            <CheckList title="Người bình chọn — chọn đích danh (chỉ tài khoản đánh giá, ví dụ lãnh đạo các cụm)" opts={props.accounts} value={f.voterUserIds} onChange={(v) => set({ voterUserIds: v })} disabled={!draft} unit="" />
+            <CheckList title="Người bình chọn — Ban điều hành thuộc công trình (chọn đích danh)" opts={props.accounts} value={f.voterUserIds} onChange={(v) => set({ voterUserIds: v })} disabled={!draft} unit="" />
             {draft && <div className="flex gap-2 text-xs"><button type="button" className="btn btn-sm" onClick={() => set({ voterUserIds: props.accounts.map((a) => a.id) })}>Chọn tất cả</button><button type="button" className="btn btn-sm" onClick={() => set({ voterUserIds: [] })}>Bỏ chọn</button></div>}
             {draft && (c.voterGradeIds.length > 0 || c.voterPositionIds.length > 0) && <p className="text-xs text-amber-700">Cấu hình cũ đang chọn theo cấp bậc/chức vụ ({c.voterGradeIds.length + c.voterPositionIds.length} mục) — sẽ bỏ khi bấm Lưu cấu hình, chỉ còn danh sách chọn đích danh.</p>}
           </div>
