@@ -14,11 +14,8 @@ import AccountActions from "./actions";
 import WorkEditor from "./work-editor";
 import NewAccount from "./new-account";
 import { ProfileEditor, ProfileOptions } from "./profile-editor";
-import { noteWithoutNdg } from "@/lib/note";
 
 type SP = Record<string, string | undefined>;
-/** Ghi chú hiển thị: đã có phân công thì bỏ đoạn “NĐG: …” (trùng dòng Người đánh giá) */
-const shownNote = (u: { note: string | null; evaluators: unknown[] }) => (u.evaluators.length ? noteWithoutNdg(u.note) : (u.note ?? ""));
 const statusCls: Record<AccountStatus, string> = {
   NOT_ISSUED: "bg-slate-100 text-slate-700",
   TEMP_VALID: "bg-amber-100 text-amber-800",
@@ -112,8 +109,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td>
                   <div className="font-medium">{u.fullName}{!u.active && <span className="badge ml-1 bg-red-100 text-red-700">Khóa</span>}{u.evaluator && <span className="badge ml-1 bg-emerald-100 text-emerald-800" title="Được đăng nhập">Đánh giá</span>}</div>
                   <div className="text-xs text-slate-500">{u.email ?? <i>Chưa có email</i>}</div>
-                  {u.evaluators.length > 0 && <div className="mt-0.5 max-w-56 text-xs text-indigo-700">Người đánh giá: {u.evaluators.map((x) => x.name).join(", ")}</div>}
-                  {shownNote(u) && <div className="mt-0.5 max-w-56 text-xs italic text-slate-500">{shownNote(u)}</div>}
+                  {u.evaluators.length > 0 && <div className="acc-ndg" title="Người đánh giá (Cấp 1)"><b>NĐG:</b> {u.evaluators.map((x) => x.name).join(", ")}</div>}
                 </td>
                 <td className="text-sm">{u.position}</td>
                 <td className="text-sm">{u.grade}</td>
@@ -121,7 +117,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td className="text-xs">{u.roles.map((r) => ROLE_LABEL[r]).join(", ") || "CBNV"}</td>
                 <td>{!u.evaluator ? <span className="text-xs text-slate-400">Không đăng nhập</span> : <><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span></>}{u.evaluator && u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
                 <td className="text-xs">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : <span className="text-slate-400">Chưa đăng nhập</span>}</td>
-                <td><AccountActions user={JSON.parse(JSON.stringify(u))} units={units} lead={<ProfileEditor user={{ id: u.id, fullName: u.fullName, email: u.email, positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, note: shownNote(u) || null, evaluatorIds: u.evaluators.map((x) => x.id) }} />} /></td>
+                <td><AccountActions user={JSON.parse(JSON.stringify(u))} units={units} lead={<ProfileEditor user={{ id: u.id, fullName: u.fullName, email: u.email, positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, evaluatorIds: u.evaluators.map((x) => x.id) }} />} /></td>
               </tr>
             ))}
             {!data.rows.length && <tr><td colSpan={10} className="text-center text-slate-500">Không có tài khoản phù hợp.</td></tr>}

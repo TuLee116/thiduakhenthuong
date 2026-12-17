@@ -1,5 +1,5 @@
 "use client";
-/** Sửa thông tin tài khoản: họ tên, email (ID đăng nhập), chức vụ, cấp bậc, phòng ban, người đánh giá (tick chọn), ghi chú */
+/** Sửa thông tin tài khoản: họ tên, email (ID đăng nhập), chức vụ, cấp bậc, phòng ban, người đánh giá (tick chọn) */
 import { createContext, useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox } from "@/components/client";
@@ -13,7 +13,7 @@ export function ProfileOptions({ value, children }: { value: Opts; children: Rea
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
-type U = { id: string; fullName: string; email: string | null; positionId: string; gradeId: string; departmentId: string; note: string | null; evaluatorIds: string[] };
+type U = { id: string; fullName: string; email: string | null; positionId: string; gradeId: string; departmentId: string; evaluatorIds: string[] };
 
 export function ProfileEditor({ user }: { user: U }) {
   const o = useContext(Ctx);
@@ -26,7 +26,7 @@ export function ProfileEditor({ user }: { user: U }) {
   const save = async () => {
     setBusy(true); setErr(null);
     try {
-      await api(`/api/admin/accounts/${user.id}/profile`, { method: "PUT", body: { fullName: f.fullName, email: f.email?.trim() || null, evaluatorIds: f.evaluatorIds, positionId: f.positionId, gradeId: f.gradeId, departmentId: f.departmentId, note: f.note || null } });
+      await api(`/api/admin/accounts/${user.id}/profile`, { method: "PUT", body: { fullName: f.fullName, email: f.email?.trim() || null, evaluatorIds: f.evaluatorIds, positionId: f.positionId, gradeId: f.gradeId, departmentId: f.departmentId } });
       setOpen(false); router.refresh();
     } catch (e) { setErr(e as Error); } finally { setBusy(false); }
   };
@@ -59,7 +59,6 @@ export function ProfileEditor({ user }: { user: U }) {
             </div>
             {sel("Phòng ban", "departmentId", o.depts)}
             <EvaluatorPicker opts={o.evaluators.filter((x) => x.id !== user.id)} value={f.evaluatorIds} onChange={(v) => set({ evaluatorIds: v })} />
-            <label className="block"><span className="label">Ghi chú</span><input className="input" value={f.note ?? ""} maxLength={1000} onChange={(e) => set({ note: e.target.value })} /></label>
             <p className="text-xs text-slate-500">Nơi làm việc / công trình kiêm nhiệm sửa ở cột Phòng ban (“Công trình / kiêm nhiệm”); vai trò ở nút Vai trò. Mọi thay đổi ghi nhật ký.</p>
             {err && <ErrorBox error={err} />}
             <div className="flex justify-end gap-2"><button className="btn" onClick={() => setOpen(false)}>Hủy</button><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Đang lưu…" : "Lưu"}</button></div>

@@ -140,7 +140,7 @@ export async function setActive(admin: Actor, userId: string, active: boolean, r
 }
 
 /** Sửa thông tin tài khoản: họ tên, email (ID đăng nhập), chức vụ, cấp bậc, phòng ban, ghi chú */
-export async function updateProfile(admin: Actor, userId: string, input: { fullName: string; email: string | null; code?: string; positionId: string; gradeId: string; departmentId: string; note: string | null }) {
+export async function updateProfile(admin: Actor, userId: string, input: { fullName: string; email: string | null; code?: string; positionId: string; gradeId: string; departmentId: string; note?: string | null }) {
   assertAdmin(admin);
   const before = await prisma.user.findUnique({ where: { id: userId }, select: { fullName: true, email: true, code: true, positionId: true, gradeId: true, departmentId: true, note: true } });
   if (!before) throw notFound();
@@ -157,7 +157,7 @@ export async function updateProfile(admin: Actor, userId: string, input: { fullN
   if (dupEmail) throw invalid(`Email ${email} đã dùng cho ${dupEmail.fullName}`);
   if (dupCode) throw invalid(`Mã ${code} đã dùng cho ${dupCode.fullName}`);
   if (!pos || !grade || !dept) throw invalid("Chức vụ, cấp bậc hoặc phòng ban không hợp lệ");
-  const data = { fullName: input.fullName.trim(), email, code, positionId: input.positionId, gradeId: input.gradeId, departmentId: input.departmentId, note: input.note?.trim() || null };
+  const data = { fullName: input.fullName.trim(), email, code, positionId: input.positionId, gradeId: input.gradeId, departmentId: input.departmentId, ...(input.note !== undefined ? { note: input.note?.trim() || null } : {}) };
   if (!data.fullName) throw invalid("Cần họ tên");
   await prisma.user.update({ where: { id: userId }, data });
   await audit({ actorId: admin.id, action: "account.profile_updated", entityType: "User", entityId: userId, before, after: data });

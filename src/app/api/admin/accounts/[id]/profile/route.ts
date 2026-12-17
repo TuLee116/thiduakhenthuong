@@ -12,7 +12,6 @@ export const PUT = route<{ id: string }>(async (req, { id }) => {
     fullName: z.string().trim().min(1, "Cần họ tên").max(120),
     email: z.string().trim().max(200).nullable(),
     positionId: z.string().min(1), gradeId: z.string().min(1), departmentId: z.string().min(1),
-    note: z.string().trim().max(1000).nullable(),
     evaluatorIds: z.array(z.string()).max(3).optional(),
   }));
   const { evaluatorIds, ...p } = b;
