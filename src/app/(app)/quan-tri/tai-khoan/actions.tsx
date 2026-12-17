@@ -83,7 +83,7 @@ export default function AccountActions({ user, units = [], lead }: { user: U; un
     <div className="acc-act">
       {lead}
       <button className="btn btn-sm" onClick={() => setEdit(true)}>Vai trò</button>
-      <button className={`btn btn-sm ${user.evaluator ? "" : "btn-primary"}`} onClick={evaluator} title={user.evaluator ? "Tắt quyền đăng nhập" : "Cho tài khoản này đăng nhập (tài khoản đánh giá)"}>{user.evaluator ? "Tắt ĐN" : "Cho ĐN"}</button>
+      <button className={`btn btn-sm ${user.evaluator ? "" : "btn-primary"}`} onClick={evaluator} title={user.evaluator ? "Tắt quyền đăng nhập" : "Cho tài khoản này đăng nhập (tài khoản đánh giá)"}>{user.evaluator ? "Ngừng đăng nhập" : "Cho đăng nhập"}</button>
       <details className="acc-more">
         <summary className="btn btn-sm" title="Thao tác khác">⋯</summary>
         <div className="acc-menu" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>

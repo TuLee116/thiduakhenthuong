@@ -1092,7 +1092,7 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 .xl tbody td .btn-sm { padding: 3px 9px; }
 
 /* Quản trị tài khoản: cột thao tác 1 hàng thẳng — Sửa · Vai trò · Đăng nhập · ⋯ (mã tạm, lịch sử, khóa, xoá) */
-.acc-act { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; white-space: nowrap; min-width: 15.5rem; }
+.acc-act { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; white-space: nowrap; min-width: 20rem; }
 .acc-act .btn-sm { padding: 4px 10px; }
 .acc-more { position: relative; }
 .acc-more > summary { list-style: none; cursor: pointer; min-width: 2.2rem; justify-content: center; font-weight: 800; }
