@@ -1110,3 +1110,7 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 .auth-forgot:hover span { text-decoration: underline; text-decoration-color: var(--color-teal-brand, #0d9488); text-underline-offset: 3px; }
 :root[data-theme="dark"] .auth-forgot { color: #94a3b8; }
 :root[data-theme="dark"] .auth-forgot span { background: none; color: #5eead4; }
+
+/* Vùng mép trái (máy tính): rê chuột sát mép → hiện menu tạm */
+.shell-edge { display: none; }
+@media (min-width: 1024px) { .shell-edge { display: block; position: fixed; left: 0; top: 0; bottom: 0; width: 10px; z-index: 45; } }

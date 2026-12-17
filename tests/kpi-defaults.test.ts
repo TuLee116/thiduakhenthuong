@@ -30,7 +30,7 @@ describe("Mẫu KPI mặc định + Ban Kiểm soát sửa mẫu", () => {
       return [(await prisma.siteKpiTemplate.findUnique({ where: { id: d.siteKpiTemplateId! } }))?.code, (await prisma.bchKpiTemplate.findUnique({ where: { id: d.bchKpiTemplateId! } }))?.code, (await prisma.blockKpiTemplate.findUnique({ where: { id: d.blockKpiTemplateId! } }))?.code];
     };
     expect(await codes()).toEqual(["V20", "B5", "PB7-V08"]);
-    const p = await createPeriod(f.adminA, { code: "D9", name: "Đợt 9", startDate: new Date("2027-01-01"), endDate: new Date("2027-12-31"), submitDeadline: new Date("2027-12-01") }, { defaults: true });
+    const p = await createPeriod(f.adminA, { code: "D9", name: "Đợt 9", startDate: new Date("2027-01-01"), endDate: new Date("2027-12-31"), submitDeadline: new Date("2027-12-01"), isDemo: false }, { defaults: true });
     const d = await defaultTemplateIds();
     expect([p.siteKpiTemplateId, p.bchKpiTemplateId, p.blockKpiTemplateId]).toEqual([d.siteKpiTemplateId, d.bchKpiTemplateId, d.blockKpiTemplateId]);
 
@@ -45,7 +45,7 @@ describe("Mẫu KPI mặc định + Ban Kiểm soát sửa mẫu", () => {
     const bad = structuredClone(cfg); bad.titles[0].criteria[0].weight += 1;
     expect((await saveBchTemplateDirect(bks, b5.id, bad, { name: "x", replace: true, dryRun: true })).ok).toBe(false); // tổng ≠ 100
     await expectCode(saveBchTemplateDirect(other, b5.id, cfg, { name: "x", replace: true, dryRun: true }), "FORBIDDEN");
-    const r = await saveBchTemplateDirect(bks, b5.id, cfg, { name: "B5 – BKS chỉnh trọng số", replace: true, dryRun: false });
+    const r = (await saveBchTemplateDirect(bks, b5.id, cfg, { name: "B5 – BKS chỉnh trọng số", replace: true, dryRun: false })) as { id: string; code: string };
     expect(r.code).toBe("B5-R2");
     expect(await codes()).toEqual(["V20", "B5-R2", "PB7-V08"]);
     expect((await prisma.period.findUniqueOrThrow({ where: { id: p.id } })).bchKpiTemplateId).toBe(r.id); // đợt soạn thảo chuyển sang bản mới
@@ -53,7 +53,7 @@ describe("Mẫu KPI mặc định + Ban Kiểm soát sửa mẫu", () => {
     const v20 = await prisma.siteKpiTemplate.findUniqueOrThrow({ where: { code: "V20" } });
     const sc = siteKpiConfigSchema.parse(v20.config);
     sc.criteria.find((c) => c.code === "I.2")!.target = 2;
-    const s2 = await saveTemplateDirect(bks, "site", v20.id, sc, { name: "V20 – hạn mức I.2 = 2", replace: true, dryRun: false });
+    const s2 = (await saveTemplateDirect(bks, "site", v20.id, sc, { name: "V20 – hạn mức I.2 = 2", replace: true, dryRun: false })) as { code: string };
     expect([s2.code, await codes()]).toEqual(["V20-R2", ["V20-R2", "B5-R2", "PB7-V08"]]);
     const s2cfg = siteKpiConfigSchema.parse((await prisma.siteKpiTemplate.findUniqueOrThrow({ where: { code: "V20-R2" } })).config);
     expect(s2cfg.v18?.penaltyUnit).toBe("ty"); // giữ cách tính V20

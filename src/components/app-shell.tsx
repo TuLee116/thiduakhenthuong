@@ -209,6 +209,8 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children,
   return (
     <div className="app-shell min-h-screen lg:flex" data-side={side}>
       {menu && <div className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[2px] lg:hidden" onClick={() => setMenu(false)} aria-hidden />}
+      {/* Máy tính: rê chuột sát mép trái màn hình → hiện menu tạm (nút Menu chỉ bấm, không mở khi rê để nội dung không giật) */}
+      {side === "rail" && <div className="shell-edge" aria-hidden onMouseEnter={() => { if (!desk()) return; if (peekT.current) clearTimeout(peekT.current); peekT.current = setTimeout(() => setSide((s) => (s === "rail" ? "peek" : s)), 120); }} onMouseLeave={() => { if (peekT.current && side === "rail") clearTimeout(peekT.current); }} />}
       {sidebar}
       {/* Cột nội dung: dịch sang phải theo menu khi menu hiện (không bị menu che) */}
       <div className="shell-col flex min-h-screen min-w-0 flex-1 flex-col">
@@ -216,8 +218,6 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children,
         <header className="shell-top sticky top-0 z-20 h-16">
           <div className="shell-frame flex h-full items-center gap-2.5 sm:gap-3">
             <button type="button" className="shell-icon-btn shell-menu-btn shrink-0" aria-label={side === "hold" ? "Ẩn menu" : "Hiện menu"} aria-expanded={side !== "rail"} aria-controls="app-sidebar"
-              onMouseEnter={() => { if (!desk()) return; if (peekT.current) clearTimeout(peekT.current); setSide((s) => (s === "rail" ? "peek" : s)); }}
-              onMouseLeave={() => { if (!desk()) return; if (peekT.current) clearTimeout(peekT.current); peekT.current = setTimeout(() => setSide((s) => (s === "peek" ? "rail" : s)), 250); }}
               onClick={() => { if (!desk()) return setMenu(true); setSide((s) => (s === "hold" ? "rail" : "hold")); }}><Icon name="menu" /><span className="shell-menu-txt">Menu</span></button>
             {back && (
               <Link href={back.href} className="shell-back" title={`Quay lại: ${back.label}`}
