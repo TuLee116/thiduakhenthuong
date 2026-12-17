@@ -63,8 +63,7 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
               return (
                 <div key={m.key} className="aw-col" style={{ "--aw": c } as React.CSSProperties}>
                   <Link href={href(m.slug)} className="aw no-underline">
-                    <div className="aw-top"><span className="aw-no">{m.no}</span><span className="aw-kind">{m.no <= 2 ? "Tập thể" : "Cá nhân"}</span><span className="aw-arrow" aria-hidden>→</span></div>
-                    <div className="aw-name">{m.award}</div>
+                    <div className="aw-top"><span className="aw-name">{m.award}</span><span className="aw-arrow" aria-hidden>→</span></div>
                     {has ? (
                       <div className="aw-mid">
                         <Ring v={score ?? 0} size={68} stroke={7} color={c} track="var(--shell-line)"><b className="text-[15px]">{score === null ? "–" : fmt(score, 1)}</b></Ring>
@@ -95,8 +94,7 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
               return (
                 <div key={x.id} className="aw-col" style={{ "--aw": accentOf(no) } as React.CSSProperties}>
                   <div className="aw">
-                    <div className="aw-top"><span className="aw-no">{no}</span><span className="aw-kind">{x.kind === "TAP_THE" ? "Tập thể" : "Cá nhân"}</span>{admin && <span className="ml-auto"><AwardEditor periodId={pid!} award={x} mode="edit" /></span>}</div>
-                    <div className="aw-name">{x.name}</div>
+                    <div className="aw-top"><span className="aw-name">{x.name}</span>{admin && <span className="ml-auto"><AwardEditor periodId={pid!} award={x} mode="edit" /></span>}</div>
                     <div className="aw-empty">Chưa có phiếu chấm — bổ sung sau</div>
                   </div>
                   <div className="aw-crit">

@@ -843,7 +843,12 @@ a.aw:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(-
 .aw-kind { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--aw); }
 .aw-arrow { margin-left: auto; font-weight: 700; color: var(--shell-muted); transition: transform var(--shell-ease), color var(--shell-ease); }
 a.aw:hover .aw-arrow { transform: translateX(3px); color: var(--aw); }
-.aw-name { font-size: 15.5px; font-weight: 800; line-height: 1.3; letter-spacing: -.01em; }
+.aw-top { align-items: flex-start; }
+.aw-name { font-size: 19px; font-weight: 900; line-height: 1.25; letter-spacing: .01em; text-transform: uppercase;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--aw) 78%, #0b1220) 0%, var(--aw) 55%, color-mix(in srgb, var(--aw) 70%, #ec4899) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-theme="dark"] .aw-name { background-image: linear-gradient(100deg, color-mix(in srgb, var(--aw) 60%, #fff) 0%, var(--aw) 60%, color-mix(in srgb, var(--aw) 70%, #f9a8d4) 100%); }
+.aw-top .aw-arrow { margin-top: 4px; }
 .aw-mid { display: flex; align-items: center; gap: 12px; }
 .aw-n { font-size: 13px; color: var(--shell-muted); }
 .aw-n b { font-size: 22px; font-weight: 800; color: var(--shell-ink); margin-right: 2px; font-variant-numeric: tabular-nums; }
