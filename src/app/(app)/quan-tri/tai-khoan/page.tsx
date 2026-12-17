@@ -115,7 +115,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td className="text-xs">{u.roles.map((r) => ROLE_LABEL[r]).join(", ") || "CBNV"}</td>
                 <td>{!u.evaluator ? <span className="text-xs text-slate-400">Không đăng nhập</span> : <><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span></>}{u.evaluator && u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
                 <td className="text-xs">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : <span className="text-slate-400">Chưa đăng nhập</span>}</td>
-                <td><div className="flex flex-wrap gap-1"><ProfileEditor user={{ id: u.id, fullName: u.fullName, email: u.email, code: u.code, positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, note: u.note }} /><AccountActions user={JSON.parse(JSON.stringify(u))} units={units} /></div></td>
+                <td><AccountActions user={JSON.parse(JSON.stringify(u))} units={units} lead={<ProfileEditor user={{ id: u.id, fullName: u.fullName, email: u.email, code: u.code, positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, note: u.note }} />} /></td>
               </tr>
             ))}
             {!data.rows.length && <tr><td colSpan={10} className="text-center text-slate-500">Không có tài khoản phù hợp.</td></tr>}

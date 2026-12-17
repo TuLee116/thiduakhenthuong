@@ -21,7 +21,7 @@ const ROLE_GROUPS: { title: string; items: { r: Role; name: string; desc: string
   ] },
 ];
 
-export default function AccountActions({ user, units = [] }: { user: U; units?: Unit[] }) {
+export default function AccountActions({ user, units = [], lead }: { user: U; units?: Unit[]; lead?: React.ReactNode }) {
   const [repUnits, setRepUnits] = useState<string[]>(user.repUnits ?? []);
   const router = useRouter();
   const [cred, setCred] = useState<Cred | null>(null);
@@ -80,13 +80,19 @@ export default function AccountActions({ user, units = [] }: { user: U; units?: 
   }
 
   return (
-    <div className="flex flex-wrap gap-1">
-      <button className={`btn btn-sm ${user.evaluator ? "" : "btn-primary"}`} onClick={evaluator} title="Chỉ tài khoản đánh giá được đăng nhập">{user.evaluator ? "Tắt đăng nhập" : "Cho đăng nhập"}</button>
-      {user.evaluator && <button className="btn btn-sm" onClick={issue}>Cấp mã tạm (quên MK)</button>}
-      <button className="btn btn-sm" onClick={history}>Lịch sử</button>
-      <button className="btn btn-sm" onClick={toggle}>{user.active ? "Khóa" : "Mở khóa"}</button>
+    <div className="acc-act">
+      {lead}
       <button className="btn btn-sm" onClick={() => setEdit(true)}>Vai trò</button>
-      <button className="btn btn-sm border-red-200 text-red-700 hover:bg-red-50" onClick={remove} title="Xoá sạch tài khoản (lưu nhật ký + kho GitHub)">Xoá</button>
+      <button className={`btn btn-sm ${user.evaluator ? "" : "btn-primary"}`} onClick={evaluator} title={user.evaluator ? "Tắt quyền đăng nhập" : "Cho tài khoản này đăng nhập (tài khoản đánh giá)"}>{user.evaluator ? "Tắt ĐN" : "Cho ĐN"}</button>
+      <details className="acc-more">
+        <summary className="btn btn-sm" title="Thao tác khác">⋯</summary>
+        <div className="acc-menu" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
+          {user.evaluator && <button onClick={issue}>Cấp mã tạm (quên MK)</button>}
+          <button onClick={history}>Lịch sử đăng nhập</button>
+          <button onClick={toggle}>{user.active ? "Khóa tài khoản" : "Mở khóa"}</button>
+          <button className="text-red-700" onClick={remove}>Xoá tài khoản</button>
+        </div>
+      </details>
       {err && <div className="w-full"><ErrorBox error={err} /></div>}
       {cred && <CredentialModal cred={cred} onClose={() => setCred(null)} />}
       {hist && (
