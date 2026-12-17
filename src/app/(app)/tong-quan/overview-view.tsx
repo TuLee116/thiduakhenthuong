@@ -4,6 +4,7 @@ import { guard } from "@/lib/page";
 import { requireActor } from "@/lib/auth";
 import { PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview, mucFor } from "@/server/services/access";
+import { fallbackHome } from "@/server/services/account-scope";
 import { periodReport, reportPeriods } from "@/server/services/reports";
 import { PeriodPicker, fmt, pct, sumProgress } from "../bao-cao/parts";
 import { CritLabel, KpiRow, Ring, accentOf } from "../bao-cao/visual";
@@ -20,7 +21,7 @@ import { MUC } from "../bao-cao/muc";
  */
 export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   const a = await guard(requireActor());
-  if (!(await canSeeOverview(a))) redirect("/huong-dan");
+  if (!(await canSeeOverview(a))) redirect(await fallbackHome(a));
   const periods = await reportPeriods(a);
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
   const r = pid ? await periodReport(a, pid) : null;

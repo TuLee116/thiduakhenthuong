@@ -89,7 +89,7 @@ export async function updateCampaign(admin: Actor, id: string, version: number, 
     prisma.block.count({ where: { id: { in: input.blockIds } } }),
     prisma.grade.count({ where: { id: { in: input.voterGradeIds } } }),
     prisma.position.count({ where: { id: { in: input.voterPositionIds } } }),
-    prisma.user.count({ where: { id: { in: [...new Set(input.voterUserIds)] }, ...VOTER_ACCOUNT(demo) } }),
+    prisma.user.count({ where: { id: { in: [...new Set(input.voterUserIds)] }, ...ACTIVE_ACCOUNT(demo) } }),
   ]);
   const uniq = (x: string[]) => [...new Set(x)];
   const data = {
@@ -104,7 +104,7 @@ export async function updateCampaign(admin: Actor, id: string, version: number, 
   };
   if (d !== data.departmentIds.length || b !== data.blockIds.length || g !== data.voterGradeIds.length || ps !== data.voterPositionIds.length)
     throw invalid("Có đơn vị, cấp bậc hoặc chức vụ không tồn tại");
-  if (us !== data.voterUserIds.length) throw invalid("Người bình chọn phải là tài khoản đánh giá đang hoạt động");
+  if (us !== data.voterUserIds.length) throw invalid("Người bình chọn phải là tài khoản đang hoạt động");
   const r = await prisma.voteCampaign.updateMany({ where: { id, version, status: VoteStatus.DRAFT }, data: { ...data, version: { increment: 1 } } });
   if (r.count === 0) throw conflict();
   await audit({ actorId: admin.id, action: "vote.config_saved", entityType: "VoteCampaign", entityId: id, before: pickConfig(c), after: data });
@@ -116,17 +116,24 @@ function pickConfig(c: VoteCampaign) {
 }
 
 /** Chỉ TÀI KHOẢN ĐÁNH GIÁ (đăng nhập được) mới bình chọn — CBNV được đánh giá không có tài khoản không bao giờ là người bầu */
-export const VOTER_ACCOUNT = (demo: boolean): Prisma.UserWhereInput => ({ active: true, deletedAt: null, evaluator: true, isDemo: demo });
+export const ACTIVE_ACCOUNT = (demo: boolean): Prisma.UserWhereInput => ({ active: true, deletedAt: null, isDemo: demo });
+/** Cấu hình cũ (theo cấp bậc / chức vụ): chỉ tài khoản đánh giá */
+export const VOTER_ACCOUNT = (demo: boolean): Prisma.UserWhereInput => ({ ...ACTIVE_ACCOUNT(demo), evaluator: true });
+/** Danh sách chọn người bình chọn: Ban Điều hành (cấp bậc nhóm "Ban Điều hành") thuộc công trình — không bắt buộc tài khoản đánh giá */
+export const SITE_EXEC = (demo: boolean): Prisma.UserWhereInput => ({
+  AND: [ACTIVE_ACCOUNT(demo), { grade: { name: { contains: "Ban Điều hành", mode: "insensitive" } } },
+    { OR: [{ siteId: { not: null } }, { projects: { some: {} } }, { location: { type: "CLUSTER" } }, { department: { name: { contains: "Ban chỉ huy", mode: "insensitive" } } }] }],
+});
 
 /** Điều kiện người bầu: chỉ định đích danh, hoặc (cấu hình cũ) cấp bậc / chức vụ — luôn phải là tài khoản đánh giá */
 export function voterWhere(c: Pick<VoteCampaign, "voterGradeIds" | "voterPositionIds" | "voterUserIds">, demo = false): Prisma.UserWhereInput {
-  return { ...VOTER_ACCOUNT(demo), OR: [{ id: { in: c.voterUserIds } }, { gradeId: { in: c.voterGradeIds } }, { positionId: { in: c.voterPositionIds } }] };
+  return { ...ACTIVE_ACCOUNT(demo), OR: [{ id: { in: c.voterUserIds } }, { evaluator: true, gradeId: { in: c.voterGradeIds } }, { evaluator: true, positionId: { in: c.voterPositionIds } }] };
 }
 
 /** Người dùng có thuộc đối tượng bình chọn của cuộc này */
 function isVoter(c: Pick<VoteCampaign, "voterGradeIds" | "voterPositionIds" | "voterUserIds">, u: { id: string; evaluator: boolean; deletedAt: Date | null; active: boolean; gradeId: string; positionId: string }) {
-  if (!u.active || !u.evaluator || u.deletedAt) return false;
-  return c.voterUserIds.includes(u.id) || matchesGradePosition({ gradeIds: c.voterGradeIds, positionIds: c.voterPositionIds }, u);
+  if (!u.active || u.deletedAt) return false;
+  return c.voterUserIds.includes(u.id) || (u.evaluator && matchesGradePosition({ gradeIds: c.voterGradeIds, positionIds: c.voterPositionIds }, u));
 }
 
 /** Đợt của cuộc bình chọn là mô phỏng? (người bầu / đơn vị phải cùng loại dữ liệu) */
@@ -229,9 +236,9 @@ const isOwnUnit = (t: Pick<VoteTarget, "targetType" | "targetId">, u: { departme
 /** Các cuộc bình chọn ĐANG MỞ mà người dùng đủ điều kiện, kèm trạng thái đã gửi */
 export async function myVotes(actor: Actor) {
   const u = await voterProfile(actor.id);
-  if (!u.active || !u.evaluator || u.deletedAt) return [];
+  if (!u.active || u.deletedAt) return [];
   const open = await prisma.voteCampaign.findMany({
-    where: { status: VoteStatus.OPEN, period: u.isDemo ? { isDemo: true, code: { startsWith: SIM_PREFIX } } : { NOT: { isDemo: true, code: { startsWith: SIM_PREFIX } } }, OR: [{ voterUserIds: { has: u.id } }, { voterGradeIds: { has: u.gradeId } }, { voterPositionIds: { has: u.positionId } }] },
+    where: { status: VoteStatus.OPEN, period: u.isDemo ? { isDemo: true, code: { startsWith: SIM_PREFIX } } : { NOT: { isDemo: true, code: { startsWith: SIM_PREFIX } } }, OR: [{ voterUserIds: { has: u.id } }, ...(u.evaluator ? [{ voterGradeIds: { has: u.gradeId } }, { voterPositionIds: { has: u.positionId } }] : [])] },
     include: { period: { select: { name: true } }, ballots: { where: { voterId: actor.id }, select: { submittedAt: true } } },
     orderBy: { openedAt: "desc" },
   });

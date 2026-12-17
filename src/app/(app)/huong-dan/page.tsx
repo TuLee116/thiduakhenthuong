@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { fallbackHome, hasWork } from "@/server/services/account-scope";
 import Link from "next/link";
 import { Role } from "@prisma/client";
 import { canAdmin, requireActor } from "@/lib/auth";
@@ -11,6 +13,7 @@ export const dynamic = "force-dynamic";
 /** Hướng dẫn sử dụng — hiện phần theo vai trò người đang xem (quản trị thấy đủ) */
 export default async function Page() {
   const a = await guard(requireActor());
+  if (!(await hasWork(a))) redirect(await fallbackHome(a)); // chỉ bình chọn / chưa giao tính năng: không có Hướng dẫn
   const admin = canAdmin(a, "any");
   const rep = admin || (await isRepresentative(a));
   const l2 = admin || isLevel2(a), l3 = admin || isLevel3(a);

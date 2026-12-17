@@ -66,7 +66,8 @@ function useOutside<T extends HTMLElement = HTMLDivElement>(open: boolean, close
 }
 
 /** Khung ứng dụng 3 phần: menu dọc trái · thanh trên · nội dung giữa */
-export function AppShell({ groups, user, logo, tasks, credit, notices, children }: {
+export function AppShell({ groups, user, logo, tasks, credit, notices, children, help = true }: {
+  help?: boolean;
   groups: NavGroup[]; user: { name: string; id: string; roles: string }; logo: string | null; tasks: Task[]; credit: React.ReactNode; notices?: React.ReactNode; children: React.ReactNode;
 }) {
   const path = usePathname();
@@ -199,7 +200,7 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children 
         ))}
       </nav>
       <div className="shell-help shrink-0 border-t border-[var(--shell-line)] px-5 py-2.5 text-[11.5px] leading-snug">
-        <Link href="/huong-dan" className="shell-help-link">Hướng dẫn sử dụng</Link>
+        {help && <Link href="/huong-dan" className="shell-help-link">Hướng dẫn sử dụng</Link>}
         <div className="mt-0.5">Cấp quyền / cấp lại mật khẩu: liên hệ Ban Kiểm soát</div>
       </div>
     </aside>

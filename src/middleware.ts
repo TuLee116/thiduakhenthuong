@@ -26,5 +26,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/tong-quan/:path*", "/binh-chon/:path*", "/de-xuat/:path*", "/kpi-cum/:path*", "/kpi-bch/:path*", "/phieu-tu-luan/:path*", "/ban-lanh-dao/:path*", "/huong-dan/:path*", "/bao-cao/:path*", "/quan-tri/:path*", "/api/admin/:path*"],
+  matcher: ["/tong-quan/:path*", "/binh-chon/:path*", "/de-xuat/:path*", "/kpi-cum/:path*", "/kpi-khoi/:path*", "/kpi-bch/:path*", "/phieu-tu-luan/:path*", "/ban-lanh-dao/:path*", "/huong-dan/:path*", "/khong-co-tinh-nang", "/bao-cao/:path*", "/quan-tri/:path*", "/api/admin/:path*"],
 };

@@ -1,3 +1,4 @@
+import { fallbackHome, hasWork } from "@/server/services/account-scope";
 import Decimal from "decimal.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
@@ -183,20 +184,26 @@ describe("Chuyển trang sau đăng nhập", () => {
     expect(safeNext("/bao-cao?periodId=1")).toBe("/bao-cao?periodId=1");
     for (const bad of ["https://evil.com", "//evil.com", "/\\evil.com", "/dang-nhap", "", undefined]) expect(safeNext(bad)).toBe("/");
   });
-  it("Chọn đích danh: chỉ tài khoản đánh giá được chỉ định; CBNV không tài khoản cùng cấp bậc không được bầu", async () => {
+  it("Chọn đích danh: người được chỉ định (không cần tài khoản đánh giá) được bầu; người cùng cấp bậc không chỉ định thì không", async () => {
     // CBNV được đánh giá (không tài khoản) cùng bậc 1A với người bầu
     const nv = await prisma.user.create({ data: { code: "NV-1A", fullName: "NV 1A", evaluator: false, positionId: f.gd.positionId, gradeId: g1A.id, departmentId: f.gd.departmentId, locationId: f.gd.locationId } });
-    await expect(updateCampaign(f.adminA, (await createCampaign(f.adminA, f.period.id)).id, 1, cfg({ voterGradeIds: [], voterUserIds: [nv.id] }))).rejects.toThrow(/tài khoản đánh giá/);
+    const off = await prisma.user.create({ data: { code: "NV-OFF", fullName: "NV nghỉ", active: false, positionId: f.gd.positionId, gradeId: g1A.id, departmentId: f.gd.departmentId, locationId: f.gd.locationId } });
+    await expect(updateCampaign(f.adminA, (await createCampaign(f.adminA, f.period.id)).id, 1, cfg({ voterGradeIds: [], voterUserIds: [off.id] }))).rejects.toThrow(/đang hoạt động/);
     const c = await prisma.voteCampaign.findUniqueOrThrow({ where: { periodId: f.period.id } });
-    await updateCampaign(f.adminA, c.id, c.version, cfg({ voterGradeIds: [], voterUserIds: [f.gd.id] }));
+    await updateCampaign(f.adminA, c.id, c.version, cfg({ voterGradeIds: [], voterUserIds: [f.gd.id, nv.id] }));
     await campaignAction(f.adminA, c.id, "open");
     const p = await participation(c.id);
-    expect(p.rows.map((r) => r.id)).toEqual([f.gd.id]);
+    expect(p.rows.map((r) => r.id).sort()).toEqual([f.gd.id, nv.id].sort());
     expect((await myVotes(await actorOf(f.gd))).length).toBe(1);
+    expect((await myVotes(await actorOf(nv))).length).toBe(1); // Ban Điều hành công trình không cần tài khoản đánh giá
     expect(await myVotes(await actorOf(f.fin))).toEqual([]); // cùng bậc 1A nhưng không được chỉ định
     await expectCode(ballotForm(await actorOf(f.fin), c.id), "FORBIDDEN");
     // Cấu hình cũ theo cấp bậc: CBNV không tài khoản vẫn KHÔNG được tính
+    const nv2 = await prisma.user.create({ data: { code: "NV-1A2", fullName: "NV 1A 2", evaluator: false, positionId: f.gd.positionId, gradeId: g1A.id, departmentId: f.gd.departmentId, locationId: f.gd.locationId } });
     await prisma.voteCampaign.update({ where: { id: c.id }, data: { voterGradeIds: [g1A.id] } });
-    expect((await participation(c.id)).rows.some((r) => r.id === nv.id)).toBe(false);
+    expect((await participation(c.id)).rows.some((r) => r.id === nv2.id)).toBe(false);
+    // Chỉ bình chọn → vào thẳng Bình chọn, không tính năng khác; không được giao gì → không có tính năng
+    expect([await hasWork(await actorOf(nv)), await fallbackHome(await actorOf(nv))]).toEqual([false, "/binh-chon"]);
+    expect(await fallbackHome(await actorOf(nv2))).toBe("/khong-co-tinh-nang");
   });
 });

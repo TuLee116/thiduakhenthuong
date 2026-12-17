@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { canAdmin, getActor } from "@/lib/auth";
 import { canSeeOverview, mucFor } from "@/server/services/access";
 import { myTasks } from "@/server/services/dashboard";
@@ -57,7 +58,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     },
     ...(adminNav.length ? [{ title: "Hệ thống", items: [{ href: "/quan-tri", label: "Quản trị", icon: "admin" as const, children: adminNav }] }] : []),
   ];
-  const visibleGroups = groups.filter((g) => g.items.length > 0);
+  // Chỉ bình chọn (VD Ban Điều hành công trình) / chưa giao gì: chỉ mục Bình chọn, không Hướng dẫn hay màn hình khác
+  const work = overview || essay || kpiCum || kpiKhoi || kpiBch || rep || adminNav.length > 0 || canManageLeaders(a);
+  if (!work) {
+    // Chỉ được vào Bình chọn (khi có cuộc bình chọn) / trang báo chưa giao tính năng
+    const path = (await headers()).get("x-tdkt-path");
+    const ok = path === "/khong-co-tinh-nang" || (tasks.votesTotal > 0 && (path === "/binh-chon" || !!path?.startsWith("/binh-chon/")));
+    if (path && !ok) redirect(tasks.votesTotal ? "/binh-chon" : "/khong-co-tinh-nang");
+  }
+  const visibleGroups = work ? groups.filter((g) => g.items.length > 0)
+    : tasks.votesTotal ? [{ title: "Chính", items: [{ href: "/binh-chon", label: "Bình chọn", icon: "chart" as const, badge: tasks.votes }] }] : [];
   const roles = [...a.roles].filter((r) => r !== "EMPLOYEE").map((r) => ROLE_LABEL[r]);
   const notices = (
     <>
@@ -75,7 +85,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     </>
   );
   return (
-    <AppShell groups={visibleGroups} logo={logo} tasks={tasks.items} credit={<Credit />} notices={notices}
+    <AppShell groups={visibleGroups} help={work} logo={logo} tasks={tasks.items} credit={<Credit />} notices={notices}
       user={{ name: a.fullName, id: a.email ? loginId(a.email) : a.code, roles: roles.join(", ") }}>
       {children}
     </AppShell>
