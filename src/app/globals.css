@@ -1184,3 +1184,6 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 .kpi-scale b { color: var(--shell-ink); font-weight: 700; margin-right: 2px; }
 .kpi-scale span { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--aw, #2563eb) 9%, transparent); color: var(--shell-ink); font-variant-numeric: tabular-nums; }
 .kpi-scale i { font-style: normal; }
+.nb-person--wait .nb-tick { animation: nb-pulse 1s ease-in-out infinite; }
+@keyframes nb-pulse { 50% { opacity: .45; } }
+.nb-sync { color: var(--aw); font-weight: 600; }
