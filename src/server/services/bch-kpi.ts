@@ -80,7 +80,7 @@ export async function createBchSheets(tx: Tx, p: { id: string; bchKpiTemplateId:
     const s = a.siteId ? sites.find((x) => x.id === a.siteId) : null;
     return {
       id: randomUUID(), periodId: p.id, userId, titleNo, siteId: a.siteId, weight: a.weight, assessorId: a.assessorId, assessorIds: [...new Set([a.assessorId, ...(a.assessorIds ?? [])])], reviewerId: BY_ROLE, approverId: BY_ROLE,
-      config: { grading: cfg.grading, fallback: cfg.fallback, dkkcCap: cfg.dkkcCap, dkkc: cfg.dkkc, title: t } as unknown as Prisma.InputJsonValue,
+      config: { grading: cfg.grading, fallback: cfg.fallback, dkkcCap: cfg.dkkcCap, dkkc: cfg.dkkc, ...(cfg.formula ? { formula: cfg.formula } : {}), title: t } as unknown as Prisma.InputJsonValue,
       snapshot: {
         code: u.code, fullName: u.fullName, position: u.titleText || u.position.name, grade: u.grade.code, department: u.department.name, location: u.location.name,
         site: s ? { code: s.code, name: s.name, location: s.location.name } : null,

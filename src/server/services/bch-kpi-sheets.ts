@@ -27,7 +27,7 @@ const STAGE_OF: Partial<Record<EvalStatus, number>> = { DRAFT: 0, RETURNED: 0, I
 /** Trạng thái chung của người kiêm nhiệm = phần chậm nhất */
 const STATUS_ORDER: EvalStatus[] = [EvalStatus.DRAFT, EvalStatus.RETURNED, EvalStatus.IN_REVIEW, EvalStatus.PENDING_FINAL, EvalStatus.FINALIZED];
 
-type SheetCfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc"> & { title: BchTitle };
+type SheetCfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc" | "formula"> & { title: BchTitle };
 type Snap = { code: string; fullName: string; position: string; grade: string; department: string; location: string; site: { code: string; name: string; location: string } | null; title: { no: number; name: string; section: string; grade: string }; template: { code: string; name: string } };
 type Loaded = BchKpiSheet & { entries: { stage: number; input: Prisma.JsonValue; byUserId: string | null; updatedAt: Date }[]; period: { id: string; name: string; status: PeriodStatus; paused: boolean; isDemo: boolean; code: string } };
 type Db = Pick<Prisma.TransactionClient, "bchKpiSheet" | "bchKpiEntry" | "user">;
@@ -38,6 +38,8 @@ export const bchInputSchema = z.object({
   notes: z.record(z.string(), z.string().trim().max(1000)).default({}),
   subs: z.record(z.string(), z.number().min(0).nullable()).optional(),
   projects: z.number().int().min(0).max(500).nullable().optional(),
+  /** B5 — kế hoạch / chỉ số giao của tiêu chí KH */
+  plans: z.record(z.string(), z.number().min(0).max(1e12).nullable()).optional(),
   /** Căn cứ điều chỉnh của BKS theo tiêu chí (không ảnh hưởng điểm) */
   bksNotes: z.record(z.string(), z.string().trim().max(1000)).optional(),
 });

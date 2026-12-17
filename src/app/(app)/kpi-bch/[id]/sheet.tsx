@@ -9,7 +9,7 @@ import { EVAL_STATUS } from "@/lib/labels";
 import { CellGuide } from "@/components/cell-guide";
 import { computeBch, type BchConfig, type BchCriterion, type BchDkkc, type BchInput, type BchResult, type BchTitle, type BchValue } from "@/server/kpi/bch-kpi";
 
-type Cfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc"> & { title: BchTitle };
+type Cfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc" | "formula"> & { title: BchTitle };
 type Input = BchInput & { bksNotes?: Record<string, string> };
 type View = {
   /** Nhập / xuất Excel phiếu: chỉ quản trị */
@@ -30,6 +30,7 @@ type View = {
 const COLS = ["NGƯỜI ĐÁNH GIÁ CẤP 1", "BKS DUYỆT", "LÃNH ĐẠO DUYỆT (chính thức)"];
 /** Ghi chú cột như trong file Excel gốc (mẫu B4) */
 const GUIDE_NOTE_L1 = "Người đánh giá cấp 1 ghi căn cứ: số, ngày văn bản, biên bản, email. 0 lỗi ghi “Không phát sinh”. N/A ghi lý do.\nĐể trống: tiêu chí tính 50% điểm. N/A không ghi lý do: 0 điểm.";
+const GUIDE_NOTE_B5 = "Ghi căn cứ: số, ngày văn bản, biên bản, email. Bắt buộc khi tiêu chí mất điểm hoặc Không áp dụng (ghi lý do).";
 const GUIDE_BKS = "Ô tự lấy số của cấp 1. BKS chỉ gõ đè khi có căn cứ, ghi căn cứ ở cột Căn cứ điều chỉnh.\nChữ đỏ đậm: BKS đã điều chỉnh. Xóa trắng ô: 0 điểm.";
 const GUIDE_L3 = "Ô tự lấy số của BKS. Lãnh đạo chỉ gõ đè khi có căn cứ, ghi căn cứ ở cột Căn cứ điều chỉnh.\nChữ đỏ đậm: Lãnh đạo đã điều chỉnh so với BKS. Điểm cột này là điểm chính thức.";
 const GROUP_NAME: Record<string, string> = { I: "AN TOÀN", II: "CHẤT LƯỢNG", III: "TIẾN ĐỘ", IV: "HIỆU QUẢ" };
@@ -80,6 +81,8 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
   }), [es, draft, view.stages, cfg, t, dk, l1Notes]);
   const projects = cols[0].input?.projects ?? draft?.projects ?? null;
 
+  const b5 = cfg.formula === "B5";
+  const setPlan = (no: number, v: number | null) => setDraft((d) => (d ? { ...d, plans: { ...(d.plans ?? {}), [no]: v } } : d));
   const setVal = (no: number, v: BchValue) => setDraft((d) => (d ? { ...d, values: { ...d.values, [no]: v } } : d));
   const setNote = (no: number, v: string, bks = false) => setDraft((d) => {
     if (!d) return d;
@@ -115,7 +118,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
     const pv = k >= 1 ? cols[k - 1].input?.values[key] ?? null : null;
     const changed = k >= 1 && !!cols[k].input && !!cols[k - 1].input && String(v ?? "") !== String(pv ?? ""); // so với cột trước (BKS ↔ cấp 1, Lãnh đạo ↔ BKS)
     if (k === es && draft) {
-      if (c.method === "PASS") return (
+      if (c.method === "PASS" || c.method === "DAT") return (
         <select className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} value={(v as string) ?? ""} onChange={(e) => setVal(c.no, e.target.value || null)} aria-label={`Tiêu chí ${c.no}`}>
           <option value="">—</option><option>Đạt</option><option>Không đạt</option>{c.allowNa && <option>N/A</option>}
         </select>
@@ -138,11 +141,18 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
     if (k === 0) {
       if (es === 0 && draft) return <input className="kpi-note-in" value={draft.notes[key] ?? ""} maxLength={1000} placeholder="Số, ngày văn bản…" aria-label={`Diễn giải ${c.no}`} onChange={(e) => setNote(c.no, e.target.value)} />;
       const n = cols[0].input?.notes[key];
-      return n ? <span className="text-xs text-slate-600">{n}</span> : <span className="text-xs text-amber-700">{cols[0].input?.values[key] != null ? "Thiếu diễn giải (50%)" : "—"}</span>;
+      return n ? <span className="text-xs text-slate-600">{n}</span> : <span className="text-xs text-amber-700">{cols[0].input?.values[key] != null ? (b5 ? (res(0)?.noNote.includes(key) ? "Cần ghi diễn giải" : "—") : "Thiếu diễn giải (50%)") : "—"}</span>;
     }
     if (es === k && draft) return <input className="kpi-note-in" value={draft.bksNotes?.[key] ?? ""} maxLength={1000} placeholder="Căn cứ điều chỉnh…" aria-label={`Căn cứ ${k === 2 ? "Lãnh đạo" : "BKS"} ${c.no}`} onChange={(e) => setNote(c.no, e.target.value, true)} />;
     const n = cols[k].input?.bksNotes?.[key];
     return n ? <span className="text-xs text-slate-600">{n}</span> : null;
+  };
+  /** B5 — tiêu chí theo kế hoạch: ô Kế hoạch / chỉ số giao (người đang chấm nhập; bên sau thấy số bên trước) */
+  const planCell = (c: BchCriterion) => {
+    const key = String(c.no);
+    const cur = (es !== null && draft ? draft.plans?.[key] : null) ?? [...cols].reverse().find((x) => x.input?.plans?.[key] != null)?.input?.plans?.[key] ?? null;
+    if (es !== null && draft) return <input className={`kpi-in w-24 ${cur == null ? "kpi-in--empty" : ""}`} inputMode="decimal" placeholder="Kế hoạch" aria-label={`Kế hoạch tiêu chí ${c.no}`} value={draft.plans?.[key] ?? ""} onChange={(e) => setPlan(c.no, toNum(e.target.value))} />;
+    return <span>{cur == null ? "Kế hoạch: —" : `KH ${cur.toLocaleString("vi-VN")}`}</span>;
   };
   const span = 3;
   const sc = (k: number, first = false) => `${k === es ? "kpi-col-on" : ""} kpi-s${k}${first ? " kpi-stage-start" : ""}`;
@@ -255,12 +265,12 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
                     <tr>
                       <td className="tabular-nums">{c.no}</td>
                       <td><CellGuide guide={c.hint} title={`${c.no}. ${c.name}`}>{c.name}{c.hint && <span className="kpi-hint" aria-hidden> ⓘ</span>}</CellGuide>{mobile && <div className="text-xs text-slate-500">{c.unit} · định mức {showNorm(c, projects)} · {c.weight}%</div>}</td>
-                      {!mobile && <><td className="kpi-meta text-xs">{c.unit}</td><td className="kpi-meta text-right">{showNorm(c, projects)}</td><td className="kpi-meta text-right">{c.weight}</td></>}
+                      {!mobile && <><td className="kpi-meta text-xs">{c.unit}</td><td className="kpi-meta text-right">{c.method === "KH" ? planCell(c) : showNorm(c, projects)}</td><td className="kpi-meta text-right">{c.weight}</td></>}
                       {ks.map((k) => (
                         <Fragment key={k}>
                           <td className={`text-right ${sc(k, true)}`}><CellGuide guide={k === 2 ? `${c.hint ?? ""}\n— Lãnh đạo: ${GUIDE_L3}` : k === 1 ? `${c.hint ?? ""}\n— BKS: ${GUIDE_BKS}` : view.l1By?.[String(c.no)] ? `Cấp 1 từng người chấm (số gộp = bình quân theo trọng số):\n${view.l1By[String(c.no)]}\n\n${c.hint ?? ""}` : c.hint} title={`${c.no}. ${c.name}`}>{cell(k, c)}</CellGuide></td>
                           <td className={`text-right tabular-nums ${sc(k)}`}>{score(res(k)?.items[String(c.no)], c.weight)}</td>
-                          <td className={nc(k)}><CellGuide guide={k === 0 ? GUIDE_NOTE_L1 : k === 2 ? GUIDE_L3 : GUIDE_BKS} title={k === 0 ? "Diễn giải / Mô tả" : k === 2 ? "Căn cứ điều chỉnh của Lãnh đạo" : "Căn cứ điều chỉnh của BKS"}>{noteCell(k, c)}</CellGuide></td>
+                          <td className={nc(k)}><CellGuide guide={k === 0 ? (b5 ? GUIDE_NOTE_B5 : GUIDE_NOTE_L1) : k === 2 ? GUIDE_L3 : GUIDE_BKS} title={k === 0 ? "Diễn giải / Mô tả" : k === 2 ? "Căn cứ điều chỉnh của Lãnh đạo" : "Căn cứ điều chỉnh của BKS"}>{noteCell(k, c)}</CellGuide></td>
                         </Fragment>
                       ))}
                     </tr>
@@ -276,11 +286,12 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
                 ))}
               </Fragment>
             ))}
-            <tr className="kpi-sum"><td></td><td colSpan={mobile ? 1 : 4} className="font-semibold">TỔNG ĐIỂM (quy đổi N/A, chưa áp ĐKKC)</td>{ks.map((k) => total(k, fmt(res(k)?.total)))}</tr>
+            <tr className="kpi-sum"><td></td><td colSpan={mobile ? 1 : 4} className="font-semibold">{b5 ? "TỔNG ĐIỂM (quy đổi Không áp dụng)" : "TỔNG ĐIỂM (quy đổi N/A, chưa áp ĐKKC)"}</td>{ks.map((k) => total(k, fmt(res(k)?.total)))}</tr>
           </tbody>
         </table></div>
       </section>
 
+{!b5 && (
       <section className="card space-y-2">
         <h2>Điều kiện khống chế (ĐKKC) <span className="muted text-sm font-normal">— BKS ghi nhận khi có kết luận điều tra, kiểm tra hoặc văn bản</span></h2>
         <div className="grid gap-2 md:grid-cols-2">
@@ -301,6 +312,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
           </label>
         </div>
       </section>
+      )}
 
       <section className="card space-y-2">
         <h2>Bước 3 – Kết luận</h2>
@@ -308,12 +320,12 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
           <thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`kpi-stage-head text-right ${sc(k, true)}`}>{colName(k)}</th>)}</tr></thead>
           <tbody>
             <tr><td>3.1 Dữ liệu đã nhập</td>{ks.map((k) => <td key={k} className="text-right text-sm">{res(k) ? (res(k)!.missing.length ? <span className="text-amber-700">Còn {res(k)!.missing.length} ô: {res(k)!.missing.join(", ")}</span> : "✓ Đã nhập đủ") : "—"}</td>)}</tr>
-            <tr><td>3.2 Tiêu chí thiếu diễn giải (50% điểm)</td>{ks.map((k) => <td key={k} className="text-right text-sm">{res(k) ? (res(k)!.noNote.length ? <span className="text-amber-700">{res(k)!.noNote.join(", ")}</span> : "Không có") : "—"}</td>)}</tr>
-            <tr><td>3.3 Điều kiện khống chế</td>{ks.map((k) => <td key={k} className={`text-right text-sm ${res(k) && res(k)!.cap < 100 ? "font-semibold text-red-600" : ""}`}>{res(k) ? (res(k)!.cap < 100 ? `Vi phạm: tối đa ${res(k)!.cap}` : "Không vi phạm") : "—"}</td>)}</tr>
-            <tr className="kpi-sum"><td className="font-semibold">3.4 ĐIỂM A (sau ĐKKC)</td>{ks.map((k) => <td key={k} className="text-right font-bold tabular-nums">{fmt(res(k)?.a)}</td>)}</tr>
+            <tr><td>{b5 ? "3.2 Tiêu chí mất điểm / Không áp dụng chưa ghi diễn giải" : "3.2 Tiêu chí thiếu diễn giải (50% điểm)"}</td>{ks.map((k) => <td key={k} className="text-right text-sm">{res(k) ? (res(k)!.noNote.length ? <span className="text-amber-700">{res(k)!.noNote.join(", ")}</span> : "Không có") : "—"}</td>)}</tr>
+            {!b5 && <tr><td>3.3 Điều kiện khống chế</td>{ks.map((k) => <td key={k} className={`text-right text-sm ${res(k) && res(k)!.cap < 100 ? "font-semibold text-red-600" : ""}`}>{res(k) ? (res(k)!.cap < 100 ? `Vi phạm: tối đa ${res(k)!.cap}` : "Không vi phạm") : "—"}</td>)}</tr>}
+            <tr className="kpi-sum"><td className="font-semibold">{b5 ? "3.4 TỔNG ĐIỂM KPI CÁ NHÂN (thang 100)" : "3.4 ĐIỂM A (sau ĐKKC)"}</td>{ks.map((k) => <td key={k} className="text-right font-bold tabular-nums">{fmt(res(k)?.a)}</td>)}</tr>
             <tr><td>3.5 Xếp loại</td>{ks.map((k) => <td key={k} className="text-right font-semibold">{res(k)?.classification ?? "—"}</td>)}</tr>
-            <tr><td>3.6 Kết quả KPI cụm công trình</td><td colSpan={ks.length} className="text-right text-sm">{view.cluster?.none ? `${view.cluster.code} – ${view.cluster.name}: cụm không chấm KPI tập thể (chỉ đánh giá cá nhân) — không áp dụng điều kiện cụm` : view.cluster ? `${view.cluster.code} – ${view.cluster.name}: ${view.cluster.classification ?? "—"} (${fmt(view.cluster.a, 1)} điểm)${view.cluster.official ? "" : " — tạm tính, chưa chốt"}` : view.snapshot.site ? "Chưa có phiếu KPI cụm trong đợt" : "Không gắn cụm"}{t.clusterManager && !view.cluster?.none ? " · cấp quản lý cụm: áp dụng điều kiện cụm" : ""}</td></tr>
-            <tr><td>3.7 Lỗi KPI công trình (I.1, II.1, IV.3, IV.5)</td><td colSpan={ks.length} className="text-right">{dk.LT ? <b className="text-red-600">Có</b> : "Không"}</td></tr>
+            <tr><td>3.6 Kết quả KPI cụm công trình</td><td colSpan={ks.length} className="text-right text-sm">{view.cluster?.none ? `${view.cluster.code} – ${view.cluster.name}: cụm không chấm KPI tập thể (chỉ đánh giá cá nhân) — không áp dụng điều kiện cụm` : view.cluster ? `${view.cluster.code} – ${view.cluster.name}: ${view.cluster.classification ?? "—"} (${fmt(view.cluster.a, 1)} điểm)${view.cluster.official ? "" : " — tạm tính, chưa chốt"}` : view.snapshot.site ? "Chưa có phiếu KPI cụm trong đợt" : "Không gắn cụm"}{t.clusterManager && !view.cluster?.none && !b5 ? " · cấp quản lý cụm: áp dụng điều kiện cụm" : ""}</td></tr>
+            {!b5 && <tr><td>3.7 Lỗi KPI công trình (I.1, II.1, IV.3, IV.5)</td><td colSpan={ks.length} className="text-right">{dk.LT ? <b className="text-red-600">Có</b> : "Không"}</td></tr>}
             <tr className="kpi-sum"><td className="font-semibold">3.8 KẾT QUẢ XÉT THI ĐUA CÁ NHÂN</td><td colSpan={ks.length} className={`text-right font-bold ${view.award?.eligible ? "text-emerald-700" : ""}`}>{view.award?.text ?? "—"}</td></tr>
             <tr><td>3.9 Số tiêu chí BKS điều chỉnh so với cấp 1</td><td colSpan={ks.length} className="text-right">{view.stages[1].input ? view.changed.length : "—"}</td></tr>
             {view.visibleStages.includes(2) && <tr><td>3.10 Số tiêu chí Lãnh đạo điều chỉnh so với BKS</td><td colSpan={ks.length} className="text-right">{view.stages[2]?.input ? view.changed3.length : "—"}</td></tr>}

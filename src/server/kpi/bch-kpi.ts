@@ -26,7 +26,7 @@ const criterionSchema = z.object({
   weight: z.number().min(0),
   /** COUNT: đếm lỗi theo định mức · ZERO: lỗi nghiêm trọng (định mức 0) · RATIO: tỷ lệ/sản lượng ≥ mục tiêu ·
    *  DOWN: càng thấp càng tốt, về 0 tại zeroAt · PASS: Đạt / Không đạt */
-  method: z.enum(["COUNT", "ZERO", "RATIO", "DOWN", "PASS"]),
+  method: z.enum(["COUNT", "ZERO", "RATIO", "DOWN", "PASS", "LOI", "NT", "TTP", "KH", "DTCP", "TN", "DAT"]),
   allowNa: z.boolean(),
   /** Giá trị vượt mức này = 0 điểm (vd tỷ lệ > 100% là nhập sai) */
   maxValue: z.number().nullable().optional(),
@@ -65,6 +65,8 @@ export const bchConfigSchema = z.object({
   dkkcCap: z.record(z.string(), z.number()),
   dkkc: z.record(z.string(), z.object({ content: z.string(), effect: z.string() })),
   titles: z.array(titleSchema).min(1),
+  /** B5: 7 cách tính mới (LOI, NT, TTP, KH, DTCP, TN, DAT), không có quy tắc thiếu diễn giải 50% và ĐKKC */
+  formula: z.enum(["B4", "B5"]).optional(),
 });
 export type BchConfig = z.infer<typeof bchConfigSchema>;
 
@@ -78,11 +80,36 @@ export type BchInput = {
   subs?: Record<string, number | null>;
   /** Số dự án điều hành / quản lý trong kỳ (mục 1.10) */
   projects?: number | null;
+  /** B5 — kế hoạch / chỉ số giao của tiêu chí KH (theo số thứ tự tiêu chí) */
+  plans?: Record<string, number | null>;
 };
 export type BchDkkc = { I?: boolean; II?: boolean; III?: boolean; IV?: boolean; /** Lỗi KPI công trình I.1, II.1, IV.3, IV.5 */ LT?: boolean };
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const isNA = (v: unknown) => typeof v === "string" && v.trim().toUpperCase() === "N/A";
+
+/** B5 — điểm 1 tiêu chí theo sheet 1.2 "Cách tính điểm" (không phụ thuộc diễn giải) */
+export function scoreBchB5(c: BchCriterion, v: BchValue, sub?: number | null, projects?: number | null, plan?: number | null): number | "NA" {
+  if (v === null || v === undefined || v === "") return 0;
+  if (isNA(v)) return c.allowNa ? "NA" : 0;
+  const F = c.weight;
+  if (c.method === "DAT") return xround(String(v).trim() === "Đạt" ? F : 0, 2);
+  if (!isNum(v) || v < 0) return 0;
+  if (c.maxValue != null && v > c.maxValue) return 0;
+  if (c.sub && (sub === null || sub === undefined || sub > 0)) return 0;
+  const E = c.normPerProject !== undefined ? (isNum(projects) ? c.normPerProject * projects : null) : isNum(c.norm) ? c.norm : null;
+  switch (c.method) {
+    case "LOI": return !isNum(E) || E <= 0 ? 0 : xround(v <= E ? F * (1 - v / (E + 1)) : 0, 2);
+    case "NT": return xround(v <= 0 ? F : 0, 2);
+    case "TTP": return !isNum(E) || E <= 0 ? 0 : xround(v < 0.7 ? 0 : F * Math.min(1, v / E), 2);
+    case "KH": return !isNum(plan) || plan <= 0 ? 0 : xround(v / plan < 0.7 ? 0 : F * Math.min(1, v / plan), 2);
+    case "DTCP": case "TN": {
+      if (!isNum(E) || c.zeroAt === undefined) return 0;
+      return xround(v <= E ? F : Math.max(0, (F * (c.zeroAt - v)) / (c.zeroAt - E)), 2);
+    }
+  }
+  return 0;
+}
 
 /** Điểm 1 tiêu chí (khớp công thức cột Điểm của phiếu) */
 export function scoreBchItem(c: BchCriterion, v: BchValue, hasNote: boolean, sub?: number | null, projects?: number | null): number | "NA" {
@@ -134,16 +161,20 @@ export function classifyBch(cfg: Pick<BchConfig, "grading" | "fallback">, a: num
   return cfg.fallback;
 }
 
-export function computeBch(cfg: Pick<BchConfig, "grading" | "fallback" | "dkkcCap">, title: BchTitle, inp: BchInput, dk: BchDkkc = {}): BchResult {
+export function computeBch(cfg: Pick<BchConfig, "grading" | "fallback" | "dkkcCap"> & { formula?: "B4" | "B5" }, title: BchTitle, inp: BchInput, dk: BchDkkc = {}): BchResult {
   const items: Record<string, number | "NA"> = {};
   const missing: string[] = [], noNote: string[] = [];
+  const b5 = cfg.formula === "B5";
+  if (b5) dk = {}; // B5 không có ĐKKC
   for (const c of title.criteria) {
     const key = String(c.no);
     const v = inp.values[key] ?? null;
     const note = (inp.notes[key] ?? "").trim() !== "";
     if (v === null || v === "") missing.push(key);
-    else if (!note) noNote.push(key);
-    items[key] = scoreBchItem(c, v, note, inp.subs?.[key] ?? null, inp.projects ?? null);
+    if (b5 && c.method === "KH" && !isNum(inp.plans?.[key])) missing.push(`${key} (kế hoạch)`);
+    items[key] = b5 ? scoreBchB5(c, v, inp.subs?.[key] ?? null, inp.projects ?? null, inp.plans?.[key] ?? null) : scoreBchItem(c, v, note, inp.subs?.[key] ?? null, inp.projects ?? null);
+    // B4: thiếu diễn giải = 50% điểm · B5: chỉ nhắc ghi diễn giải khi mất điểm / Không áp dụng
+    if (v !== null && v !== "" && !note && (!b5 || items[key] === "NA" || (items[key] as number) < c.weight - 1e-9)) noNote.push(key);
   }
   const groups: Record<string, number | "NA"> = {};
   const gWeight: Record<string, number> = {};
@@ -166,7 +197,11 @@ export function computeBch(cfg: Pick<BchConfig, "grading" | "fallback" | "dkkcCa
 }
 
 /** Kết quả xét thi đua cá nhân (mục 3.8) */
-export function awardBch(cfg: Pick<BchConfig, "grading" | "fallback">, title: Pick<BchTitle, "clusterManager">, r: Pick<BchResult, "cap" | "classification">, dk: BchDkkc, clusterClass: string | null, noCluster = false) {
+export function awardBch(cfg: Pick<BchConfig, "grading" | "fallback"> & { formula?: "B4" | "B5" }, title: Pick<BchTitle, "clusterManager">, r: Pick<BchResult, "cap" | "classification">, dk: BchDkkc, clusterClass: string | null, noCluster = false) {
+  if (cfg.formula === "B5") { // B5: chỉ theo thang xét (không ĐKKC, không điều kiện cụm)
+    const g = cfg.grading.find((x) => x.label === r.classification);
+    return g?.award ? { eligible: true, text: "ĐƯỢC XÉT THI ĐUA" } : { eligible: false, text: `KHÔNG XÉT – ${r.classification}` };
+  }
   if (dk.LT) return { eligible: false, text: "KHÔNG XÉT – lỗi KPI công trình" };
   if (r.cap < 100) return { eligible: false, text: "KHÔNG XÉT – vi phạm ĐKKC" };
   // Cụm không chấm KPI tập thể (chỉ đánh giá cá nhân): bỏ điều kiện xếp loại cụm
@@ -216,8 +251,10 @@ export function mergeBchInputs(title: BchTitle, parts: { name: string; weight: n
     }
     by[k] = parts.map((p) => `${p.name} (${p.weight}%): ${show(p.input?.values[k])}${c.sub && p.input?.subs?.[k] != null ? ` · dòng phụ ${p.input.subs[k]}` : ""}`).join("\n");
   }
+  const plans: Record<string, number | null> = {};
+  for (const c of title.criteria) if (c.method === "KH") { const k = String(c.no); plans[k] = parts.map((p) => p.input?.plans?.[k] ?? null).find(isNum) ?? null; }
   const pj = parts.map((p) => ({ w: p.weight, v: p.input?.projects ?? null })).filter((x) => isNum(x.v));
   const projects = pj.length ? Math.round(pj.reduce((s, x) => s + x.w * (x.v as number), 0) / (pj.reduce((s, x) => s + x.w, 0) || 1)) : null;
   if (title.projects) by.projects = parts.map((p) => `${p.name} (${p.weight}%): ${p.input?.projects ?? "—"}`).join("\n");
-  return { input: { values, notes, subs, projects } as BchInput, by };
+  return { input: { values, notes, subs, projects, ...(Object.keys(plans).length ? { plans } : {}) } as BchInput, by };
 }

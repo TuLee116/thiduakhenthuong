@@ -42,7 +42,7 @@ describe("Phiếu KPI cụm V18 — luồng Cấp 1 → Cấp 2 → Cấp 3 gi�
     const inp = (k: number) => ({ ...c.input, slCum: null, iv1a: c.stages[k].iv1a, onTime: c.stages[k].onTime, values: c.stages[k].values } as SiteKpiInput);
     let v = (await saveSheet(bch, sheet.id, 1, { ...inp(0), explain: null, onTime: null })).version;
     const err = await expectCode(submitSheet(bch, sheet.id, v), "VALIDATION");
-    expect(String(err.message)).toMatch(/1\.4/);
+    expect(String((err as Error).message)).toMatch(/1\.4/);
     v = (await saveSheet(bch, sheet.id, v, inp(0))).version;
     await submitSheet(bch, sheet.id, v);
     let view = await getSheetView(bks, sheet.id);
