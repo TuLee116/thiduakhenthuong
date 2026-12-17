@@ -1,7 +1,7 @@
 /** Bộ KPI tập thể Cụm công trình — V18 (nạp từ file KPI_15_cum_CT_BCH_V18, sheet 3.1–3.4). Sinh bằng công cụ trích — không sửa tay. */
 import type { SiteKpiConfig } from "./site-kpi";
 
-export const SITE_KPI_V18: SiteKpiConfig = {
+export const SITE_KPI_V18_RAW = {
  "weights": {
   "tc1": 35,
   "tc2": 10,
@@ -446,3 +446,8 @@ export const SITE_KPI_V18: SiteKpiConfig = {
   "autoRatio": "IV.5"
  }
 };
+
+/** V18 — phạt nhập theo triệu đồng */
+export const SITE_KPI_V18: SiteKpiConfig = SITE_KPI_V18_RAW as SiteKpiConfig;
+/** V20 (file KPI_15_cum_CT_BCH_V20) — giống V18, biên bản phạt nhập theo tỷ đồng */
+export const SITE_KPI_V20: SiteKpiConfig = { ...SITE_KPI_V18, v18: { ...SITE_KPI_V18.v18!, penaltyUnit: "ty" } };

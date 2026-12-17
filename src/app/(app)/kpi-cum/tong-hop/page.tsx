@@ -93,7 +93,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
             <p className="sum-note">Điểm 4.1 = {s.config.tc2.max41} × (1 – tỷ lệ phạt ÷ ngưỡng), ngưỡng = {s.config.tc2.thresholdCoef} × bình quân các cụm{wide && <> = <b>{pct(s.threshold, 4)}</b> (bình quân {pct(s.avgPenaltyRate, 4)})</>}. Điểm 4.2 = {s.config.tc2.max42} × (1 – tỷ lệ chưa khắc phục được). Cụm không bị phạt: TC2 = 100.</p>}
             <div className="tbl-wrap">
               <table className="tbl kpi-tbl" style={{ minWidth: "92rem" }}>
-                <thead><tr><th>STT</th><th>Mã cụm</th><th className="text-right">{s.config.v18 ? "SL hoàn thành (tỷ)" : "SL hoàn thành lũy kế (tỷ)"}</th><th className="text-right">Tổng phạt (triệu)</th><th className="text-right">Chưa khắc phục (triệu)</th>
+                <thead><tr><th>STT</th><th>Mã cụm</th><th className="text-right">{s.config.v18 ? "SL hoàn thành (tỷ)" : "SL hoàn thành lũy kế (tỷ)"}</th><th className="text-right">Tổng phạt ({s.config.v18?.penaltyUnit === "ty" ? "tỷ" : "triệu"})</th><th className="text-right">Chưa khắc phục ({s.config.v18?.penaltyUnit === "ty" ? "tỷ" : "triệu"})</th>
                   <th className="text-right">Tỷ lệ phạt / SL</th>{wide && <th className="text-right">So với BQ (lần)</th>}<th className="text-right">{s.config.v18 ? "Điểm 2.4" : "Điểm 4.1"}</th><th className="text-right">Tỷ lệ chưa KP</th><th className="text-right">{s.config.v18 ? "Điểm 2.5" : "Điểm 4.2"}</th><th className="text-right">TC2 (/100)</th>{wide && <th className="text-right">Hạng phạt</th>}</tr></thead>
                 <tbody>
                   {s.rows.map((r, k) => (

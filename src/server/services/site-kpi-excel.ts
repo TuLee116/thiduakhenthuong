@@ -49,7 +49,7 @@ export async function exportSiteKpiSummary(actor: Actor, periodId: string) {
   const ws2 = wb.addWorksheet("2. So sánh phạt (TC2)");
   ws2.columns = [
     { header: "STT", key: "stt", width: 5 }, { header: "Mã cụm", key: "code", width: 10 }, { header: "SL hoàn thành lũy kế (tỷ)", key: "sl", width: 14 },
-    { header: "Tổng phạt (triệu)", key: "p", width: 12 }, { header: "Chưa khắc phục được (triệu)", key: "u", width: 14 },
+    { header: `Tổng phạt (${s.config.v18?.penaltyUnit === "ty" ? "tỷ" : "triệu"})`, key: "p", width: 12 }, { header: `Chưa khắc phục được (${s.config.v18?.penaltyUnit === "ty" ? "tỷ" : "triệu"})`, key: "u", width: 14 },
     { header: "Tỷ lệ phạt / SL", key: "rate", width: 12 }, { header: "So với bình quân (lần)", key: "x", width: 12 },
     { header: `Điểm 4.1 (/${s.config.tc2.max41})`, key: "m41", width: 11 }, { header: "Tỷ lệ chưa khắc phục", key: "ur", width: 12 },
     { header: `Điểm 4.2 (/${s.config.tc2.max42})`, key: "m42", width: 11 }, { header: "Điểm TC2 (/100)", key: "tc2", width: 11 }, { header: "Hạng tỷ lệ phạt (thấp nhất = 1)", key: "pr", width: 14 },

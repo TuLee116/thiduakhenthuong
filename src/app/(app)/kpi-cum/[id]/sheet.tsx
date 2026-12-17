@@ -268,8 +268,8 @@ export default function SiteKpiSheet({ view }: { view: View }) {
         <h2>Bước 3 – Tiêu chí 02 · Theo biên bản phạt của CĐT <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc2}%)</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {sumRow("2.1 Sản lượng hoàn thành trong năm (= mục 1.2)", (r) => (r ? fmt(cols[ks[0]]?.input?.actualSL ?? null) : ""))}
-          {fieldRow("2.2", "Tổng giá trị biên bản phạt của CĐT", "Triệu đồng", "penalty", { hint: "Không bị phạt nhập 0 (Tiêu chí 02 = 100 điểm)." })}
-          {fieldRow("2.3", "Tổng giá trị phạt chưa và không khắc phục được", "Triệu đồng", "unresolved", { hint: "Không lớn hơn mục 2.2." })}
+          {fieldRow("2.2", "Tổng giá trị biên bản phạt của CĐT", v.penaltyUnit === "ty" ? "Tỷ đồng" : "Triệu đồng", "penalty", { hint: "Không bị phạt nhập 0 (Tiêu chí 02 = 100 điểm)." })}
+          {fieldRow("2.3", "Tổng giá trị phạt chưa và không khắc phục được", v.penaltyUnit === "ty" ? "Tỷ đồng" : "Triệu đồng", "unresolved", { hint: "Không lớn hơn mục 2.2." })}
           {sumRow(`2.4 Tỷ lệ phạt chưa khắc phục / sản lượng — điểm (tối đa ${cfg.tc2.max41})`, (r) => (r ? `${r.penaltyRate != null ? `${(r.penaltyRate * 100).toLocaleString("vi-VN", { maximumFractionDigits: 4 })}% → ` : ""}${fmt(r.tc2m24)}` : ""))}
           {sumRow(`2.5 Tỷ lệ đã khắc phục — điểm (tối đa ${cfg.tc2.max42})`, (r) => (r?.tc2m42 === "NA" ? "Không áp dụng" : r?.tc2m42))}
           {choiceRow("2.6", `Báo cáo giải trình biên bản phạt đúng thời gian quy định (Không: × ${Math.round(v.lateFactor * 100)}%)`, "onTime", ["Có", "Không"], { hint: "Chỉ cần khi có biên bản phạt." })}

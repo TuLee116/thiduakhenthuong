@@ -63,6 +63,8 @@ export const siteKpiConfigSchema = z.object({
     noAward: z.array(z.string()), pending: z.array(z.string()),
     /** Tiêu chí tự tính = doanh thu theo SL hồ sơ ÷ SL hoàn thành (không nhập) */
     autoRatio: z.string().optional(),
+    /** V20: biên bản phạt nhập theo tỷ đồng (tỷ lệ = phạt ÷ sản lượng); V18: triệu đồng (÷ sản lượng × 1.000) */
+    penaltyUnit: z.enum(["trieu", "ty"]).optional(),
   }).optional(),
 }).superRefine((c, ctx) => {
   const w = c.weights.tc1 + c.weights.tc2 + c.weights.tc3;
@@ -253,7 +255,7 @@ function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]
   // TC2: 2.4 tỷ lệ phạt chưa khắc phục / SL hoàn thành · 2.5 tỷ lệ đã khắc phục · 2.6 giải trình đúng hạn
   const sl = inp.actualSL, pen = inp.penalty, un = inp.unresolved;
   const tc2Have = isNum(sl) && isNum(pen) && isNum(un);
-  const rate24 = tc2Have && sl! > 0 ? Math.min(un!, pen!) / (sl! * 1000) : null;
+  const rate24 = tc2Have && sl! > 0 ? Math.min(un!, pen!) / (sl! * (v.penaltyUnit === "ty" ? 1 : 1000)) : null;
   const m24 = !tc2Have ? 0 : rate24 === null ? (un === 0 ? v.b24[0].score : 0)
     : xround([...v.b24].sort((a, b) => a.max - b.max).find((b) => xround(rate24 - b.max, 12) <= 0)?.score ?? v.over24, 2);
   const rate25: number | "NA" | null = !isNum(pen) || !isNum(un) ? null : pen === 0 ? "NA" : 1 - Math.min(1, un / pen);

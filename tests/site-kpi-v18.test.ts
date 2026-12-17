@@ -3,18 +3,21 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { computeStage, siteKpiConfigSchema, type SiteKpiInput } from "@/server/kpi/site-kpi";
-import { SITE_KPI_V18 } from "@/server/kpi/site-kpi-v18";
+import { SITE_KPI_V18, SITE_KPI_V20 } from "@/server/kpi/site-kpi-v18";
 
 type Exp = { tc1raw: number | string; tc2raw: number; tc3sum: number; k: number; tc3: number; tc1w: number | string; tc2w: number; tc3w: number; total: number; result: string; items: Record<string, number | string>; groups: Record<string, number | string> };
 type Fx = { code: string; input: Omit<SiteKpiInput, "values" | "iv1a" | "slCum">; stages: { values: Record<string, number | "NA" | null>; iv1a: number | null; onTime: "Có" | "Không" | null; exp: Exp }[] };
 const FX: Fx[] = JSON.parse(readFileSync(join(__dirname, "fixtures/site-kpi-v18.json"), "utf8"));
+const FX20: Fx[] = JSON.parse(readFileSync(join(__dirname, "fixtures/site-kpi-v20.json"), "utf8"));
 const cfg = siteKpiConfigSchema.parse(SITE_KPI_V18);
+const cfg20 = siteKpiConfigSchema.parse(SITE_KPI_V20);
 const na = (x: unknown) => (x === "Không áp dụng" ? "NA" : x);
 
-describe("KPI Cụm V18 — khớp file dữ liệu chạy thử (15 cụm × 3 cột)", () => {
-  for (const c of FX) for (const [k, st] of c.stages.entries()) {
+for (const [label, fx, cf] of [["V18", FX, cfg], ["V20 (phạt theo tỷ đồng)", FX20, cfg20]] as const)
+describe(`KPI Cụm ${label} — khớp file dữ liệu chạy thử (15 cụm × 3 cột)`, () => {
+  for (const c of fx) for (const [k, st] of c.stages.entries()) {
     it(`${c.code} · cột ${["Cấp 1", "Cấp 2", "Cấp 3"][k]}`, () => {
-      const r = computeStage(cfg, { ...c.input, slCum: null, iv1a: st.iv1a, onTime: st.onTime, values: st.values } as SiteKpiInput);
+      const r = computeStage(cf, { ...c.input, slCum: null, iv1a: st.iv1a, onTime: st.onTime, values: st.values } as SiteKpiInput);
       const e = st.exp;
       for (const [code, v] of Object.entries(e.items)) expect([code, r.items[code]]).toEqual([code, na(v)]);
       for (const [g, v] of Object.entries(e.groups)) expect([g, r.groups[g]]).toEqual([g, na(v)]);
