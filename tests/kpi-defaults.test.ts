@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { createPeriod } from "@/server/services/periods";
 import { defaultTemplateIds, saveBchTemplateDirect, setTemplateDefault } from "@/server/services/kpi-defaults";
@@ -6,6 +6,21 @@ import { saveTemplateDirect } from "@/server/services/kpi-template-excel";
 import { bchConfigSchema } from "@/server/kpi/bch-kpi";
 import { siteKpiConfigSchema } from "@/server/kpi/site-kpi";
 import { actorOf, buildFixture, expectCode } from "./helpers";
+
+/** Mẫu KPI không bị xoá khi làm sạch CSDL test → tự đưa về trạng thái gốc (mặc định V20 / B5 / PB7-V08) */
+async function restore() {
+  await prisma.period.updateMany({ data: { siteKpiTemplateId: null, bchKpiTemplateId: null, blockKpiTemplateId: null } });
+  await prisma.bchKpiTemplate.deleteMany({ where: { code: { startsWith: "B5-R" } } });
+  await prisma.siteKpiTemplate.deleteMany({ where: { code: { startsWith: "V20-R" } } });
+  await prisma.bchKpiTemplate.updateMany({ where: { code: "B5" }, data: { active: true } });
+  await prisma.siteKpiTemplate.updateMany({ where: { code: "V20" }, data: { active: true } });
+  for (const [m, code] of [[prisma.siteKpiTemplate, "V20"], [prisma.bchKpiTemplate, "B5"], [prisma.blockKpiTemplate, "PB7-V08"]] as const) {
+    await (m as typeof prisma.siteKpiTemplate).updateMany({ data: { isDefault: false } });
+    await (m as typeof prisma.siteKpiTemplate).updateMany({ where: { code }, data: { isDefault: true } });
+  }
+}
+beforeEach(restore);
+afterAll(restore);
 
 describe("Mẫu KPI mặc định + Ban Kiểm soát sửa mẫu", () => {
   it("mặc định V20 / B5 / PB7-V08; đợt tạo trên giao diện tự chọn; BKS đặt mặc định, sửa trọng số B5 và định mức V20 thành bản mới; người khác bị chặn", async () => {
