@@ -35,7 +35,7 @@ import { forwardBch, finalizeBch, getBchView, saveBchSheet, submitBch } from "@/
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
 describe("Phiếu KPI cá nhân B5 — luồng Cấp 1 → Cấp 2 → Cấp 3 giữ nguyên", () => {
-  it("mẫu B5: phiếu chụp cách tính B5; tiêu chí KH cần kế hoạch; điểm khớp file; xét theo thang 90/80", async () => {
+  it("mẫu B5: phiếu chụp cách tính B5; tiêu chí KH cần kế hoạch; điểm khớp file; không xếp loại theo điểm (đúng file)", async () => {
     const f = await buildFixture({ open: false });
     const tpl = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B5" } });
     const pos = await prisma.position.create({ data: { code: "GDDH", name: "Giám đốc điều hành" } });
@@ -64,6 +64,6 @@ describe("Phiếu KPI cá nhân B5 — luồng Cấp 1 → Cấp 2 → Cấp 3 g
     await finalizeBch(lead, sheet.id, view.version);
     view = await getBchView(lead, sheet.id);
     expect([view.status, (view.stages[2]?.result ?? view.stages[1].result)?.a]).toEqual(["FINALIZED", st[1].exp.total]);
-    expect(view.award?.text).toBe(st[1].exp.total >= 90 ? "ĐƯỢC XÉT THI ĐUA" : st[1].exp.total >= 80 ? "ĐƯỢC XÉT THI ĐUA" : "KHÔNG XÉT – Không được xét");
+    expect(view.award).toMatchObject({ eligible: false, pending: true }); // file B5 không có thang xếp loại: xét qua BTH đề xuất
   });
 });

@@ -5,19 +5,8 @@ export const BCH_KPI_B5: BchConfig = {
  "code": "B5",
  "name": "KPI cá nhân Ban chỉ huy công trường – B5 (v02)",
  "formula": "B5",
- "grading": [
-  {
-   "label": "Xuất sắc",
-   "min": 90,
-   "award": true
-  },
-  {
-   "label": "Tốt",
-   "min": 80,
-   "award": true
-  }
- ],
- "fallback": "Không được xét",
+ "grading": [],
+ "fallback": "Không xếp loại",
  "dkkcCap": {},
  "dkkc": {},
  "titles": [

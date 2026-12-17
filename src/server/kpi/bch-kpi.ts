@@ -60,7 +60,8 @@ export type BchTitle = z.infer<typeof titleSchema>;
 export const bchConfigSchema = z.object({
   code: z.string(),
   name: z.string(),
-  grading: z.array(z.object({ label: z.string(), min: z.number(), award: z.boolean() })).min(1),
+  /** B5 (file v02) không có thang xếp loại: rỗng → chỉ tổng điểm thang 100 */
+  grading: z.array(z.object({ label: z.string(), min: z.number(), award: z.boolean() })),
   fallback: z.string(),
   dkkcCap: z.record(z.string(), z.number()),
   dkkc: z.record(z.string(), z.object({ content: z.string(), effect: z.string() })),
@@ -198,7 +199,8 @@ export function computeBch(cfg: Pick<BchConfig, "grading" | "fallback" | "dkkcCa
 
 /** Kết quả xét thi đua cá nhân (mục 3.8) */
 export function awardBch(cfg: Pick<BchConfig, "grading" | "fallback"> & { formula?: "B4" | "B5" }, title: Pick<BchTitle, "clusterManager">, r: Pick<BchResult, "cap" | "classification">, dk: BchDkkc, clusterClass: string | null, noCluster = false) {
-  if (cfg.formula === "B5") { // B5: chỉ theo thang xét (không ĐKKC, không điều kiện cụm)
+  if (cfg.formula === "B5") { // B5: không ĐKKC, không điều kiện cụm; file không có thang xếp loại → xét qua BTH đề xuất
+    if (!cfg.grading.length) return { eligible: false, pending: true, text: "Xét qua BTH đề xuất khen thưởng (file B5 không xếp loại theo điểm)" };
     const g = cfg.grading.find((x) => x.label === r.classification);
     return g?.award ? { eligible: true, text: "ĐƯỢC XÉT THI ĐUA" } : { eligible: false, text: `KHÔNG XÉT – ${r.classification}` };
   }
