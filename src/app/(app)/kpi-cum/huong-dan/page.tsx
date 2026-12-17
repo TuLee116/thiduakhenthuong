@@ -73,7 +73,7 @@ export default async function Page() {
 
       <section className="card space-y-3">
         <h2>4. Cách tính điểm</h2>
-        <div className="ok text-center text-base"><b>Điểm A = TC1 × {w.tc1}% + TC2 × {w.tc2}% + TC3 × {w.tc3}%</b> (thang 100)</div>
+        <div className="ok text-center text-base"><b>Tổng điểm = TC1 × {w.tc1}% + TC2 × {w.tc2}% + TC3 × {w.tc3}%</b> (thang 100)</div>
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-slate-700">
           <li><b>TC1 Sản lượng</b> = thực hiện ÷ kế hoạch × 100, tối đa 100.</li>
           <li><b>TC2 Phạt</b> = mục 4.1 (tối đa {cfg.tc2.max41}đ) + mục 4.2 (tối đa {cfg.tc2.max42}đ).
@@ -103,7 +103,7 @@ export default async function Page() {
             })}</tbody>
           </table></div>
           <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>Xếp loại</th><th className="text-right">Điểm A</th></tr></thead>
+            <thead><tr><th>Xếp loại</th><th className="text-right">Tổng điểm</th></tr></thead>
             <tbody>
               {grading.map((g) => <tr key={g.label}><td><b>{g.label}</b></td><td className="text-right tabular-nums">≥ {vn(g.min)}</td></tr>)}
               <tr><td><b>{cfg.fallback}</b></td><td className="text-right tabular-nums">&lt; {vn(grading[grading.length - 1].min)}</td></tr>

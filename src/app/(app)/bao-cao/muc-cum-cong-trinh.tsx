@@ -33,7 +33,7 @@ function Overview({ r }: SecProps) {
     <div className="space-y-3">
       <div className="grid gap-3 lg:grid-cols-2">
         <Panel title="Tiêu chí chấm" sub="điểm bình quân / tối đa · tỷ lệ đạt"><CritList cs={criteria(r)} /></Panel>
-        <Panel title="Điểm A từng cụm">{scored.length ? <HBarChart rows={scored.slice(0, 10).map((x) => ({ id: x.id, label: x.snapshot.name, sub: x.snapshot.code, v: x.a, cls: x.classification }))} /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có điểm.</p>}
+        <Panel title="Tổng điểm từng cụm">{scored.length ? <HBarChart rows={scored.slice(0, 10).map((x) => ({ id: x.id, label: x.snapshot.name, sub: x.snapshot.code, v: x.a, cls: x.classification }))} /> : <p className="text-sm text-[var(--shell-muted)]">Chưa có điểm.</p>}
           {scored.length > 10 && <p className="text-xs text-[var(--shell-muted)]">10 / {scored.length} cụm cao điểm nhất.</p>}</Panel>
       </div>
     </div>
@@ -79,7 +79,7 @@ function Report({ r, pid, keep }: SecProps) {
 
 export const CUM_CONG_TRINH: SecDef = {
   key: "cum", no: 1, title: "Giải Tập thể Công trình", slug: "cum-cong-trinh", award: "Giải Tập thể Công trình", criteria,
-  summary: (r) => ({ n: r.site?.rows.length ?? 0, unit: "cụm công trình", p: r.site?.progress ?? null, avgNum: avg(r.site?.rows.map((x) => x.a) ?? []), avgLabel: "Điểm A bình quân", extra: { v: r.site?.rows.filter((x) => x.flag).length ?? 0, l: "cụm có lỗi nghiêm trọng", sub: r.site?.avgPenaltyRate == null ? undefined : `Tỷ lệ phạt BQ ${fmt(pctOf(r.site.avgPenaltyRate), 3)}%`, warn: !!r.site?.rows.some((x) => x.flag) } }),
+  summary: (r) => ({ n: r.site?.rows.length ?? 0, unit: "cụm công trình", p: r.site?.progress ?? null, avgNum: avg(r.site?.rows.map((x) => x.a) ?? []), avgLabel: "Tổng điểm KPI bình quân (/100)", extra: { v: r.site?.rows.filter((x) => x.flag).length ?? 0, l: "cụm có lỗi nghiêm trọng", sub: r.site?.avgPenaltyRate == null ? undefined : `Tỷ lệ phạt BQ ${fmt(pctOf(r.site.avgPenaltyRate), 3)}%`, warn: !!r.site?.rows.some((x) => x.flag) } }),
   has: (r) => !!r.site, count: (r) => r.site?.rows.length ?? 0,
   Overview, Report,
 };

@@ -59,7 +59,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
             <CardHead title={p.name} sub={`${done}/${list.length} phiếu đã duyệt`}>{sum && <Link href={`/kpi-bch/tong-hop?periodId=${p.id}`} className="crit-link no-underline">Bảng tổng hợp →</Link>}</CardHead>
             <div className="tbl-wrap"><table className="tbl tbl-fixed" style={{ minWidth: "52rem" }}>
               <Cols w={["20%", "22%", "10%", "12%", "13%", "8%", "9%", "6%"]} />
-              <thead><tr><th>Người được đánh giá</th><th>Chức danh</th><th>Cụm</th><th>Bước</th><th>Trạng thái</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th></th></tr></thead>
+              <thead><tr><th>Người được đánh giá</th><th>Chức danh</th><th>Cụm</th><th>Bước</th><th>Trạng thái</th><th className="text-right">Tổng điểm</th><th>Xếp loại</th><th></th></tr></thead>
               <tbody>{list.slice(0, 500).map((r) => (
                 <tr key={r.id} className={r.myTurn ? "row-turn" : ""}>
                   <td><div className="font-semibold">{r.snapshot.fullName}</div>{r.role && <div className="text-xs text-[var(--shell-muted)]">Bạn: {r.role}</div>}</td>

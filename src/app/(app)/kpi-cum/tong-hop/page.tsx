@@ -9,6 +9,8 @@ import { Cols } from "@/components/cols";
 import { ClassLabel, PeriodPicker, Rank, StatusBadge } from "../../bao-cao/parts";
 import { CardHead, Hero, accentOf } from "../../bao-cao/visual";
 import { periodSummary, siteKpiHistory } from "@/server/services/site-kpi-sheets";
+import { ClusterPicker } from "../cluster-picker";
+import { canPickClusterSites, clusterSiteOptions } from "@/server/services/cluster-kpi-sites";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const wide = s?.threshold !== null && s?.threshold !== undefined;
   const done = s ? s.rows.filter((r) => r.status === "FINALIZED").length : 0;
   const maxA = 100;
+  const picker = canPickClusterSites(a) ? await clusterSiteOptions() : null;
 
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(1) } as React.CSSProperties}>
@@ -36,19 +39,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         actions={<>
           {periods.length > 1 && periodId && <PeriodPicker periods={periods.map((p) => ({ ...p, code: "" }))} value={periodId} action="/kpi-cum/tong-hop" />}
           {s && canExcel(a) && <a href={`/api/kpi-cum/tong-hop/export?periodId=${periodId}`} className="btn btn-sm no-underline">⬇ Xuất Excel</a>}
+          {picker && <ClusterPicker sites={picker} />}
           <Link href="/kpi-cum" className="btn btn-sm no-underline">Danh sách phiếu</Link>
           <Link href="/kpi-cum/huong-dan" className="btn btn-sm no-underline">? Hướng dẫn chấm</Link>
         </>}
         kpis={s ? [
           { v: s.rows.length, l: "cụm công trình", sub: `${s.complete}/${s.rows.length} phiếu nhập đủ` },
-          { v: f1(s.average), ring: s.average ?? 0, l: "Điểm A bình quân" },
+          { v: f1(s.average), ring: s.average ?? 0, l: "Tổng điểm KPI bình quân (/100)" },
           { v: `${s.rows.length ? Math.round((done / s.rows.length) * 100) : 0}%`, ring: s.rows.length ? (done / s.rows.length) * 100 : 0, l: `đã chốt ${done}/${s.rows.length}` },
           { v: s.goodOrBetter, l: `${[...s.config.grading].sort((x, y) => y.min - x.min)[1]?.label ?? "Tốt"} trở lên`, sub: `${s.flagged} cụm có lỗi nghiêm trọng`, warn: false },
         ] : undefined} />
       {!s ? <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có đợt nào chấm KPI cụm.</div> : (
         <>
           <p className="sum-note">
-            Điểm A = TC1 × {s.config.weights.tc1}% + TC2 × {s.config.weights.tc2}% + TC3 × {s.config.weights.tc3}%. {s.official ? "Mọi phiếu đã được BLĐ chốt." : `Còn ${s.rows.length - done} phiếu chưa chốt — số liệu lấy cột mới nhất của từng phiếu, mục 4.1 (TC2) tính theo bình quân các cụm hiện có.`}
+            Tổng điểm = TC1 × {s.config.weights.tc1}% + TC2 × {s.config.weights.tc2}% + TC3 × {s.config.weights.tc3}%. {s.official ? "Mọi phiếu đã được BLĐ chốt." : `Còn ${s.rows.length - done} phiếu chưa chốt — số liệu lấy cột mới nhất của từng phiếu, mục 4.1 (TC2) tính theo bình quân các cụm hiện có.`}
           </p>
 
           <section className="crit-card">
@@ -59,7 +63,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                 <thead>
                   <tr><th>STT</th><th>Cụm công trình</th><th>Quy mô (K)</th><th className="text-right">KH (tỷ)</th><th className="text-right">TH (tỷ)</th>
                     <th className="text-right">TC1 (/{s.config.weights.tc1})</th><th className="text-right">TC2 (/{s.config.weights.tc2})</th><th className="text-right">TC3 (/{s.config.weights.tc3})</th>
-                    <th className="w-56">Điểm A (/100)</th><th>Xếp loại</th><th>Lỗi nghiêm trọng<div className="font-normal normal-case">(BLĐ xem xét)</div></th><th className="text-right">Hạng xếp loại</th><th>Phiếu</th></tr>
+                    <th className="w-56">Tổng điểm (/100)</th><th>Xếp loại</th><th>Lỗi nghiêm trọng<div className="font-normal normal-case">(BLĐ xem xét)</div></th><th className="text-right">Hạng xếp loại</th><th>Phiếu</th></tr>
                 </thead>
                 <tbody>
                   {[...s.rows].sort((x, y) => (x.order ?? 1e9) - (y.order ?? 1e9)).map((r, k) => (

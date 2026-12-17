@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         </>}
         kpis={s ? [
           { v: s.totals.sheets, l: "phiếu cá nhân" },
-          { v: f2(s.totals.average), ring: s.totals.average ?? 0, l: "Điểm A bình quân" },
+          { v: f2(s.totals.average), ring: s.totals.average ?? 0, l: "Tổng điểm KPI bình quân (/100)" },
           { v: `${s.totals.sheets ? Math.round((s.totals.finalized / s.totals.sheets) * 100) : 0}%`, ring: s.totals.sheets ? (s.totals.finalized / s.totals.sheets) * 100 : 0, l: `BKS đã duyệt ${s.totals.finalized}/${s.totals.sheets}` },
           { v: s.totals.eligible, l: "đủ điều kiện xét thi đua", sub: `Vi phạm ĐKKC ${s.totals.dkkc} · Lỗi KPI CT ${s.totals.lt}`, warn: s.totals.dkkc + s.totals.lt > 0 },
         ] : undefined} />
@@ -57,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
               <CardHead title={<>{String(g.no).padStart(2, "0")}. {g.rows[0].snapshot.title.name}</>} sub={`${g.rows.length} người`} />
               <div className="tbl-wrap"><table className="tbl tbl-fixed" style={{ minWidth: "72rem" }}>
                 <Cols w={["6%", "17%", "17%", "7%", "10%", "9%", "11%", "11%", "6%", "6%"]} />
-                <thead><tr><th className="text-right">Hạng</th><th>Họ và tên</th><th>Cụm công trình</th><th className="text-right">Điểm A</th><th>Xếp loại</th><th>ĐKKC</th><th>Xếp loại cụm</th><th>Xét thi đua</th><th className="text-right">Ô BKS sửa</th><th>Trạng thái</th></tr></thead>
+                <thead><tr><th className="text-right">Hạng</th><th>Họ và tên</th><th>Cụm công trình</th><th className="text-right">Tổng điểm</th><th>Xếp loại</th><th>ĐKKC</th><th>Xếp loại cụm</th><th>Xét thi đua</th><th className="text-right">Ô BKS sửa</th><th>Trạng thái</th></tr></thead>
                 <tbody>{g.rows.map((r) => (
                   <tr key={r.id}>
                     <td className="text-right tabular-nums font-semibold"><Rank n={r.a === null ? null : r.rank} />{r.tieNote && <div className="text-[11px] font-normal text-amber-700" title={r.tieNote}>bằng điểm</div>}</td>

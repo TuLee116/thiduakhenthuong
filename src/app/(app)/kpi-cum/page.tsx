@@ -35,7 +35,7 @@ export default async function Page() {
             <div className="tbl-wrap">
               <table className="tbl tbl-fixed" style={{ minWidth: "48rem" }}>
                 <Cols w={["28%", "16%", "14%", "11%", "12%", "12%", "7%"]} />
-                <thead><tr><th>Cụm công trình</th><th>Bước hiện tại</th><th>Trạng thái</th><th className="text-right">Điểm A tạm</th><th>Xếp loại tạm</th><th>Lỗi nghiêm trọng</th><th></th></tr></thead>
+                <thead><tr><th>Cụm công trình</th><th>Bước hiện tại</th><th>Trạng thái</th><th className="text-right">Tổng điểm tạm</th><th>Xếp loại tạm</th><th>Lỗi nghiêm trọng</th><th></th></tr></thead>
                 <tbody>
                   {list.map((r) => (
                     <tr key={r.id} className={r.myTurn ? "row-turn" : ""}>

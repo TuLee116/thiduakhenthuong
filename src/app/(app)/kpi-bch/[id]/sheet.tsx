@@ -182,7 +182,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
               : "Mỗi người chấm điền & gửi phiếu Cấp 1 của mình. Khi đủ phiếu, hệ thống gộp thành 1 phiếu để BKS / Lãnh đạo duyệt."}
           </div>
           <table className="tbl mt-2 text-xs">
-            <thead><tr><th>Cụm</th><th className="text-right">Trọng số</th><th>Người chấm</th><th className="text-right">Điểm A cấp 1</th><th>Trạng thái</th><th /></tr></thead>
+            <thead><tr><th>Cụm</th><th className="text-right">Trọng số</th><th>Người chấm</th><th className="text-right">Tổng điểm cấp 1</th><th>Trạng thái</th><th /></tr></thead>
             <tbody>
               {view.group.parts.map((x) => (
                 <tr key={x.id} className={x.current && !view.group!.merged ? "font-semibold" : ""}>

@@ -49,7 +49,7 @@ function Report({ r, pid, keep }: SecProps) {
       <SecHead title="Bảng kết quả chi tiết" sub="KPI cá nhân theo chức danh" href={`/kpi-bch/tong-hop?periodId=${pid}`} />
       <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "92rem" }}>
         <Cols w={["4rem", "15rem", "8rem", ...GROUPS.map(() => "6.5rem"), "8.5rem", "8.5rem", "9rem", "10rem"]} />
-        <thead><tr><th>Hạng</th><th>Họ tên</th><th>Cụm</th>{GROUPS.map(([k, n]) => <th key={k} className="text-right">{k}<span className="th-sub">{n}</span></th>)}<th className="text-right">Điểm A<span className="th-sub">/100 sau ĐKKC</span></th><th>Xếp loại</th><th>Xét thi đua</th><th>Trạng thái</th></tr></thead>
+        <thead><tr><th>Hạng</th><th>Họ tên</th><th>Cụm</th>{GROUPS.map(([k, n]) => <th key={k} className="text-right">{k}<span className="th-sub">{n}</span></th>)}<th className="text-right">Tổng điểm<span className="th-sub">/100 sau ĐKKC</span></th><th>Xếp loại</th><th>Xét thi đua</th><th>Trạng thái</th></tr></thead>
         <tbody>
           {titles.map((no) => {
             const rows = list.filter((x) => x.snapshot.title.no === no).sort((x, y) => x.rank - y.rank);
@@ -75,7 +75,7 @@ function Report({ r, pid, keep }: SecProps) {
 
 export const CA_NHAN_CONG_TRINH: SecDef = {
   key: "ct", no: 3, title: "Giải Cá nhân Công trình", slug: "ca-nhan-cong-trinh", award: "Giải Cá nhân Công trình", criteria,
-  summary: (r) => ({ n: r.bch?.rows.length ?? 0, unit: "cá nhân", p: r.bch?.progress ?? null, avgNum: avg(r.bch?.rows.map((x) => x.a) ?? []), avgLabel: "Điểm A bình quân", extra: { v: r.bch?.rows.filter((x) => x.award?.eligible).length ?? 0, l: "được xét thi đua", sub: r.bch ? `ĐKKC ${r.bch.totals.dkkc} · Lỗi KPI CT ${r.bch.totals.lt}` : undefined } }),
+  summary: (r) => ({ n: r.bch?.rows.length ?? 0, unit: "cá nhân", p: r.bch?.progress ?? null, avgNum: avg(r.bch?.rows.map((x) => x.a) ?? []), avgLabel: "Tổng điểm KPI bình quân (/100)", extra: { v: r.bch?.rows.filter((x) => x.award?.eligible).length ?? 0, l: "được xét thi đua", sub: r.bch ? `ĐKKC ${r.bch.totals.dkkc} · Lỗi KPI CT ${r.bch.totals.lt}` : undefined } }),
   has: (r) => !!r.bch, count: (r) => r.bch?.rows.length ?? 0,
   Overview, Report,
 };

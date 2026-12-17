@@ -9,6 +9,8 @@ import { PeriodPicker, fmt, pct } from "./parts";
 import { KpiRow, accentOf } from "./visual";
 import { pickMuc } from "./sections";
 import { MUC } from "./muc";
+import { ClusterPicker } from "../kpi-cum/cluster-picker";
+import { canPickClusterSites, clusterSiteOptions } from "@/server/services/cluster-kpi-sites";
 
 export type SP = { periodId?: string; status?: string; q?: string; muc?: string };
 
@@ -31,6 +33,7 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
   const fixed = slug ? allow.find((m) => m.slug === slug) ?? null : null;
   const cur = slug ? fixed : pickMuc(allow, r, sp.muc);
   const sum = cur ? cur.summary(r) : null;
+  const picker = cur?.key === "cum" && canPickClusterSites(a) ? await clusterSiteOptions() : null;
 
   return (
     <div className="space-y-4" style={{ "--aw": cur ? accentOf(cur.no) : undefined } as React.CSSProperties}>
@@ -42,6 +45,7 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {periods.length > 1 && <PeriodPicker periods={periods} value={pid} action={base} />}
             {canExcel(a) && <a className="btn btn-sm no-underline" href={`/api/reports/export?periodId=${pid}`}>⬇ Xuất Excel</a>}
+            {picker && <ClusterPicker sites={picker} />}
           </div>
         </div>
       </section>
