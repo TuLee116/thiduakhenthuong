@@ -8,7 +8,8 @@ import { PeriodStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { invalid, notFound } from "@/lib/errors";
-import { assertAdmin, type Actor } from "@/lib/auth";
+import type { Actor } from "@/lib/auth";
+import { assertKpiEditor } from "./kpi-access";
 import { SITE_KPI_METHODS, siteKpiConfigSchema, type SiteKpiConfig } from "@/server/kpi/site-kpi";
 import { BLOCK_GROUPS, BLOCK_METHODS, blockKpiConfigSchema, type BlockKpiConfig } from "@/server/kpi/block-kpi";
 
@@ -45,7 +46,7 @@ const COMMON_GUIDE = [
 // ───────── Xuất mẫu ra Excel ─────────
 
 export async function exportTemplate(admin: Actor, kind: KpiKind, id: string) {
-  assertAdmin(admin);
+  assertKpiEditor(admin);
   const tpl = kind === "site" ? await prisma.siteKpiTemplate.findUnique({ where: { id } }) : await prisma.blockKpiTemplate.findUnique({ where: { id } });
   if (!tpl) throw notFound("Mẫu KPI không tồn tại");
   const wb = new ExcelJS.Workbook();
@@ -421,26 +422,26 @@ function checkSite(c: SiteKpiConfig, issues: Issue[]) {
 }
 
 export async function previewTemplate(admin: Actor, kind: KpiKind, baseId: string, buf: Buffer) {
-  assertAdmin(admin);
+  assertKpiEditor(admin);
   const a = await analyse(kind, baseId, buf);
   return { ok: a.ok, issues: a.issues, changes: a.changes, base: { code: a.base.code, name: a.base.name } };
 }
 
 export async function commitTemplate(admin: Actor, kind: KpiKind, baseId: string, buf: Buffer, opts: { name: string; replace: boolean }) {
-  assertAdmin(admin);
+  assertKpiEditor(admin);
   return createVersion(admin, kind, baseId, await analyse(kind, baseId, buf), opts, "kpi_template.created_from_excel");
 }
 
 /** Cấu hình hiện hành của mẫu (để sửa trực tiếp trên web) */
 export async function getTemplateConfig(admin: Actor, kind: KpiKind, id: string) {
-  assertAdmin(admin);
+  assertKpiEditor(admin);
   const t = await loadBase(kind, id);
   return { id: t.id, code: t.code, name: t.name, config: kind === "site" ? siteKpiConfigSchema.parse(t.config) : blockKpiConfigSchema.parse(t.config) };
 }
 
 /** Sửa trực tiếp: kiểm tra (dryRun) hoặc ghi thành phiên bản mới */
 export async function saveTemplateDirect(admin: Actor, kind: KpiKind, baseId: string, raw: unknown, opts: { name: string; replace: boolean; dryRun: boolean }) {
-  assertAdmin(admin);
+  assertKpiEditor(admin);
   const a = await check(kind, await loadBase(kind, baseId), raw, []);
   if (opts.dryRun) return { ok: a.ok, issues: a.issues, changes: a.changes };
   return createVersion(admin, kind, baseId, a, opts, "kpi_template.edited");
@@ -466,10 +467,14 @@ async function createVersion(admin: Actor, kind: KpiKind, baseId: string, a: Awa
     if (opts.replace) {
       // Ẩn bản gốc; đợt còn soạn thảo đang dùng bản gốc chuyển sang bản mới (đợt đã mở giữ nguyên)
       if (kind === "site") {
-        await tx.siteKpiTemplate.update({ where: { id: baseId }, data: { active: false } });
+        const was = await tx.siteKpiTemplate.findUniqueOrThrow({ where: { id: baseId }, select: { isDefault: true } });
+        await tx.siteKpiTemplate.update({ where: { id: baseId }, data: { active: false, isDefault: false } });
+        if (was.isDefault) await tx.siteKpiTemplate.update({ where: { id: t.id }, data: { isDefault: true } }); // bản mới thay bản gốc làm mặc định
         moved = (await tx.period.updateMany({ where: { siteKpiTemplateId: baseId, status: PeriodStatus.DRAFT }, data: { siteKpiTemplateId: t.id, version: { increment: 1 } } })).count;
       } else {
-        await tx.blockKpiTemplate.update({ where: { id: baseId }, data: { active: false } });
+        const was = await tx.blockKpiTemplate.findUniqueOrThrow({ where: { id: baseId }, select: { isDefault: true } });
+        await tx.blockKpiTemplate.update({ where: { id: baseId }, data: { active: false, isDefault: false } });
+        if (was.isDefault) await tx.blockKpiTemplate.update({ where: { id: t.id }, data: { isDefault: true } });
         moved = (await tx.period.updateMany({ where: { blockKpiTemplateId: baseId, status: PeriodStatus.DRAFT, blockKpiSheets: { none: {} } }, data: { blockKpiTemplateId: t.id, version: { increment: 1 } } })).count;
       }
     }
@@ -482,7 +487,7 @@ async function createVersion(admin: Actor, kind: KpiKind, baseId: string, a: Awa
 
 /** Hiện / ẩn mẫu trong danh sách chọn ở Đợt xét */
 export async function setTemplateActive(admin: Actor, kind: KpiKind, id: string, active: boolean) {
-  assertAdmin(admin);
+  assertKpiEditor(admin);
   await loadBase(kind, id);
   if (kind === "site") await prisma.siteKpiTemplate.update({ where: { id }, data: { active } });
   else await prisma.blockKpiTemplate.update({ where: { id }, data: { active } });

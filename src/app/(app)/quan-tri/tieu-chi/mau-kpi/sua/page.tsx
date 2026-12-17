@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { requireActor } from "@/lib/auth";
+import { assertKpiEditor } from "@/server/services/kpi-access";
 import { getTemplateConfig, BLOCK_METHOD_TEXT, BLOCK_PARAMS, PCT_PARAMS } from "@/server/services/kpi-template-excel";
 import { SITE_KPI_METHODS } from "@/server/kpi/site-kpi";
 import { BLOCK_GROUPS } from "@/server/kpi/block-kpi";
@@ -9,7 +10,8 @@ export const dynamic = "force-dynamic";
 
 /** Sửa mẫu KPI cụm / Khối trực tiếp trên web (lưu thành phiên bản mới) */
 export default async function Page({ searchParams }: { searchParams: Promise<{ kind?: string; id?: string }> }) {
-  const a = await requireAdmin("tieu-chi");
+  const a = await requireActor();
+  assertKpiEditor(a);
   const sp = await searchParams;
   const kind = sp.kind === "block" ? "block" : "site";
   const t = await getTemplateConfig(a, kind, sp.id ?? "");

@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db";
+import { createPeriod } from "@/server/services/periods";
+import { defaultTemplateIds, saveBchTemplateDirect, setTemplateDefault } from "@/server/services/kpi-defaults";
+import { saveTemplateDirect } from "@/server/services/kpi-template-excel";
+import { bchConfigSchema } from "@/server/kpi/bch-kpi";
+import { siteKpiConfigSchema } from "@/server/kpi/site-kpi";
+import { actorOf, buildFixture, expectCode } from "./helpers";
+
+describe("Mẫu KPI mặc định + Ban Kiểm soát sửa mẫu", () => {
+  it("mặc định V20 / B5 / PB7-V08; đợt tạo trên giao diện tự chọn; BKS đặt mặc định, sửa trọng số B5 và định mức V20 thành bản mới; người khác bị chặn", async () => {
+    const f = await buildFixture({ open: false });
+    const codes = async () => {
+      const d = await defaultTemplateIds();
+      return [(await prisma.siteKpiTemplate.findUnique({ where: { id: d.siteKpiTemplateId! } }))?.code, (await prisma.bchKpiTemplate.findUnique({ where: { id: d.bchKpiTemplateId! } }))?.code, (await prisma.blockKpiTemplate.findUnique({ where: { id: d.blockKpiTemplateId! } }))?.code];
+    };
+    expect(await codes()).toEqual(["V20", "B5", "PB7-V08"]);
+    const p = await createPeriod(f.adminA, { code: "D9", name: "Đợt 9", startDate: new Date("2027-01-01"), endDate: new Date("2027-12-31"), submitDeadline: new Date("2027-12-01") }, { defaults: true });
+    const d = await defaultTemplateIds();
+    expect([p.siteKpiTemplateId, p.bchKpiTemplateId, p.blockKpiTemplateId]).toEqual([d.siteKpiTemplateId, d.bchKpiTemplateId, d.blockKpiTemplateId]);
+
+    const bks = await actorOf(f.viewer), other = await actorOf(f.cht);
+    const b5 = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B5" } });
+    await expectCode(setTemplateDefault(other, "bch", b5.id), "FORBIDDEN");
+    // BKS sửa trọng số 2 tiêu chí của chức danh 1 (vẫn tổng 100) → bản mới B5-R2, thay bản gốc, giữ mặc định
+    const cfg = bchConfigSchema.parse(b5.config);
+    const t1 = cfg.titles.find((t) => t.no === 1)!;
+    const big = t1.criteria.findIndex((c, k) => k > 0 && c.weight > 5);
+    t1.criteria[0].weight += 5; t1.criteria[big].weight -= 5;
+    const bad = structuredClone(cfg); bad.titles[0].criteria[0].weight += 1;
+    expect((await saveBchTemplateDirect(bks, b5.id, bad, { name: "x", replace: true, dryRun: true })).ok).toBe(false); // tổng ≠ 100
+    await expectCode(saveBchTemplateDirect(other, b5.id, cfg, { name: "x", replace: true, dryRun: true }), "FORBIDDEN");
+    const r = await saveBchTemplateDirect(bks, b5.id, cfg, { name: "B5 – BKS chỉnh trọng số", replace: true, dryRun: false });
+    expect(r.code).toBe("B5-R2");
+    expect(await codes()).toEqual(["V20", "B5-R2", "PB7-V08"]);
+    expect((await prisma.period.findUniqueOrThrow({ where: { id: p.id } })).bchKpiTemplateId).toBe(r.id); // đợt soạn thảo chuyển sang bản mới
+    // BKS sửa định mức cụm V20
+    const v20 = await prisma.siteKpiTemplate.findUniqueOrThrow({ where: { code: "V20" } });
+    const sc = siteKpiConfigSchema.parse(v20.config);
+    sc.criteria.find((c) => c.code === "I.2")!.target = 2;
+    const s2 = await saveTemplateDirect(bks, "site", v20.id, sc, { name: "V20 – hạn mức I.2 = 2", replace: true, dryRun: false });
+    expect([s2.code, await codes()]).toEqual(["V20-R2", ["V20-R2", "B5-R2", "PB7-V08"]]);
+    const s2cfg = siteKpiConfigSchema.parse((await prisma.siteKpiTemplate.findUniqueOrThrow({ where: { code: "V20-R2" } })).config);
+    expect(s2cfg.v18?.penaltyUnit).toBe("ty"); // giữ cách tính V20
+    // Đặt lại mặc định về bản khác
+    await setTemplateDefault(bks, "site", (await prisma.siteKpiTemplate.findUniqueOrThrow({ where: { code: "V18" } })).id);
+    expect((await codes())[0]).toBe("V18");
+  });
+});

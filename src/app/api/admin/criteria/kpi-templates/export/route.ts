@@ -1,11 +1,11 @@
 import { route } from "@/lib/http";
 import { invalid } from "@/lib/errors";
-import { requireAdmin } from "@/lib/auth";
+import { requireActor } from "@/lib/auth";
 import { exportTemplate } from "@/server/services/kpi-template-excel";
 
 /** Tải mẫu KPI cụm / Khối ra Excel để sửa (?kind=site|block&id=) */
 export const GET = route(async (req) => {
-  const a = await requireAdmin();
+  const a = await requireActor();
   const q = new URL(req.url).searchParams;
   const kind = q.get("kind");
   if (kind !== "site" && kind !== "block") throw invalid("Loại mẫu không hợp lệ");

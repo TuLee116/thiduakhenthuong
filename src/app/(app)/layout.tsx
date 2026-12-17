@@ -9,6 +9,7 @@ import { hasBlockKpiAccess } from "@/server/services/block-kpi-sheets";
 import { isRepresentative, repKinds } from "@/server/services/proposals";
 import { hasEssayAccess } from "@/server/services/essay";
 import { canManageLeaders } from "@/server/services/leaders";
+import { canEditKpi } from "@/server/services/kpi-access";
 import { canHandleLoginRequests, pendingLoginRequests } from "@/server/services/login-requests";
 import { env } from "@/lib/env";
 import { prisma } from "@/lib/db";
@@ -59,9 +60,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ],
     },
     ...(adminNav.length ? [{ title: "Hệ thống", items: [{ href: "/quan-tri", label: "Quản trị", icon: "admin" as const, children: adminNav }] }] : []),
+    // Ban Kiểm soát không phải quản trị: vẫn sửa được mẫu KPI (nội dung, định mức, trọng số) và đặt mặc định
+    ...(!canAdmin(a, "tieu-chi") && canEditKpi(a) ? [{ title: "Hệ thống", items: [{ href: "/quan-tri/tieu-chi/mau-kpi", label: "Mẫu KPI", icon: "admin" as const }] }] : []),
   ];
   // Chỉ bình chọn (VD Ban Điều hành công trình) / chưa giao gì: chỉ mục Bình chọn, không Hướng dẫn hay màn hình khác
-  const work = overview || essay || kpiCum || kpiKhoi || kpiBch || rep || adminNav.length > 0 || canManageLeaders(a);
+  const work = overview || essay || kpiCum || kpiKhoi || kpiBch || rep || adminNav.length > 0 || canManageLeaders(a) || canEditKpi(a);
   if (!work) {
     // Chỉ được vào Bình chọn (khi có cuộc bình chọn) / trang báo chưa giao tính năng
     const path = (await headers()).get("x-tdkt-path");

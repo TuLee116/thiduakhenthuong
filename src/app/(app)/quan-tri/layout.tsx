@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { requireAdmin } from "@/lib/auth";
+import { headers } from "next/headers";
+import { requireActor, requireAdmin } from "@/lib/auth";
+import { canEditKpi } from "@/server/services/kpi-access";
 import { AppError } from "@/lib/errors";
 import { guard } from "@/lib/page";
 
@@ -8,6 +10,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   try {
     await requireAdmin();
   } catch (e) {
+    // Ban Kiểm soát (Cấp 2) không phải quản trị: vẫn mở được trang mẫu KPI (sửa nội dung, định mức, trọng số; đặt mặc định)
+    const path = (await headers()).get("x-tdkt-path") ?? "";
+    if (e instanceof AppError && e.code === "FORBIDDEN" && /^\/quan-tri\/tieu-chi\/(mau-kpi|kpi-bch)(\/|$)/.test(path) && canEditKpi(await requireActor()))
+      return <div className="space-y-4">{children}</div>;
     if (e instanceof AppError && e.code === "FORBIDDEN")
       return (
         <div className="mx-auto max-w-xl py-6 sm:py-12">

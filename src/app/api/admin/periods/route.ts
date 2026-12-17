@@ -5,6 +5,6 @@ import { createPeriod, periodInputSchema } from "@/server/services/periods";
 
 export const POST = route(async (req) => {
   const a = await requireAdmin();
-  const p = await createPeriod(a, await jsonBody(req, periodInputSchema));
+  const p = await createPeriod(a, await jsonBody(req, periodInputSchema), { defaults: true });
   return { id: p.id };
 });

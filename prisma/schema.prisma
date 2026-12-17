@@ -452,6 +452,8 @@ model SiteKpiTemplate {
   name      String
   config    Json
   active    Boolean  @default(true)
+  /// Mẫu mặc định: đợt mới tạo trên giao diện tự chọn mẫu này (mỗi loại 1 mẫu)
+  isDefault Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   periods   Period[]
@@ -520,6 +522,8 @@ model BchKpiTemplate {
   name      String
   config    Json
   active    Boolean  @default(true)
+  /// Mẫu mặc định: đợt mới tạo trên giao diện tự chọn mẫu này (mỗi loại 1 mẫu)
+  isDefault Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   periods   Period[]
@@ -674,6 +678,8 @@ model BlockKpiTemplate {
   name      String
   config    Json
   active    Boolean  @default(true)
+  /// Mẫu mặc định: đợt mới tạo trên giao diện tự chọn mẫu này (mỗi loại 1 mẫu)
+  isDefault Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   periods   Period[]

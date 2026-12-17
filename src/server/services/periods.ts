@@ -35,14 +35,16 @@ function checkDates(p: { startDate: Date; endDate: Date; submitDeadline: Date })
   if (p.submitDeadline < p.startDate) throw invalid("Hạn nộp phải sau ngày bắt đầu");
 }
 
-export async function createPeriod(admin: Actor, input: PeriodInput, opts: { simulation?: boolean } = {}) {
+export async function createPeriod(admin: Actor, input: PeriodInput, opts: { simulation?: boolean; defaults?: boolean } = {}) {
   assertAdmin(admin);
   const d = periodInputSchema.parse(input);
   checkDates(d);
   // Mã "MP-" dành riêng cho Mô phỏng đợt xét (được xóa hàng loạt) — không cho đặt tay
   if (!opts.simulation && d.code.toUpperCase().startsWith(SIM_PREFIX)) throw invalid(`Mã đợt không được bắt đầu bằng "${SIM_PREFIX}" (dành cho mô phỏng)`);
   if (await prisma.period.findUnique({ where: { code: d.code.toUpperCase() } })) throw invalid(`Mã đợt ${d.code.toUpperCase()} đã có`);
-  const p = await prisma.period.create({ data: { ...d, code: d.code.toUpperCase() } });
+  // Tạo trên giao diện: tự chọn mẫu KPI mặc định (Cụm / Cá nhân / Khối) — đổi được ở bước cấu hình đợt
+  const defs = opts.defaults && !opts.simulation ? await (await import("./kpi-defaults")).defaultTemplateIds() : {};
+  const p = await prisma.period.create({ data: { ...d, ...defs, code: d.code.toUpperCase() } });
   await audit({ actorId: admin.id, action: "period.created", entityType: "Period", entityId: p.id, after: d });
   return p;
 }
