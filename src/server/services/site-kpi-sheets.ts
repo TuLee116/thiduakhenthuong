@@ -232,7 +232,7 @@ export async function periodSummary(actor: Actor, periodId: string) {
     rows: sum.rows.filter((r) => !own || own.has(r.id)).map((r) => {
       const s = sheets.find((x) => x.id === r.id)!;
       const it = list.find((x) => x.id === r.id)!;
-      return { ...r, status: s.status, siteId: s.siteId, snapshot: s.snapshot as { code: string; name: string; location: string }, kLabel: it.stage.kTier?.label ?? null, kApplied: it.stage.kApplied, plan: it.input.plan, actualSL: it.input.actualSL, slCum: it.input.slCum, penalty: it.input.penalty, unresolved: it.input.unresolved };
+      return { ...r, status: s.status, siteId: s.siteId, snapshot: s.snapshot as { code: string; name: string; location: string }, kLabel: it.stage.kTier?.label ?? null, kApplied: it.stage.kApplied, plan: it.input.plan, actualSL: it.input.actualSL, slCum: it.stage.tc2m24 !== undefined ? it.input.actualSL : it.input.slCum, penalty: it.input.penalty, unresolved: it.input.unresolved };
     }),
   };
 }

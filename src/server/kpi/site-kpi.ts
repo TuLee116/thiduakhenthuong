@@ -51,6 +51,19 @@ export const siteKpiConfigSchema = z.object({
   /** Tiêu chí hạn mức: vượt quá hệ số × hạn mức thì gắn cờ */
   hmFlagMultiplier: z.number().min(1),
   tc2: z.object({ max41: z.number().min(0), max42: z.number().min(0), thresholdCoef: z.number().min(0) }),
+  /** Bản V18: TC1 theo bậc (+ giải trình phù hợp), TC2 tự tính theo cụm (2.4 mốc tỷ lệ phạt, 2.5 tỷ lệ khắc phục, 2.6 giải trình đúng hạn),
+   *  TL dưới tlMin = 0, kết quả xét theo lỗi nghiêm trọng. Không có = cách tính V8. */
+  v18: z.object({
+    tc1Bands: z.array(z.object({ min: z.number(), score: z.number() })).min(1),
+    tc1Bonus: z.number().min(0),
+    b24: z.array(z.object({ max: z.number(), score: z.number() })).min(1), over24: z.number(),
+    b25: z.array(z.object({ min: z.number(), score: z.number() })).min(1), partial25: z.number(), zero25: z.number(),
+    lateFactor: z.number().min(0).max(1), tlMin: z.number().min(0), kMax: z.number().min(1),
+    /** Phát sinh lỗi → "Không được xét" / "Chờ Ban Lãnh đạo xem xét" */
+    noAward: z.array(z.string()), pending: z.array(z.string()),
+    /** Tiêu chí tự tính = doanh thu theo SL hồ sơ ÷ SL hoàn thành (không nhập) */
+    autoRatio: z.string().optional(),
+  }).optional(),
 }).superRefine((c, ctx) => {
   const w = c.weights.tc1 + c.weights.tc2 + c.weights.tc3;
   if (Math.abs(w - 100) > 1e-9) ctx.addIssue({ code: "custom", message: `Tỷ trọng TC1 + TC2 + TC3 phải bằng 100% (đang ${w}%)` });
@@ -90,6 +103,12 @@ export const siteKpiInputSchema = z.object({
   values: z.record(z.string(), z.union([z.number().min(0), z.literal("NA"), z.null()])),
   /** Diễn giải / mô tả của BCH theo từng mục (V8 v02, cột I) — mã mục → nội dung */
   notes: z.record(z.string(), z.string().trim().max(500)).optional(),
+  /** V18 — 1.4 BKS đánh giá giải trình chưa đạt kế hoạch · 2.6 giải trình biên bản phạt đúng hạn · doanh thu theo SL hồ sơ (tỷ) */
+  explain: z.enum(["Phù hợp", "Không phù hợp", "Chưa có"]).nullable().optional(),
+  onTime: z.enum(["Có", "Không"]).nullable().optional(),
+  docValue: z.number().min(0).nullable().optional(),
+  /** V18 — cụm không ký cam kết sản lượng: Tiêu chí 01 "Không áp dụng" (không xét thi đua) */
+  noCommit: z.boolean().optional(),
 });
 export type SiteKpiInput = z.infer<typeof siteKpiInputSchema>;
 
@@ -151,10 +170,17 @@ export type StageResult = {
   aTemp: number | null;
   classTemp: string | null;
   flags: string[];
+  /** V18: TC1 "Không áp dụng" (cụm không ký cam kết) · điểm TC2 (thang 100) · kết quả xét */
+  tc1Na?: boolean;
+  tc1Ratio?: number | null;
+  tc2m24?: number;
+  tc2?: number;
+  result?: string;
 };
 
 /** Tính 1 cột phiếu (BCH / BKS / BLĐ) */
 export function computeStage(cfg: SiteKpiConfig, inp: SiteKpiInput): StageResult {
+  if (cfg.v18) return computeStageV18(cfg, cfg.v18, inp);
   const missing: string[] = [];
   const need = (code: string, v: unknown) => { if (v === null || v === undefined || v === "") missing.push(code); };
   need("1.4", inp.contractCount); need("1.5", inp.contractValue); need("2.1", inp.plan); need("2.2", inp.actualSL);
@@ -205,6 +231,81 @@ export function computeStage(cfg: SiteKpiConfig, inp: SiteKpiInput): StageResult
   return { missing, kTier: tier ? { label: tier.label, k: tier.k } : null, kApplied, tc1, penaltyRate, tc2m42, items, groups, tc3Sum, tc3, tc1w, tc2wTemp, tc3w, aTemp, classTemp: classify(cfg, aTemp), flags };
 }
 
+export const SITE_KQ = { none: "Chưa đánh giá", pending: "Chờ Ban Lãnh đạo xem xét" } as const;
+
+/** V18 — tái hiện phiếu "5.xx" file KPI_15_cum_CT_BCH_V18 (mục B, C) */
+function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]>, inp: SiteKpiInput): StageResult {
+  const missing: string[] = [];
+  const need = (code: string, x: unknown) => { if (x === null || x === undefined || x === "") missing.push(code); };
+  need("1.1", inp.plan); need("1.2", inp.actualSL); need("2.2", inp.penalty); need("2.3", inp.unresolved);
+  const tier = kTier(cfg, inp.contractValue);
+  // TC1: tỷ lệ thực hiện / cam kết theo bậc; chưa đạt 100% và giải trình phù hợp → × (1 + thưởng)
+  const tc1Na = !!inp.noCommit || !isNum(inp.plan) || inp.plan <= 0;
+  const ratio = !tc1Na && isNum(inp.actualSL) ? inp.actualSL / inp.plan! : null;
+  if (!tc1Na && isNum(ratio) && ratio < 1 && !inp.explain) missing.push("1.4");
+  let tc1: number | null = null;
+  if (!tc1Na) {
+    const r = isNum(ratio) ? xround(ratio, 10) : 0;
+    const band = [...v.tc1Bands].sort((a, b) => a.min - b.min).filter((b) => r >= b.min).pop();
+    const base = isNum(ratio) ? xround(band?.score ?? 0, 2) : 0;
+    tc1 = isNum(ratio) && ratio < 1 && inp.explain === "Phù hợp" ? Math.min(100, xround(base * (1 + v.tc1Bonus), 2)) : base;
+  }
+  // TC2: 2.4 tỷ lệ phạt chưa khắc phục / SL hoàn thành · 2.5 tỷ lệ đã khắc phục · 2.6 giải trình đúng hạn
+  const sl = inp.actualSL, pen = inp.penalty, un = inp.unresolved;
+  const tc2Have = isNum(sl) && isNum(pen) && isNum(un);
+  const rate24 = tc2Have && sl! > 0 ? Math.min(un!, pen!) / (sl! * 1000) : null;
+  const m24 = !tc2Have ? 0 : rate24 === null ? (un === 0 ? v.b24[0].score : 0)
+    : xround([...v.b24].sort((a, b) => a.max - b.max).find((b) => xround(rate24 - b.max, 12) <= 0)?.score ?? v.over24, 2);
+  const rate25: number | "NA" | null = !isNum(pen) || !isNum(un) ? null : pen === 0 ? "NA" : 1 - Math.min(1, un / pen);
+  const m25: NumOrNa = !tc2Have ? 0 : rate25 === null ? 0 : rate25 === "NA" ? "NA"
+    : xround(xround(rate25, 10) >= 1 ? v.b25[0].score : [...v.b25].sort((a, b) => b.min - a.min).find((b) => b.min < 1 && xround(rate25 - b.min, 10) >= 0)?.score ?? (xround(rate25, 10) > 0 ? v.partial25 : v.zero25), 2);
+  if (isNum(pen) && pen > 0 && !inp.onTime) missing.push("2.6");
+  const tc2 = !tc2Have ? 0 : xround((m25 === "NA" ? (m24 / cfg.tc2.max41) * 100 : m24 + (m25 as number)) * (isNum(pen) && pen > 0 && inp.onTime !== "Có" ? v.lateFactor : 1), 2);
+  // TC3
+  const items: Record<string, NumOrNa> = {};
+  for (const c of cfg.criteria) {
+    let raw = inp.values[c.code] ?? null;
+    if (c.code === v.autoRatio) raw = isNum(inp.actualSL) && inp.actualSL > 0 && isNum(inp.docValue) ? inp.docValue / inp.actualSL : null;
+    const x: NumOrNa = raw === "NA" && !c.allowNa ? null : raw;
+    if (x === null && c.code !== v.autoRatio) missing.push(c.code);
+    if (x === null) { items[c.code] = 0; continue; }
+    if (x === "NA") { items[c.code] = "NA"; continue; }
+    items[c.code] = c.method === "TL" ? xround(x < v.tlMin ? 0 : c.maxScore * Math.min(x / c.target, 1), 2) : scoreCriterion(c, x, inp);
+  }
+  if (cfg.criteria.some((c) => c.method === "LZ")) need("IV.1a", inp.iv1a);
+  const groups: Record<string, NumOrNa> = {};
+  for (const g of cfg.groups) {
+    const cs = cfg.criteria.filter((c) => c.group === g.code);
+    if (cs.length && cs.every((c) => items[c.code] === "NA")) { groups[g.code] = "NA"; continue; }
+    const denom = cs.filter((c) => items[c.code] !== "NA").reduce((a, c) => a + c.maxScore, 0);
+    groups[g.code] = denom > 0 ? xround((cs.reduce((a, c) => a + (isNum(items[c.code]) ? (items[c.code] as number) : 0), 0) / denom) * g.max, 2) : 0;
+  }
+  const live = cfg.groups.filter((g) => groups[g.code] !== "NA");
+  const denomG = live.reduce((a, g) => a + g.max, 0);
+  const tc3Sum = denomG > 0 ? xround((live.reduce((a, g) => a + (groups[g.code] as number), 0) / denomG) * 100, 2) : 0;
+  const hit = (codes: string[]) => codes.some((code) => isNum(inp.values[code]) && (inp.values[code] as number) > 0);
+  const resetK = cfg.criteria.some((c) => c.resetK && isNum(inp.values[c.code]) && (inp.values[c.code] as number) > 0);
+  const baseK = xround(Math.min(v.kMax, isNum(inp.contractValue) && inp.contractValue > 0 ? tier?.k ?? 1 : [...cfg.kTiers].sort((a, b) => a.min - b.min)[0]?.k ?? 1), 3);
+  const kApplied = resetK ? 1 : baseK;
+  const tc3 = xround(Math.min(100, tc3Sum * kApplied), 2);
+  const w = cfg.weights;
+  const tc1w = tc1Na ? null : xround(((tc1 ?? 0) * w.tc1) / 100, 1);
+  const tc2w = xround((tc2 * w.tc2) / 100, 1);
+  const tc3w = xround((tc3 * w.tc3) / 100, 1);
+  const total = tc1Na ? xround(((tc2w + tc3w) * 100) / (w.tc2 + w.tc3), 1) : xround((tc1w ?? 0) + tc2w + tc3w, 1);
+  const tc3Missing = cfg.criteria.some((c) => c.code !== v.autoRatio && (inp.values[c.code] ?? null) === null);
+  const result = tc3Missing ? SITE_KQ.none : tc1Na || hit(v.noAward) ? cfg.fallback : hit(v.pending) ? SITE_KQ.pending : classify(cfg, total)!;
+  const flags: string[] = [];
+  for (const c of cfg.criteria) {
+    const x = inp.values[c.code];
+    if (isNum(x) && c.method === "CL" && x > 0) flags.push(c.code);
+  }
+  return {
+    missing, kTier: tier ? { label: tier.label, k: tier.k } : null, kApplied, tc1: tc1Na ? null : tc1, penaltyRate: rate24, tc2m42: m25, items, groups, tc3Sum, tc3,
+    tc1w, tc2wTemp: tc2w, tc3w, aTemp: total, classTemp: result, flags, tc1Na, tc1Ratio: ratio, tc2m24: m24, tc2, result,
+  };
+}
+
 /** Số ô thực tế bên sau sửa so với bên trước (đánh dấu đỏ trên phiếu) */
 export function changedCells(cfg: SiteKpiConfig, prev: SiteKpiInput, next: SiteKpiInput) {
   const keys = ["actualSL", "slCum", "penalty", "unresolved", "iv1a"] as const;
@@ -240,6 +341,13 @@ export function summarize(cfg: SiteKpiConfig, list: ClusterOfficial[]) {
   const threshold = avg * cfg.tc2.thresholdCoef;
   const w = cfg.weights;
   const rows: ClusterSummary[] = list.map((c) => {
+    if (cfg.v18) {
+      const st = c.stage;
+      const p = c.input.penalty, u = c.input.unresolved;
+      const ur = !isNum(p) || !isNum(u) ? null : p === 0 ? "NA" as const : Math.min(1, u / p);
+      return { id: c.id, penaltyRate: st.penaltyRate, m41: st.tc2m24 ?? null, unresolvedRate: ur, m42: st.tc2m42, tc2: st.tc2 ?? null, penaltyRank: null,
+        h: st.tc1w, i: st.tc2wTemp, j: st.tc3w, a: st.aTemp, classification: st.result ?? null, flag: st.flags.join("; "), overallRank: null, order: null, missingCount: c.missingCount };
+    }
     const rate = c.stage.penaltyRate;
     const m41 = !isNum(rate) ? null : xround(threshold === 0 ? cfg.tc2.max41 : Math.max(0, cfg.tc2.max41 * (1 - rate / threshold)), 2);
     const p = c.input.penalty, u = c.input.unresolved;
@@ -255,7 +363,17 @@ export function summarize(cfg: SiteKpiConfig, list: ClusterOfficial[]) {
     return { id: c.id, penaltyRate: rate, m41, unresolvedRate, m42, tc2, penaltyRank: null, h, i, j, a, classification: classify(cfg, a), flag, overallRank: null, order: null, missingCount: c.missingCount };
   });
   const seq = new Map(list.map((c) => [c.id, c.order]));
+  // V18: chỉ xếp hạng cụm đã đánh giá và Tiêu chí 01 có áp dụng (sheet 2 cột X)
+  const ranked = (r: ClusterSummary) => !cfg.v18 || (r.h !== null && r.classification !== SITE_KQ.none);
   for (const r of rows) {
+    if (cfg.v18) {
+      if (isNum(r.penaltyRate)) r.penaltyRank = rows.filter((x) => isNum(x.penaltyRate) && (x.penaltyRate as number) < (r.penaltyRate as number)).length + 1;
+      if (!ranked(r)) continue;
+      const A = r.a ?? -Infinity;
+      r.overallRank = 1 + rows.filter((x) => ranked(x) && (x.a ?? -Infinity) > A).length;
+      r.order = r.overallRank + rows.filter((x) => ranked(x) && (x.a ?? -Infinity) === A && seq.get(x.id)! < seq.get(r.id)!).length;
+      continue;
+    }
     if (isNum(r.penaltyRate)) r.penaltyRank = rows.filter((x) => isNum(x.penaltyRate) && (x.penaltyRate as number) < (r.penaltyRate as number)).length + 1;
     const A = r.a ?? -Infinity;
     r.overallRank = 1 + rows.filter((x) => (x.a ?? -Infinity) > A).length;

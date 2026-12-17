@@ -21,7 +21,7 @@ type View = {
   access: { edit: boolean; editStage: number | null; canSubmit: boolean; canApprove: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
   people: { preparer: string; checker: string; finalizer: string };
 };
-type Field = "contractCount" | "contractValue" | "plan" | "actualSL" | "slCum" | "penalty" | "unresolved" | "iv1a";
+type Field = "contractCount" | "contractValue" | "plan" | "actualSL" | "slCum" | "penalty" | "unresolved" | "iv1a" | "docValue";
 
 const COLS = ["BCH TỰ ĐÁNH GIÁ", "BKS KIỂM TRA", "BLĐ CHỐT"];
 const isPct = (c: SiteKpiCriterion) => c.method === "TL" || c.method === "LZ";
@@ -69,6 +69,8 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   const prevOf = (k: number) => (k > 0 ? cols[k - 1].input : null);
 
   const setField = (f: Field, v: number | null) => setDraft((d) => (d ? { ...d, [f]: v } : d));
+  const v18 = !!cfg.v18;
+  const setAny = (patch: Partial<SiteKpiInput>) => setDraft((d) => (d ? { ...d, ...patch } : d));
   const setValue = (code: string, v: number | "NA" | null) => setDraft((d) => (d ? { ...d, values: { ...d.values, [code]: v } } : d));
 
   async function save(silent = false) {
@@ -152,6 +154,30 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       ))}
     </tr>
   );
+  /** V18: ô chọn (giải trình / đúng hạn) — chữ đỏ nếu khác bên trước */
+  const choiceRow = (code: string, name: string, f: "explain" | "onTime", options: string[], o: { hint?: string; score?: (r: StageResult | null) => NumOrNa | string | undefined } = {}) => (
+    <tr key={code}>
+      {meta && <td className="font-mono text-xs">{code}</td>}
+      <td><CellGuide guide={o.hint} title={`${code}. ${name}`}>{name}{o.hint && <span className="kpi-hint" aria-hidden> ⓘ</span>}</CellGuide></td>
+      {meta && <><td className="text-xs">—</td><td className="text-right">{options[0]}</td><td className="text-right">—</td></>}
+      {ks.map((k) => {
+        const v = (cols[k].input?.[f] as string | null | undefined) ?? null;
+        const pv = k > 0 ? ((prevOf(k)?.[f] as string | null | undefined) ?? null) : null;
+        const changed = k > 0 && v !== null && pv !== null && v !== pv;
+        return (
+          <Fragment key={k}>
+            <td className={`text-right ${sc(k, true)}`}>{k === es && draft
+              ? <select className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} value={v ?? ""} aria-label={`${code} – ${COLS[k]}`} onChange={(e) => setAny({ [f]: e.target.value || null } as Partial<SiteKpiInput>)}>
+                  <option value="">—</option>{options.map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+              : <span className={changed ? "font-bold text-red-600" : ""}>{v ?? ""}</span>}</td>
+            <td className={`text-right ${sc(k)}`}>{o.score ? (() => { const x = o.score(cols[k].result); return typeof x === "string" && x !== "NA" ? x : fmt(x as NumOrNa); })() : ""}</td>
+            {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(code)}</td>}
+          </Fragment>
+        );
+      })}
+    </tr>
+  );
   /** Ô tổng của 1 bước: số nằm đúng cột Điểm; chữ dài thì trải cả bước */
   const stageTotal = (k: number, text: ReactNode, wide = false) => wide
     ? <td key={k} colSpan={span(k)} className={`text-right font-semibold ${sc(k, true)}`}>{text}</td>
@@ -188,7 +214,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       {es !== null
         ? <div className="ok">Bạn đang nhập cột <b>{COLS[es]}</b>{es > 0 && " — số liệu bên trước đã được điền sẵn, chỉ sửa ô cần điều chỉnh (ô khác bên trước hiện chữ đỏ)"}. Tỷ lệ nhập theo %, tiêu chí đếm số lần không phát sinh nhập 0.</div>
         : view.status !== "FINALIZED" && <div className="muted text-sm">Phiếu đang ở bước {COLS[view.stage]} — bạn chỉ xem.</div>}
-      {es !== null && view.excel && (
+      {es !== null && view.excel && !v18 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <label className="btn btn-sm cursor-pointer">
             ⬆ Nhập từ file Excel mẫu V8
@@ -211,6 +237,48 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       <ErrorBox error={err} />
       {msg && !err && <div className={msgWarn ? "warn" : "ok"}>{msg}</div>}
 
+      {v18 && (() => {
+        const v = cfg.v18!;
+        return (<>
+      <section className="card space-y-2">
+        <h2>Bước 1 – Thông tin cụm công trình</h2>
+        <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
+          {fieldRow("A.4", "Số công trình đang thi công trong cụm", "Công trình", "contractCount", { int: true, hint: "Theo sheet Thông tin cụm công trình. Dùng kiểm tra đủ số liệu IV.1." })}
+          {fieldRow("A.5", "Giá trị hợp đồng đã ký (tỷ đồng)", "Tỷ đồng", "contractValue", { hint: "Giá trị hợp đồng / phụ lục đã ký của cụm. Dùng tính hệ số K." })}
+          {sumRow("Hệ số K (giá trị hợp đồng, tự tính)", (r) => (r?.kTier ? `${r.kTier.label} – K = ${r.kTier.k.toLocaleString("vi-VN", { minimumFractionDigits: 2 })}` : ""))}
+        </tbody></table></div>
+      </section>
+
+      <section className="card space-y-2">
+        <h2>Bước 2 – Tiêu chí 01 · Theo sản lượng <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc1}%)</span></h2>
+        <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
+          {fieldRow("1.1", "Kế hoạch sản lượng năm của cụm (doanh thu theo sản lượng cam kết)", "Tỷ đồng", "plan", { hint: "Doanh thu theo sản lượng cam kết. Cụm không ký cam kết: tick ô bên dưới (Tiêu chí 01 Không áp dụng, cụm không xét thi đua)." })}
+          <tr>{meta && <td className="font-mono text-xs">1.1a</td>}<td colSpan={meta ? 4 : 1} className="text-sm">Cụm không ký cam kết sản lượng (Tiêu chí 01 Không áp dụng — không xét thi đua)</td>
+            {ks.map((k) => <td key={k} colSpan={span(k)} className={sc(k, true)}>{k === es && draft
+              ? <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!draft.noCommit} onChange={(e) => setAny({ noCommit: e.target.checked || undefined })} /> Không ký cam kết</label>
+              : <span className="text-sm">{cols[k].input?.noCommit ? "Không ký cam kết" : ""}</span>}</td>)}</tr>
+          {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { hint: "Doanh thu theo sản lượng hoàn thành, lũy kế đến ngày chốt số liệu." })}
+          {sumRow("1.3 Tỷ lệ sản lượng thực hiện / kế hoạch", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1Ratio != null ? fmtPct(r.tc1Ratio) : ""))}
+          {choiceRow("1.4", `BKS đánh giá giải trình nguyên nhân chưa đạt kế hoạch (Phù hợp: +${Math.round(v.tc1Bonus * 100)}%)`, "explain", ["Phù hợp", "Không phù hợp", "Chưa có"], { hint: "Chỉ cần khi tỷ lệ dưới 100%." })}
+          {sumRow("ĐIỂM TIÊU CHÍ 01 (thang 100)", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1))}
+        </tbody></table></div>
+      </section>
+
+      <section className="card space-y-2">
+        <h2>Bước 3 – Tiêu chí 02 · Theo biên bản phạt của CĐT <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc2}%)</span></h2>
+        <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
+          {sumRow("2.1 Sản lượng hoàn thành trong năm (= mục 1.2)", (r) => (r ? fmt(cols[ks[0]]?.input?.actualSL ?? null) : ""))}
+          {fieldRow("2.2", "Tổng giá trị biên bản phạt của CĐT", "Triệu đồng", "penalty", { hint: "Không bị phạt nhập 0 (Tiêu chí 02 = 100 điểm)." })}
+          {fieldRow("2.3", "Tổng giá trị phạt chưa và không khắc phục được", "Triệu đồng", "unresolved", { hint: "Không lớn hơn mục 2.2." })}
+          {sumRow(`2.4 Tỷ lệ phạt chưa khắc phục / sản lượng — điểm (tối đa ${cfg.tc2.max41})`, (r) => (r ? `${r.penaltyRate != null ? `${(r.penaltyRate * 100).toLocaleString("vi-VN", { maximumFractionDigits: 4 })}% → ` : ""}${fmt(r.tc2m24)}` : ""))}
+          {sumRow(`2.5 Tỷ lệ đã khắc phục — điểm (tối đa ${cfg.tc2.max42})`, (r) => (r?.tc2m42 === "NA" ? "Không áp dụng" : r?.tc2m42))}
+          {choiceRow("2.6", `Báo cáo giải trình biên bản phạt đúng thời gian quy định (Không: × ${Math.round(v.lateFactor * 100)}%)`, "onTime", ["Có", "Không"], { hint: "Chỉ cần khi có biên bản phạt." })}
+          {sumRow("ĐIỂM TIÊU CHÍ 02 (thang 100)", (r) => r?.tc2)}
+        </tbody></table></div>
+      </section>
+      </>);
+      })()}
+      {!v18 && <>
       <section className="card space-y-2">
         <h2>Bước 1 – Thông tin cụm công trình</h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
@@ -239,6 +307,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {sumRow(`4.2 Tỷ lệ phạt chưa khắc phục được — điểm (tối đa ${cfg.tc2.max42})`, (r) => r?.tc2m42)}
         </tbody></table></div>
       </section>
+      </>}
 
       <section className="card space-y-2">
         <h2>Bước 4 – TC3 An toàn – Chất lượng – Tiến độ – Hiệu quả <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc3}% điểm A)</span></h2>
@@ -256,34 +325,44 @@ export default function SiteKpiSheet({ view }: { view: View }) {
                     {meta && <><td className="kpi-meta text-xs">{c.unit}</td><td className="kpi-meta text-right">{isPct(c) ? fmtPct(c.target) : c.target}</td><td className="kpi-meta text-right">{c.maxScore}</td></>}
                     {ks.map((k) => (
                       <Fragment key={k}>
-                        <td className={`text-right ${sc(k, true)}`}><CellGuide guide={guideOf(c)} title={`${c.code} – ${c.short || c.name}`}>{cell(k, (i) => i.values[c.code], { pct: isPct(c), int: !isPct(c), allowNa: c.allowNa, set: (v) => setValue(c.code, v), label: c.code })}</CellGuide></td>
+                        <td className={`text-right ${sc(k, true)}`}><CellGuide guide={guideOf(c)} title={`${c.code} – ${c.short || c.name}`}>{c.code === cfg.v18?.autoRatio
+                          ? <span className="text-xs text-slate-500" title="Tự tính = doanh thu theo SL hồ sơ ÷ SL hoàn thành">{(() => { const i = cols[k].input; return i && i.actualSL && i.docValue != null ? fmtPct(i.docValue / i.actualSL) : "tự tính"; })()}</span>
+                          : cell(k, (i) => i.values[c.code], { pct: isPct(c), int: !isPct(c), allowNa: c.allowNa, set: (v) => setValue(c.code, v), label: c.code })}</CellGuide></td>
                         <td className={`text-right ${sc(k)}`}>{scoreCell(k, cols[k].result?.items[c.code], c.maxScore)}</td>
                         {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(c.code)}</td>}
                       </Fragment>
                     ))}
                   </tr>
+                  {c.code === cfg.v18?.autoRatio && fieldRow(`${c.code}a`, "Doanh thu theo sản lượng hồ sơ (tỷ đồng) — để tính tỷ lệ trên", "Tỷ đồng", "docValue")}
                   {c.method === "LZ" && fieldRow(`${c.code}a`, "Số HĐ đã có số liệu DT–CP thực tế hoặc TĐ3 (ít hơn số HĐ ở 1.4 thì tiêu chí trên = 0 điểm)", "HĐ", "iv1a", { int: true })}
                 </Fragment>
               ))}
             </Fragment>
           ))}
           {sumRow("CỘNG ĐIỂM TC3 (thang 100, chưa nhân K)", (r) => r?.tc3Sum ?? (r ? "Thiếu số liệu" : ""))}
-          {sumRow("HỆ SỐ K ÁP DỤNG (lỗi I.1, II.1, IV.3 → K = 1,00)", (r) => r?.kApplied)}
+          {sumRow(`HỆ SỐ K ÁP DỤNG (lỗi ${cfg.criteria.filter((c) => c.resetK).map((c) => c.code).join(", ")} → K = 1,00)`, (r) => r?.kApplied)}
           {sumRow("ĐIỂM TC3 = Cộng điểm × K (tối đa 100)", (r) => r?.tc3, true)}
         </tbody></table></div>
       </section>
 
       <section className="card space-y-2">
-        <h2>Bước 5 – Kết quả của cụm <span className="muted text-sm font-normal">(tạm tính; TC2 chưa gồm mục 4.1 — điểm chính thức xem bảng tổng hợp)</span></h2>
+        <h2>Bước 5 – Kết quả của cụm <span className="muted text-sm font-normal">{v18 ? "(điểm chính thức: cột BLĐ chốt)" : "(tạm tính; TC2 chưa gồm mục 4.1 — điểm chính thức xem bảng tổng hợp)"}</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl"><thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`kpi-stage-head text-right ${sc(k, true)}`}>{COLS[k]}</th>)}</tr></thead><tbody>
-          {([
+          {(v18 ? ([
+            [`Tiêu chí 01 quy đổi (tối đa ${cfg.weights.tc1})`, (r: StageResult | null) => (r?.tc1Na ? "Không áp dụng" : fmt(r?.tc1w, 1))],
+            [`Tiêu chí 02 quy đổi (tối đa ${cfg.weights.tc2})`, (r: StageResult | null) => fmt(r?.tc2wTemp, 1)],
+            [`Tiêu chí 03 quy đổi (tối đa ${cfg.weights.tc3})`, (r: StageResult | null) => fmt(r?.tc3w, 1)],
+            ["ĐIỂM A TẠM TÍNH", (r: StageResult | null) => (r?.aTemp != null ? fmt(r.aTemp, 1) : "")],
+            ["Kết quả", (r: StageResult | null) => r?.result ?? "—"],
+            ["Lỗi nghiêm trọng (BLĐ xem xét)", (r: StageResult | null) => (r ? r.flags.join("; ") || "Không" : "")],
+          ] as const) : ([
             [`TC1 quy đổi (tối đa ${cfg.weights.tc1})`, (r: StageResult | null) => fmt(r?.tc1w, 1)],
             ["TC2 quy đổi tạm (chưa gồm mục 4.1)", (r: StageResult | null) => fmt(r?.tc2wTemp, 1)],
             [`TC3 quy đổi (tối đa ${cfg.weights.tc3})`, (r: StageResult | null) => fmt(r?.tc3w, 1)],
             ["ĐIỂM A TẠM TÍNH", (r: StageResult | null) => (r?.aTemp != null ? fmt(r.aTemp, 1) : r ? "Chưa đủ số liệu" : "")],
             ["Xếp loại tạm", (r: StageResult | null) => r?.classTemp ?? "—"],
             ["Lỗi nghiêm trọng (BLĐ xem xét)", (r: StageResult | null) => (r ? r.flags.join("; ") || "Không" : "")],
-          ] as const).map(([label, f]) => (
+          ] as const)).map(([label, f]) => (
             <tr key={label} className={label === "ĐIỂM A TẠM TÍNH" ? "kpi-sum" : ""}><td className="font-semibold">{label}</td>{ks.map((k) => <td key={k} className={`text-right ${sc(k, true)} ${label.startsWith("Lỗi") && cols[k].result?.flags.length ? "font-bold text-red-600" : ""}`}>{f(cols[k].result)}</td>)}</tr>
           ))}
           <tr><td className="font-semibold">Số ô đã điều chỉnh so với bên trước</td>
