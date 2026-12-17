@@ -1103,3 +1103,10 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 .acc-ndg { margin-top: 3px; max-width: 15rem; font-size: 12px; line-height: 1.35; color: #0f766e; }
 .acc-ndg b { font-weight: 700; color: #0d9488; }
 :root[data-theme="dark"] .acc-ndg, :root[data-theme="dark"] .acc-ndg b { color: #5eead4; }
+
+/* Trang đăng nhập: link Quên mật khẩu — chữ xám, phần hành động màu thương hiệu (navy → teal) */
+.auth-forgot { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 500; color: #64748b; text-decoration: none; }
+.auth-forgot span { font-weight: 700; background: linear-gradient(110deg, var(--color-navy-700, #2a4177), var(--color-teal-brand, #0d9488)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.auth-forgot:hover span { text-decoration: underline; text-decoration-color: var(--color-teal-brand, #0d9488); text-underline-offset: 3px; }
+:root[data-theme="dark"] .auth-forgot { color: #94a3b8; }
+:root[data-theme="dark"] .auth-forgot span { background: none; color: #5eead4; }

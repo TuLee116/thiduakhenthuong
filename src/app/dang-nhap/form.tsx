@@ -65,7 +65,7 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
           <p className="mt-1 text-xs text-slate-500">Lần đầu đăng nhập: chỉ nhập ID, <b>để trống mật khẩu</b>, rồi tự đặt mật khẩu.</p>
         </div>
         <button className="btn btn-primary w-full" disabled={busy || !ready}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
-        <p className="!mt-3 text-center text-sm"><a href="/quen-mat-khau" className="font-semibold">Quên mật khẩu? Gửi yêu cầu cấp lại</a></p>
+        <p className="!mt-3 text-center"><a href="/quen-mat-khau" className="auth-forgot">Quên mật khẩu? <span>Gửi yêu cầu cấp lại</span></a></p>
         {texts.help && !/^Quên mật khẩu/i.test(texts.help.trim()) && <p className="auth-help">{texts.help}</p>}
       </form>
       {(credit.line1 || credit.line2) && (
