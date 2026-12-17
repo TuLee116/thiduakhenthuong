@@ -60,8 +60,7 @@ export async function login(code: string, password: string, ip: string | null): 
       return fail("Mật khẩu tạm đã hết hạn. Liên hệ quản trị để cấp lại.");
   }
   if (!user) return fail();
-  // Quy trình mới: chỉ tài khoản đánh giá được đăng nhập (CBNV chỉ là danh sách được đánh giá)
-  if (!user.evaluator && !user.isOwner) return fail("Tài khoản này không có quyền đăng nhập — CBNV được đại diện đơn vị đánh giá, không cần đăng nhập. Liên hệ quản trị nếu bạn là người đánh giá.");
+  // Mọi tài khoản đang hoạt động đều đăng nhập được, cùng quy tắc lần đầu; vào rồi chỉ thấy tính năng được giao (account-scope.ts)
   if (firstTime) await audit({ actorId: user.id, action: "auth.first_login", entityType: "User", entityId: user.id, ip });
 
   await clearThrottle(accKey);
@@ -74,7 +73,9 @@ export async function login(code: string, password: string, ip: string | null): 
 }
 
 /** Chưa tự đặt mật khẩu lần nào (tài khoản mới) → lần đầu chỉ cần ID. Không áp cho chủ hệ thống / quản trị. */
-export function isFirstLogin(u: { active: boolean; isTempPassword: boolean; passwordChangedAt: Date | null; isOwner: boolean; roles: { role: Role }[] }) {
+export function isFirstLogin(u: { active: boolean; isTempPassword: boolean; passwordChangedAt: Date | null; firstLoginUntil?: Date | null; isOwner: boolean; roles: { role: Role }[] }) {
+  // Cấp lại đăng nhập (quên mật khẩu) có hạn: quá hạn → gửi yêu cầu lại
+  if (u.firstLoginUntil && u.firstLoginUntil < new Date()) return false;
   return u.active && u.isTempPassword && !u.passwordChangedAt && !u.isOwner && !u.roles.some((r) => r.role === Role.ADMIN);
 }
 
@@ -92,6 +93,7 @@ export async function changePassword(actor: Actor, current: string, next: string
       isTempPassword: false,
       tempPasswordExpires: null,
       passwordChangedAt: new Date(),
+      firstLoginUntil: null,
     },
   });
   await revokeUserSessions(user.id, actor.sessionId); // đăng xuất các thiết bị khác
@@ -164,7 +166,7 @@ export async function updateProfile(admin: Actor, userId: string, input: { fullN
   return { ok: true };
 }
 
-/** Bật/tắt TÀI KHOẢN ĐÁNH GIÁ (được đăng nhập). Tắt → thu hồi mọi phiên. Chức danh / cấp bậc tự nhập (hiển thị). */
+/** Bật/tắt TÀI KHOẢN ĐÁNH GIÁ (người chấm — chọn được làm Người đánh giá). Không ảnh hưởng đăng nhập. Chức danh / cấp bậc tự nhập (hiển thị). */
 /**
  * Công trình làm việc & KIÊM NHIỆM (có thể khác cụm) + trọng số % thời gian (cung cấp / sửa sau được).
  * Cập nhật luôn trọng số phần trong phiếu KPI chức danh của các đợt chưa công bố.
@@ -199,12 +201,11 @@ export async function setEvaluator(admin: Actor, userId: string, input: { evalua
   assertAdmin(admin);
   const before = await prisma.user.findUnique({ where: { id: userId }, select: { evaluator: true, titleText: true, rankText: true, isOwner: true } });
   if (!before) throw notFound();
-  if (before.isOwner && !input.evaluator) throw invalid("Không tắt quyền đăng nhập của chủ hệ thống");
-  if (userId === admin.id && !input.evaluator) throw invalid("Không thể tự tắt quyền đăng nhập của mình");
+  if (before.isOwner && !input.evaluator) throw invalid("Không bỏ tài khoản đánh giá của chủ hệ thống");
+  if (userId === admin.id && !input.evaluator) throw invalid("Không thể tự bỏ tài khoản đánh giá của mình");
   const after = { evaluator: input.evaluator, ...(input.titleText !== undefined ? { titleText: input.titleText?.trim() || null } : {}), ...(input.rankText !== undefined ? { rankText: input.rankText?.trim() || null } : {}) };
   await prisma.user.update({ where: { id: userId }, data: after });
   if (!input.evaluator) {
-    await revokeUserSessions(userId);
     await prisma.unitRep.deleteMany({ where: { userId } }); // không còn là đại diện đơn vị
   }
   await audit({ actorId: admin.id, action: input.evaluator ? "account.evaluator_on" : "account.evaluator_off", entityType: "User", entityId: userId, before, after });

@@ -28,9 +28,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   if (!a) return null;
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
-  // 2 tab: Tài khoản đánh giá (mặc định, đăng nhập được) · CBNV được đánh giá (chỉ danh sách)
+  // 2 tab: Tài khoản đánh giá (người chấm) · CBNV được đánh giá — mọi tài khoản cùng quy tắc đăng nhập
   const tab = sp.tab === "cbnv" || sp.evaluator === "0" ? "cbnv" : "eval";
-  const filter = { search: sp.q || undefined, departmentId: sp.departmentId || undefined, status: ((tab === "eval" && sp.status) || undefined) as AccountStatus | undefined, active: sp.active || undefined, login: (tab === "eval" && sp.login) || undefined, demo: sp.demo || undefined, evaluator: tab === "cbnv" ? "0" : "1" };
+  const filter = { search: sp.q || undefined, departmentId: sp.departmentId || undefined, status: (sp.status || undefined) as AccountStatus | undefined, active: sp.active || undefined, login: sp.login || undefined, demo: sp.demo || undefined, evaluator: tab === "cbnv" ? "0" : "1" };
   const [data, depts, positions, grades, locs, sites, nEval, nCbnv] = await Promise.all([
     listAccounts(a, { ...filter, page }),
     prisma.department.findMany({ where: { active: true }, orderBy: [{ isDirect: "desc" }, { name: "asc" }], include: { block: true } }),
@@ -107,7 +107,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td><RowCheck id={u.id} label={u.fullName} /></td>
                 <td className="text-right tabular-nums text-slate-500">{data.offset + i + 1}</td>
                 <td>
-                  <div className="font-medium">{u.fullName}{!u.active && <span className="badge ml-1 bg-red-100 text-red-700">Khóa</span>}{u.evaluator && <span className="badge ml-1 bg-emerald-100 text-emerald-800" title="Được đăng nhập">Đánh giá</span>}</div>
+                  <div className="font-medium">{u.fullName}{!u.active && <span className="badge ml-1 bg-red-100 text-red-700">Khóa</span>}{u.evaluator && <span className="badge ml-1 bg-emerald-100 text-emerald-800" title="Tài khoản đánh giá (người chấm)">Đánh giá</span>}</div>
                   <div className="text-xs text-slate-500">{u.email ?? <i>Chưa có email</i>}</div>
                   {u.evaluators.length > 0 && <div className="acc-ndg" title="Người đánh giá (Cấp 1)"><b>NĐG:</b> {u.evaluators.map((x) => x.name).join(", ")}</div>}
                 </td>
@@ -115,7 +115,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td className="text-sm">{u.grade}</td>
                 <td className="text-sm">{u.department}<div className="text-xs text-slate-500">{u.location}</div><WorkEditor userId={u.id} name={u.fullName} work={u.work} sites={workSites} /></td>
                 <td className="text-xs">{u.roles.map((r) => ROLE_LABEL[r]).join(", ") || "CBNV"}</td>
-                <td>{!u.evaluator ? <span className="text-xs text-slate-400">Không đăng nhập</span> : <><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span></>}{u.evaluator && u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
+                <td><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span>{u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
                 <td className="text-xs">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : <span className="text-slate-400">Chưa đăng nhập</span>}</td>
                 <td><AccountActions user={JSON.parse(JSON.stringify(u))} units={units} lead={<ProfileEditor user={{ id: u.id, fullName: u.fullName, email: u.email, positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, evaluatorIds: u.evaluators.map((x) => x.id) }} />} /></td>
               </tr>

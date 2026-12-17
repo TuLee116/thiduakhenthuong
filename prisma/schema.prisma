@@ -172,6 +172,8 @@ model User {
   isTempPassword      Boolean   @default(true)
   tempPasswordExpires DateTime?
   passwordChangedAt   DateTime?
+  /// Được BKS / quản trị đồng ý cấp lại đăng nhập (quên mật khẩu): đăng nhập như lần đầu (chỉ ID) trước thời điểm này
+  firstLoginUntil     DateTime?
   credentialIssuedAt  DateTime?
   lastLoginAt         DateTime?
   failedLogins        Int       @default(0)
@@ -189,6 +191,7 @@ model User {
   sessions       Session[]
   voteBallots    VoteBallot[]
   passwordResets PasswordReset[]
+  loginRequests  LoginRequest[] @relation("LoginRequestUser")
   /// Đã xoá khỏi hệ thống (quản trị) nhưng còn lịch sử đánh giá: ẩn, không đăng nhập, giữ bản ghi cho kết quả cũ
   deletedAt      DateTime?
 
@@ -804,4 +807,21 @@ model NominationLimit {
   updatedAt   DateTime @updatedAt
 
   @@unique([periodId, unitType, unitId])
+}
+
+/// Yêu cầu cấp lại đăng nhập (quên mật khẩu) — BKS / quản trị đồng ý → người dùng đăng nhập lại như lần đầu (chỉ ID, tự đặt mật khẩu)
+model LoginRequest {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation("LoginRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// PENDING | APPROVED | REJECTED
+  status      String    @default("PENDING")
+  message     String?
+  ip          String?
+  createdAt   DateTime  @default(now())
+  decidedById String?
+  decidedAt   DateTime?
+
+  @@index([status])
+  @@index([userId])
 }

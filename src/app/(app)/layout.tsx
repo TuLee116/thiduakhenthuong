@@ -9,6 +9,7 @@ import { hasBlockKpiAccess } from "@/server/services/block-kpi-sheets";
 import { isRepresentative, repKinds } from "@/server/services/proposals";
 import { hasEssayAccess } from "@/server/services/essay";
 import { canManageLeaders } from "@/server/services/leaders";
+import { canHandleLoginRequests, pendingLoginRequests } from "@/server/services/login-requests";
 import { env } from "@/lib/env";
 import { prisma } from "@/lib/db";
 import { periodScope } from "@/lib/demo";
@@ -42,6 +43,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         // Tổng quan / Báo cáo: toàn bộ (BKS, Lãnh đạo, HĐQT, Xem báo cáo, quản trị) hoặc đơn vị được giao (đại diện)
         ...(overview ? [{ href: "/tong-quan", label: "Tổng quan", icon: "home" as const }, { href: "/bao-cao", label: "Kết quả đánh giá", icon: "report" as const, children: MUC.filter((m) => muc.includes(m.key)).map((m) => ({ href: `/bao-cao/${m.slug}`, label: `${m.no}. ${m.title.replace(/^KQĐG /, "")}` })) }] : []),
         ...(tasks.votesTotal ? [{ href: "/binh-chon", label: "Bình chọn", icon: "chart" as const, badge: tasks.votes }] : []),
+        ...(canHandleLoginRequests(a) ? [{ href: "/yeu-cau-dang-nhap", label: "Cấp lại đăng nhập", icon: "people" as const, badge: await pendingLoginRequests(a) }] : []),
         ...(canManageLeaders(a) ? [{ href: "/ban-lanh-dao", label: "Ban Lãnh đạo", icon: "people" as const }] : []),
         { href: "/huong-dan", label: "Hướng dẫn", icon: "help" },
       ],

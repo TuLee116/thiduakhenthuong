@@ -49,11 +49,11 @@ export default function AccountActions({ user, units = [], lead }: { user: U; un
   }
   async function evaluator() {
     if (user.evaluator) {
-      if (!window.confirm(`Tắt quyền đăng nhập của ${user.fullName}? (thu hồi phiên, gỡ khỏi đại diện đơn vị — vẫn được đánh giá như CBNV)`)) return;
+      if (!window.confirm(`Bỏ ${user.fullName} khỏi danh sách người đánh giá? (gỡ khỏi đại diện đơn vị — vẫn đăng nhập và được đánh giá như CBNV)`)) return;
       try { await api(`/api/admin/accounts/${user.id}/evaluator`, { body: { evaluator: false } }); router.refresh(); } catch (e) { setErr(e as Error); }
       return;
     }
-    const titleText = window.prompt(`Cho ${user.fullName} làm TÀI KHOẢN ĐÁNH GIÁ (được đăng nhập).\n\nChức danh hiển thị (tự nhập, bỏ trống = theo danh mục):`, user.titleText ?? "");
+    const titleText = window.prompt(`Cho ${user.fullName} làm NGƯỜI ĐÁNH GIÁ (chọn được để chấm CBNV).\n\nChức danh hiển thị (tự nhập, bỏ trống = theo danh mục):`, user.titleText ?? "");
     if (titleText === null) return;
     const rankText = window.prompt("Cấp bậc hiển thị (tự nhập, bỏ trống = theo danh mục):", user.rankText ?? "");
     if (rankText === null) return;
@@ -83,11 +83,11 @@ export default function AccountActions({ user, units = [], lead }: { user: U; un
     <div className="acc-act">
       {lead}
       <button className="btn btn-sm" onClick={() => setEdit(true)}>Vai trò</button>
-      <button className={`btn btn-sm ${user.evaluator ? "" : "btn-primary"}`} onClick={evaluator} title={user.evaluator ? "Tắt quyền đăng nhập" : "Cho tài khoản này đăng nhập (tài khoản đánh giá)"}>{user.evaluator ? "Ngừng đăng nhập" : "Cho đăng nhập"}</button>
+      <button className={`btn btn-sm ${user.evaluator ? "" : "btn-primary"}`} onClick={evaluator} title={user.evaluator ? "Bỏ khỏi danh sách người đánh giá (vẫn đăng nhập được)" : "Cho làm người đánh giá (chọn được để chấm CBNV)"}>{user.evaluator ? "Bỏ người chấm" : "Làm người chấm"}</button>
       <details className="acc-more">
         <summary className="btn btn-sm" title="Thao tác khác">⋯</summary>
         <div className="acc-menu" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
-          {user.evaluator && <button onClick={issue}>Cấp mã tạm (quên MK)</button>}
+          <button onClick={issue}>Cấp mã tạm (quên MK)</button>
           <button onClick={history}>Lịch sử đăng nhập</button>
           <button onClick={toggle}>{user.active ? "Khóa tài khoản" : "Mở khóa"}</button>
           <button className="text-red-700" onClick={remove}>Xoá tài khoản</button>
@@ -119,7 +119,7 @@ export default function AccountActions({ user, units = [], lead }: { user: U; un
           <div className="card max-h-[92vh] w-full max-w-2xl space-y-4 overflow-auto" onClick={(e) => e.stopPropagation()}>
             <div>
               <h3 className="!mb-0.5">Vai trò – {user.fullName}</h3>
-              <div className="text-xs text-slate-500">{user.email ?? "Chưa có email"} · Không chọn vai trò = <b>CBNV</b> (chỉ có trong danh sách được đánh giá, không đăng nhập). Chọn vai trò → thành tài khoản đánh giá (được đăng nhập).</div>
+              <div className="text-xs text-slate-500">{user.email ?? "Chưa có email"} · Không chọn vai trò = <b>CBNV</b> (được đánh giá; đăng nhập chỉ thấy phần được giao, vd Bình chọn). Chọn vai trò → thành tài khoản đánh giá (người chấm).</div>
             </div>
             {ROLE_GROUPS.map((g) => (
               <div key={g.title} className="space-y-1.5">

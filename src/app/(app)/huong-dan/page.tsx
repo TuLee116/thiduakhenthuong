@@ -53,7 +53,7 @@ export default async function Page() {
         <ol className="list-decimal space-y-1.5 pl-5">
           <li>Chỉ <b>tài khoản đánh giá</b> đăng nhập được. <b>ID</b> là phần trước dấu @ của email công ty.</li>
           <li><b>Lần đầu:</b> nhập ID, để trống mật khẩu, rồi tự đặt mật khẩu (tối thiểu <b>{PASSWORD_MIN} ký tự</b>, có chữ thường, chữ hoa, số, ký tự đặc biệt).</li>
-          <li>Quên mật khẩu: nhờ quản trị cấp <b>mã tạm</b>. Sai mật khẩu 5 lần sẽ bị tạm khóa 15 phút.</li>
+          <li>Quên mật khẩu: bấm <b>“Quên mật khẩu? Gửi yêu cầu cấp lại”</b> ở trang đăng nhập — Ban Kiểm soát đồng ý thì đăng nhập lại như lần đầu (chỉ nhập ID, tự đặt mật khẩu mới). Sai mật khẩu 5 lần sẽ bị tạm khóa 15 phút.</li>
           <li>Chuông 🔔 liệt kê việc đang chờ bạn.</li>
         </ol>
       </Sec>
