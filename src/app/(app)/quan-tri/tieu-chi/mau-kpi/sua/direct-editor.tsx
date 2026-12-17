@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiAlert } from "@/components/dialog";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -72,11 +73,11 @@ export function DirectEditor(p: Props) {
 
   async function save() {
     if (!chk?.ok || !chk.changes.length) return;
-    if (!window.confirm(`Lưu ${chk.changes.length} thay đổi thành phiên bản mới “${name}”?`)) return;
+    if (!await uiConfirm(`Lưu ${chk.changes.length} thay đổi thành phiên bản mới “${name}”?`)) return;
     setBusy(true); setErr(null);
     try {
       const r = await api<{ code: string; moved: number }>("/api/admin/criteria/kpi-templates/direct", { body: { kind: p.kind, baseId: p.baseId, config: cfg, name, replace } });
-      window.alert(`Đã lưu phiên bản ${r.code}.${r.moved ? ` ${r.moved} đợt đang soạn thảo đã chuyển sang bản mới.` : ""}`);
+      await uiAlert(`Đã lưu phiên bản ${r.code}.${r.moved ? ` ${r.moved} đợt đang soạn thảo đã chuyển sang bản mới.` : ""}`);
       router.push("/quan-tri/tieu-chi/mau-kpi"); router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }

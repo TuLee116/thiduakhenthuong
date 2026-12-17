@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm } from "@/components/dialog";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -23,7 +24,7 @@ export function AssignUpload() {
   }
   async function commit() {
     if (!p) return;
-    if (!window.confirm(`Ghi ${p.pairs} phân công cho ${p.subjects} CBNV (thay toàn bộ phân công cũ)?`)) return;
+    if (!await uiConfirm(`Ghi ${p.pairs} phân công cho ${p.subjects} CBNV (thay toàn bộ phân công cũ)?`)) return;
     setBusy(true); setErr(null);
     try { setDone(await api("/api/admin/import/assign/commit", { body: { batchId: p.batchId } })); setP(null); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }

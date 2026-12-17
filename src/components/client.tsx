@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiPrompt } from "@/components/dialog";
 import { clearLocalDrafts } from "@/components/local-draft";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -76,11 +77,11 @@ export function ActionButton(props: {
     setErr(null);
     let body = props.body ?? {};
     if (props.askReason) {
-      const r = window.prompt(props.askReason);
+      const r = await uiPrompt(props.askReason);
       if (r === null) return;
       if (props.reasonRequired !== false && !r.trim()) return setErr(new Error("Cần nhập lý do"));
       body = { ...body, [props.reasonField ?? "reason"]: r };
-    } else if (props.confirm && !window.confirm(props.confirm)) return;
+    } else if (props.confirm && !await uiConfirm(props.confirm)) return;
     setBusy(true);
     try {
       const d = await api(props.url, { method: props.method ?? "POST", body });

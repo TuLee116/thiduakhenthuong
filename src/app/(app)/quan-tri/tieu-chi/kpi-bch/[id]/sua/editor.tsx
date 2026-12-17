@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiAlert } from "@/components/dialog";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -30,11 +31,11 @@ export function BchEditor({ baseId, baseName, initial }: { baseId: string; baseN
     return () => clearTimeout(h);
   }, [cfg, baseId]);
   const save = async () => {
-    if (!window.confirm(`Ghi phiên bản mới “${name}” (${chk?.changes.length ?? 0} thay đổi)?`)) return;
+    if (!await uiConfirm(`Ghi phiên bản mới “${name}” (${chk?.changes.length ?? 0} thay đổi)?`)) return;
     setBusy(true); setErr(null);
     try {
       const r = await api<{ code: string; moved: number }>("/api/admin/criteria/kpi-templates/bch-direct", { body: { baseId, config: cfg, name, replace } });
-      window.alert(`Đã ghi phiên bản ${r.code}.${r.moved ? ` ${r.moved} đợt đang soạn thảo đã chuyển sang bản mới.` : ""}`);
+      await uiAlert(`Đã ghi phiên bản ${r.code}.${r.moved ? ` ${r.moved} đợt đang soạn thảo đã chuyển sang bản mới.` : ""}`);
       router.push("/quan-tri/tieu-chi/mau-kpi");
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };

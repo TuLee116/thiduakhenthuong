@@ -1,4 +1,5 @@
 "use client";
+import { uiPrompt } from "@/components/dialog";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -16,7 +17,7 @@ export default function LeaderManager({ rows }: { rows: { id: string; name: stri
     try { setFound(await api<P[]>(`/api/ban-lanh-dao?q=${encodeURIComponent(v)}`)); } catch (e) { setErr(e as ApiError); }
   }
   async function set(userId: string, on: boolean, name: string) {
-    const reason = window.prompt(`${on ? "Gán" : "Gỡ"} ${name} ${on ? "vào" : "khỏi"} Ban Lãnh đạo (Cấp 3).\n\nLý do (ghi nhật ký):`);
+    const reason = await uiPrompt(`${on ? "Gán" : "Gỡ"} ${name} ${on ? "vào" : "khỏi"} Ban Lãnh đạo (Cấp 3).\n\nLý do (ghi nhật ký):`);
     if (!reason?.trim()) return;
     setErr(null);
     try { await api("/api/ban-lanh-dao", { body: { userId, on, reason } }); setQ(""); setFound([]); router.refresh(); } catch (e) { setErr(e as ApiError); }

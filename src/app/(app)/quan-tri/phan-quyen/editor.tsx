@@ -1,4 +1,5 @@
 "use client";
+import { uiPrompt } from "@/components/dialog";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox, UserPicker } from "@/components/client";
@@ -14,7 +15,7 @@ function RowEditor({ r, modules }: { r: Row; modules: Mod[] }) {
   const [ok, setOk] = useState(false);
   const dirty = JSON.stringify([...sel].sort()) !== JSON.stringify([...r.modules].sort());
   async function save(modules: string[]) {
-    const reason = window.prompt(modules.length ? "Lý do cấp/điều chỉnh quyền (ghi nhật ký):" : "Lý do thu hồi toàn bộ quyền quản trị:");
+    const reason = await uiPrompt(modules.length ? "Lý do cấp/điều chỉnh quyền (ghi nhật ký):" : "Lý do thu hồi toàn bộ quyền quản trị:");
     if (reason === null) return;
     setBusy(true); setErr(null); setOk(false);
     try { await api("/api/admin/permissions", { method: "PUT", body: { userId: r.id, modules, reason } }); setSel(modules); setOk(true); router.refresh(); }

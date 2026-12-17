@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm } from "@/components/dialog";
 import { useLocalDraft } from "@/components/local-draft";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -49,7 +50,7 @@ export default function BallotForm({ data }: { data: Data }) {
   const enough = c.requireAll ? filled.length === data.targets.length : filled.length >= c.minTargets;
 
   async function send() {
-    if (!window.confirm("Phiếu bình chọn chỉ gửi MỘT LẦN và không sửa được. Xác nhận gửi?")) return;
+    if (!await uiConfirm("Phiếu bình chọn chỉ gửi MỘT LẦN và không sửa được. Xác nhận gửi?")) return;
     setBusy(true); setErr(null);
     try {
       await api(`/api/votes/${c.id}/ballot`, {

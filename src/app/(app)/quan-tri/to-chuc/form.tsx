@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiAlert } from "@/components/dialog";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox } from "@/components/client";
@@ -36,14 +37,14 @@ export default function OrgForm({ data, people = [] }: { data: Record<Kind, Item
     } catch (e) { setErr(e as Error); }
   }
   async function remove(x: Item) {
-    if (!window.confirm(`XOÁ SẠCH “${x.name}” (${x.code})?\n\nGỡ kèm mọi tham chiếu (phân quyền, tuyến duyệt, bình chọn, KPI, cấu hình đợt/tiêu chí). Còn người đang thuộc mục này thì phải chuyển họ đi trước.\nChỉ giữ Nhật ký + bản sao trong kho GitHub riêng.`)) return;
+    if (!await uiConfirm(`XOÁ SẠCH “${x.name}” (${x.code})?\n\nGỡ kèm mọi tham chiếu (phân quyền, tuyến duyệt, bình chọn, KPI, cấu hình đợt/tiêu chí). Còn người đang thuộc mục này thì phải chuyển họ đi trước.\nChỉ giữ Nhật ký + bản sao trong kho GitHub riêng.`)) return;
     setErr(null);
     try {
       const r = await api<{ kept: boolean; used: string[] }>("/api/admin/org", { method: "DELETE", body: { type: kind, id: x.id } });
       if (form.id === x.id) setForm({});
       setMsg(`Đã xoá sạch “${x.name}”${r?.used?.length ? ` (gỡ kèm: ${r.used.join(", ")})` : ""}. Nhật ký + kho GitHub giữ bản sao.`);
       router.refresh();
-    } catch (e) { setErr(e as Error); window.alert((e as Error).message); }
+    } catch (e) { setErr(e as Error); await uiAlert((e as Error).message); }
   }
   return (
     <div className="space-y-3">

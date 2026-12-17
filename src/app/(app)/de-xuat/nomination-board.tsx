@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm } from "@/components/dialog";
 /**
  * BTH ĐỀ XUẤT KHEN THƯỞNG (Cấp 1): chọn CBNV → nội dung khen thưởng, Ưu tiên 1 / 2, phiếu đề xuất, phiếu KPI → Gửi BKS.
  * Cột Ghi chú do BKS / Lãnh đạo chọn (Cấp 1 chỉ xem). Không có điểm KPI của BKS.
@@ -84,7 +85,6 @@ function Unit({ u }: { u: BoardUnit }) {
     try { await fn(); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(null); }
   };
   const toggle = (m: Member, on: boolean) => {
-    if (!on && !window.confirm(`Bỏ đề xuất ${m.name}? Phiếu đề xuất và phiếu KPI (chưa nhập) sẽ bị xoá.`)) return;
     run(`t-${m.userId}`, () => api("/api/khen-thuong/chon", { body: { periodId: u.periodId, unitType: u.type, unitId: u.id, userId: m.userId, on } }));
   };
   const save = (id: string, body: object) => run(`s-${id}`, () => api(`/api/khen-thuong/${id}`, { method: "PUT", body }));
@@ -207,7 +207,7 @@ function Unit({ u }: { u: BoardUnit }) {
             {todo.length ? <div className="text-sm text-amber-700">Còn {todo.length}/{picked.length} người chưa xong ({todo.slice(0, 5).map((x) => x.m.name).join(", ")}{todo.length > 5 ? "…" : ""}) — cần: {[...new Set(todo.flatMap((x) => x.miss))].join(", ")}. Xem ô chữ cam trong danh sách.</div>
               : <div className="text-sm text-emerald-700">✓ Đủ {picked.length}/{picked.length} người — sẵn sàng gửi.</div>}
           </div>
-          <button type="button" className="btn btn-primary" disabled={!!busy || todo.length > 0} onClick={() => window.confirm(`Gửi danh sách ${u.name} (${picked.length} người) cho Ban Kiểm soát?`) && run("submit", () => api(`/api/khen-thuong/bth/${u.list!.id}`, { body: { action: "submit" } }))}>Gửi BKS →</button>
+          <button type="button" className="btn btn-primary" disabled={!!busy || todo.length > 0} onClick={async () => (await uiConfirm(`Gửi danh sách ${u.name} (${picked.length} người) cho Ban Kiểm soát?`)) && run("submit", () => api(`/api/khen-thuong/bth/${u.list!.id}`, { body: { action: "submit" } }))}>Gửi BKS →</button>
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiPrompt } from "@/components/dialog";
 import { useLocalDraft } from "@/components/local-draft";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -104,10 +105,10 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
     setBusy(true); setErr(null); setMsg(null);
     try { await fn(); setMsgWarn(false); setMsg(ok); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
-  const act = (action: string, confirmText: string, ask?: string, required = false) => {
+  const act = async (action: string, confirmText: string, ask?: string, required = false) => {
     let text: string | undefined;
-    if (ask) { const r = window.prompt(ask); if (r === null) return; if (required && !r.trim()) return; text = r.trim() || undefined; }
-    else if (!window.confirm(confirmText)) return;
+    if (ask) { const r = await uiPrompt(ask); if (r === null) return; if (required && !r.trim()) return; text = r.trim() || undefined; }
+    else if (!await uiConfirm(confirmText)) return;
     void run(async () => { const v = await save(true); await api(`/api/kpi-bch/${view.id}/action`, { body: { action, version: v, text } }); }, "Đã thực hiện");
   };
 

@@ -1,4 +1,5 @@
 "use client";
+import { uiPrompt, uiAlert } from "@/components/dialog";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -31,13 +32,13 @@ export default function WorkEditor({ userId, name, work, sites }: { userId: stri
   const warn = ids.length < 2 && given.length ? "Trọng số chỉ dùng khi kiêm nhiệm từ 2 công trình" : sum > 100 ? `Tổng ${sum}% vượt 100%` : !rest && ids.length > 1 && given.length && Math.abs(sum - 100) > 0.01 ? `Tổng phải bằng 100% (đang ${sum}%)` : null;
 
   async function save() {
-    const reason = window.prompt("Lý do thay đổi (ghi nhật ký):");
+    const reason = await uiPrompt("Lý do thay đổi (ghi nhật ký):");
     if (!reason?.trim()) return;
     setBusy(true); setErr(null);
     try {
       const weights = Object.fromEntries(ids.filter((id) => sel[id] !== "").map((id) => [id, Number(sel[id])]));
       const r = await api<{ sheetsUpdated: number }>(`/api/admin/accounts/${userId}/projects`, { body: { siteId: main && chosenSites.includes(main) ? main : null, projectIds: ids, projectWeights: weights, reason } });
-      if (r.sheetsUpdated) window.alert(`Đã cập nhật trọng số cho ${r.sheetsUpdated} phiếu KPI chức danh của đợt chưa công bố.`);
+      if (r.sheetsUpdated) await uiAlert(`Đã cập nhật trọng số cho ${r.sheetsUpdated} phiếu KPI chức danh của đợt chưa công bố.`);
       setOpen(false); router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }

@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm } from "@/components/dialog";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -37,13 +38,13 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
 
   async function run() {
     if (pw !== pw2) { setErr(new ApiError("Hai lần nhập mật khẩu không khớp", "VALIDATION")); return; }
-    if (!window.confirm(`Tạo ${total} tài khoản mô phỏng và ${liveMode ? "1 đợt xét ĐANG CHẠY DỞ để tự đăng nhập thao tác" : "chạy trọn 1 đợt xét đến công bố"}?`)) return;
+    if (!await uiConfirm(`Tạo ${total} tài khoản mô phỏng và ${liveMode ? "1 đợt xét ĐANG CHẠY DỞ để tự đăng nhập thao tác" : "chạy trọn 1 đợt xét đến công bố"}?`)) return;
     setBusy(true); setErr(null);
     try { setSt(await api<Status>("/api/admin/simulation", { body: { action: "run", total, password: pw, live: liveMode } })); setPw(""); setPw2(""); }
     catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
   async function clean() {
-    if (!window.confirm("Xóa TOÀN BỘ dữ liệu mô phỏng (tài khoản mp.*, đợt [MÔ PHỎNG], khối/phòng/cụm [MP])? Dữ liệu thật không bị ảnh hưởng.")) return;
+    if (!await uiConfirm("Xóa TOÀN BỘ dữ liệu mô phỏng (tài khoản mp.*, đợt [MÔ PHỎNG], khối/phòng/cụm [MP])? Dữ liệu thật không bị ảnh hưởng.")) return;
     setBusy(true); setErr(null);
     try { const r = await api<{ status: Status }>("/api/admin/simulation", { body: { action: "clean" } }); setSt(r.status); }
     catch (e) { setErr(e as ApiError); } finally { setBusy(false); }

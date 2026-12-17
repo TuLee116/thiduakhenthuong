@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiPrompt } from "@/components/dialog";
 import { useLocalDraft } from "@/components/local-draft";
 import { CellGuide } from "@/components/cell-guide";
 import { useMemo, useState } from "react";
@@ -45,8 +46,8 @@ export default function EssayForm({ view, nominationId = null }: { view: View; n
   }
   async function act(action: string, confirmText: string, ask?: string, required = false) {
     let text: string | undefined;
-    if (ask) { const t = window.prompt(ask); if (t === null) return; if (required && !t.trim()) return; text = t; }
-    else if (confirmText && !window.confirm(confirmText)) return;
+    if (ask) { const t = await uiPrompt(ask); if (t === null) return; if (required && !t.trim()) return; text = t; }
+    else if (confirmText && !await uiConfirm(confirmText)) return;
     setBusy(true); setErr(null);
     try { const v = dirty ? await save() : ver; await api(`/api/phieu-tu-luan/${view.id}`, { body: { action, version: v, text } }); router.refresh(); window.location.reload(); }
     catch (e) { setErr(e as ApiError); setBusy(false); }

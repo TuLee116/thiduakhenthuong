@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiAlert } from "@/components/dialog";
 import { useState } from "react";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { ImportTabs } from "./tabs";
@@ -25,8 +26,8 @@ export default function ImportPage() {
   async function commit() {
     if (!p) return;
     const parts = [p.summary.create && `thêm ${p.summary.create} người mới`, p.summary.update && `cập nhật ${p.summary.update} người`].filter(Boolean);
-    if (!parts.length) { window.alert("File không có thay đổi nào so với dữ liệu hiện có."); return; }
-    if (!window.confirm(`Ghi dữ liệu: ${parts.join(" và ")}?`)) return;
+    if (!parts.length) { await uiAlert("File không có thay đổi nào so với dữ liệu hiện có."); return; }
+    if (!await uiConfirm(`Ghi dữ liệu: ${parts.join(" và ")}?`)) return;
     setBusy(true); setErr(null);
     try { setDone(await api<Done>("/api/admin/import/commit", { body: { batchId: p.batchId } })); setP(null); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }

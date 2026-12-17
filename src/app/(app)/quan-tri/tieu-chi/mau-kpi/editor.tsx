@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm } from "@/components/dialog";
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -30,7 +31,7 @@ export function KpiTemplateEditor({ title, rows }: { title: string; rows: TplRow
   }
   async function commit(t: TplRow) {
     if (!file || !p) return;
-    if (!window.confirm(`Ghi phiên bản mới “${name}” (${p.changes.length} thay đổi so với ${t.code})?`)) return;
+    if (!await uiConfirm(`Ghi phiên bản mới “${name}” (${p.changes.length} thay đổi so với ${t.code})?`)) return;
     setBusy(true); setErr(null);
     try {
       const r = await api<{ code: string; moved: number }>("/api/admin/criteria/kpi-templates/commit", { form: form(t, file, { name, replace: replace ? "1" : "0" }) });
@@ -43,7 +44,7 @@ export function KpiTemplateEditor({ title, rows }: { title: string; rows: TplRow
     try { await api("/api/admin/criteria/kpi-templates/active", { body: { kind: t.kind, id: t.id, active: !t.active } }); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
   async function makeDefault(t: TplRow) {
-    if (!window.confirm(`Đặt “${t.name}” làm mẫu mặc định? Đợt mới tạo sẽ tự chọn mẫu này (đợt đã có giữ nguyên).`)) return;
+    if (!await uiConfirm(`Đặt “${t.name}” làm mẫu mặc định? Đợt mới tạo sẽ tự chọn mẫu này (đợt đã có giữ nguyên).`)) return;
     setBusy(true); setErr(null);
     try { await api("/api/admin/criteria/kpi-templates/default", { body: { kind: t.kind, id: t.id } }); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }

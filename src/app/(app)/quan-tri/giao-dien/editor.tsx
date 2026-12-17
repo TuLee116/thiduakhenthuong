@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm } from "@/components/dialog";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -58,7 +59,7 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
     catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
   async function reset() {
-    if (!window.confirm("Khôi phục toàn bộ nội dung và bố cục về mặc định?")) return;
+    if (!await uiConfirm("Khôi phục toàn bộ nội dung và bố cục về mặc định?")) return;
     setBusy(true); setErr(null); setMsg(null);
     try { await api("/api/admin/ui-settings", { method: "DELETE" }); setUi(defaults); setSaved(defaults); setMsg("Đã khôi phục mặc định."); router.refresh(); }
     catch (e) { setErr(e as ApiError); } finally { setBusy(false); }

@@ -4,7 +4,7 @@ import { isSimPeriod } from "@/lib/demo";
  * Phiếu cụm lưu ở bảng riêng (SiteKpiSheet) nên không ảnh hưởng hồ sơ cá nhân / phiếu phòng ban.
  */
 import { randomUUID } from "crypto";
-import { PeriodStatus, type Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/db";
 import { audit } from "@/lib/audit";

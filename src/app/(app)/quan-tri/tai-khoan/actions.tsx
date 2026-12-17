@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiPrompt, uiAlert } from "@/components/dialog";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox } from "@/components/client";
@@ -32,7 +33,7 @@ export default function AccountActions({ user, units = [], lead }: { user: U; un
   const [reason, setReason] = useState("");
 
   async function issue() {
-    const reason = window.prompt("Lý do cấp mã tạm (VD: quên mật khẩu):");
+    const reason = await uiPrompt("Lý do cấp mã tạm (VD: quên mật khẩu):");
     if (reason === null) return;
     try {
       setCred(await api(`/api/admin/accounts/${user.id}/temp`, { body: { reason } }));
@@ -43,28 +44,28 @@ export default function AccountActions({ user, units = [], lead }: { user: U; un
     try { setHist(await api(`/api/admin/accounts/${user.id}/logins`)); } catch (e) { setErr(e as Error); }
   }
   async function toggle() {
-    const reason = window.prompt(user.active ? "Lý do khóa tài khoản:" : "Lý do mở khóa:");
+    const reason = await uiPrompt(user.active ? "Lý do khóa tài khoản:" : "Lý do mở khóa:");
     if (!reason?.trim()) return;
     try { await api(`/api/admin/accounts/${user.id}/active`, { body: { active: !user.active, reason } }); router.refresh(); } catch (e) { setErr(e as Error); }
   }
   async function evaluator() {
     if (user.evaluator) {
-      if (!window.confirm(`Bỏ ${user.fullName} khỏi danh sách người đánh giá? (gỡ khỏi đại diện đơn vị — vẫn đăng nhập và được đánh giá như CBNV)`)) return;
+      if (!await uiConfirm(`Bỏ ${user.fullName} khỏi danh sách người đánh giá? (gỡ khỏi đại diện đơn vị — vẫn đăng nhập và được đánh giá như CBNV)`)) return;
       try { await api(`/api/admin/accounts/${user.id}/evaluator`, { body: { evaluator: false } }); router.refresh(); } catch (e) { setErr(e as Error); }
       return;
     }
-    const titleText = window.prompt(`Cho ${user.fullName} làm NGƯỜI ĐÁNH GIÁ (chọn được để chấm CBNV).\n\nChức danh hiển thị (tự nhập, bỏ trống = theo danh mục):`, user.titleText ?? "");
+    const titleText = await uiPrompt(`Cho ${user.fullName} làm NGƯỜI ĐÁNH GIÁ (chọn được để chấm CBNV).\n\nChức danh hiển thị (tự nhập, bỏ trống = theo danh mục):`, user.titleText ?? "");
     if (titleText === null) return;
-    const rankText = window.prompt("Cấp bậc hiển thị (tự nhập, bỏ trống = theo danh mục):", user.rankText ?? "");
+    const rankText = await uiPrompt("Cấp bậc hiển thị (tự nhập, bỏ trống = theo danh mục):", user.rankText ?? "");
     if (rankText === null) return;
     try { await api(`/api/admin/accounts/${user.id}/evaluator`, { body: { evaluator: true, titleText, rankText } }); router.refresh(); } catch (e) { setErr(e as Error); }
   }
   async function remove() {
-    const reason = window.prompt(`XOÁ SẠCH tài khoản ${user.fullName} (${user.email ?? "chưa có email"})?\n\nXoá tài khoản cùng hồ sơ, điểm, minh chứng, phiếu KPI, bình chọn của người này. Ở hồ sơ người khác mà người này từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”.\nChỉ giữ: Nhật ký + bản sao trong kho GitHub riêng. Không khôi phục trên hệ thống.\n\nLý do xoá:`);
+    const reason = await uiPrompt(`XOÁ SẠCH tài khoản ${user.fullName} (${user.email ?? "chưa có email"})?\n\nXoá tài khoản cùng hồ sơ, điểm, minh chứng, phiếu KPI, bình chọn của người này. Ở hồ sơ người khác mà người này từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”.\nChỉ giữ: Nhật ký + bản sao trong kho GitHub riêng. Không khôi phục trên hệ thống.\n\nLý do xoá:`);
     if (!reason?.trim()) return;
     try {
       const r = await api<{ done: number; skipped: { why: string }[] }>("/api/admin/accounts/bulk", { body: { action: "delete", ids: [user.id], reason } });
-      if (r.done) router.refresh(); else window.alert(`Không xoá được: ${r.skipped[0]?.why ?? "không rõ lý do"}`);
+      if (r.done) router.refresh(); else await uiAlert(`Không xoá được: ${r.skipped[0]?.why ?? "không rõ lý do"}`);
     } catch (e) { setErr(e as Error); }
   }
   async function saveRoles() {

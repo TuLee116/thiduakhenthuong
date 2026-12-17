@@ -1,4 +1,5 @@
 "use client";
+import { uiPrompt } from "@/components/dialog";
 /** BKS / Lãnh đạo xem BTH dạng bảng tính (cả khi Cấp 1 đang lập) và duyệt BTH đã gửi đề xuất khen thưởng: Ghi chú (Đồng ý / Không đồng ý / Xem xét lại), điều chỉnh ưu tiên kèm lý do, trả lại kèm lý do */
 import { useState } from "react";
 import Link from "next/link";
@@ -22,7 +23,7 @@ function ListCard({ l, site, canReview }: { l: ReviewList; site: boolean; canRev
   const [busy, setBusy] = useState(false);
   const edit = canReview && l.status === "SUBMITTED";
   const ret = async () => {
-    const reason = window.prompt(`Lý do trả lại BTH ${l.unit} cho ${l.proposer}:`);
+    const reason = await uiPrompt(`Lý do trả lại BTH ${l.unit} cho ${l.proposer}:`);
     if (reason === null || !reason.trim()) return;
     setBusy(true); setErr(null);
     try { await api(`/api/khen-thuong/bth/${l.id}`, { body: { action: "return", reason } }); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }

@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm } from "@/components/dialog";
 /** Quản trị thêm / sửa / xoá giải thưởng bổ sung của đợt (tên, loại, tiêu chí) — ngay trên Tổng quan */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -25,7 +26,7 @@ export function AwardEditor({ periodId, award, mode }: { periodId: string; award
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };
   const del = async () => {
-    if (!award || !window.confirm(`Xoá giải "${award.name}"?`)) return;
+    if (!award || !await uiConfirm(`Xoá giải "${award.name}"?`)) return;
     setBusy(true);
     try { await api(`/api/admin/periods/${periodId}/giai`, { method: "DELETE", body: { awardId: award.id } }); setOpen(false); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };

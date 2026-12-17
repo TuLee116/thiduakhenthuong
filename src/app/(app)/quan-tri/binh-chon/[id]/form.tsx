@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiPrompt } from "@/components/dialog";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -41,10 +42,10 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
     method: "PUT",
     body: { version: c.version, data: { ...f, voterGradeIds: [], voterPositionIds: [], rules: f.rules || null, scoreMin: Number(f.scoreMin), scoreMax: Number(f.scoreMax), decimals: Number(f.decimals), minTargets: Number(f.minTargets) } },
   }), "Đã lưu cấu hình");
-  const act = (action: string, q: string, askReason = false) => {
+  const act = async (action: string, q: string, askReason = false) => {
     let reason: string | undefined;
-    if (askReason) { const r = window.prompt(q); if (!r?.trim()) return; reason = r; }
-    else if (!window.confirm(q)) return;
+    if (askReason) { const r = await uiPrompt(q); if (!r?.trim()) return; reason = r; }
+    else if (!await uiConfirm(q)) return;
     return run(() => api(`/api/admin/votes/${c.id}/action`, { body: { action, reason } }), "Đã thực hiện");
   };
   const toggleType = (t: "DEPARTMENT" | "BLOCK", on: boolean) => set({ targetTypes: on ? [...new Set([...f.targetTypes, t])] : f.targetTypes.filter((x) => x !== t) });

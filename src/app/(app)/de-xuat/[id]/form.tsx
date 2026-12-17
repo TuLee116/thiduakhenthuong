@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm } from "@/components/dialog";
 /** PHIẾU ĐỀ XUẤT KHEN THƯỞNG CÁ NHÂN (mẫu "Phiếu đề xuất khen thưởng") — điền trên hệ thống, chuyển người ngay trong phiếu */
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -44,7 +45,7 @@ export default function NominationForm({ view }: { view: View }) {
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };
   const i = view.peers.findIndex((p) => p.id === view.id);
-  const go = (id: string | undefined) => { if (!id || id === view.id) return; if (dirty && !window.confirm("Phiếu có thay đổi chưa lưu. Chuyển người và bỏ thay đổi?")) return; router.push(`/de-xuat/${id}`); };
+  const go = async (id: string | undefined) => { if (!id || id === view.id) return; if (dirty && !await uiConfirm("Phiếu có thay đổi chưa lưu. Chuyển người và bỏ thay đổi?")) return; router.push(`/de-xuat/${id}`); };
   const back = view.unitType === "SITE" ? "/kpi-bch" : "/phieu-tu-luan";
   const kpiHref = view.sheetId ? `${view.sheetType === "BCH" ? "/kpi-bch" : "/phieu-tu-luan"}/${view.sheetId}` : null;
   const ta = (k: "reason" | "strengths" | "weaknesses" | "headComment", rows = 3, ph = "") => <textarea className="input" rows={rows} value={f[k]} readOnly={ro} placeholder={ph} onChange={(e) => set(k, e.target.value)} />;

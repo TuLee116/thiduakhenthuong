@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiPrompt } from "@/components/dialog";
 import { createContext, useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -45,7 +46,7 @@ export function BulkBar({ total, filter }: { total: number; filter: Filter }) {
   async function quickDelete() {
     const k = b.sel.size;
     if (!k) return;
-    const why = window.prompt(`XOÁ SẠCH ${k} tài khoản đã chọn?\n\nXoá tài khoản + hồ sơ, điểm, minh chứng, KPI, bình chọn của từng người. Hồ sơ người khác họ từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”. Bỏ qua tài khoản quản trị và chính bạn. Chỉ giữ Nhật ký + bản sao trong kho GitHub riêng.\n\nLý do xoá:`);
+    const why = await uiPrompt(`XOÁ SẠCH ${k} tài khoản đã chọn?\n\nXoá tài khoản + hồ sơ, điểm, minh chứng, KPI, bình chọn của từng người. Hồ sơ người khác họ từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”. Bỏ qua tài khoản quản trị và chính bạn. Chỉ giữ Nhật ký + bản sao trong kho GitHub riêng.\n\nLý do xoá:`);
     if (!why?.trim()) return;
     setBusy(true); setErr(null); setRes(null);
     try {
@@ -56,7 +57,7 @@ export function BulkBar({ total, filter }: { total: number; filter: Filter }) {
 
   async function run() {
     if (!n) return;
-    if (!window.confirm(`${ACTION[action]} cho ${n} tài khoản${scope === "filter" ? " (toàn bộ kết quả lọc)" : ""}?${action === "delete" ? "\n\nXOÁ SẠCH: tài khoản + hồ sơ, điểm, minh chứng, KPI, bình chọn của từng người. Hồ sơ người khác họ từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”. Chỉ giữ Nhật ký + bản sao trong kho GitHub riêng." : ""}`)) return;
+    if (!await uiConfirm(`${ACTION[action]} cho ${n} tài khoản${scope === "filter" ? " (toàn bộ kết quả lọc)" : ""}?${action === "delete" ? "\n\nXOÁ SẠCH: tài khoản + hồ sơ, điểm, minh chứng, KPI, bình chọn của từng người. Hồ sơ người khác họ từng duyệt/chốt sẽ hiện “Tài khoản đã xoá”. Chỉ giữ Nhật ký + bản sao trong kho GitHub riêng." : ""}`)) return;
     setBusy(true); setErr(null); setRes(null);
     try {
       const r = await api<Result>("/api/admin/accounts/bulk", { body: { action, reason, includeChanged, ...(scope === "sel" ? { ids: [...b.sel] } : { filter }) } });

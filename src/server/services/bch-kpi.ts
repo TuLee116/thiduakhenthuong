@@ -3,7 +3,7 @@
  *  - Chức danh KPI lấy theo Chức vụ (ánh xạ 1 lần: Position.bchTitleNo); cụm theo nơi làm việc (Site).
  */
 import { randomUUID } from "crypto";
-import { PeriodStatus, type Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/db";
 import { audit } from "@/lib/audit";

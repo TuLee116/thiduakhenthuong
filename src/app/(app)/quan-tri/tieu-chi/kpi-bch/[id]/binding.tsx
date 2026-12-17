@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm } from "@/components/dialog";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -45,7 +46,7 @@ export function BindAll({ templateId, missing, unmappedSuggest }: { templateId: 
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const go = async (action: "auto" | "create") => {
-    if (action === "create" && !window.confirm(`Tạo chức vụ mới cho ${missing} chức danh chưa có chức vụ (tên = tên chức danh, cấp mặc định = cấp của chức danh) và gắn bộ KPI tương ứng?\n\nChức vụ đã có cùng tên (không phân biệt hoa/thường, dấu) sẽ được gắn, KHÔNG tạo trùng.`)) return;
+    if (action === "create" && !await uiConfirm(`Tạo chức vụ mới cho ${missing} chức danh chưa có chức vụ (tên = tên chức danh, cấp mặc định = cấp của chức danh) và gắn bộ KPI tương ứng?\n\nChức vụ đã có cùng tên (không phân biệt hoa/thường, dấu) sẽ được gắn, KHÔNG tạo trùng.`)) return;
     setBusy(true); setErr(null); setMsg(null);
     try {
       const r = await api<{ auto: number; created: number; skipped: string[] }>("/api/admin/bch-titles", { body: { action, templateId } });

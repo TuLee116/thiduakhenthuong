@@ -3,7 +3,7 @@
  * Mỗi Khối có trong mẫu (khớp theo MÃ Khối ở Tổ chức) và có đại diện → 1 phiếu: Khối tự đánh giá → BKS → Ban lãnh đạo.
  */
 import { randomUUID } from "crypto";
-import { PeriodStatus, type Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/db";
 import { audit } from "@/lib/audit";

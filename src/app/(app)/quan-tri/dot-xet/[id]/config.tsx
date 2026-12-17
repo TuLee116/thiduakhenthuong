@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiPrompt, uiAlert } from "@/components/dialog";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -85,8 +86,8 @@ export default function PeriodConfig(props: Props) {
   async function saveAll() {
     if (dirtyG && (hardDate || !g.code.trim() || !g.name.trim())) { setErr(new Error(`Chưa lưu được: ${hardDate ?? "nhập mã và tên đợt"}.`)); return false; }
     let reason: string | undefined;
-    if (dirtyC && !draft && !window.confirm("Đợt đang tạm dừng — áp dụng nội dung mới cho các phiếu CHƯA CHỐT?\n\nSố liệu đã nhập được giữ (tiêu chí trùng mã); phiếu đã chốt giữ nguyên. Bấm ▶ Tiếp tục khi xong.")) return false;
-    if (dirtyG && !draft) { const r = window.prompt("Đợt đang mở — nhập lý do sửa (ghi nhật ký):"); if (!r?.trim()) return false; reason = r.trim(); }
+    if (dirtyC && !draft && !await uiConfirm("Đợt đang tạm dừng — áp dụng nội dung mới cho các phiếu CHƯA CHỐT?\n\nSố liệu đã nhập được giữ (tiêu chí trùng mã); phiếu đã chốt giữ nguyên. Bấm ▶ Tiếp tục khi xong.")) return false;
+    if (dirtyG && !draft) { const r = await uiPrompt("Đợt đang mở — nhập lý do sửa (ghi nhật ký):"); if (!r?.trim()) return false; reason = r.trim(); }
     setBusy(true); setErr(null); setMsg(null);
     try {
       if (dirtyG) await api(`/api/admin/periods/${p.id}`, { method: "PUT", body: { version: p.version, reason, data: { ...g, submitDeadline: `${g.submitDeadline}T23:59:59+07:00` } } });
@@ -112,8 +113,8 @@ export default function PeriodConfig(props: Props) {
   }
   const action = async (a: "open" | "close" | "pause" | "resume" | "finalize" | "publish", q: string, askReason?: string) => {
     let reason: string | undefined;
-    if (askReason) { const r = window.prompt(`${q}\n\n${askReason}`); if (r === null) return; if (!r.trim()) { window.alert("Cần nhập lý do."); return; } reason = r.trim(); }
-    else if (!window.confirm(q)) return;
+    if (askReason) { const r = await uiPrompt(`${q}\n\n${askReason}`); if (r === null) return; if (!r.trim()) { await uiAlert("Cần nhập lý do."); return; } reason = r.trim(); }
+    else if (!await uiConfirm(q)) return;
     setBusy(true); setErr(null); setMsg(null);
     try {
       const r = await api<{ siteKpi?: number; bchKpi?: number; essay?: number }>(`/api/admin/periods/${p.id}/action`, { body: { action: a, reason } });

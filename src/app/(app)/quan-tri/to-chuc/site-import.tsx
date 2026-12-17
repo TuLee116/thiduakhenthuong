@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm, uiAlert } from "@/components/dialog";
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
@@ -23,8 +24,8 @@ export default function SiteImport() {
   async function commit() {
     if (!file || !p) return;
     const n = p.areas.flatMap((a) => a.clusters).filter((c) => c.action !== "same").length;
-    if (!n) { window.alert("File không có thay đổi nào so với dữ liệu hiện có."); return; }
-    if (!window.confirm(`Ghi ${n} cụm công trình (kèm danh sách công trình của từng cụm)?`)) return;
+    if (!n) { await uiAlert("File không có thay đổi nào so với dữ liệu hiện có."); return; }
+    if (!await uiConfirm(`Ghi ${n} cụm công trình (kèm danh sách công trình của từng cụm)?`)) return;
     setBusy(true); setErr(null);
     try {
       const r = await send<{ created: number; updated: number; same: number; projects: number }>(file, true);

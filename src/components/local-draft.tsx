@@ -1,4 +1,5 @@
 "use client";
+import { uiConfirm } from "@/components/dialog";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -84,7 +85,7 @@ export function useLocalDraft<T>(key: string | null, value: T, dirty: boolean, v
         {pending.ver !== null && version !== null && pending.ver !== version && <> Lưu ý: phiếu đã được cập nhật sau thời điểm đó — kiểm tra lại trước khi lưu.</>}
       </div>
       <button className="btn btn-sm btn-primary" onClick={() => { restoreRef.current(pending.v); setPending(null); }}>Khôi phục nháp</button>
-      <button className="btn btn-sm" onClick={() => { if (!window.confirm("Bỏ bản nháp này? Các giá trị đang chấm dở sẽ mất.")) return; try { window.localStorage.removeItem(PREFIX + key); } catch { /* bỏ qua */ } setPending(null); }}>Bỏ nháp</button>
+      <button className="btn btn-sm" onClick={async () => { if (!await uiConfirm("Bỏ bản nháp này? Các giá trị đang chấm dở sẽ mất.")) return; try { window.localStorage.removeItem(PREFIX + key); } catch { /* bỏ qua */ } setPending(null); }}>Bỏ nháp</button>
     </div>
   ) : null;
 
