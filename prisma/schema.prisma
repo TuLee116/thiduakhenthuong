@@ -293,6 +293,7 @@ model Period {
   blockKpiPlans             Json                @default("{}")
   blockKpiSheets            BlockKpiSheet[]
   nominationLists           NominationList[]
+  nominationLimits          NominationLimit[]
   customAwards              CustomAward[]
 }
 
@@ -784,4 +785,23 @@ model CustomAward {
   updatedAt DateTime @updatedAt
 
   @@index([periodId])
+}
+
+/// Giới hạn trần đề xuất khen thưởng do BKS (Cấp 2) đặt theo đợt + loại đơn vị.
+/// unitId: "" = mức chung cho MỖI đơn vị · "*" = tổng toàn đợt · id cụm/Khối-Ban = mức riêng đơn vị đó (thay mức chung).
+/// null = không giới hạn.
+model NominationLimit {
+  id          String   @id @default(cuid())
+  periodId    String
+  period      Period   @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  unitType    String
+  unitId      String   @default("")
+  maxPeople   Int?
+  maxXs       Int?
+  maxTot      Int?
+  maxKhac     Int?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+
+  @@unique([periodId, unitType, unitId])
 }

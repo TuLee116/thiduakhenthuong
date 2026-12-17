@@ -8,6 +8,8 @@ import { isRepresentative } from "@/server/services/proposals";
 import { nominationBoard, nominationReviewBoard } from "@/server/services/nominations";
 import { isLevel2, isLevel3 } from "@/lib/levels";
 import { ReviewBoard } from "../de-xuat/review-board";
+import { LimitPanel } from "../de-xuat/limits";
+import { limitBoard } from "@/server/services/nomination-limits";
 import { NominationBoard } from "../de-xuat/nomination-board";
 import { boardUnits } from "../de-xuat/units";
 import { listEssaySheets } from "@/server/services/essay";
@@ -22,6 +24,7 @@ export default async function Page() {
   // Cấp 1: BTH đề xuất khen thưởng theo Khối/Ban; phiếu khác (tập thể, duyệt / theo dõi) bên dưới
   // BKS / Lãnh đạo: BTH đã gửi của các đơn vị
   const review = await nominationReviewBoard(a, "BLOCK");
+  const limits = await limitBoard(a, "BLOCK");
   const units = (await isRepresentative(a)) ? boardUnits(await nominationBoard(a), "BLOCK") : [];
   const inBoard = new Set(units.flatMap((u) => u.members.flatMap((m) => (m.item?.sheetId ? [m.item.sheetId] : []))));
   const others = rows.filter((r) => !inBoard.has(r.id));
@@ -34,6 +37,7 @@ export default async function Page() {
           { v: `${rows.length ? Math.round((rows.filter((r) => r.official).length / rows.length) * 100) : 0}%`, ring: rows.length ? (rows.filter((r) => r.official).length / rows.length) * 100 : 0, l: `đã chốt ${rows.filter((r) => r.official).length}/${rows.length}` },
         ]} />
       {units.length > 0 && <NominationBoard units={units} />}
+      <LimitPanel periods={limits} site={false} />
       {review.length > 0 && <ReviewBoard lists={review} site={false} canReview={isLevel2(a) || isLevel3(a)} />}
       {(others.length > 0 || !units.length) && <section className="crit-card">
       <CardHead title={units.length ? "Phiếu khác (tập thể, duyệt / theo dõi)" : "Danh sách phiếu"} sub={`${others.length} phiếu`} />

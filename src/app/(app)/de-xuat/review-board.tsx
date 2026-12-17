@@ -1,12 +1,13 @@
 "use client";
-/** BKS / Lãnh đạo duyệt BTH đề xuất khen thưởng: Ghi chú (Đồng ý / Không đồng ý / Xem xét lại), điều chỉnh ưu tiên kèm lý do, trả lại kèm lý do */
+/** BKS / Lãnh đạo xem BTH dạng bảng tính (cả khi Cấp 1 đang lập) và duyệt BTH đã gửi đề xuất khen thưởng: Ghi chú (Đồng ý / Không đồng ý / Xem xét lại), điều chỉnh ưu tiên kèm lý do, trả lại kèm lý do */
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
+import { LimitBar, type LimitView } from "./limits";
 
 type Item = { id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: { note: string | null; priority: number | null; reason: string | null } };
-export type ReviewList = { id: string; status: string; returnReason: string | null; period: string; unit: string; proposer: string; items: Item[] };
+export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; items: Item[] };
 const AWARD: Record<string, string> = { XS: "Hoàn thành xuất sắc nhiệm vụ", TOT: "Hoàn thành tốt nhiệm vụ", KHAC: "Khác" };
 const NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"];
 
@@ -26,25 +27,37 @@ function ListCard({ l, site, canReview }: { l: ReviewList; site: boolean; canRev
     setBusy(true); setErr(null);
     try { await api(`/api/khen-thuong/bth/${l.id}`, { body: { action: "return", reason } }); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };
+  const ST: Record<string, [string, string]> = { DRAFT: ["Đang lập · Cấp 1 chưa gửi", "bg-slate-100 text-slate-700"], SUBMITTED: ["Đã gửi · chờ duyệt", "bg-blue-100 text-blue-800"], RETURNED: ["Đã trả lại", "bg-amber-100 text-amber-800"] };
+  const cols = (site ? 10 : 9) + (edit ? 1 : 0);
+  const letters = Array.from({ length: cols }, (_, i) => String.fromCharCode(65 + i));
   return (
     <section className="crit-card space-y-3">
       <header className="crit-head !mb-0">
         <div className="min-w-0">
           <h2 className="crit-title">BTH đề xuất khen thưởng · {l.unit}</h2>
-          <span className="crit-sub">{l.period} · Người đề xuất: {l.proposer} · {l.items.length} người</span>
+          <span className="crit-sub">{l.period} · Người đề xuất (Cấp 1): {l.proposer} · {l.items.length} người</span>
         </div>
-        <span className={`badge ml-auto ${l.status === "SUBMITTED" ? "bg-blue-100 text-blue-800" : "bg-amber-100 text-amber-800"}`}>{l.status === "SUBMITTED" ? "Chờ duyệt" : "Đã trả lại"}</span>
+        <span className={`badge ml-auto ${(ST[l.status] ?? ST.DRAFT)[1]}`}>{(ST[l.status] ?? ST.DRAFT)[0]}</span>
         {edit && <button type="button" className="btn btn-sm" disabled={busy} onClick={ret}>Trả lại</button>}
       </header>
+      <LimitBar l={l.limit} unitName={l.unit} />
       {l.status === "RETURNED" && l.returnReason && <div className="warn text-sm">Lý do trả lại: {l.returnReason}</div>}
       <ErrorBox error={err} />
-      <div className="tbl-wrap"><table className="tbl text-sm" style={{ minWidth: site ? "92rem" : "84rem" }}>
+      <div className="tbl-wrap"><table className="xl text-sm" style={{ minWidth: site ? "92rem" : "84rem" }}>
         <thead>
-          <tr><th className="w-10">STT</th><th>Họ và tên</th><th>Chức danh</th><th>Cấp bậc</th><th>Nội dung khen thưởng</th><th className="text-center">Ưu tiên<span className="th-sub">Cấp 1</span></th>
-            {site && <th className="text-right">Điểm KPI<span className="th-sub">BCH đánh giá</span></th>}
-            <th>Phiếu</th><th>Ghi chú</th><th>Điều chỉnh ưu tiên<span className="th-sub">kèm lý do</span></th>{edit && <th />}</tr>
+          <tr><th className="xl-n" />{letters.map((c) => <th key={c}>{c}</th>)}</tr>
         </thead>
-        <tbody>{l.items.map((it, i) => <Row key={it.id} it={it} i={i} site={site} edit={edit} />)}</tbody>
+        <tbody>
+          <tr className="xl-title"><td className="xl-n">1</td><td colSpan={cols}>DANH SÁCH CÁ NHÂN ĐƯỢC ĐỀ XUẤT KHEN THƯỞNG</td></tr>
+          <tr className="xl-cap"><td className="xl-n">2</td><td colSpan={cols}>Đơn vị: <b>{l.unit}</b> · {l.period} · Người lập: {l.proposer}</td></tr>
+          <tr className="xl-h">
+            <td className="xl-n">3</td><td>STT</td><td>Họ và tên</td><td>Chức danh</td><td>Cấp bậc</td><td>Nội dung khen thưởng</td><td>Ưu tiên<span className="th-sub">Cấp 1</span></td>
+            {site && <td>Điểm KPI<span className="th-sub">BCH đánh giá</span></td>}
+            <td>Phiếu</td><td>Ghi chú<span className="th-sub">BKS / Lãnh đạo</span></td><td>Điều chỉnh ưu tiên<span className="th-sub">kèm lý do</span></td>{edit && <td />}
+          </tr>
+          {l.items.map((it, i) => <Row key={it.id} it={it} i={i} site={site} edit={edit} />)}
+          {!l.items.length && <tr><td className="xl-n">4</td><td colSpan={cols} className="py-3 text-center text-[var(--shell-muted)]">Cấp 1 chưa chọn CBNV nào.</td></tr>}
+        </tbody>
       </table></div>
     </section>
   );
@@ -68,7 +81,7 @@ function Row({ it, i, site, edit }: { it: Item; i: number; site: boolean; edit: 
   const kpiHref = it.sheetId ? `${it.sheetType === "BCH" ? "/kpi-bch" : "/phieu-tu-luan"}/${it.sheetId}` : null;
   return (
     <tr>
-      <td>{i + 1}</td><td className="font-semibold">{it.name}</td><td>{it.position}</td><td>{it.grade || "—"}</td>
+      <td className="xl-n">{i + 4}</td><td className="text-center">{i + 1}</td><td className="font-semibold">{it.name}</td><td>{it.position}</td><td>{it.grade || "—"}</td>
       <td>{AWARD[it.award] ?? it.award}{it.award === "KHAC" && it.awardOther ? `: ${it.awardOther}` : ""}</td>
       <td className="text-center font-semibold">{it.priority ? `Ưu tiên ${it.priority}` : "—"}</td>
       {site && <td className="text-right font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td>}

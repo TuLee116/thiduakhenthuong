@@ -8,9 +8,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
+import { LimitBar, hasRoom, type LimitView } from "./limits";
 
 export type BoardUnit = {
-  type: "SITE" | "BLOCK"; id: string; name: string; periodId: string; periodName: string; open: boolean;
+  type: "SITE" | "BLOCK"; id: string; name: string; limit: LimitView | null; periodId: string; periodName: string; open: boolean;
   list: { id: string; status: string; returnReason: string | null } | null;
   members: {
     userId: string; name: string; position: string; title: string | null; grade: string | null; selectable: boolean;
@@ -34,6 +35,7 @@ function Unit({ u }: { u: BoardUnit }) {
   const edit = u.open && (st === "DRAFT" || st === "RETURNED");
   const picked = u.members.filter((m) => m.item);
   const rest = u.members.filter((m) => !m.item);
+  const room = hasRoom(u.limit, "people") && (["XS", "TOT", "KHAC"] as const).some((k) => hasRoom(u.limit, k));
   const run = async (key: string, fn: () => Promise<unknown>) => {
     setBusy(key); setErr(null);
     try { await fn(); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(null); }
@@ -51,6 +53,7 @@ function Unit({ u }: { u: BoardUnit }) {
         </div>
         <span className={`badge ml-auto ${LIST_ST[st][1]}`}>{LIST_ST[st][0]}</span>
       </header>
+      <LimitBar l={u.limit} unitName={u.name} />
       {st === "RETURNED" && u.list?.returnReason && <div className="warn text-sm">BKS / Lãnh đạo trả lại: {u.list.returnReason}</div>}
       <ErrorBox error={err} />
       <div className="tbl-wrap"><table className="tbl text-sm" style={{ minWidth: site ? "94rem" : "86rem" }}>
@@ -78,7 +81,7 @@ function Unit({ u }: { u: BoardUnit }) {
                   {edit ? (
                     <div className="space-y-1">
                       <select className="input !py-1 text-sm" value={it.award} disabled={!!busy} onChange={(e) => save(it.id, { award: e.target.value })} aria-label="Nội dung khen thưởng">
-                        {Object.entries(AWARD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                        {Object.entries(AWARD).map(([k, v]) => { const full = k !== it.award && !hasRoom(u.limit, k as "XS"); return <option key={k} value={k} disabled={full}>{v}{full ? " (hết suất)" : ""}</option>; })}
                       </select>
                       {it.award === "KHAC" && <input className="input !py-1 text-sm" defaultValue={it.awardOther ?? ""} placeholder="Ghi rõ nội dung…" onBlur={(e) => e.target.value !== (it.awardOther ?? "") && save(it.id, { awardOther: e.target.value })} />}
                     </div>
@@ -106,12 +109,12 @@ function Unit({ u }: { u: BoardUnit }) {
 
       {edit && rest.length > 0 && (
         <details className="nom-pick" open={!picked.length}>
-          <summary>CBNV được phân công chưa đề xuất ({rest.length}) — tick để chọn</summary>
+          <summary>CBNV được phân công chưa đề xuất ({rest.length}) — {room ? "tick để chọn" : "đã đủ trần BKS đặt, bỏ bớt người mới chọn thêm được"}</summary>
           <ul>
             {rest.map((m) => (
               <li key={m.userId}>
                 <label className={m.selectable ? "" : "opacity-60"} title={m.selectable ? undefined : "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị"}>
-                  <input type="checkbox" checked={false} disabled={!m.selectable || !!busy} onChange={() => toggle(m.userId, true)} />
+                  <input type="checkbox" checked={false} disabled={!m.selectable || !room || !!busy} onChange={() => toggle(m.userId, true)} />
                   <span className="font-semibold">{m.name}</span><span className="text-[var(--shell-muted)]"> · {m.position}{m.grade ? ` · ${m.grade}` : ""}</span>
                   {busy === `t-${m.userId}` && <span className="text-xs"> đang tạo phiếu…</span>}
                 </label>

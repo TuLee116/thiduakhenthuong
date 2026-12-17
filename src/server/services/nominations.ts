@@ -17,6 +17,7 @@ import { periodScope } from "@/lib/demo";
 import { proposalBoard, proposeBch, withdrawBch } from "./proposals";
 import { proposeEssay, withdrawEssay } from "./essay";
 import { level1Scores } from "./bch-kpi-sheets";
+import { defaultAward, ensureRoom, limitView, lockLimits, overLimits, type AwardKey } from "./nomination-limits";
 
 export const AWARDS = { XS: "Hoàn thành xuất sắc nhiệm vụ", TOT: "Hoàn thành tốt nhiệm vụ", KHAC: "Khác" } as const;
 export const REVIEW_NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"] as const;
@@ -69,10 +70,12 @@ export async function nominationBoard(actor: Actor) {
     for (const s of pp.sites) for (const m of s.members) if (m.sheet) sheetStatus.set(m.sheet.id, m.sheet.status as EvalStatus);
     for (const bl of pp.blocks) for (const m of bl.members) if (m.sheet) sheetStatus.set(m.sheet.id, m.sheet.status as EvalStatus);
   }
+  const lv = new Map<string, Awaited<ReturnType<typeof limitView>>>();
+  for (const pp of b.periods) for (const t of ["SITE", "BLOCK"] as const) lv.set(`${pp.period.id}:${t}`, await limitView(pp.period.id, t, t === "SITE" ? pp.sites.map((s) => s.site.id) : pp.blocks.map((x) => x.block.id)));
   const unit = (periodId: string, type: "SITE" | "BLOCK", id: string, name: string, members: { id: string; name: string; position: string; title?: string | null; selectable: boolean }[]) => {
     const l = lists.find((x) => x.periodId === periodId && x.unitType === type && x.unitId === id) ?? null;
     return {
-      type, id, name,
+      type, id, name, limit: lv.get(`${periodId}:${type}`)?.get(id) ?? null,
       list: l ? { id: l.id, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt } : null,
       members: members.map((m) => {
         const it = l?.items.find((i) => i.userId === m.id) ?? null;
@@ -132,16 +135,31 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
   if (b.on) {
     if (m.item) return { id: m.item.id, sheetId: m.item.sheetId };
     if (!m.selectable) throw invalid("Chức vụ của người này chưa gắn chức danh KPI — liên hệ quản trị");
+    const where = { periodId: b.periodId, unitType: b.unitType, unitId: b.unitId, unitName: u.name, userId: b.userId };
+    await defaultAward(prisma, where); // vượt trần → chặn trước khi tạo phiếu KPI
     let sheetId: string | null = null;
+    let fresh = true;
     try {
       sheetId = sheetType === "BCH" ? (await proposeBch(actor, b.periodId, b.userId)).id : (await proposeEssay(actor, b.periodId, "USER", b.userId)).id;
     } catch (e) {
       if (!(e instanceof AppError && e.code === "CONFLICT")) throw e; // đã có phiếu → dùng phiếu của mình
+      fresh = false;
       sheetId = sheetType === "BCH"
         ? (await prisma.bchKpiSheet.findMany({ where: { periodId: b.periodId, userId: b.userId } })).find((x) => isAssessor(actor, x))?.id ?? null
         : (await prisma.essaySheet.findMany({ where: { periodId: b.periodId, subjectType: "USER", subjectId: b.userId } })).find((x) => isAssessor(actor, x))?.id ?? null;
     }
-    const it = await prisma.nomination.create({ data: { listId: l.id, userId: b.userId, sheetType, sheetId } });
+    let it;
+    try {
+      it = await prisma.$transaction(async (tx) => {
+        await lockLimits(tx, b.periodId, b.unitType);
+        const award = await defaultAward(tx, where);
+        return tx.nomination.create({ data: { listId: l.id, userId: b.userId, sheetType, sheetId, award } });
+      });
+    } catch (e) {
+      // Người chấm khác vừa chọn hết suất → bỏ phiếu KPI vừa tạo
+      if (fresh && sheetId) await (sheetType === "BCH" ? withdrawBch(actor, sheetId) : withdrawEssay(actor, sheetId)).catch(() => undefined);
+      throw e;
+    }
     await audit({ actorId: actor.id, action: "nomination.added", entityType: "Nomination", entityId: it.id, after: { userId: b.userId, unit: `${b.unitType}:${b.unitId}` } });
     return { id: it.id, sheetId };
   }
@@ -174,10 +192,19 @@ export async function saveNomination(actor: Actor, id: string, input: unknown) {
   if (it.list.proposerId !== actor.id) throw forbidden();
   if (!editable(it.list.status) || !openPeriod(it.list.period)) throw invalid("BTH đã gửi BKS hoặc đợt không mở");
   const d = itemSchema.parse(input);
-  await prisma.nomination.update({ where: { id }, data: {
+  const data = {
     ...(d.award ? { award: d.award } : {}), ...(d.awardOther !== undefined ? { awardOther: d.awardOther || null } : {}),
     ...(d.priority !== undefined ? { priority: d.priority } : {}), ...(d.form ? { form: d.form } : {}),
-  } });
+  };
+  const ut = it.list.unitType as "SITE" | "BLOCK";
+  if (d.award && d.award !== it.award) {
+    const unitName = (ut === "SITE" ? await prisma.site.findUnique({ where: { id: it.list.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: it.list.unitId }, select: { name: true } }))?.name;
+    await prisma.$transaction(async (tx) => {
+      await lockLimits(tx, it.list.periodId, ut);
+      await ensureRoom(tx, { periodId: it.list.periodId, unitType: ut, unitId: it.list.unitId, unitName, userId: it.userId, award: d.award as AwardKey, people: false, skipItemId: id });
+      await tx.nomination.update({ where: { id }, data });
+    });
+  } else await prisma.nomination.update({ where: { id }, data });
   return { ok: true };
 }
 
@@ -203,6 +230,9 @@ export async function submitNominationList(actor: Actor, listId: string) {
     if (why.length) miss.push(`${names.get(i.userId) ?? "—"}: ${why.join(", ")}`);
   }
   if (miss.length) throw invalid(`Chưa gửi được BTH — ${miss.join(" · ")}`);
+  const unitName = (l.unitType === "SITE" ? await prisma.site.findUnique({ where: { id: l.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: l.unitId }, select: { name: true } }))?.name ?? "Đơn vị";
+  const over = await overLimits(l.periodId, l.unitType as "SITE" | "BLOCK", l.unitId, unitName);
+  if (over.length) throw invalid(`Vượt giới hạn BKS đặt — bỏ bớt người / đổi nội dung khen thưởng: ${over.join(" · ")}`);
   await prisma.nominationList.update({ where: { id: listId }, data: { status: "SUBMITTED", submittedAt: new Date(), returnReason: null } });
   await audit({ actorId: actor.id, action: "nomination.submitted", entityType: "NominationList", entityId: listId, after: { items: l.items.length } });
   return { ok: true };
@@ -235,17 +265,19 @@ export async function returnNominationList(actor: Actor, listId: string, reason:
   return { ok: true };
 }
 
-/** BTH đã gửi của mọi đơn vị (BKS / Lãnh đạo duyệt; người xem toàn bộ chỉ xem) — có điểm KPI Cấp 1 (Công trình) */
+/** BTH của mọi đơn vị — cả đang lập (Cấp 1 chọn chưa xong) — BKS / Lãnh đạo xem; duyệt khi đã gửi; người xem toàn bộ chỉ xem — có điểm KPI Cấp 1 (Công trình) */
 export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BLOCK") {
   if (!canReview(actor) && !actor.seesAllResults) return [];
-  const lists = await prisma.nominationList.findMany({ where: { unitType, status: { in: ["SUBMITTED", "RETURNED"] }, period: periodScope(actor) }, include: { items: { orderBy: { createdAt: "asc" } }, period: { select: { id: true, name: true, isDemo: true } } }, orderBy: [{ submittedAt: "desc" }] });
+  const lists = await prisma.nominationList.findMany({ where: { unitType, period: periodScope(actor) }, include: { items: { orderBy: { createdAt: "asc" } }, period: { select: { id: true, name: true, isDemo: true } } }, orderBy: [{ submittedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }] });
   const vis = lists;
   const uids = vis.flatMap((l) => [l.proposerId, ...l.items.map((i) => i.userId)]);
   const users = new Map((await prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, rankText: true, position: { select: { name: true } }, grade: { select: { name: true } } } })).map((u) => [u.id, u]));
   const units = unitType === "SITE" ? await prisma.site.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } }) : await prisma.block.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } });
   const scores = await level1Scores(vis.flatMap((l) => l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!)));
+  const lv = new Map<string, Awaited<ReturnType<typeof limitView>>>();
+  for (const pid of new Set(vis.map((l) => l.periodId))) lv.set(pid, await limitView(pid, unitType, vis.filter((l) => l.periodId === pid).map((l) => l.unitId)));
   return vis.map((l) => ({
-    id: l.id, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt, period: l.period.name,
+    id: l.id, limit: lv.get(l.periodId)?.get(l.unitId) ?? null, periodId: l.periodId, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt, period: l.period.name,
     unit: units.find((x) => x.id === l.unitId)?.name ?? "—", proposer: users.get(l.proposerId)?.fullName ?? "—",
     items: l.items.map((i) => {
       const u = users.get(i.userId);

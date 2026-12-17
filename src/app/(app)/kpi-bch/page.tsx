@@ -9,6 +9,8 @@ import { isRepresentative } from "@/server/services/proposals";
 import { nominationBoard, nominationReviewBoard } from "@/server/services/nominations";
 import { isLevel2, isLevel3 } from "@/lib/levels";
 import { ReviewBoard } from "../de-xuat/review-board";
+import { LimitPanel } from "../de-xuat/limits";
+import { limitBoard } from "@/server/services/nomination-limits";
 import { NominationBoard } from "../de-xuat/nomination-board";
 import { boardUnits } from "../de-xuat/units";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
@@ -25,6 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   // Cấp 1: BTH đề xuất khen thưởng theo cụm (chọn CBNV → phiếu đề xuất + KPI); phiếu khác (duyệt / theo dõi) bên dưới
   // BKS / Lãnh đạo: BTH đã gửi của các đơn vị
   const review = await nominationReviewBoard(a, "SITE");
+  const limits = await limitBoard(a, "SITE");
   const units = (await isRepresentative(a)) ? boardUnits(await nominationBoard(a), "SITE") : [];
   const inBoard = new Set(units.flatMap((u) => u.members.flatMap((m) => (m.item?.sheetId ? [m.item.sheetId] : []))));
   const others = rows.filter((r) => !inBoard.has(r.id));
@@ -40,6 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
           { v: `${rows.length ? Math.round((rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100) : 0}%`, ring: rows.length ? (rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100 : 0, l: `đã chốt ${rows.filter((r) => r.status === "FINALIZED").length}/${rows.length}` },
         ]} />
       {units.length > 0 && <NominationBoard units={units} />}
+      <LimitPanel periods={limits} site={true} />
       {review.length > 0 && <ReviewBoard lists={review} site={true} canReview={isLevel2(a) || isLevel3(a)} />}
       {(others.length > 0 || !!sp.q || !!sp.turn) && <form className="crit-card flex flex-wrap items-center gap-2" method="get">
         <input name="q" defaultValue={sp.q ?? ""} className="input max-w-72" placeholder="Tìm tên, mã, chức danh, cụm…" />
