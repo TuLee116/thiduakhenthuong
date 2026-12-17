@@ -14,6 +14,7 @@ import { fold } from "@/lib/text";
 import { BY_ROLE } from "@/lib/levels";
 import { bchConfigSchema, type BchConfig } from "@/server/kpi/bch-kpi";
 import type { Issue } from "@/server/services/periods";
+import { applyBchTemplate, contentMode } from "@/server/services/period-content";
 
 export const bchSetupSchema = z.object({ templateId: z.string().nullable() });
 export type BchSetup = z.infer<typeof bchSetupSchema>;
@@ -43,10 +44,13 @@ export async function saveBchSetup(admin: Actor, periodId: string, input: BchSet
   const data = bchSetupSchema.parse(input);
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
-  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt đã mở: không đổi được mẫu KPI chức danh");
+  const mode = contentMode(p, "mẫu KPI cá nhân");
   if (data.templateId && !(await prisma.bchKpiTemplate.findUnique({ where: { id: data.templateId } }))) throw invalid("Mẫu KPI chức danh không tồn tại");
-  await prisma.period.update({ where: { id: periodId }, data: { bchKpiTemplateId: data.templateId, version: { increment: 1 } } });
-  await audit({ actorId: admin.id, action: "period.bch_kpi_saved", entityType: "Period", entityId: periodId, after: { templateId: data.templateId } });
+  await prisma.$transaction(async (tx) => {
+    if (mode === "paused") await applyBchTemplate(tx, p, data.templateId);
+    await tx.period.update({ where: { id: periodId }, data: { bchKpiTemplateId: data.templateId, version: { increment: 1 } } });
+    await audit({ actorId: admin.id, action: "period.bch_kpi_saved", entityType: "Period", entityId: periodId, before: { templateId: p.bchKpiTemplateId }, after: { templateId: data.templateId, paused: mode === "paused" } }, tx);
+  }, { timeout: 120_000 });
 }
 
 /** Kiểm tra mẫu KPI chức danh trước khi mở đợt; cảnh báo chức danh chưa gắn chức vụ (đại diện không đề xuất được người đó) */

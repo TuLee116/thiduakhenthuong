@@ -41,6 +41,8 @@ export default function PeriodConfig(props: Props) {
   const p = props.period;
   const draft = p.status === "DRAFT";
   const live = p.status === "OPEN" || p.status === "CLOSED";
+  /** Bước 2 sửa được: đang cấu hình, hoặc đã mở nhưng đang tạm dừng (áp dụng cho phiếu chưa chốt) */
+  const editC = draft || (live && p.paused);
   const [step, setStep] = useState<StepKey>(draft ? "info" : "check");
   const g0 = { code: p.code, name: p.name, startDate: d10(p.startDate), endDate: d10(p.endDate), submitDeadline: d10(p.submitDeadline), isDemo: p.isDemo };
   const [g, setG] = useState(g0);
@@ -83,11 +85,12 @@ export default function PeriodConfig(props: Props) {
   async function saveAll() {
     if (dirtyG && (hardDate || !g.code.trim() || !g.name.trim())) { setErr(new Error(`Chưa lưu được: ${hardDate ?? "nhập mã và tên đợt"}.`)); return false; }
     let reason: string | undefined;
+    if (dirtyC && !draft && !window.confirm("Đợt đang tạm dừng — áp dụng nội dung mới cho các phiếu CHƯA CHỐT?\n\nSố liệu đã nhập được giữ (tiêu chí trùng mã); phiếu đã chốt giữ nguyên. Bấm ▶ Tiếp tục khi xong.")) return false;
     if (dirtyG && !draft) { const r = window.prompt("Đợt đang mở — nhập lý do sửa (ghi nhật ký):"); if (!r?.trim()) return false; reason = r.trim(); }
     setBusy(true); setErr(null); setMsg(null);
     try {
       if (dirtyG) await api(`/api/admin/periods/${p.id}`, { method: "PUT", body: { version: p.version, reason, data: { ...g, submitDeadline: `${g.submitDeadline}T23:59:59+07:00` } } });
-      if (dirtyC && draft) {
+      if (dirtyC && editC) {
         const s0 = JSON.parse(savedC) as Content;
         if (c.bch !== s0.bch) await api(`/api/admin/periods/${p.id}/bch-kpi`, { method: "PUT", body: { templateId: c.bch } });
         if (c.site !== s0.site) await api(`/api/admin/periods/${p.id}/site-kpi`, { method: "PUT", body: { templateId: c.site } });
@@ -192,6 +195,8 @@ export default function PeriodConfig(props: Props) {
       {step === "content" && (
         <section className="card space-y-5">
           <StepHead n={2} title="Nội dung đánh giá" desc="Chọn mẫu phiếu dùng trong đợt. Mẫu được chụp vào từng phiếu khi tạo nên sửa mẫu sau này không ảnh hưởng đợt đã mở." />
+          {live && !p.paused && <div className="warn text-sm">Đợt đang chạy — muốn đổi mẫu / kế hoạch năm, bấm <b>⏸ Tạm dừng</b> ở trên rồi sửa và Lưu.</div>}
+          {live && p.paused && <div className="ok text-sm">Đợt đang tạm dừng — sửa được nội dung. Khi Lưu, phiếu <b>chưa chốt</b> chuyển sang mẫu / kế hoạch mới (giữ số liệu đã nhập); phiếu đã chốt giữ nguyên. Xong bấm <b>▶ Tiếp tục</b>.</div>}
           <div className="space-y-2 rounded-xl border border-[var(--shell-line)] p-3">
             <h3 className="!mb-0">Quy trình 3 cấp</h3>
             <p className="text-xs text-slate-500"><b>Cấp 1</b> – đại diện cụm / Khối-Ban (chọn ở <Link href="/quan-tri/to-chuc">Tổ chức</Link>) đề xuất & chấm, chỉ trong đơn vị mình → <b>Cấp 2</b> – Ban Kiểm soát giữ nguyên / điều chỉnh, mọi khu vực → <b>Cấp 3</b> – Ban Lãnh đạo xác nhận & chốt (kết quả = cấp 2). Cấp 2, Cấp 3 theo <b>vai trò</b> tài khoản.</p>
@@ -209,22 +214,22 @@ export default function PeriodConfig(props: Props) {
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-2 rounded-xl border border-[var(--shell-line)] p-3">
               <h3 className="!mb-0">Công trình</h3>
-              <Pick label="KPI tập thể cụm công trình" hint="Mỗi cụm có đại diện → 1 phiếu, tạo khi mở đợt." none="— Không chấm KPI cụm —" opts={props.templates.site} value={c.site} disabled={!draft} onChange={(v) => setC({ ...c, site: v })} />
+              <Pick label="KPI tập thể cụm công trình" hint="Mỗi cụm có đại diện → 1 phiếu, tạo khi mở đợt." none="— Không chấm KPI cụm —" opts={props.templates.site} value={c.site} disabled={!editC} onChange={(v) => setC({ ...c, site: v })} />
               {!draft && props.sheets.site > 0 && <p className="text-xs text-slate-500">Đã tạo {props.sheets.site} phiếu KPI cụm.</p>}
-              <Pick label="KPI cá nhân theo chức danh (33 bộ)" hint="Đại diện cụm đề xuất người và chấm theo bộ KPI của chức danh người đó." none="— Không dùng —" opts={props.templates.bch} value={c.bch} disabled={!draft} onChange={(v) => setC({ ...c, bch: v })} />
+              <Pick label="KPI cá nhân theo chức danh (33 bộ)" hint="Đại diện cụm đề xuất người và chấm theo bộ KPI của chức danh người đó." none="— Không dùng —" opts={props.templates.bch} value={c.bch} disabled={!editC} onChange={(v) => setC({ ...c, bch: v })} />
               {bchTpl && bchTpl.unmapped > 0 && <div className="warn !py-1 text-xs">{bchTpl.unmapped} chức danh chưa gắn chức vụ — <Link href={`/quan-tri/tieu-chi/kpi-bch/${bchTpl.id}`}>gắn ở Hệ quy chiếu →</Link></div>}
               {!draft && props.sheets.bch > 0 && <p className="text-xs text-slate-500">Đã có {props.sheets.bch} phiếu KPI chức danh.</p>}
             </div>
             <div className="space-y-2 rounded-xl border border-[var(--shell-line)] p-3">
               <h3 className="!mb-0">Văn phòng</h3>
-              <Pick label="KPI tập thể Khối / Phòng / Ban" hint="Mỗi Khối có trong mẫu (khớp theo mã Khối) và có đại diện → 1 phiếu, tạo khi mở đợt: Khối tự đánh giá → BKS → Ban lãnh đạo." none="— Không chấm KPI Khối —" opts={props.templates.block} value={c.block} disabled={!draft} onChange={(v) => setC({ ...c, block: v })} />
+              <Pick label="KPI tập thể Khối / Phòng / Ban" hint="Mỗi Khối có trong mẫu (khớp theo mã Khối) và có đại diện → 1 phiếu, tạo khi mở đợt: Khối tự đánh giá → BKS → Ban lãnh đạo." none="— Không chấm KPI Khối —" opts={props.templates.block} value={c.block} disabled={!editC} onChange={(v) => setC({ ...c, block: v })} />
               {blockTpl && blockTpl.plans.length > 0 && (
                 <div className="space-y-1 rounded-lg bg-slate-50 p-2 dark:bg-slate-800/40">
                   <span className="label">Kế hoạch năm (Tiêu chí 1 theo kế hoạch, tỷ đồng)</span>
                   {blockTpl.plans.map((x) => (
                     <label key={x.blockCode} className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="min-w-0 flex-1">{x.name} — {x.label}</span>
-                      <input className="input !w-32 text-right" inputMode="decimal" disabled={!draft} placeholder={x.example ? `vd ${x.example}` : ""} value={c.plans[x.blockCode] ?? ""}
+                      <input className="input !w-32 text-right" inputMode="decimal" disabled={!editC} placeholder={x.example ? `vd ${x.example}` : ""} value={c.plans[x.blockCode] ?? ""}
                         onChange={(e) => { const n = Number(e.target.value.replace(",", ".")); const plans = { ...c.plans }; if (e.target.value.trim() && Number.isFinite(n) && n > 0) plans[x.blockCode] = n; else delete plans[x.blockCode]; setC({ ...c, plans }); }} />
                     </label>
                   ))}
@@ -232,8 +237,8 @@ export default function PeriodConfig(props: Props) {
                 </div>
               )}
               {!draft && props.sheets.block > 0 && <p className="text-xs text-slate-500">Đã tạo {props.sheets.block} phiếu KPI Khối.</p>}
-              <Pick label="Phiếu tự luận tập thể phòng ban" hint="Đại diện Khối/Ban lập cho từng phòng ban." none="— Không dùng —" opts={props.templates.essayUnit} value={c.essayUnit} disabled={!draft} onChange={(v) => setC({ ...c, essayUnit: v })} />
-              <Pick label="Phiếu tự luận cá nhân văn phòng" hint="Đại diện Khối/Ban đề xuất người và điền phiếu." none="— Không dùng —" opts={props.templates.essayInd} value={c.essayInd} disabled={!draft} onChange={(v) => setC({ ...c, essayInd: v })} />
+              <Pick label="Phiếu tự luận tập thể phòng ban" hint="Đại diện Khối/Ban lập cho từng phòng ban." none="— Không dùng —" opts={props.templates.essayUnit} value={c.essayUnit} disabled={!editC} onChange={(v) => setC({ ...c, essayUnit: v })} />
+              <Pick label="Phiếu tự luận cá nhân văn phòng" hint="Đại diện Khối/Ban đề xuất người và điền phiếu." none="— Không dùng —" opts={props.templates.essayInd} value={c.essayInd} disabled={!editC} onChange={(v) => setC({ ...c, essayInd: v })} />
               {!draft && props.sheets.essay > 0 && <p className="text-xs text-slate-500">Đã có {props.sheets.essay} phiếu tự luận.</p>}
               <p className="text-xs text-slate-500">Tạo / sửa mẫu ở <Link href="/quan-tri/tieu-chi">Hệ quy chiếu</Link>.</p>
             </div>

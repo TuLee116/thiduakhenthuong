@@ -13,6 +13,7 @@ import { isSimPeriod } from "@/lib/demo";
 import { BY_ROLE } from "@/lib/levels";
 import { blockKpiConfigSchema, type BlockKpiConfig } from "@/server/kpi/block-kpi";
 import type { Issue } from "@/server/services/periods";
+import { applyBlockTemplate, contentMode } from "@/server/services/period-content";
 
 export const blockKpiSetupSchema = z.object({
   templateId: z.string().nullable(),
@@ -35,11 +36,14 @@ export async function saveBlockKpiSetup(admin: Actor, periodId: string, input: B
   const data = blockKpiSetupSchema.parse(input);
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
-  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt đã mở: không đổi được mẫu KPI Khối / kế hoạch năm");
+  const mode = contentMode(p, "mẫu KPI Khối / kế hoạch năm");
   if (data.templateId && !(await prisma.blockKpiTemplate.findUnique({ where: { id: data.templateId } }))) throw invalid("Mẫu KPI Khối không tồn tại");
-  const plans = Object.fromEntries(Object.entries(data.plans).filter(([, v]) => v !== null));
-  await prisma.period.update({ where: { id: periodId }, data: { blockKpiTemplateId: data.templateId, blockKpiPlans: plans, version: { increment: 1 } } });
-  await audit({ actorId: admin.id, action: "period.block_kpi_saved", entityType: "Period", entityId: periodId, after: { templateId: data.templateId, plans } });
+  const plans = Object.fromEntries(Object.entries(data.plans).filter(([, v]) => v !== null)) as Record<string, number>;
+  await prisma.$transaction(async (tx) => {
+    if (mode === "paused") await applyBlockTemplate(tx, p, data.templateId, plans);
+    await tx.period.update({ where: { id: periodId }, data: { blockKpiTemplateId: data.templateId, blockKpiPlans: plans, version: { increment: 1 } } });
+    await audit({ actorId: admin.id, action: "period.block_kpi_saved", entityType: "Period", entityId: periodId, before: { templateId: p.blockKpiTemplateId, plans: p.blockKpiPlans }, after: { templateId: data.templateId, plans, paused: mode === "paused" } }, tx);
+  }, { timeout: 120_000 });
 }
 
 /** Khối trong mẫu ↔ Khối ở Tổ chức (theo mã) + đại diện (Cấp 1) */

@@ -16,6 +16,7 @@ import { loginId } from "@/lib/email";
 import { canSeePeriod, isSimPeriod, periodScope } from "@/lib/demo";
 import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, level1Only, levelLabel } from "@/lib/levels";
 import { viewScope } from "./access";
+import { applyEssayTemplate, contentMode } from "./period-content";
 import { evaluatorsOf, isAssigned, sheetAssessors } from "./assignments";
 import { essayWeights, syncEssayParts } from "./essay-parts";
 import { weightedScore } from "@/lib/work-parts";
@@ -74,11 +75,17 @@ export async function savePeriodEssay(admin: Actor, periodId: string, input: { i
   assertAdmin(admin);
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
-  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt đã mở: không đổi mẫu tự luận");
+  const mode = contentMode(p, "mẫu tự luận");
   for (const [id, kind] of [[input.individualId, "INDIVIDUAL"], [input.unitId, "UNIT"]] as const)
     if (id && (await prisma.essayTemplate.findUnique({ where: { id } }))?.kind !== kind) throw invalid("Mẫu tự luận không đúng loại");
-  await prisma.period.update({ where: { id: periodId }, data: { essayIndividualTemplateId: input.individualId, essayUnitTemplateId: input.unitId, version: { increment: 1 } } });
-  await audit({ actorId: admin.id, action: "period.essay_saved", entityType: "Period", entityId: periodId, after: input });
+  await prisma.$transaction(async (tx) => {
+    if (mode === "paused") {
+      if (input.individualId !== p.essayIndividualTemplateId) await applyEssayTemplate(tx, p, "USER", input.individualId);
+      if (input.unitId !== p.essayUnitTemplateId) await applyEssayTemplate(tx, p, "BLOCK", input.unitId);
+    }
+    await tx.period.update({ where: { id: periodId }, data: { essayIndividualTemplateId: input.individualId, essayUnitTemplateId: input.unitId, version: { increment: 1 } } });
+    await audit({ actorId: admin.id, action: "period.essay_saved", entityType: "Period", entityId: periodId, before: { individualId: p.essayIndividualTemplateId, unitId: p.essayUnitTemplateId }, after: { ...input, paused: mode === "paused" } }, tx);
+  }, { timeout: 120_000 });
 }
 
 

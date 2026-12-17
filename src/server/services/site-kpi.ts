@@ -13,6 +13,7 @@ import { assertAdmin, type Actor } from "@/lib/auth";
 import { siteKpiConfigSchema } from "@/server/kpi/site-kpi";
 import { BY_ROLE } from "@/lib/levels";
 import type { Issue } from "@/server/services/periods";
+import { applySiteTemplate, contentMode } from "@/server/services/period-content";
 
 export const siteKpiSetupSchema = z.object({ templateId: z.string().nullable() });
 export type SiteKpiSetup = z.infer<typeof siteKpiSetupSchema>;
@@ -27,10 +28,13 @@ export async function saveSiteKpiSetup(admin: Actor, periodId: string, input: Si
   const data = siteKpiSetupSchema.parse(input);
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
-  if (p.status !== PeriodStatus.DRAFT) throw invalid("Đợt đã mở: không đổi được mẫu KPI cụm");
+  const mode = contentMode(p, "mẫu KPI cụm");
   if (data.templateId && !(await prisma.siteKpiTemplate.findUnique({ where: { id: data.templateId } }))) throw invalid("Mẫu KPI cụm không tồn tại");
-  await prisma.period.update({ where: { id: periodId }, data: { siteKpiTemplateId: data.templateId, version: { increment: 1 } } });
-  await audit({ actorId: admin.id, action: "period.site_kpi_saved", entityType: "Period", entityId: periodId, after: { templateId: data.templateId } });
+  await prisma.$transaction(async (tx) => {
+    if (mode === "paused") await applySiteTemplate(tx, p, data.templateId);
+    await tx.period.update({ where: { id: periodId }, data: { siteKpiTemplateId: data.templateId, version: { increment: 1 } } });
+    await audit({ actorId: admin.id, action: "period.site_kpi_saved", entityType: "Period", entityId: periodId, before: { templateId: p.siteKpiTemplateId }, after: { templateId: data.templateId, paused: mode === "paused" } }, tx);
+  }, { timeout: 120_000 });
 }
 
 /** Kiểm tra cấu hình KPI cụm trước khi mở đợt (gộp vào validatePeriod) */
