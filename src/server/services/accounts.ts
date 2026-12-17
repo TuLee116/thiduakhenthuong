@@ -4,7 +4,7 @@ import { mailConfigured, sendMail } from "@/lib/mailer";
 import { Role, type Prisma } from "@prisma/client";
 import { authenticator } from "otplib";
 import { prisma } from "@/lib/db";
-import { loginId, normalizeEmail } from "@/lib/email";
+import { EMAIL_RE, loginId, normalizeEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { AppError, forbidden, invalid, notFound } from "@/lib/errors";
 import { audit } from "@/lib/audit";
@@ -137,6 +137,32 @@ export async function setActive(admin: Actor, userId: string, active: boolean, r
   await prisma.user.update({ where: { id: userId }, data: { active } });
   if (!active) await revokeUserSessions(userId);
   await audit({ actorId: admin.id, action: active ? "account.activated" : "account.deactivated", entityType: "User", entityId: userId, before, after: { active }, reason });
+}
+
+/** Sửa thông tin tài khoản: họ tên, email (ID đăng nhập), mã NV, chức vụ, cấp bậc, phòng ban, ghi chú */
+export async function updateProfile(admin: Actor, userId: string, input: { fullName: string; email: string | null; code: string; positionId: string; gradeId: string; departmentId: string; note: string | null }) {
+  assertAdmin(admin);
+  const before = await prisma.user.findUnique({ where: { id: userId }, select: { fullName: true, email: true, code: true, positionId: true, gradeId: true, departmentId: true, note: true } });
+  if (!before) throw notFound();
+  const email = normalizeEmail(input.email) || null;
+  if (email && !EMAIL_RE.test(email)) throw invalid("Email không hợp lệ");
+  const code = input.code.trim();
+  if (!code) throw invalid("Cần mã NV");
+  const [dupEmail, dupCode, pos, grade, dept] = await Promise.all([
+    email && email !== before.email ? prisma.user.findUnique({ where: { email }, select: { fullName: true } }) : null,
+    code !== before.code ? prisma.user.findUnique({ where: { code }, select: { fullName: true } }) : null,
+    prisma.position.findUnique({ where: { id: input.positionId }, select: { id: true } }),
+    prisma.grade.findUnique({ where: { id: input.gradeId }, select: { id: true } }),
+    prisma.department.findUnique({ where: { id: input.departmentId }, select: { id: true } }),
+  ]);
+  if (dupEmail) throw invalid(`Email ${email} đã dùng cho ${dupEmail.fullName}`);
+  if (dupCode) throw invalid(`Mã ${code} đã dùng cho ${dupCode.fullName}`);
+  if (!pos || !grade || !dept) throw invalid("Chức vụ, cấp bậc hoặc phòng ban không hợp lệ");
+  const data = { fullName: input.fullName.trim(), email, code, positionId: input.positionId, gradeId: input.gradeId, departmentId: input.departmentId, note: input.note?.trim() || null };
+  if (!data.fullName) throw invalid("Cần họ tên");
+  await prisma.user.update({ where: { id: userId }, data });
+  await audit({ actorId: admin.id, action: "account.profile_updated", entityType: "User", entityId: userId, before, after: data });
+  return { ok: true };
 }
 
 /** Bật/tắt TÀI KHOẢN ĐÁNH GIÁ (được đăng nhập). Tắt → thu hồi mọi phiên. Chức danh / cấp bậc tự nhập (hiển thị). */
@@ -292,6 +318,7 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       code: u.code,
       fullName: u.fullName,
       email: u.email,
+      positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId,
       loginId: u.email ? loginId(u.email) : u.code,
       note: u.note,
       department: u.department.name,

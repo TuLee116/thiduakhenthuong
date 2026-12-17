@@ -13,6 +13,7 @@ import { BulkBar, BulkProvider, PageCheck, RowCheck } from "./bulk";
 import AccountActions from "./actions";
 import WorkEditor from "./work-editor";
 import NewAccount from "./new-account";
+import { ProfileEditor, ProfileOptions } from "./profile-editor";
 
 type SP = Record<string, string | undefined>;
 const statusCls: Record<AccountStatus, string> = {
@@ -73,6 +74,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
           </Link>
         ))}
       </div>
+      <ProfileOptions value={{
+        domain: env.companyDomain,
+        positions: positions.map((x) => ({ id: x.id, label: x.name, group: x.defaultGrade ? `Cấp ${x.defaultGrade.code}` : "Khác" })),
+        grades: grades.map((x) => ({ id: x.id, label: x.code === x.name ? x.code : `${x.code} – ${x.name}` })),
+        depts: depts.map((x) => ({ id: x.id, label: deptLabel(x), group: x.block.name })),
+      }}>
       <BulkProvider>
       <Form action="/quan-tri/tai-khoan" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_repeat(5,minmax(0,1fr))]">
         <input name="q" defaultValue={sp.q ?? ""} placeholder="Họ tên / ID đăng nhập" className="input" />
@@ -108,7 +115,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td className="text-xs">{u.roles.map((r) => ROLE_LABEL[r]).join(", ") || "CBNV"}</td>
                 <td>{!u.evaluator ? <span className="text-xs text-slate-400">Không đăng nhập</span> : <><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span></>}{u.evaluator && u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
                 <td className="text-xs">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : <span className="text-slate-400">Chưa đăng nhập</span>}</td>
-                <td><AccountActions user={JSON.parse(JSON.stringify(u))} units={units} /></td>
+                <td><div className="flex flex-wrap gap-1"><ProfileEditor user={{ id: u.id, fullName: u.fullName, email: u.email, code: u.code, positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, note: u.note }} /><AccountActions user={JSON.parse(JSON.stringify(u))} units={units} /></div></td>
               </tr>
             ))}
             {!data.rows.length && <tr><td colSpan={10} className="text-center text-slate-500">Không có tài khoản phù hợp.</td></tr>}
@@ -116,6 +123,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         </table>
       </div>
       </BulkProvider>
+      </ProfileOptions>
       {data.pages > 1 && (
         <div className="flex items-center gap-2 text-sm">
           {page > 1 && <Link className="btn btn-sm" href={`?${qs({ page: String(page - 1) })}`}>← Trước</Link>}
