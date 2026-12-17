@@ -15,6 +15,7 @@ import { assertAdmin, type Actor } from "@/lib/auth";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { syncBchParts } from "./bch-parts";
 import { syncEssayParts } from "./essay-parts";
+import { noteWithNdg } from "@/lib/note";
 
 /** Nhãn trong cột Người đánh giá nghĩa là KHÔNG đánh giá */
 export const SKIP_LABELS = ["lãnh đạo", "lanh dao", "không xét", "khong xet"];
@@ -272,6 +273,11 @@ export async function setUserEvaluators(actor: Actor, userId: string, evaluatorI
   const ok = await prisma.user.count({ where: { id: { in: ids }, active: true, deletedAt: null, evaluator: true, isDemo: u.isDemo } });
   if (ok !== ids.length) throw invalid("Người đánh giá phải là tài khoản đánh giá đang hoạt động");
   const before = (await evaluatorsOf([userId])).get(userId) ?? [];
+  // Ghi chú: đoạn “NĐG: …” luôn khớp phân công (nguồn cho “Lấy phân công từ ghi chú NĐG”)
+  const names = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
+  const cur = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { note: true } });
+  const note = noteWithNdg(cur.note, ids.map((id) => names.get(id)!));
+  if (note !== cur.note) await prisma.user.update({ where: { id: userId }, data: { note } });
   if (before.length === ids.length && before.every((x, i) => x === ids[i])) return { changed: false };
   await prisma.$transaction(async (tx) => {
     await tx.evalAssign.deleteMany({ where: { userId } });

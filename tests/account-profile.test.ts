@@ -1,3 +1,4 @@
+import { noteWithNdg, noteWithoutNdg } from "@/lib/note";
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { updateProfile } from "@/server/services/accounts";
@@ -30,6 +31,17 @@ describe("Sửa thông tin tài khoản", () => {
     await expectCode(setUserEvaluators(f.adminA, f.emp.id, [f.cht.id, f.tpB.id, f.gd.id, f.viewer.id]), "VALIDATION");
     await setUserEvaluators(f.adminA, f.emp.id, [f.cht.id]);
     expect((await prisma.evalAssign.findMany({ where: { userId: f.emp.id } })).map((r) => r.evaluatorId)).toEqual([f.cht.id]);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id } })).note).toBe(`NĐG: ${f.cht.fullName}`); // ghi chú khớp phân công
     await expect(setUserEvaluators(await actorOf(f.cht), f.emp.id, [])).rejects.toThrow();
+  });
+});
+
+describe("Ghi chú NĐG", () => {
+  it("bỏ / ghi lại đoạn NĐG, giữ phần còn lại", () => {
+    expect(noteWithoutNdg("NĐG: Phan Thanh Đức; CV gốc: Chuyên viên Ban Kiểm soát")).toBe("CV gốc: Chuyên viên Ban Kiểm soát");
+    expect(noteWithoutNdg("NĐG: Đặng Truyền, Đinh Thành Luân")).toBe("");
+    expect(noteWithNdg("NĐG: A; CV gốc: X", ["B", "C"])).toBe("NĐG: B, C; CV gốc: X");
+    expect(noteWithNdg("NĐG: A", [])).toBeNull();
+    expect(noteWithNdg(null, ["B"])).toBe("NĐG: B");
   });
 });
