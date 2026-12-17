@@ -36,7 +36,7 @@ describe("Phân quyền quản trị theo mục", () => {
     let tp = await actorOf(f.tpA);
     expect(tp.roles.has(Role.ADMIN)).toBe(true);
     expect(["tong-quan", "tai-khoan", "dot-xet", "giao-dien", "any", "owner"].map((m) => canAdmin(tp, m as never))).toEqual([false, true, true, false, true, false]);
-    expect((await listAdminGrants(owner)).map((r) => [r.loginId, r.isOwner, r.modules.sort().join(",")])).toEqual([["ADMIN", true, ""], ["TPA", false, "dot-xet,tai-khoan"]]);
+    expect((await listAdminGrants(owner)).map((r) => [r.fullName, r.isOwner, r.modules.sort().join(",")])).toEqual([["ADMIN", true, ""], ["TPA", false, "dot-xet,tai-khoan"]]);
 
     // Người được cấp không phân quyền được; chủ hệ thống không bị chỉnh
     await expectCode(setAdminGrants(tp, { userId: f.tpB.id, modules: ["tai-khoan"] }), "FORBIDDEN");

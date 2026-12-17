@@ -28,7 +28,7 @@ export async function listAdminGrants(owner: Actor) {
     orderBy: [{ isOwner: "desc" }, { fullName: "asc" }],
   });
   return users.map((u) => ({
-    id: u.id, fullName: u.fullName, loginId: u.email ? loginId(u.email) : u.code, email: u.email, active: u.active, isOwner: u.isOwner,
+    id: u.id, fullName: u.fullName, loginId: u.email ? loginId(u.email) : "", email: u.email, active: u.active, isOwner: u.isOwner,
     position: u.position.name, department: u.department.name, modules: u.adminGrants.map((g) => g.module),
   }));
 }

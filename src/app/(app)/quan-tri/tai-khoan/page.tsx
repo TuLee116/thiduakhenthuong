@@ -41,6 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
     prisma.user.count({ where: accountWhere({ ...filter, evaluator: "1" }) }),
     prisma.user.count({ where: accountWhere({ ...filter, evaluator: "0" }) }),
   ]);
+  const evaluatorOpts = await prisma.user.findMany({ where: { evaluator: true, active: true, deletedAt: null, isDemo: sp.demo === "1" }, select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, department: { select: { name: true } } }, orderBy: { fullName: "asc" } });
   const workSites = sites.filter((x) => x.isDemo === (sp.demo === "1")).map((x) => ({ id: x.id, code: x.code, name: x.name, projects: x.projects.map((p) => ({ id: p.id, code: p.code, name: p.name })) }));
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
   // Phạm vi phân quyền: chỉ phòng ban cùng loại dữ liệu (thật / mô phỏng) với danh sách đang xem, nhóm theo khối
@@ -79,6 +80,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
         positions: positions.map((x) => ({ id: x.id, label: x.name, group: x.defaultGrade ? `Cấp ${x.defaultGrade.code}` : "Khác" })),
         grades: grades.map((x) => ({ id: x.id, label: x.code === x.name ? x.code : `${x.code} – ${x.name}` })),
         depts: depts.map((x) => ({ id: x.id, label: deptLabel(x), group: x.block.name })),
+        evaluators: evaluatorOpts.map((x) => ({ id: x.id, label: x.fullName, group: `${x.titleText || x.position.name} · ${x.department.name}` })),
       }}>
       <BulkProvider>
       <Form action="/quan-tri/tai-khoan" className="card grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.6fr_repeat(5,minmax(0,1fr))]">
@@ -107,6 +109,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td>
                   <div className="font-medium">{u.fullName}{!u.active && <span className="badge ml-1 bg-red-100 text-red-700">Khóa</span>}{u.evaluator && <span className="badge ml-1 bg-emerald-100 text-emerald-800" title="Được đăng nhập">Đánh giá</span>}</div>
                   <div className="text-xs text-slate-500">{u.email ?? <i>Chưa có email</i>}</div>
+                  {u.evaluators.length > 0 && <div className="mt-0.5 max-w-56 text-xs text-indigo-700">Người đánh giá: {u.evaluators.map((x) => x.name).join(", ")}</div>}
                   {u.note && <div className="mt-0.5 max-w-56 text-xs italic text-slate-500">{u.note}</div>}
                 </td>
                 <td className="text-sm">{u.position}</td>
@@ -115,7 +118,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
                 <td className="text-xs">{u.roles.map((r) => ROLE_LABEL[r]).join(", ") || "CBNV"}</td>
                 <td>{!u.evaluator ? <span className="text-xs text-slate-400">Không đăng nhập</span> : <><span className={`badge ${statusCls[u.status]}`}>{ACCOUNT_STATUS_LABEL[u.status]}</span></>}{u.evaluator && u.status === "TEMP_VALID" && <div className="text-xs text-slate-500">đến {fmtDateTime(u.tempPasswordExpires)}</div>}</td>
                 <td className="text-xs">{u.lastLoginAt ? fmtDateTime(u.lastLoginAt) : <span className="text-slate-400">Chưa đăng nhập</span>}</td>
-                <td><AccountActions user={JSON.parse(JSON.stringify(u))} units={units} lead={<ProfileEditor user={{ id: u.id, fullName: u.fullName, email: u.email, code: u.code, positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, note: u.note }} />} /></td>
+                <td><AccountActions user={JSON.parse(JSON.stringify(u))} units={units} lead={<ProfileEditor user={{ id: u.id, fullName: u.fullName, email: u.email, positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, note: u.note, evaluatorIds: u.evaluators.map((x) => x.id) }} />} /></td>
               </tr>
             ))}
             {!data.rows.length && <tr><td colSpan={10} className="text-center text-slate-500">Không có tài khoản phù hợp.</td></tr>}

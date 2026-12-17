@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
       <div className="auth-card space-y-4">
         <div className="space-y-1">
           <h1>{a.mustChangePassword ? "Đặt mật khẩu" : "Đổi mật khẩu"}</h1>
-          <p className="auth-sub">{a.fullName} ({a.email ? loginId(a.email) : a.code})</p>
+          <p className="auth-sub">{a.fullName}{a.email ? ` (${loginId(a.email)})` : ""}</p>
         </div>
         {a.mustChangePassword && <div className="warn">Vui lòng đặt mật khẩu của bạn trước khi sử dụng hệ thống.</div>}
         <ChangePasswordForm forced={a.mustChangePassword} nextUrl={nextUrl} />

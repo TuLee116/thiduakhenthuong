@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const data = new Map((await prisma.auditLog.findMany({ where: { id: { in: ids.filter((x) => !big.has(x)) } }, select: { id: true, before: true, after: true } })).map((r) => [r.id, r]));
   const rows = list.map((r) => ({ ...r, before: data.get(r.id)?.before ?? null, after: data.get(r.id)?.after ?? null, big: big.get(r.id) ?? 0 }));
   const actors = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.actorId).filter(Boolean) as string[])] } }, select: { id: true, code: true, email: true, fullName: true } });
-  const am = new Map(actors.map((a) => [a.id, `${a.fullName} (${a.email ? loginId(a.email) : a.code})`]));
+  const am = new Map(actors.map((a) => [a.id, `${a.fullName}${a.email ? ` (${loginId(a.email)})` : ""}`]));
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
   return (
     <>

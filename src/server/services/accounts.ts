@@ -139,15 +139,14 @@ export async function setActive(admin: Actor, userId: string, active: boolean, r
   await audit({ actorId: admin.id, action: active ? "account.activated" : "account.deactivated", entityType: "User", entityId: userId, before, after: { active }, reason });
 }
 
-/** Sửa thông tin tài khoản: họ tên, email (ID đăng nhập), mã NV, chức vụ, cấp bậc, phòng ban, ghi chú */
-export async function updateProfile(admin: Actor, userId: string, input: { fullName: string; email: string | null; code: string; positionId: string; gradeId: string; departmentId: string; note: string | null }) {
+/** Sửa thông tin tài khoản: họ tên, email (ID đăng nhập), chức vụ, cấp bậc, phòng ban, ghi chú */
+export async function updateProfile(admin: Actor, userId: string, input: { fullName: string; email: string | null; code?: string; positionId: string; gradeId: string; departmentId: string; note: string | null }) {
   assertAdmin(admin);
   const before = await prisma.user.findUnique({ where: { id: userId }, select: { fullName: true, email: true, code: true, positionId: true, gradeId: true, departmentId: true, note: true } });
   if (!before) throw notFound();
   const email = normalizeEmail(input.email) || null;
   if (email && !EMAIL_RE.test(email)) throw invalid("Email không hợp lệ");
-  const code = input.code.trim();
-  if (!code) throw invalid("Cần mã NV");
+  const code = input.code?.trim() || before.code; // mã nội bộ: công ty không dùng mã NV — giữ nguyên
   const [dupEmail, dupCode, pos, grade, dept] = await Promise.all([
     email && email !== before.email ? prisma.user.findUnique({ where: { email }, select: { fullName: true } }) : null,
     code !== before.code ? prisma.user.findUnique({ where: { code }, select: { fullName: true } }) : null,
@@ -308,6 +307,8 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       include: { department: true, position: true, grade: true, location: true, site: true, projects: { orderBy: { order: "asc" } }, roles: true, unitReps: true },
     }),
   ]);
+  // Người đánh giá (phân công Cấp 1) của từng người, theo thứ tự
+  const asg = await prisma.evalAssign.findMany({ where: { userId: { in: rows.map((u) => u.id) } }, orderBy: { createdAt: "asc" }, select: { userId: true, evaluatorId: true, evaluator: { select: { fullName: true } } } });
   return {
     total,
     page,
@@ -319,6 +320,7 @@ export async function listAccounts(admin: Actor, q: AccountFilter & { page?: num
       fullName: u.fullName,
       email: u.email,
       positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId,
+      evaluators: asg.filter((x) => x.userId === u.id).map((x) => ({ id: x.evaluatorId, name: x.evaluator.fullName })),
       loginId: u.email ? loginId(u.email) : u.code,
       note: u.note,
       department: u.department.name,

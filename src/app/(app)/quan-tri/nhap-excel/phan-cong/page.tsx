@@ -28,7 +28,7 @@ export default async function Page() {
         {o.evaluators.map((e) => (
           <details key={e.id} className="card">
             <summary className="cursor-pointer">
-              <b>{e.name}</b> <span className="text-xs text-slate-500">({e.login})</span> · {e.people.length} CBNV{e.people.some((p) => p.multi) ? ` · ${e.people.filter((p) => p.multi).length} kiêm nhiệm` : ""}
+              <b>{e.name}</b>{e.login && <span className="text-xs text-slate-500"> ({e.login})</span>} · {e.people.length} CBNV{e.people.some((p) => p.multi) ? ` · ${e.people.filter((p) => p.multi).length} kiêm nhiệm` : ""}
               {!e.canLogin && <span className="badge ml-2 bg-amber-100 text-amber-800">chưa là tài khoản đánh giá</span>}
             </summary>
             <div className="tbl-wrap mt-2">

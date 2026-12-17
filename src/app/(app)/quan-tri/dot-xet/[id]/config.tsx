@@ -199,7 +199,7 @@ export default function PeriodConfig(props: Props) {
               {([["Cấp 2 – Ban Kiểm soát", props.holders.level2], ["Cấp 3 – Ban Lãnh đạo", props.holders.level3]] as const).map(([t, list]) => (
                 <div key={t}>
                   <span className="label">{t}</span>
-                  {list.length ? <div className="flex flex-wrap gap-1">{list.map((u) => <span key={u.id} className="badge bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100">{u.name} · {u.login}</span>)}</div>
+                  {list.length ? <div className="flex flex-wrap gap-1">{list.map((u) => <span key={u.id} className="badge bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100">{u.name}{u.login ? ` · ${u.login}` : ""}</span>)}</div>
                     : <div className="warn !py-1 text-xs">Chưa có ai — gán ở <Link href="/quan-tri/tai-khoan">Tài khoản → Vai trò</Link></div>}
                 </div>
               ))}

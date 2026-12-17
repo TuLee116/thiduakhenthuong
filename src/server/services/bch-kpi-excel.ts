@@ -57,7 +57,7 @@ export async function exportBchSheet(actor: Actor, id: string) {
   if (v.period.isDemo) line("DỮ LIỆU MINH HỌA – không dùng cho quyết định khen thưởng", { bold: true, center: true, color: "FFB91C1C" });
   ws.addRow([]);
   const info: [string, string][] = [
-    ["Họ và tên", `${snap.fullName} (${snap.code})`],
+    ["Họ và tên", snap.fullName],
     ["Chức danh KPI", `${t.no}. ${t.name} — cấp ${snap.title.grade}`],
     ["Chức vụ · Phòng ban", `${snap.position} · ${snap.department}`],
     ["Cụm công trình", snap.site ? `${snap.site.code} – ${snap.site.name}` : "Chưa gắn cụm"],

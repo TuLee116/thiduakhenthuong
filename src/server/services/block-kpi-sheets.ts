@@ -80,7 +80,7 @@ export async function getBlockView(actor: Actor, id: string) {
   const prev = (k: number) => (k === 2 && skipBks(cfg) ? 0 : k - 1);
   const changes = Object.fromEntries([1, 2].map((k) => [k, blockChanged(cfg.unit, inputs[prev(k)], inputs[k])]));
   const people = await prisma.user.findMany({ where: { id: { in: [s.preparerId, s.checkerId, s.finalizerId] } }, select: { id: true, fullName: true, email: true, code: true } });
-  const who = (uid: string, lv?: 2 | 3) => { if (uid === BY_ROLE && lv) return levelLabel(lv); const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
+  const who = (uid: string, lv?: 2 | 3) => { if (uid === BY_ROLE && lv) return levelLabel(lv); const u = people.find((x) => x.id === uid); return u ? `${u.fullName}${u.email ? ` (${loginId(u.email)})` : ""}` : "—"; };
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 2, returnReason: s.returnReason, period: s.period,
     snapshot: s.snapshot as unknown as Snap, config: cfg, plan, stages, changes, access: acc, visibleStages, skipBks: skipBks(cfg),

@@ -24,7 +24,7 @@ function RowEditor({ r, modules }: { r: Row; modules: Mod[] }) {
     <tr className={r.active ? "" : "opacity-60"}>
       <td>
         <div className="font-semibold">{r.fullName}{r.isOwner && <span className="badge ml-1 bg-navy-800 text-white">Chủ hệ thống</span>}</div>
-        <div className="text-xs text-slate-500">{r.email ?? r.loginId} · {r.position} · {r.department}</div>
+        <div className="text-xs text-slate-500">{r.email ? `${r.email} · ` : ""}{r.position} · {r.department}</div>
       </td>
       <td>
         {r.isOwner ? <span className="text-sm text-slate-500">Toàn quyền</span> : (

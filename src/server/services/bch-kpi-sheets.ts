@@ -133,7 +133,7 @@ export async function getBchView(actor: Actor, id: string, opts: { part?: boolea
   const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
   const r = results(s, cluster);
   const people = await prisma.user.findMany({ where: { id: { in: [...new Set([s.assessorId, ...s.assessorIds]), s.reviewerId, ...(s.approverId ? [s.approverId] : [])] } }, select: { id: true, fullName: true, email: true, code: true } });
-  const who = (uid: string, level?: 2 | 3) => { if (uid === BY_ROLE && level) return levelLabel(level); const u = people.find((x) => x.id === uid); return u ? `${u.fullName} (${u.email ? loginId(u.email) : u.code})` : "—"; };
+  const who = (uid: string, level?: 2 | 3) => { if (uid === BY_ROLE && level) return levelLabel(level); const u = people.find((x) => x.id === uid); return u ? `${u.fullName}${u.email ? ` (${loginId(u.email)})` : ""}` : "—"; };
   // Cấp 1 không thấy cột / điểm BKS duyệt
   const viewerL1 = level1Only(actor, s, canViewAllBch(actor) && canSeePeriod(actor, s.period));
   const l1 = partMode || viewerL1;

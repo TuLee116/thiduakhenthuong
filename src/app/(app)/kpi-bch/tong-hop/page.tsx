@@ -61,7 +61,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                 <tbody>{g.rows.map((r) => (
                   <tr key={r.id}>
                     <td className="text-right tabular-nums font-semibold"><Rank n={r.a === null ? null : r.rank} />{r.tieNote && <div className="text-[11px] font-normal text-amber-700" title={r.tieNote}>bằng điểm</div>}</td>
-                    <td><Link href={`/kpi-bch/${r.id}`} className="font-medium">{r.snapshot.fullName}</Link><div className="text-xs text-slate-500">{r.snapshot.code}{r.missing > 0 && ` · còn ${r.missing} ô trống`}</div></td>
+                    <td><Link href={`/kpi-bch/${r.id}`} className="font-medium">{r.snapshot.fullName}</Link>{r.missing > 0 && <div className="text-xs text-slate-500">còn {r.missing} ô trống</div>}</td>
                     <td className="text-sm">{r.parts.length ? <PartsCell parts={r.parts} coverage={r.coverage} /> : r.cluster ? `${r.cluster.code} · ${r.cluster.name}` : r.snapshot.site ? `${r.snapshot.site.code} · ${r.snapshot.site.name}` : "—"}</td>
                     <td className="text-right tabular-nums font-semibold">{f2(r.a)}</td>
                     <td><ClassLabel label={r.classification} /></td>

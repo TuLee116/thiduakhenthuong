@@ -15,7 +15,7 @@ export default async function Page() {
     <>
       <h1>Ban Lãnh đạo (Cấp 3)</h1>
       <p className="muted text-sm">Người trong danh sách xác nhận & chốt mọi phiếu ở <b>Cấp 3</b> (kết quả = cấp 2 của Ban Kiểm soát). Do Chủ tịch HĐQT hoặc quản trị gán.</p>
-      <LeaderManager rows={rows.map((u) => ({ id: u.id, name: u.fullName, sub: `${u.email ? u.email.split("@")[0] : u.code} · ${u.titleText || u.position.name}` }))} />
+      <LeaderManager rows={rows.map((u) => ({ id: u.id, name: u.fullName, sub: `${u.email ? `${u.email.split("@")[0]} · ` : ""}${u.titleText || u.position.name}` }))} />
     </>
   );
 }

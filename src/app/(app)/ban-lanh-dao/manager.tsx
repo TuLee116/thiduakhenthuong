@@ -35,7 +35,7 @@ export default function LeaderManager({ rows }: { rows: { id: string; name: stri
         <ul className="space-y-1 text-sm">
           {found.map((u) => {
             const has = u.roles.some((r) => r.role === "FINALIZER");
-            return <li key={u.id} className="flex items-center gap-2"><span>{u.fullName} <span className="text-xs text-slate-500">· {u.email ? u.email.split("@")[0] : u.code} · {u.titleText || u.position.name}</span></span>{has ? <span className="badge ml-auto bg-emerald-100 text-emerald-800">Đã là Lãnh đạo</span> : <button className="btn btn-sm btn-primary ml-auto" onClick={() => set(u.id, true, u.fullName)}>+ Thêm</button>}</li>;
+            return <li key={u.id} className="flex items-center gap-2"><span>{u.fullName} <span className="text-xs text-slate-500">· {u.email ? `${u.email.split("@")[0]} · ` : ""}{u.titleText || u.position.name}</span></span>{has ? <span className="badge ml-auto bg-emerald-100 text-emerald-800">Đã là Lãnh đạo</span> : <button className="btn btn-sm btn-primary ml-auto" onClick={() => set(u.id, true, u.fullName)}>+ Thêm</button>}</li>;
           })}
         </ul>
         <ErrorBox error={err} />

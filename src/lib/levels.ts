@@ -28,7 +28,7 @@ export async function levelHolders(demo = false) {
     select: { id: true, fullName: true, email: true, code: true, roles: { select: { role: true } } },
     orderBy: { fullName: "asc" },
   });
-  const pick = (r: Role) => users.filter((u) => u.roles.some((x) => x.role === r)).map((u) => ({ id: u.id, name: u.fullName, login: u.email ? u.email.split("@")[0] : u.code }));
+  const pick = (r: Role) => users.filter((u) => u.roles.some((x) => x.role === r)).map((u) => ({ id: u.id, name: u.fullName, login: u.email ? u.email.split("@")[0] : "" }));
   return { level2: pick(Role.INSPECTOR), level3: pick(Role.FINALIZER) };
 }
 

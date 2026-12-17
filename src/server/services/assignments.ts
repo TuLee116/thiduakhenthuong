@@ -188,7 +188,7 @@ async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): 
   const evaluators = [...byEval.entries()].map(([id, x]) => {
     const u = users.find((y) => y.id === id)!;
     if (!u.evaluator || !u.active) warnings.push({ row: 0, message: `Người đánh giá “${u.fullName}” chưa là tài khoản đánh giá đang hoạt động — cần bật “Tài khoản đánh giá” ở Quản trị → Tài khoản để đăng nhập chấm` });
-    return { id, name: u.fullName, login: u.email ? u.email.split("@")[0] : u.code, count: x.count, multi: x.multi, canLogin: u.evaluator && u.active };
+    return { id, name: u.fullName, login: u.email ? u.email.split("@")[0] : "", count: x.count, multi: x.multi, canLogin: u.evaluator && u.active };
   }).sort((a, b) => b.count - a.count);
 
   const current = await prisma.evalAssign.findMany({ where: { user: { isDemo: false } }, select: { evaluatorId: true, userId: true } });
@@ -252,9 +252,33 @@ export async function assignmentOverview(actor: Actor) {
   rows.forEach((r) => per.set(r.userId, (per.get(r.userId) ?? 0) + 1));
   const groups = new Map<string, { id: string; name: string; login: string; canLogin: boolean; people: { id: string; name: string; position: string; place: string; multi: boolean }[] }>();
   for (const r of rows) {
-    const g = groups.get(r.evaluatorId) ?? { id: r.evaluatorId, name: r.evaluator.fullName, login: r.evaluator.email ? r.evaluator.email.split("@")[0] : r.evaluator.code, canLogin: r.evaluator.evaluator && r.evaluator.active, people: [] };
+    const g = groups.get(r.evaluatorId) ?? { id: r.evaluatorId, name: r.evaluator.fullName, login: r.evaluator.email ? r.evaluator.email.split("@")[0] : "", canLogin: r.evaluator.evaluator && r.evaluator.active, people: [] };
     g.people.push({ id: r.userId, name: r.user.fullName, position: r.user.titleText || r.user.position.name, place: r.user.site?.name ?? r.user.department.name, multi: (per.get(r.userId) ?? 0) > 1 });
     groups.set(r.evaluatorId, g);
   }
   return { evaluators: [...groups.values()].sort((a, b) => b.people.length - a.people.length), subjects: per.size, multi: [...per.values()].filter((n) => n > 1).length };
+}
+
+/**
+ * Người đánh giá (Cấp 1) của 1 CBNV — tick chọn ở Quản trị → Tài khoản → Sửa (1–3 người; kiêm nhiệm mỗi người 1 phiếu).
+ * Bỏ hết = không còn người chấm (phiếu đang có giữ nguyên người chấm cũ). Cập nhật phiếu chưa chốt của đợt chưa công bố.
+ */
+export async function setUserEvaluators(actor: Actor, userId: string, evaluatorIds: string[]) {
+  assertAdmin(actor);
+  const ids = [...new Set(evaluatorIds)].filter((x) => x !== userId);
+  if (ids.length > 3) throw invalid("Tối đa 3 người đánh giá (kiêm nhiệm)");
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { isDemo: true } });
+  if (!u) throw notFound();
+  const ok = await prisma.user.count({ where: { id: { in: ids }, active: true, deletedAt: null, evaluator: true, isDemo: u.isDemo } });
+  if (ok !== ids.length) throw invalid("Người đánh giá phải là tài khoản đánh giá đang hoạt động");
+  const before = (await evaluatorsOf([userId])).get(userId) ?? [];
+  if (before.length === ids.length && before.every((x, i) => x === ids[i])) return { changed: false };
+  await prisma.$transaction(async (tx) => {
+    await tx.evalAssign.deleteMany({ where: { userId } });
+    // giữ thứ tự chọn (createdAt tăng dần)
+    for (const [i, evaluatorId] of ids.entries()) await tx.evalAssign.create({ data: { evaluatorId, userId, createdAt: new Date(Date.now() + i) } });
+    if (ids.length) { await syncBchParts(tx, [userId], { assessors: true }); await syncEssayParts(tx, [userId], { assessors: true }); }
+    await audit({ actorId: actor.id, action: "assign.user_set", entityType: "User", entityId: userId, before: { evaluators: before }, after: { evaluators: ids } }, tx);
+  });
+  return { changed: true };
 }
