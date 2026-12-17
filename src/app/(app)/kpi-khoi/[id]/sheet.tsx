@@ -19,6 +19,8 @@ type View = {
   access: { edit: boolean; editStage: number | null; canSubmit: boolean; canForward: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
   people: { preparer: string; checker: string; finalizer: string };
   voteCounts: { xs: number; tot: number; total: number } | null;
+  /** V08 — điểm phiếu bình chọn của các Khối khác (xếp hạng Tiêu chí 02) */
+  otherPoints?: (number | null)[] | null;
 };
 const GUIDE_BKS = "Ô tự lấy số của Khối. BKS chỉ gõ đè khi có căn cứ (đối chiếu chứng từ gốc), ghi căn cứ ở cột Căn cứ điều chỉnh. Chữ đỏ đậm: đã điều chỉnh. BKS / Ban lãnh đạo được ghi N/A khi tiêu chí không có chứng từ để đếm.";
 const GUIDE_LEAD = "Ô tự lấy số của BKS. Ban lãnh đạo gõ đè nếu điều chỉnh, ghi căn cứ. Cột Ban lãnh đạo là điểm chính thức.";
@@ -48,14 +50,16 @@ export default function BlockSheet({ view }: { view: View }) {
   }, [dirty]);
   const ks = view.visibleStages;
   const prevOf = (k: number) => (k === 2 && view.skipBks ? 0 : k - 1);
+  const bc = unit.criteria.find((c) => c.method === "BC");
   const cols = useMemo(() => [0, 1, 2].map((k) => {
     const inp = k === es && draft ? draft : view.stages[k].input;
-    return { input: inp, result: inp ? computeBlock(full, unit, inp, view.plan) : null };
+    const bcv = bc && inp ? inp.values[bc.code] : null;
+    const ctx = view.otherPoints ? { votePoints: [...view.otherPoints, typeof bcv === "number" ? bcv : null] } : {};
+    return { input: inp, result: inp ? computeBlock(full, unit, inp, view.plan, ctx) : null };
   }), [es, draft, view.stages, view.plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setVal = (code: string, v: BlockValue) => setDraft((d) => (d ? { ...d, values: { ...d.values, [code]: v } } : d));
   const setNote = (code: string, v: string) => setDraft((d) => { if (!d) return d; const n = { ...d.notes }; if (v.trim()) n[code] = v.slice(0, 1000); else delete n[code]; return { ...d, notes: n }; });
-  const bc = unit.criteria.find((c) => c.method === "BC");
   const setVotes = (k: "xs" | "tot" | "total", v: number | null) => setDraft((d) => {
     if (!d) return d;
     const votes = { xs: 0, tot: 0, total: 0, ...(d.votes ?? {}), [k]: v ?? 0 };
@@ -145,7 +149,7 @@ export default function BlockSheet({ view }: { view: View }) {
         })}
       </div>
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">Bị trả lại: {view.returnReason}</div>}
-      {es === 0 && <div className="ok">Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> (tử số, mẫu số, số chứng từ). Tỷ lệ nhập dạng %, ví dụ 92. Để trống: 0 điểm. Khối không tự ghi N/A. Tiêu chí 3 (bình chọn) do BKS nhập số phiếu.</div>}
+      {es === 0 && <div className="ok">Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> (tử số, mẫu số, số chứng từ). Tỷ lệ nhập dạng %, ví dụ 92. Để trống: 0 điểm. Khối không tự ghi N/A. {bc ? `Tiêu chí ${String(bc.part).padStart((cfg.params.version ?? 3) >= 8 ? 2 : 1, "0")} (bình chọn) do BKS nhập số phiếu` : null}.</div>}
       {es === 1 && <div className="ok">BKS đối chiếu chứng từ gốc: số của Khối đã điền sẵn, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Nhập <b>số phiếu bình chọn</b>{unit.dkkc.length > 0 ? <> và <b>điều kiện khống chế</b></> : null} bên dưới.</div>}
       {es === 2 && <div className="ok">Ban lãnh đạo: số của {view.skipBks ? "Ban" : "BKS"} đã điền sẵn, gõ đè nếu điều chỉnh (ghi căn cứ). Điểm cột Ban lãnh đạo là <b>điểm chính thức</b>.</div>}
 
@@ -227,14 +231,15 @@ export default function BlockSheet({ view }: { view: View }) {
 
       {bc && (
         <section className="card space-y-2">
-          <h2 className="!mb-0">Tiêu chí 3 – Bình chọn của cán bộ điều hành</h2>
+          <h2 className="!mb-0">{cfg.parts.find((p) => p.no === bc.part)?.name ?? "Bình chọn của cán bộ điều hành"}</h2>
           {view.voteCounts && draft && es !== null && es >= 1 && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span>Cuộc bình chọn đã đóng: Xuất sắc <b>{view.voteCounts.xs}</b> · Tốt <b>{view.voteCounts.tot}</b> · Tổng phiếu <b>{view.voteCounts.total}</b></span>
               <button type="button" className="btn btn-sm" onClick={() => setDraft({ ...draft, votes: view.voteCounts!, values: bc ? { ...draft.values, [bc.code]: voteRatio(view.voteCounts, cfg.params) } : draft.values })}>Lấy số phiếu từ bình chọn</button>
             </div>
           )}
-          <p className="muted text-xs">{cfg.params.bcTot !== undefined ? `Tỷ lệ = (phiếu Xuất sắc + ${cfg.params.bcTot} × phiếu Tốt) ÷ số cán bộ bình chọn. ` : null}{cfg.params.bcTot !== undefined ? null : "Tỷ lệ = (phiếu Xuất sắc + phiếu Tốt) ÷ tổng phiếu"} (số cán bộ điều hành tham gia). Dưới {Math.round(cfg.params.bcSan * 100)}%: 0 điểm; từ {Math.round(cfg.params.bcSan * 100)}%: điểm = trọng số × tỷ lệ. Tổng phiếu 0: N/A.</p>
+          {(cfg.params.version ?? 3) >= 8 ? <p className="muted text-xs">Điểm phiếu = phiếu Xuất sắc + {cfg.params.bcTot ?? 0.8} × phiếu Tốt; xếp hạng điểm phiếu giữa các Khối: {(cfg.params.rankScores ?? []).map((x) => `hạng ${x.rank} → ${x.score}`).join(", ")} điểm.</p> :
+          <p className="muted text-xs">{cfg.params.bcTot !== undefined ? `Tỷ lệ = (phiếu Xuất sắc + ${cfg.params.bcTot} × phiếu Tốt) ÷ số cán bộ bình chọn. ` : null}{cfg.params.bcTot !== undefined ? null : "Tỷ lệ = (phiếu Xuất sắc + phiếu Tốt) ÷ tổng phiếu"} (số cán bộ điều hành tham gia). Dưới {Math.round(cfg.params.bcSan * 100)}%: 0 điểm; từ {Math.round(cfg.params.bcSan * 100)}%: điểm = trọng số × tỷ lệ. Tổng phiếu 0: N/A.</p>}
           <div className="flex flex-wrap gap-4 text-sm">
             {ks.map((k) => {
               const vt = cols[k].input?.votes ?? null;
@@ -247,7 +252,7 @@ export default function BlockSheet({ view }: { view: View }) {
                       {edit ? <input className="kpi-in w-16" inputMode="numeric" value={vt?.[f] ?? ""} onChange={(e) => setVotes(f, toNum(e.target.value))} /> : <b>{vt?.[f] ?? "—"}</b>}
                     </label>
                   ))}
-                  <span className="text-xs text-slate-500">→ tỷ lệ {showVal(bc, cols[k].input?.values[bc.code] ?? null)}</span>
+                  <span className="text-xs text-slate-500">{(cfg.params.version ?? 3) >= 8 ? <>→ điểm phiếu <b>{showVal(bc, cols[k].input?.values[bc.code] ?? null)}</b>{cols[k].result?.voteRank ? <> · xếp hạng <b>{cols[k].result!.voteRank}</b></> : null}</> : <>→ tỷ lệ {showVal(bc, cols[k].input?.values[bc.code] ?? null)}</>}</span>
                 </div>
               );
             })}

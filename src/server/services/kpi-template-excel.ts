@@ -102,6 +102,7 @@ export const BLOCK_PARAMS: [string, string][] = [
   ["gangTru", "Vượt số mốc đường găng: trừ thêm (vd 20%)"],
   ["bcSan", "Bình chọn: tỷ lệ dưới mức này 0 điểm (vd 70%)"],
   ["bcTot", "Bình chọn (v04): 1 phiếu Tốt tính bằng (vd 0,8)"],
+  ["tlMin", "V08: tỷ lệ dưới mức này 0 điểm (vd 70%)"],
   ["stepDeduct", "(v03) Mỗi 1% thiếu / vượt định mức trừ bao nhiêu % điểm"],
   ["bac1", "(v03) Bậc thang: vượt 1 lần còn"],
   ["bac2", "(v03) Bậc thang: vượt 2 lần còn"],
@@ -113,7 +114,7 @@ export const BLOCK_PARAMS: [string, string][] = [
   ["label.dkkc", "Kết quả: vi phạm điều kiện khống chế"],
   ["label.pending", "Kết quả: chưa nhập đủ (v04)"],
 ];
-export const PCT_PARAMS = new Set(["khSan", "khBuoc", "khDu", "gtHet", "gangTru", "bcSan"]);
+export const PCT_PARAMS = new Set(["khSan", "khBuoc", "khDu", "gtHet", "gangTru", "bcSan", "tlMin"]);
 export const BLOCK_METHOD_TEXT: Record<(typeof BLOCK_METHODS)[number], string> = {
   D2: "Không để xảy ra (0 lần): có 1 lần là 0 điểm",
   BT: "Tối đa N lần: điểm = chuẩn × (1 − số lần ÷ (N + 1)); vượt N: 0",
@@ -129,7 +130,7 @@ export const BLOCK_METHOD_TEXT: Record<(typeof BLOCK_METHODS)[number], string> =
 function blockToBook(wb: ExcelJS.Workbook, c: BlockKpiConfig) {
   const val = (k: string): string | number | null => {
     if (k.startsWith("label.")) return c.labels[k.slice(6) as keyof BlockKpiConfig["labels"]] ?? null;
-    return (c.params as Record<string, number | undefined>)[k] ?? null;
+    return (c.params as unknown as Record<string, number | undefined>)[k] ?? null;
   };
   const p = sheet(wb, "Thông số", ["Khóa", "Diễn giải", "Giá trị"], [16, 80, 28], BLOCK_PARAMS.map(([k, d]) => [k, d, val(k)]));
   BLOCK_PARAMS.forEach(([k], i) => { p.getCell(i + 2, 1).fill = KEY_FILL; if (PCT_PARAMS.has(k)) p.getCell(i + 2, 3).numFmt = "0%"; });
@@ -239,7 +240,7 @@ function parseBlock(wb: ExcelJS.Workbook, base: BlockKpiConfig, issues: Issue[])
   const params: Record<string, number> = {};
   for (const [k] of BLOCK_PARAMS) {
     if (k.startsWith("label.")) continue;
-    const opt = ["version", "khBuoc", "gtHet", "bcTot"].includes(k);
+    const opt = ["version", "khBuoc", "gtHet", "bcTot", "tlMin"].includes(k);
     let n = num(m, k, issues, opt) ?? null;
     if (PCT_PARAMS.has(k)) n = pctFix(n, `Thông số ${k}`, issues);
     if (n !== null && !Number.isNaN(n)) params[k] = n;
@@ -276,7 +277,9 @@ function parseBlock(wb: ExcelJS.Workbook, base: BlockKpiConfig, issues: Issue[])
     const u = unitOf(txt(x.cell(1)), x.r, "Điều kiện khống chế");
     u?.dkkc.push({ code: txt(x.cell(2)), text: txt(x.cell(3)), hint: txt(x.cell(4)) || null });
   }
-  return { code: base.code, name: base.name, params, labels: { ...base.labels, ...labels }, parts, units };
+  // Thông số dạng bảng (bậc Tiêu chí 01, điểm theo xếp hạng, thang xét — V08) không có trong file: giữ theo bản gốc
+  const keep = Object.fromEntries((["tc1Bands", "rankScores", "grades"] as const).filter((k) => base.params[k] !== undefined).map((k) => [k, base.params[k]]));
+  return { code: base.code, name: base.name, params: { ...keep, ...params } as BlockKpiConfig["params"], labels: { ...base.labels, ...labels }, parts, units };
 }
 
 /** Kiểm tra thêm ngoài khuôn dữ liệu: tổng trọng số, mã trùng, định mức theo cách tính */

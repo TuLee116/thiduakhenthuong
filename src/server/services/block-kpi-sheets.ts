@@ -43,6 +43,21 @@ const entryOf = (s: Pick<Loaded, "entries">, stage: number): BlockKpiInput | nul
   return e ? blockKpiInputSchema.parse(e.input) : null;
 };
 const skipBks = (c: SheetCfg) => !!c.unit.skipBks;
+/** V08 — điểm phiếu bình chọn (ô Tiêu chí 02) mới nhất của mọi Khối trong đợt, để xếp hạng */
+function votePointsOf(sheets: Pick<Loaded, "entries" | "config">[]) {
+  return sheets.map((x) => {
+    const c = cfgOf(x);
+    if ((c.params.version ?? 3) < 8) return null;
+    const bc = c.unit.criteria.find((y) => y.method === "BC");
+    const e = [2, 1, 0].map((k) => entryOf(x, k)).find(Boolean);
+    const v = bc && e ? e.values[bc.code] : null;
+    return typeof v === "number" ? v : null;
+  });
+}
+async function periodVotePoints(periodId: string, exceptId?: string) {
+  const rows = await prisma.blockKpiSheet.findMany({ where: { periodId, ...(exceptId ? { id: { not: exceptId } } : {}) }, select: { entries: true, config: true } });
+  return votePointsOf(rows as Pick<Loaded, "entries" | "config">[]);
+}
 
 /** Xem toàn bộ phiếu KPI Khối: quản trị, HĐQT, người xem báo cáo toàn công ty */
 export function canViewAllBlockKpi(a: Actor) {
@@ -75,7 +90,11 @@ export async function getBlockView(actor: Actor, id: string) {
   const l1 = level1(actor, s, canViewAllBlockKpi(actor) && canSeePeriod(actor, s.period));
   const visibleStages = l1 ? [0] : skipBks(cfg) ? [0, 2] : [0, 1, 2];
   const inputs = [0, 1, 2].map((k) => (visibleStages.includes(k) ? entryOf(s, k) : null));
-  const stages = [0, 1, 2].map((k) => ({ stage: k, label: [cfg.labels.self, cfg.labels.bks, cfg.labels.lead][k], input: inputs[k], result: inputs[k] ? computeBlock(full, cfg.unit, inputs[k]!, plan) : null }));
+  // V08: điểm phiếu các Khối khác (xếp hạng Tiêu chí 02); cột nào cũng so với điểm phiếu của chính cột đó
+  const otherPoints = (cfg.params.version ?? 3) >= 8 ? await periodVotePoints(s.periodId, s.id) : null;
+  const bcCode = cfg.unit.criteria.find((c) => c.method === "BC")?.code;
+  const ctxOf = (inp: BlockKpiInput) => (otherPoints && bcCode ? { votePoints: [...otherPoints, typeof inp.values[bcCode] === "number" ? (inp.values[bcCode] as number) : null] } : {});
+  const stages = [0, 1, 2].map((k) => ({ stage: k, label: [cfg.labels.self, cfg.labels.bks, cfg.labels.lead][k], input: inputs[k], result: inputs[k] ? computeBlock(full, cfg.unit, inputs[k]!, plan, ctxOf(inputs[k]!)) : null }));
   // Ô điều chỉnh so với cột trước đó có số (Ban Kiểm soát: Ban lãnh đạo so với tự đánh giá)
   const prev = (k: number) => (k === 2 && skipBks(cfg) ? 0 : k - 1);
   const changes = Object.fromEntries([1, 2].map((k) => [k, blockChanged(cfg.unit, inputs[prev(k)], inputs[k])]));
@@ -83,7 +102,7 @@ export async function getBlockView(actor: Actor, id: string) {
   const who = (uid: string, lv?: 2 | 3) => { if (uid === BY_ROLE && lv) return levelLabel(lv); const u = people.find((x) => x.id === uid); return u ? `${u.fullName}${u.email ? ` (${loginId(u.email)})` : ""}` : "—"; };
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 2, returnReason: s.returnReason, period: s.period,
-    snapshot: s.snapshot as unknown as Snap, config: cfg, plan, stages, changes, access: acc, visibleStages, skipBks: skipBks(cfg),
+    snapshot: s.snapshot as unknown as Snap, config: cfg, plan, stages, changes, access: acc, visibleStages, skipBks: skipBks(cfg), otherPoints,
     /** Số phiếu từ cuộc bình chọn xếp loại đã đóng (BKS / Ban lãnh đạo lấy vào Tiêu chí 3) */
     voteCounts: acc.editStage !== null && acc.editStage >= 1 ? (await blockVoteCounts(s.periodId))?.get(s.blockId) ?? null : null,
     people: { preparer: who(s.preparerId), checker: who(s.checkerId, 2), finalizer: who(s.finalizerId, 3) },
@@ -185,12 +204,12 @@ export const reopenBlock = (actor: Actor, id: string, version: number, reason: s
 
 const involvedWhere = (actor: Actor): Prisma.BlockKpiSheetWhereInput => ({ OR: [{ preparerId: actor.id }, { checkerId: actor.id }, { finalizerId: actor.id }, ...(isLevel2(actor) ? [{ checkerId: BY_ROLE }] : []), ...(isLevel3(actor) ? [{ finalizerId: BY_ROLE }] : [])] });
 /** Kết quả cột mới nhất mà người xem được thấy */
-function latestOf(actor: Actor, s: Loaded, wide: boolean) {
+function latestOf(actor: Actor, s: Loaded, wide: boolean, votePoints?: (number | null)[]) {
   const cfg = cfgOf(s);
   const l1 = level1(actor, s, wide);
   const k = (l1 ? [0] : [2, 1, 0]).find((x) => s.entries.some((e) => e.stage === x));
   const inp = k === undefined ? null : entryOf(s, k);
-  return { cfg, stage: k ?? null, input: inp, result: inp ? computeBlock(fullCfg(cfg), cfg.unit, inp, planOf(s)) : null };
+  return { cfg, stage: k ?? null, input: inp, result: inp ? computeBlock(fullCfg(cfg), cfg.unit, inp, planOf(s), { votePoints }) : null };
 }
 
 export async function listBlockSheets(actor: Actor, periodId?: string) {
@@ -199,8 +218,10 @@ export async function listBlockSheets(actor: Actor, periodId?: string) {
     where: { ...(periodId ? { periodId } : {}), ...(all ? { period: periodScope(actor) } : involvedWhere(actor)) },
     include: { entries: true, period: PERIOD_SEL }, orderBy: [{ period: { startDate: "desc" } }, { createdAt: "asc" }],
   });
+  const vpByPeriod = new Map<string, (number | null)[]>();
+  for (const pid of new Set(sheets.map((x) => x.periodId))) vpByPeriod.set(pid, await periodVotePoints(pid));
   return sheets.map((s) => {
-    const l = latestOf(actor, s, all && canSeePeriod(actor, s.period));
+    const l = latestOf(actor, s, all && canSeePeriod(actor, s.period), vpByPeriod.get(s.periodId));
     const acc = blockAccess(actor, s);
     return {
       id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 2, snapshot: s.snapshot as unknown as Snap,
@@ -241,8 +262,9 @@ export async function blockSummary(actor: Actor, periodId: string) {
   if (!per) throw notFound("Đợt xét không tồn tại");
   assertSeePeriod(actor, per);
   const sheets = await prisma.blockKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: PERIOD_SEL }, orderBy: { createdAt: "asc" } });
+  const vp = votePointsOf(sheets);
   const rows = sheets.map((s) => {
-    const l = latestOf(actor, s, wide || isLevel2(actor) || isLevel3(actor));
+    const l = latestOf(actor, s, wide || isLevel2(actor) || isLevel3(actor), vp);
     const r = l.result;
     return {
       id: s.id, blockId: s.blockId, snapshot: s.snapshot as unknown as Snap, status: s.status, official: s.status === EvalStatus.FINALIZED,

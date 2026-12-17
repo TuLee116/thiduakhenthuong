@@ -35,7 +35,7 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
     // Mức riêng cụm: 1 người, XS 0 → chọn được, nội dung mặc định chuyển sang "Tốt"; đổi sang XS bị chặn
     await saveLimit(bks, L(f.period.id, f.site.id, { maxPeople: 1, maxXs: 0 }));
     await toggleNomination(rep, { ...key, on: true });
-    let u = (await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.id === f.site.id)!;
+    const u = (await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.id === f.site.id)!;
     const it = u.members.find((m) => m.userId === f.emp.id)!.item!;
     expect(it.award).toBe("TOT");
     expect(u.limit).toMatchObject({ unit: { people: 1, XS: 0 }, unitUse: { people: 1, TOT: 1 } });

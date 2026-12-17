@@ -232,8 +232,8 @@ function BlockForm({ c, edit, methods, groups, params, pct, unit, setUnit }: { c
         <div className="grid gap-x-6 gap-y-1 text-sm md:grid-cols-2">
           {numParams.map(([k, d]) => (
             <label key={k} className="flex items-center justify-between gap-2 border-b border-dashed py-0.5"><span>{d}</span>
-              <Num v={(c.params as Record<string, number | undefined>)[k]} pct={pct.includes(k)} allowNull={["version", "khBuoc", "gtHet", "bcTot"].includes(k)}
-                set={(n) => edit((x) => { const pp = x.params as Record<string, number | undefined>; if (n === null) delete pp[k]; else pp[k] = n; })} /></label>
+              <Num v={(c.params as unknown as Record<string, number | undefined>)[k]} pct={pct.includes(k)} allowNull={["version", "khBuoc", "gtHet", "bcTot", "tlMin"].includes(k)}
+                set={(n) => edit((x) => { const pp = x.params as unknown as Record<string, number | undefined>; if (n === null) delete pp[k]; else pp[k] = n; })} /></label>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-1"><b className="text-sm">Phần</b><Sum have={psum} need={100} label="Tổng trọng số" /></div>
