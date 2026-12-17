@@ -62,8 +62,8 @@ export async function nominationBoard(actor: Actor) {
   const b = await proposalBoard(actor);
   await adoptExisting(actor, b);
   const lists = await prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: true } });
-  const users = await prisma.user.findMany({ where: { id: { in: lists.flatMap((l) => l.items.map((i) => i.userId)) } }, select: { id: true, grade: { select: { name: true } }, rankText: true } });
-  const grade = new Map(users.map((u) => [u.id, u.rankText || u.grade.name]));
+  const users = await prisma.user.findMany({ where: { id: { in: lists.flatMap((l) => l.items.map((i) => i.userId)) } }, select: { id: true, grade: { select: { code: true } } } });
+  const grade = new Map(users.map((u) => [u.id, u.grade.code]));
   const scores = await level1Scores(lists.flatMap((l) => l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!)));
   const sheetStatus = new Map<string, EvalStatus>();
   for (const pp of b.periods) {
@@ -271,7 +271,7 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
   const lists = await prisma.nominationList.findMany({ where: { unitType, period: periodScope(actor) }, include: { items: { orderBy: { createdAt: "asc" } }, period: { select: { id: true, name: true, isDemo: true } } }, orderBy: [{ submittedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }] });
   const vis = lists;
   const uids = vis.flatMap((l) => [l.proposerId, ...l.items.map((i) => i.userId)]);
-  const users = new Map((await prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, rankText: true, position: { select: { name: true } }, grade: { select: { name: true } } } })).map((u) => [u.id, u]));
+  const users = new Map((await prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, grade: { select: { code: true } } } })).map((u) => [u.id, u]));
   const units = unitType === "SITE" ? await prisma.site.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } }) : await prisma.block.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } });
   const scores = await level1Scores(vis.flatMap((l) => l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!)));
   const lv = new Map<string, Awaited<ReturnType<typeof limitView>>>();
@@ -281,7 +281,7 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
     unit: units.find((x) => x.id === l.unitId)?.name ?? "—", proposer: users.get(l.proposerId)?.fullName ?? "—",
     items: l.items.map((i) => {
       const u = users.get(i.userId);
-      return { id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.rankText || u?.grade.name || "", award: i.award, awardOther: i.awardOther, priority: i.priority, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } };
+      return { id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code || "", award: i.award, awardOther: i.awardOther, priority: i.priority, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } };
     }),
   }));
 }
@@ -291,7 +291,7 @@ export async function getNomination(actor: Actor, id: string) {
   const it = await loadItem(id);
   const mine = it.list.proposerId === actor.id;
   if (!mine && !canReview(actor) && !actor.seesAllResults) throw forbidden("Bạn không có quyền xem phiếu đề xuất này");
-  const u = await prisma.user.findUniqueOrThrow({ where: { id: it.userId }, select: { fullName: true, titleText: true, rankText: true, position: { select: { name: true } }, grade: { select: { name: true } } } });
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: it.userId }, select: { fullName: true, titleText: true, position: { select: { name: true } }, grade: { select: { code: true } } } });
   const unit = it.list.unitType === "SITE" ? await prisma.site.findUnique({ where: { id: it.list.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: it.list.unitId }, select: { name: true } });
   const peers = await prisma.nomination.findMany({ where: { listId: it.listId }, orderBy: { createdAt: "asc" }, select: { id: true, userId: true } });
   const pn = new Map((await prisma.user.findMany({ where: { id: { in: peers.map((x) => x.userId) } }, select: { id: true, fullName: true, titleText: true, position: { select: { name: true } } } })).map((x) => [x.id, x]));
@@ -299,7 +299,7 @@ export async function getNomination(actor: Actor, id: string) {
   return {
     id: it.id, listId: it.listId, listStatus: it.list.status, returnReason: it.list.returnReason, period: { id: it.list.periodId, name: it.list.period.name },
     unitType: it.list.unitType, unit: unit?.name ?? "—",
-    person: { name: u.fullName, position: u.titleText || u.position.name, grade: u.rankText || u.grade.name },
+    person: { name: u.fullName, position: u.titleText || u.position.name, grade: u.grade.code },
     award: it.award, awardOther: it.awardOther, priority: it.priority, form: formSchema.parse(it.form ?? {}),
     sheetId: it.sheetId, sheetType: it.sheetType, kpi,
     review: { note: it.reviewNote, priority: it.reviewPriority, reason: it.reviewReason },

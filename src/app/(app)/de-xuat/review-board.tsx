@@ -29,6 +29,8 @@ function ListCard({ l, site, canReview }: { l: ReviewList; site: boolean; canRev
   };
   const ST: Record<string, [string, string]> = { DRAFT: ["Đang lập · Cấp 1 chưa gửi", "bg-slate-100 text-slate-700"], SUBMITTED: ["Đã gửi · chờ duyệt", "bg-blue-100 text-blue-800"], RETURNED: ["Đã trả lại", "bg-amber-100 text-amber-800"] };
   const cols = (site ? 10 : 9) + (edit ? 1 : 0);
+  // Độ rộng cột (rem): số dòng · STT · Họ tên · Chức danh · Cấp bậc · Nội dung · Ưu tiên · [KPI] · Phiếu · Ghi chú · Điều chỉnh · [Lưu]
+  const w = [2.4, 3, 12, 11, 5.5, 13, 6.5, ...(site ? [6.5] : []), 10, 9, 14, ...(edit ? [4.5] : [])];
   const letters = Array.from({ length: cols }, (_, i) => String.fromCharCode(65 + i));
   return (
     <section className="crit-card space-y-3">
@@ -43,7 +45,8 @@ function ListCard({ l, site, canReview }: { l: ReviewList; site: boolean; canRev
       <LimitBar l={l.limit} unitName={l.unit} />
       {l.status === "RETURNED" && l.returnReason && <div className="warn text-sm">Lý do trả lại: {l.returnReason}</div>}
       <ErrorBox error={err} />
-      <div className="tbl-wrap"><table className="xl text-sm" style={{ minWidth: site ? "92rem" : "84rem" }}>
+      <div className="tbl-wrap"><table className="xl xl-fixed text-sm" style={{ minWidth: `${w.reduce((t, x) => t + x, 0)}rem` }}>
+        <colgroup>{w.map((x, i) => <col key={i} style={{ width: `${x}rem` }} />)}</colgroup>
         <thead>
           <tr><th className="xl-n" />{letters.map((c) => <th key={c}>{c}</th>)}</tr>
         </thead>
@@ -81,19 +84,19 @@ function Row({ it, i, site, edit }: { it: Item; i: number; site: boolean; edit: 
   const kpiHref = it.sheetId ? `${it.sheetType === "BCH" ? "/kpi-bch" : "/phieu-tu-luan"}/${it.sheetId}` : null;
   return (
     <tr>
-      <td className="xl-n">{i + 4}</td><td className="text-center">{i + 1}</td><td className="font-semibold">{it.name}</td><td>{it.position}</td><td>{it.grade || "—"}</td>
+      <td className="xl-n">{i + 4}</td><td className="text-center">{i + 1}</td><td className="font-semibold">{it.name}</td><td>{it.position}</td><td className="text-center font-semibold">{it.grade || "—"}</td>
       <td>{AWARD[it.award] ?? it.award}{it.award === "KHAC" && it.awardOther ? `: ${it.awardOther}` : ""}</td>
-      <td className="text-center font-semibold">{it.priority ? `Ưu tiên ${it.priority}` : "—"}</td>
-      {site && <td className="text-right font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td>}
-      <td><span className="inline-flex flex-wrap gap-1"><Link href={`/de-xuat/${it.id}`} className="btn btn-sm no-underline">Đề xuất</Link>{kpiHref && <Link href={kpiHref} className="btn btn-sm no-underline">KPI</Link>}</span></td>
+      <td className="whitespace-nowrap text-center font-semibold">{it.priority ? `Ưu tiên ${it.priority}` : "—"}</td>
+      {site && <td className="text-center font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td>}
+      <td className="text-center"><span className="inline-flex flex-nowrap gap-1"><Link href={`/de-xuat/${it.id}`} className="btn btn-sm no-underline">Đề xuất</Link>{kpiHref && <Link href={kpiHref} className="btn btn-sm no-underline">KPI</Link>}</span></td>
       <td>
         {edit ? (
           <select className="input !py-1 text-sm" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Ghi chú">
             <option value="">—</option>{NOTES.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
-        ) : <b className={note === "Đồng ý" ? "text-emerald-700" : note === "Không đồng ý" ? "text-red-700" : "text-amber-700"}>{note || "—"}</b>}
+        ) : note ? <b className={note === "Đồng ý" ? "text-emerald-700" : note === "Không đồng ý" ? "text-red-700" : "text-amber-700"}>{note}</b> : <span className="text-[var(--shell-muted)]">—</span>}
       </td>
-      <td className="min-w-[16rem]">
+      <td>
         {edit ? (
           <div className="space-y-1">
             <select className="input !py-1 text-sm" value={pr} onChange={(e) => setPr(e.target.value)} aria-label="Điều chỉnh ưu tiên">
