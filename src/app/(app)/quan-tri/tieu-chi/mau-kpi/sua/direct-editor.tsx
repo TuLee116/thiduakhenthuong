@@ -138,6 +138,8 @@ function SiteForm({ c, edit, methods }: { c: SiteKpiConfig; edit: Edit; methods:
         </div>
       </section>
 
+      {c.v18 && <V18Bands c={c} edit={edit} />}
+
       <section className="card space-y-2">
         <div className="flex flex-wrap items-center gap-2"><h2 className="!mb-0">Tiêu chí TC3</h2><Sum have={gsum} need={100} label="Tổng điểm nhóm" /></div>
         <div className="tbl-wrap">
@@ -297,5 +299,47 @@ function BlockForm({ c, edit, methods, groups, params, pct, unit, setUnit }: { c
         </table>
       </section>
     </>
+  );
+}
+
+/** V18 / V20: thang điểm Tiêu chí 01 (tỷ lệ thực hiện / kế hoạch) và Tiêu chí 02 (biên bản phạt), hệ số K tối đa */
+function V18Bands({ c, edit }: { c: SiteKpiConfig; edit: Edit }) {
+  const v = c.v18!;
+  type V = NonNullable<SiteKpiConfig["v18"]>;
+  const ed = (f: (x: V) => void) => edit((x) => { f(x.v18!); });
+  const band = <K extends "tc1Bands" | "b24" | "b25">(key: K, edge: "min" | "max", label: string, hint: string) => (
+    <div className="space-y-1">
+      <div className="text-sm font-semibold">{label}</div>
+      <div className="text-xs text-slate-500">{hint}</div>
+      <table className="tbl text-sm"><thead><tr><th>{edge === "min" ? "Từ (≥)" : "Đến (≤)"}</th><th>Điểm</th><th className="w-10" /></tr></thead><tbody>
+        {(v[key] as { min?: number; max?: number; score: number }[]).map((b, i) => (
+          <tr key={i}>
+            <td><Num pct w="w-20" v={(b as Record<string, number>)[edge]} set={(n) => ed((x) => { ((x[key] as Record<string, number>[])[i])[edge] = n as number; })} /></td>
+            <td><Num w="w-16" v={b.score} set={(n) => ed((x) => { (x[key] as { score: number }[])[i].score = n as number; })} /></td>
+            <td>{v[key].length > 1 && <Del on={() => ed((x) => { (x[key] as unknown[]).splice(i, 1); })} />}</td>
+          </tr>
+        ))}
+        <tr><td colSpan={3}><button type="button" className="btn btn-sm" onClick={() => ed((x) => { (x[key] as Record<string, number>[]).push({ [edge]: 0, score: 0 }); })}>+ Thêm mức</button></td></tr>
+      </tbody></table>
+    </div>
+  );
+  return (
+    <section className="card space-y-3">
+      <div><h2 className="!mb-0">Thang điểm Tiêu chí 01 / 02 & hệ số</h2><p className="text-xs text-slate-500">Các mức tự sắp xếp khi tính; tỷ lệ gõ số %, vd 95 = 95%.</p></div>
+      <div className="grid gap-4 lg:grid-cols-3">
+        {band("tc1Bands", "min", "TC1 – Tỷ lệ sản lượng thực hiện / kế hoạch", "Tỷ lệ đạt mức nào → điểm mức đó (thang 100).")}
+        {band("b24", "max", `TC2 – Mục 2.4 tỷ lệ phạt chưa khắc phục / sản lượng`, `Tỷ lệ ≤ mức → điểm; vượt mức cao nhất → ${v.over24} điểm.`)}
+        {band("b25", "min", "TC2 – Mục 2.5 tỷ lệ đã khắc phục", "Tỷ lệ khắc phục ≥ mức → điểm.")}
+      </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <label>TC1 cộng khi giải trình Phù hợp <Num pct v={v.tc1Bonus} set={(n) => ed((x) => { x.tc1Bonus = n as number; })} /></label>
+        <label>2.4 vượt mức cao nhất (điểm) <Num v={v.over24} set={(n) => ed((x) => { x.over24 = n as number; })} /></label>
+        <label>2.5 có khắc phục nhưng dưới mức thấp nhất <Num v={v.partial25} set={(n) => ed((x) => { x.partial25 = n as number; })} /></label>
+        <label>2.5 chưa khắc phục (điểm) <Num v={v.zero25} set={(n) => ed((x) => { x.zero25 = n as number; })} /></label>
+        <label>2.6 giải trình trễ (× điểm TC2) <Num pct v={v.lateFactor} set={(n) => ed((x) => { x.lateFactor = n as number; })} /></label>
+        <label>TC3 tỷ lệ dưới mức này = 0 điểm <Num pct v={v.tlMin} set={(n) => ed((x) => { x.tlMin = n as number; })} /></label>
+        <label>Hệ số K tối đa <Num v={v.kMax} set={(n) => ed((x) => { x.kMax = n as number; })} /></label>
+      </div>
+    </section>
   );
 }

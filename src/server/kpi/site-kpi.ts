@@ -256,11 +256,11 @@ function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]
   const sl = inp.actualSL, pen = inp.penalty, un = inp.unresolved;
   const tc2Have = isNum(sl) && isNum(pen) && isNum(un);
   const rate24 = tc2Have && sl! > 0 ? Math.min(un!, pen!) / (sl! * (v.penaltyUnit === "ty" ? 1 : 1000)) : null;
-  const m24 = !tc2Have ? 0 : rate24 === null ? (un === 0 ? v.b24[0].score : 0)
+  const m24 = !tc2Have ? 0 : rate24 === null ? (un === 0 ? [...v.b24].sort((a, b) => a.max - b.max)[0].score : 0)
     : xround([...v.b24].sort((a, b) => a.max - b.max).find((b) => xround(rate24 - b.max, 12) <= 0)?.score ?? v.over24, 2);
   const rate25: number | "NA" | null = !isNum(pen) || !isNum(un) ? null : pen === 0 ? "NA" : 1 - Math.min(1, un / pen);
   const m25: NumOrNa = !tc2Have ? 0 : rate25 === null ? 0 : rate25 === "NA" ? "NA"
-    : xround(xround(rate25, 10) >= 1 ? v.b25[0].score : [...v.b25].sort((a, b) => b.min - a.min).find((b) => b.min < 1 && xround(rate25 - b.min, 10) >= 0)?.score ?? (xround(rate25, 10) > 0 ? v.partial25 : v.zero25), 2);
+    : xround(xround(rate25, 10) >= 1 ? [...v.b25].sort((a, b) => b.min - a.min)[0].score : [...v.b25].sort((a, b) => b.min - a.min).find((b) => b.min < 1 && xround(rate25 - b.min, 10) >= 0)?.score ?? (xround(rate25, 10) > 0 ? v.partial25 : v.zero25), 2);
   if (isNum(pen) && pen > 0 && !inp.onTime) missing.push("2.6");
   const tc2 = !tc2Have ? 0 : xround((m25 === "NA" ? (m24 / cfg.tc2.max41) * 100 : m24 + (m25 as number)) * (isNum(pen) && pen > 0 && inp.onTime !== "Có" ? v.lateFactor : 1), 2);
   // TC3

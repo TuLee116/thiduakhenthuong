@@ -240,6 +240,15 @@ export default function SiteKpiSheet({ view }: { view: View }) {
 
       {v18 && (() => {
         const v = cfg.v18!;
+        const p = (x: number) => `${(x * 100).toLocaleString("vi-VN", { maximumFractionDigits: 3 })}%`;
+        const n = (x: number) => x.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+        const t1 = [...v.tc1Bands].sort((a, b) => b.min - a.min);
+        const t24 = [...v.b24].sort((a, b) => a.max - b.max);
+        const t25 = [...v.b25].sort((a, b) => b.min - a.min);
+        const kt = [...cfg.kTiers].sort((a, b) => a.min - b.min);
+        const Scale = ({ title, items, tail }: { title: string; items: string[]; tail?: string }) => (
+          <div className="kpi-scale"><b>{title}</b>{items.map((x) => <span key={x}>{x}</span>)}{tail && <i>{tail}</i>}</div>
+        );
         return (<>
       <section className="card space-y-2">
         <h2>Bước 1 – Thông tin cụm công trình</h2>
@@ -248,6 +257,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {fieldRow("A.5", "Giá trị hợp đồng đã ký (tỷ đồng)", "Tỷ đồng", "contractValue", { hint: "Giá trị hợp đồng / phụ lục đã ký của cụm. Dùng tính hệ số K." })}
           {sumRow("Hệ số K (giá trị hợp đồng, tự tính)", (r) => (r?.kTier ? `${r.kTier.label} – K = ${r.kTier.k.toLocaleString("vi-VN", { minimumFractionDigits: 2 })}` : ""))}
         </tbody></table></div>
+        <Scale title="Hệ số K theo giá trị hợp đồng (tỷ đồng):" items={kt.map((x) => `${x.label}: từ ${n(x.min)} → K ${n(x.k)}`)} tail={`K tối đa ${n(v.kMax)}`} />
       </section>
 
       <section className="card space-y-2">
@@ -258,11 +268,13 @@ export default function SiteKpiSheet({ view }: { view: View }) {
             {ks.map((k) => <td key={k} colSpan={span(k)} className={sc(k, true)}>{k === es && draft
               ? <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!draft.noCommit} onChange={(e) => setAny({ noCommit: e.target.checked || undefined })} /> Không ký cam kết</label>
               : <span className="text-sm">{cols[k].input?.noCommit ? "Không ký cam kết" : ""}</span>}</td>)}</tr>
-          {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { hint: "Doanh thu theo sản lượng hoàn thành, lũy kế đến ngày chốt số liệu." })}
+          {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { target: "100% KH", hint: "Doanh thu theo sản lượng hoàn thành, lũy kế đến ngày chốt số liệu." })}
           {sumRow("1.3 Tỷ lệ sản lượng thực hiện / kế hoạch", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1Ratio != null ? fmtPct(r.tc1Ratio) : ""))}
           {choiceRow("1.4", `BKS đánh giá giải trình nguyên nhân chưa đạt kế hoạch (Phù hợp: +${Math.round(v.tc1Bonus * 100)}%)`, "explain", ["Phù hợp", "Không phù hợp", "Chưa có"], { hint: "Chỉ cần khi tỷ lệ dưới 100%." })}
           {sumRow("ĐIỂM TIÊU CHÍ 01 (thang 100)", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1))}
         </tbody></table></div>
+        <Scale title="Thang điểm Tiêu chí 01 — tỷ lệ thực hiện / kế hoạch (mục tiêu 100%):" items={t1.map((x, i) => (x.min > 0 ? `≥ ${p(x.min)} → ${n(x.score)}` : `dưới ${p(t1[i - 1]?.min ?? 0)} → ${n(x.score)}`))}
+          tail={`Chưa đạt 100% mà giải trình Phù hợp: +${Math.round(v.tc1Bonus * 100)}% điểm (tối đa 100).`} />
       </section>
 
       <section className="card space-y-2">
@@ -276,6 +288,8 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {choiceRow("2.6", `Báo cáo giải trình biên bản phạt đúng thời gian quy định (Không: × ${Math.round(v.lateFactor * 100)}%)`, "onTime", ["Có", "Không"], { hint: "Chỉ cần khi có biên bản phạt." })}
           {sumRow("ĐIỂM TIÊU CHÍ 02 (thang 100)", (r) => r?.tc2)}
         </tbody></table></div>
+        <Scale title={`Mục 2.4 — phạt chưa khắc phục / sản lượng (tối đa ${cfg.tc2.max41}):`} items={t24.map((x) => (x.max === 0 ? `0% → ${n(x.score)}` : `≤ ${p(x.max)} → ${n(x.score)}`))} tail={`vượt → ${n(v.over24)}`} />
+        <Scale title={`Mục 2.5 — tỷ lệ đã khắc phục (tối đa ${cfg.tc2.max42}):`} items={t25.map((x) => (x.min >= 1 ? `100% → ${n(x.score)}` : `≥ ${p(x.min)} → ${n(x.score)}`))} tail={`có khắc phục dưới mức → ${n(v.partial25)} · chưa khắc phục → ${n(v.zero25)} · không bị phạt: Tiêu chí 02 = 100`} />
       </section>
       </>);
       })()}

@@ -1179,3 +1179,8 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 @keyframes ui-dlg-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 .ui-dlg { background: #fff; }
 :root[data-theme="dark"] .ui-dlg { background: #0f172a; }
+/* Thang điểm hiển thị ngay dưới bảng phiếu (KPI cụm V18/V20) */
+.kpi-scale { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12.5px; color: var(--shell-muted); }
+.kpi-scale b { color: var(--shell-ink); font-weight: 700; margin-right: 2px; }
+.kpi-scale span { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--aw, #2563eb) 9%, transparent); color: var(--shell-ink); font-variant-numeric: tabular-nums; }
+.kpi-scale i { font-style: normal; }
