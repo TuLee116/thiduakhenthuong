@@ -83,8 +83,12 @@ export function WelcomeView({
           </Link>
           <div className="tw-actions">
             <ThemeSwitch compact inert={preview} />
-            {/* Chưa đăng nhập: chỉ 1 nút Đăng nhập ở giữa thẻ (không lặp ở góc) */}
-            {session}
+            {/* Chưa đăng nhập: nút Đăng nhập → vào thẳng Tổng quan; đã đăng nhập: lời chào + Tổng quan */}
+            {session ?? (
+              <Link href={`${welcomeTargets.login}?next=${encodeURIComponent(welcomeTargets.overview)}`} className="tw-login" tabIndex={tab}>
+                <Svg d={ICON.login} size={18} />{w.login || "Đăng nhập"}
+              </Link>
+            )}
           </div>
         </header>
 
@@ -103,7 +107,7 @@ export function WelcomeView({
                   </Link>
                 ))}
               </div>
-              {!session && <p className="tw-parts-hint">{welcomeCopy.loginHint} · chỉ dành cho tài khoản đánh giá</p>}
+              {!session && <p className="tw-parts-hint">{welcomeCopy.loginHint}</p>}
             </div>
 
           </section>
