@@ -1079,6 +1079,7 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 .xl tbody tr:not(.xl-h):not(.xl-title):not(.xl-cap):hover td:not(.xl-n) { background: color-mix(in srgb, var(--aw, #2563eb) 4%, var(--shell-panel)); }
 .xl .xl-strong td:not(.xl-n) { background: color-mix(in srgb, var(--aw, #2563eb) 5%, var(--shell-panel)); }
 .xl .xl-in { padding: 0; text-align: center; min-width: 7rem; }
+.xl tr td.xl-in:has(input):not(.xl-n) { background: #fff2b3; }
 .xl .xl-in input { width: 100%; height: 34px; border: 0; background: transparent; text-align: center; font: inherit; font-weight: 700; color: var(--shell-ink); }
 .xl .xl-in input:focus { outline: 2px solid var(--aw, #2563eb); outline-offset: -2px; background: var(--shell-panel); }
 .lim-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border-radius: 10px; border: 1px dashed color-mix(in srgb, var(--aw, #2563eb) 40%, var(--shell-line)); font-size: 12.5px; }
@@ -1348,14 +1349,14 @@ tr:has(a.row-link):hover a.row-link { color: var(--c-teal); text-decoration: und
 .xl-tg .xl-name { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xl-tg .xl-name span { color: var(--shell-muted); }
 .xl-tg .xl-c { padding: 0; }
-.xl-in { display: block; width: 100%; height: 30px; padding: 0 6px; border: 0; border-radius: 0; background: #fff2b3; color: #1f2937; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
-.xl-in:focus { outline: 2px solid #1e3a8a; outline-offset: -2px; background: #fff8d6; }
-.xl-in:disabled { background: transparent; color: var(--shell-muted); }
+input.xl-in, select.xl-in { display: block; width: 100%; height: 30px; padding: 0 6px; border: 0; border-radius: 0; background: #fff2b3; color: #1f2937; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+input.xl-in:focus, select.xl-in:focus { outline: 2px solid #1e3a8a; outline-offset: -2px; background: #fff8d6; }
+input.xl-in:disabled, select.xl-in:disabled { background: transparent; color: var(--shell-muted); }
 .xl-in--txt { text-align: left; }
 select.xl-in { text-align: left; padding-right: 2px; }
-.xl-in--bad { outline: 2px solid #ef4444; outline-offset: -2px; }
+input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset: -2px; }
 .xl-tg tr.xl-lock td { background: color-mix(in srgb, var(--shell-line) 30%, transparent); }
-:root[data-theme="dark"] .xl-in { background: #4a3f12; color: #fef3c7; }
+:root[data-theme="dark"] input.xl-in, :root[data-theme="dark"] select.xl-in { background: #4a3f12; color: #fef3c7; }
 .xl-tg .xl-in--txt { text-align: left !important; }
 
 /* ===== Tổng quan: đơn vị dẫn đầu (nâng cấp từ khối DẪN ĐẦU của sheet 1. Dashboard Excel) ===== */
