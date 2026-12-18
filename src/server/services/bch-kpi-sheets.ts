@@ -430,6 +430,8 @@ export async function bchSummary(actor: Actor, periodId: string) {
   });
   const valid = mine.map((r) => r.a).filter((x): x is number => x !== null);
   return {
+    /** Người xem chỉ là người chấm Cấp 1: chỉ hiện trường dữ liệu mình chấm */
+    own: !wide,
     rows: mine, titles: [...new Set(mine.map((r) => r.titleNo))],
     totals: {
       sheets: mine.length, finalized: mine.filter((r) => r.official).length, average: valid.length ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 100) / 100 : null,

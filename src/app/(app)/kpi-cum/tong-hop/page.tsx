@@ -45,9 +45,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         </>}
         kpis={s ? [
           { v: s.rows.length, l: "cụm công trình", sub: `${s.complete}/${s.rows.length} phiếu nhập đủ` },
-          { v: f1(s.average), ring: s.average ?? 0, l: "Tổng điểm KPI bình quân (/100)" },
+          { v: f1(s.average), ring: s.average ?? 0, l: wide ? "Tổng điểm KPI bình quân (/100)" : "Điểm bạn chấm (bình quân)" },
           { v: `${s.rows.length ? Math.round((done / s.rows.length) * 100) : 0}%`, ring: s.rows.length ? (done / s.rows.length) * 100 : 0, l: `đã chốt ${done}/${s.rows.length}` },
-          { v: s.goodOrBetter, l: `${[...s.config.grading].sort((x, y) => y.min - x.min)[1]?.label ?? "Tốt"} trở lên`, sub: `${s.flagged} cụm có lỗi nghiêm trọng`, warn: false },
+          ...(wide ? [{ v: s.goodOrBetter, l: `${[...s.config.grading].sort((x, y) => y.min - x.min)[1]?.label ?? "Tốt"} trở lên`, sub: `${s.flagged} cụm có lỗi nghiêm trọng`, warn: false }] : []),
         ] : undefined} />
       {!s ? <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có đợt nào chấm KPI cụm.</div> : (
         <>
@@ -56,14 +56,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
           </p>
 
           <section className="crit-card">
-            <CardHead title="Mục 1. Kết quả xếp loại và hạng xếp loại" sub="Điểm từng tiêu chí, điểm A, xếp loại, hạng" />
+            <CardHead title={wide ? "Mục 1. Kết quả xếp loại và hạng xếp loại" : "Điểm cụm bạn chấm"} sub={wide ? "Điểm từng tiêu chí, điểm A, xếp loại, hạng" : "Theo số liệu bạn nhập (Cấp 1)"} />
             <div className="tbl-wrap">
-              <table className="tbl tbl-fixed kpi-tbl" style={{ minWidth: "104rem" }}>
-                <Cols w={["3.5rem", "17rem", "8.5rem", "6.5rem", "6.5rem", "6rem", "6rem", "6rem", "11rem", "9.5rem", "10rem", "7rem", "10.5rem"]} />
+              <table className="tbl tbl-fixed kpi-tbl" style={{ minWidth: wide ? "104rem" : "78rem" }}>
+                <Cols w={["3.5rem", "17rem", "8.5rem", "6.5rem", "6.5rem", "6rem", "6rem", "6rem", "11rem", ...(wide ? ["9.5rem", "10rem", "7rem"] : []), "10.5rem"]} />
                 <thead>
                   <tr><th>STT</th><th>Cụm công trình</th><th>Quy mô (K)</th><th className="text-right">KH (tỷ)</th><th className="text-right">TH (tỷ)</th>
                     <th className="text-right">TC1 (/{s.config.weights.tc1})</th><th className="text-right">TC2 (/{s.config.weights.tc2})</th><th className="text-right">TC3 (/{s.config.weights.tc3})</th>
-                    <th className="w-56">Tổng điểm (/100)</th><th>Xếp loại</th><th>Lỗi nghiêm trọng<div className="font-normal normal-case">(BLĐ xem xét)</div></th><th className="text-right">Hạng xếp loại</th><th>Phiếu</th></tr>
+                    <th className="w-56">Tổng điểm (/100)</th>{wide && <><th>Xếp loại</th><th>Lỗi nghiêm trọng<div className="font-normal normal-case">(BLĐ xem xét)</div></th><th className="text-right">Hạng xếp loại</th></>}<th>Phiếu</th></tr>
                 </thead>
                 <tbody>
                   {[...s.rows].sort((x, y) => (x.order ?? 1e9) - (y.order ?? 1e9)).map((r, k) => (
@@ -79,19 +79,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                           <b className="w-10 text-right tabular-nums">{f1(r.a)}</b>
                         </div>
                       </td>
-                      <td><ClassLabel label={r.classification} /></td>
+                      {wide && <><td><ClassLabel label={r.classification} /></td>
                       <td className={r.flag ? "text-sm font-semibold text-red-600" : "text-slate-400"}>{r.flag || "—"}</td>
-                      <td className="text-right font-bold tabular-nums"><Rank n={r.overallRank} />{r.missingCount > 0 && <div className="text-[11px] font-normal text-amber-700">thiếu {r.missingCount} mục</div>}</td>
+                      <td className="text-right font-bold tabular-nums"><Rank n={r.overallRank} />{r.missingCount > 0 && <div className="text-[11px] font-normal text-amber-700">thiếu {r.missingCount} mục</div>}</td></>}
                       <td><StatusBadge s={r.status} /></td>
                     </tr>
                   ))}
-                  <tr className="kpi-sum"><td></td><td colSpan={7}>BÌNH QUÂN CÁC CỤM</td><td className="text-right">{f1(s.average)}</td><td colSpan={4}></td></tr>
+                  <tr className="kpi-sum"><td></td><td colSpan={7}>BÌNH QUÂN CÁC CỤM</td><td className="text-right">{f1(s.average)}</td><td colSpan={wide ? 4 : 1}></td></tr>
                 </tbody>
               </table>
             </div>
           </section>
 
-          <section className="crit-card space-y-2">
+          {wide && <section className="crit-card space-y-2">
             <CardHead title="Mục 2. So sánh tỷ lệ phạt / sản lượng giữa các cụm (TC2)" />
             {s.config.v18 ? <p className="sum-note">Mục 2.4 = điểm theo mốc tỷ lệ phạt chưa khắc phục / SL hoàn thành (tối đa {s.config.tc2.max41}); mục 2.5 = điểm theo tỷ lệ đã khắc phục (tối đa {s.config.tc2.max42}); không gởi giải trình đúng hạn × {Math.round(s.config.v18.lateFactor * 100)}%. Cụm không bị phạt: Tiêu chí 02 = 100.</p> :
             <p className="sum-note">Điểm 4.1 = {s.config.tc2.max41} × (1 – tỷ lệ phạt ÷ ngưỡng), ngưỡng = {s.config.tc2.thresholdCoef} × bình quân các cụm{wide && <> = <b>{pct(s.threshold, 4)}</b> (bình quân {pct(s.avgPenaltyRate, 4)})</>}. Điểm 4.2 = {s.config.tc2.max42} × (1 – tỷ lệ chưa khắc phục được). Cụm không bị phạt: TC2 = 100.</p>}
@@ -113,9 +113,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                 </tbody>
               </table>
             </div>
-          </section>
+          </section>}
 
-          <section className="crit-card space-y-2">
+          {wide && <section className="crit-card space-y-2">
             <CardHead title="Mục 3. Diễn biến điểm A qua các đợt" />
             {!h || h.periods.length < 2 ? (
               <p className="muted text-sm">Cần ít nhất 2 đợt có chấm KPI cụm để so sánh. Hiện có {h?.periods.length ?? 0} đợt.</p>
@@ -142,7 +142,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                 </div>
               </>
             )}
-          </section>
+          </section>}
         </>
       )}
     </div>

@@ -44,12 +44,13 @@ function Report({ r, pid, keep }: SecProps) {
   const b = r.bch!;
   const list = b.rows.filter((x) => keep(x.status, x.snapshot.fullName, x.snapshot.title.name, x.snapshot.site?.code, x.snapshot.site?.name));
   const titles = [...new Set(list.map((x) => x.snapshot.title.no))].sort((x, y) => x - y);
+  const own = !!r.own; // Cấp 1: chỉ trường dữ liệu mình chấm — không hạng, xếp loại, xét thi đua
   return (
     <section className="crit-card space-y-3">
       <SecHead title="Bảng kết quả chi tiết" sub="KPI cá nhân theo chức danh" href={`/kpi-bch/tong-hop?periodId=${pid}`} />
       <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "92rem" }}>
-        <Cols w={["4rem", "15rem", "8rem", ...GROUPS.map(() => "6.5rem"), "8.5rem", "8.5rem", "9rem", "10rem"]} />
-        <thead><tr><th>Hạng</th><th>Họ tên</th><th>Cụm</th>{GROUPS.map(([k, n]) => <th key={k} className="text-right">{k}<span className="th-sub">{n}</span></th>)}<th className="text-right">Tổng điểm<span className="th-sub">/100 sau ĐKKC</span></th><th>Xếp loại</th><th>Xét thi đua</th><th>Trạng thái</th></tr></thead>
+        <Cols w={[...(own ? [] : ["4rem"]), "15rem", "8rem", ...GROUPS.map(() => "6.5rem"), "8.5rem", ...(own ? [] : ["8.5rem", "9rem"]), "10rem"]} />
+        <thead><tr>{!own && <th>Hạng</th>}<th>Họ tên</th><th>Cụm</th>{GROUPS.map(([k, n]) => <th key={k} className="text-right">{k}<span className="th-sub">{n}</span></th>)}<th className="text-right">Tổng điểm<span className="th-sub">/100 sau ĐKKC</span></th>{!own && <><th>Xếp loại</th><th>Xét thi đua</th></>}<th>Trạng thái</th></tr></thead>
         <tbody>
           {titles.map((no) => {
             const rows = list.filter((x) => x.snapshot.title.no === no).sort((x, y) => x.rank - y.rank);
@@ -57,11 +58,11 @@ function Report({ r, pid, keep }: SecProps) {
               <tr key={`g${no}`} className="grp"><td colSpan={11}>{String(no).padStart(2, "0")}. {rows[0].snapshot.title.name} <span className="font-normal text-[var(--shell-muted)]">· {rows.length} người</span></td></tr>,
               ...rows.map((x) => (
                 <tr key={x.id}>
-                  <td><Rank n={x.a === null ? null : x.rank} /></td>
+                  {!own && <td><Rank n={x.a === null ? null : x.rank} /></td>}
                   <td><Link href={`/kpi-bch/${x.id}`} className="row-link">{x.snapshot.fullName}</Link><Kn parts={x.parts} coverage={x.coverage} /></td>
                   <td className="text-[13px]">{x.parts.length ? <span className="text-[var(--shell-muted)]">{x.parts.length} phần</span> : <span title={x.snapshot.site?.name}>{x.snapshot.site?.code ?? "—"}</span>}</td>
                   {GROUPS.map(([k]) => <td key={k} className="text-right"><G v={x.groups?.[k]} max={x.groupMax?.[k]} /></td>)}
-                  <td><Score v={x.a} /></td><td><ClassLabel label={x.classification} /></td><td><Award a={x.award} /></td><td><StatusBadge s={x.status} /></td>
+                  <td><Score v={x.a} /></td>{!own && <><td><ClassLabel label={x.classification} /></td><td><Award a={x.award} /></td></>}<td><StatusBadge s={x.status} /></td>
                 </tr>
               )),
             ];

@@ -37,9 +37,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         </>}
         kpis={s ? [
           { v: s.totals.sheets, l: "phiếu cá nhân" },
-          { v: f2(s.totals.average), ring: s.totals.average ?? 0, l: "Tổng điểm KPI bình quân (/100)" },
+          { v: f2(s.totals.average), ring: s.totals.average ?? 0, l: s.own ? "Điểm bạn chấm (bình quân)" : "Tổng điểm KPI bình quân (/100)" },
           { v: `${s.totals.sheets ? Math.round((s.totals.finalized / s.totals.sheets) * 100) : 0}%`, ring: s.totals.sheets ? (s.totals.finalized / s.totals.sheets) * 100 : 0, l: `BKS đã duyệt ${s.totals.finalized}/${s.totals.sheets}` },
-          { v: s.totals.eligible, l: "đủ điều kiện xét thi đua", sub: `Vi phạm ĐKKC ${s.totals.dkkc} · Lỗi KPI CT ${s.totals.lt}`, warn: s.totals.dkkc + s.totals.lt > 0 },
+          ...(s.own ? [] : [{ v: s.totals.eligible, l: "đủ điều kiện xét thi đua", sub: `Vi phạm ĐKKC ${s.totals.dkkc} · Lỗi KPI CT ${s.totals.lt}`, warn: s.totals.dkkc + s.totals.lt > 0 }]),
         ] : undefined} />
       {!s ? <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có đợt nào chấm KPI cá nhân theo chức danh.</div> : (
         <>
@@ -51,25 +51,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
             </select>
             <button className="btn btn-sm">Lọc</button>
           </form>
-          <p className="sum-note">Thứ tự trong từng chức danh: điểm A; bằng điểm thì xét lần lượt điểm A KPI cụm → điểm nhóm có trọng số lớn nhất → ít ô BKS điều chỉnh hơn → BLĐ quyết định. Phiếu chưa duyệt lấy cột mới nhất (tạm tính).</p>
+          {!s.own && <p className="sum-note">Thứ tự trong từng chức danh: điểm A; bằng điểm thì xét lần lượt điểm A KPI cụm → điểm nhóm có trọng số lớn nhất → ít ô BKS điều chỉnh hơn → BLĐ quyết định. Phiếu chưa duyệt lấy cột mới nhất (tạm tính).</p>}
           {groups.map((g) => (
             <section key={g.no} className="crit-card">
               <CardHead title={<>{String(g.no).padStart(2, "0")}. {g.rows[0].snapshot.title.name}</>} sub={`${g.rows.length} người`} />
-              <div className="tbl-wrap"><table className="tbl tbl-fixed" style={{ minWidth: "72rem" }}>
-                <Cols w={["6%", "17%", "17%", "7%", "10%", "9%", "11%", "11%", "6%", "6%"]} />
-                <thead><tr><th className="text-right">Hạng</th><th>Họ và tên</th><th>Cụm công trình</th><th className="text-right">Tổng điểm</th><th>Xếp loại</th><th>ĐKKC</th><th>Xếp loại cụm</th><th>Xét thi đua</th><th className="text-right">Ô BKS sửa</th><th>Trạng thái</th></tr></thead>
+              <div className="tbl-wrap"><table className="tbl tbl-fixed" style={{ minWidth: s.own ? "48rem" : "72rem" }}>
+                <Cols w={s.own ? ["30%", "35%", "15%", "20%"] : ["6%", "17%", "17%", "7%", "10%", "9%", "11%", "11%", "6%", "6%"]} />
+                {s.own ? <thead><tr><th>Họ và tên</th><th>Cụm công trình</th><th className="text-right">Điểm bạn chấm</th><th>Trạng thái</th></tr></thead> : <thead><tr><th className="text-right">Hạng</th><th>Họ và tên</th><th>Cụm công trình</th><th className="text-right">Tổng điểm</th><th>Xếp loại</th><th>ĐKKC</th><th>Xếp loại cụm</th><th>Xét thi đua</th><th className="text-right">Ô BKS sửa</th><th>Trạng thái</th></tr></thead>}
                 <tbody>{g.rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="text-right tabular-nums font-semibold"><Rank n={r.a === null ? null : r.rank} />{r.tieNote && <div className="text-[11px] font-normal text-amber-700" title={r.tieNote}>bằng điểm</div>}</td>
+                    {!s.own && <td className="text-right tabular-nums font-semibold"><Rank n={r.a === null ? null : r.rank} />{r.tieNote && <div className="text-[11px] font-normal text-amber-700" title={r.tieNote}>bằng điểm</div>}</td>}
                     <td><Link href={`/kpi-bch/${r.id}`} className="font-medium">{r.snapshot.fullName}</Link>{r.missing > 0 && <div className="text-xs text-slate-500">còn {r.missing} ô trống</div>}</td>
                     <td className="text-sm">{r.parts.length ? <PartsCell parts={r.parts} coverage={r.coverage} /> : r.cluster ? `${r.cluster.code} · ${r.cluster.name}` : r.snapshot.site ? `${r.snapshot.site.code} · ${r.snapshot.site.name}` : "—"}</td>
                     <td className="text-right tabular-nums font-semibold">{f2(r.a)}</td>
-                    <td><ClassLabel label={r.classification} /></td>
+                    {!s.own && <><td><ClassLabel label={r.classification} /></td>
                     <td className="text-xs">{r.cap < 100 ? <span className="badge bg-rose-100 text-rose-800">Vi phạm · ≤ {r.cap}</span> : r.dkkc.LT ? <span className="badge bg-rose-100 text-rose-800">Lỗi KPI CT</span> : "—"}</td>
                     <td className="text-xs">{r.cluster?.none ? "Không chấm KPI cụm" : r.cluster ? `${r.cluster.official ? r.cluster.classification ?? "—" : "Chưa chốt"} (${f2(r.cluster.a)})` : r.snapshot.site ? "Chưa có phiếu cụm" : "—"}</td>
                     <td className="text-xs">{r.award ? <span className={r.award.eligible ? "font-medium text-emerald-700 dark:text-emerald-400" : r.award.pending ? "text-amber-700" : "text-slate-500"}>{r.award.text}</span> : "—"}</td>
-                    <td className="text-right tabular-nums">{r.changed}</td>
-                    <td className="text-xs">{r.official ? "BKS đã duyệt" : "Tạm tính"}</td>
+                    <td className="text-right tabular-nums">{r.changed}</td></>}
+                    <td className="text-xs">{s.own ? (r.status === "DRAFT" || r.status === "RETURNED" ? "Đang chấm" : r.official ? "Đã duyệt" : "Đã gửi BKS") : r.official ? "BKS đã duyệt" : "Tạm tính"}</td>
                   </tr>
                 ))}</tbody>
               </table></div>
