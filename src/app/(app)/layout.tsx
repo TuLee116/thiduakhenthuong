@@ -36,6 +36,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
     ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }, { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }] : []),
   ];
+  // Quản trị chia nhóm theo quy trình: Bảng điều hành · Thiết lập · Điều hành đợt · Hệ thống (chỉ mục được cấp quyền)
+  const can = (k: (typeof ADMIN_MODULES)[number]["key"]) => canAdmin(a, k);
+  const href = (k: (typeof ADMIN_MODULES)[number]["key"]) => ADMIN_MODULES.find((m) => m.key === k)!;
+  const pick = (list: ({ href: string; label: string } | false)[]) => list.filter((x): x is { href: string; label: string } => !!x);
+  const setupKids = pick([can("to-chuc") && { href: href("to-chuc").href, label: "1. Tổ chức & đại diện" }, can("tai-khoan") && { href: href("tai-khoan").href, label: "2. Tài khoản & phân công" },
+    can("tieu-chi") && { href: href("tieu-chi").href, label: "3. Hệ quy chiếu (mẫu KPI)" }, can("nhap-excel") && { href: href("nhap-excel").href, label: "Nhập dữ liệu đánh giá" }]);
+  const runKids = pick([can("dot-xet") && { href: href("dot-xet").href, label: "4. Đợt xét" }, can("dot-xet") && { href: "/quan-tri/dot-xet/so-lieu", label: "5. Số liệu đầu kỳ & target" },
+    can("binh-chon") && { href: href("binh-chon").href, label: "6. Bình chọn phòng ban" }]);
+  const sysKids = pick([can("giao-dien") && { href: href("giao-dien").href, label: "Giao diện" }, can("nhat-ky") && { href: href("nhat-ky").href, label: "Nhật ký" },
+    a.isOwner && { href: OWNER_ONLY.href, label: OWNER_ONLY.label }, a.isOwner && { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }]);
+  const adminGroups = [
+    ...(can("tong-quan") ? [{ href: "/quan-tri", label: "Bảng điều hành", icon: "home" as const, exact: true }] : []),
+    ...(setupKids.length ? [{ href: setupKids[0].href, label: "Thiết lập", icon: "key" as const, children: setupKids }] : []),
+    ...(runKids.length ? [{ href: runKids[0].href, label: "Điều hành đợt", icon: "check" as const, children: runKids }] : []),
+    ...(sysKids.length ? [{ href: sysKids[0].href, label: "Hệ thống", icon: "admin" as const, children: sysKids }] : []),
+  ];
   const muc = await mucFor(a);
   const repKind = rep ? await repKinds(a) : { site: false, block: false };
   const groups: NavGroup[] = [
@@ -61,7 +77,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...(essay || repKind.block ? [{ href: "/phieu-tu-luan", label: "Cá nhân Phòng/Ban", icon: "briefcase" as const, badge: tasks.essay }] : []),
       ],
     },
-    ...(adminNav.length ? [{ title: "Hệ thống", items: [{ href: "/quan-tri", label: "Quản trị", icon: "admin" as const, children: adminNav }] }] : []),
+    ...(adminNav.length ? [{ title: "Quản trị", items: adminGroups }] : []),
     // Ban Kiểm soát không phải quản trị: vẫn sửa được mẫu KPI (nội dung, định mức, trọng số) và đặt mặc định
     ...(!canAdmin(a, "tieu-chi") && canEditKpi(a) ? [{ title: "Hệ thống", items: [{ href: "/quan-tri/tieu-chi/mau-kpi", label: "Mẫu KPI", icon: "admin" as const }] }] : []),
   ];
