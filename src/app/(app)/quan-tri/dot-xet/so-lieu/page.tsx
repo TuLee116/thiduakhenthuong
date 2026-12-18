@@ -8,6 +8,8 @@ import { listBlockKpiTemplates } from "@/server/services/block-kpi";
 import { limitBoard } from "@/server/services/nomination-limits";
 import { TargetPanel } from "../../../kpi-cum/targets";
 import { LimitPanel } from "../../../de-xuat/limits";
+import { AwardEditor } from "../../../de-xuat/award-editor";
+import { awardTitles, awardUsage, canEditAwards } from "@/server/services/award-titles";
 
 export const dynamic = "force-dynamic";
 const fmt = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v.toLocaleString("vi-VN", { maximumFractionDigits: 2 }));
@@ -18,12 +20,14 @@ export default async function Page() {
   const periods = await prisma.period.findMany({ where: { status: { not: "PUBLISHED" }, isDemo: false }, orderBy: { startDate: "desc" }, select: { id: true, name: true, status: true, paused: true, siteKpiTemplateId: true, blockKpiTemplateId: true, blockKpiPlans: true } });
   const blockTpls = await listBlockKpiTemplates();
   const [limSite, limBlock] = await Promise.all([limitBoard(a, "SITE"), limitBoard(a, "BLOCK")]);
+  const awards = await awardTitles();
   return (
     <>
       <div>
         <h1>Số liệu đầu kỳ &amp; target</h1>
         <p className="muted">Bước 5 của thiết lập: số liệu Ban Kiểm soát cố định cho từng đợt (như các ô không tô vàng trong file mẫu) — Cấp 1 chỉ nhập phần còn lại trên phiếu.</p>
       </div>
+      {canEditAwards(a) && <AwardEditor awards={awards} usage={await awardUsage()} />}
       {!periods.length && <div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đang chạy. Tạo đợt ở <Link href="/quan-tri/dot-xet">Đợt xét</Link>.</div>}
       {await Promise.all(periods.map(async (p) => {
         const site = p.siteKpiTemplateId && p.status !== "DRAFT" ? await siteTargetBoard(a, p.id) : null;
@@ -55,8 +59,8 @@ export default async function Page() {
               </div>
             )}
 
-            {lims.length > 0 && <LimitPanel periods={lims.filter((x) => x.unitType === "SITE")} site={true} />}
-            {lims.length > 0 && <LimitPanel periods={lims.filter((x) => x.unitType === "BLOCK")} site={false} />}
+            {lims.length > 0 && <LimitPanel periods={lims.filter((x) => x.unitType === "SITE")} site={true} awards={awards} />}
+            {lims.length > 0 && <LimitPanel periods={lims.filter((x) => x.unitType === "BLOCK")} site={false} awards={awards} />}
             {!lims.length && p.status !== "DRAFT" && <div className="card text-sm"><b>Giới hạn đề xuất khen thưởng</b> — Ban Kiểm soát (Cấp 2) đặt ở trang Cá nhân Công trình / Cá nhân Phòng/Ban.</div>}
           </section>
         );

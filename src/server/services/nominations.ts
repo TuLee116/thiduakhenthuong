@@ -17,9 +17,9 @@ import { periodScope } from "@/lib/demo";
 import { proposalBoard, proposeBch, withdrawBch } from "./proposals";
 import { proposeEssay, withdrawEssay } from "./essay";
 import { level1Scores } from "./bch-kpi-sheets";
-import { defaultAward, ensureRoom, limitView, lockLimits, overLimits, type AwardKey } from "./nomination-limits";
+import { defaultAward, ensureRoom, limitView, lockLimits, overLimits } from "./nomination-limits";
+import { awardTitles } from "./award-titles";
 
-export const AWARDS = { XS: "Hoàn thành xuất sắc nhiệm vụ", TOT: "Hoàn thành tốt nhiệm vụ", KHAC: "Khác" } as const;
 export const REVIEW_NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"] as const;
 export const CONDITIONS = [
   "Đã ký HĐLĐ chính thức, có thâm niên từ 1 năm trở lên",
@@ -41,7 +41,7 @@ export const formSchema = z.object({
 });
 export type NominationForm = z.infer<typeof formSchema>;
 export const itemSchema = z.object({
-  award: z.enum(["XS", "TOT", "KHAC"]).optional(),
+  award: z.string().trim().min(1).max(10).optional(),
   awardOther: z.string().trim().max(200).nullable().optional(),
   priority: z.union([z.literal(1), z.literal(2)]).nullable().optional(),
   form: formSchema.optional(),
@@ -198,10 +198,12 @@ export async function saveNomination(actor: Actor, id: string, input: unknown) {
   };
   const ut = it.list.unitType as "SITE" | "BLOCK";
   if (d.award && d.award !== it.award) {
+    const t = (await awardTitles()).find((x) => x.code === d.award);
+    if (!t || !t.active) throw invalid("Danh hiệu không tồn tại hoặc đã ẩn");
     const unitName = (ut === "SITE" ? await prisma.site.findUnique({ where: { id: it.list.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: it.list.unitId }, select: { name: true } }))?.name;
     await prisma.$transaction(async (tx) => {
       await lockLimits(tx, it.list.periodId, ut);
-      await ensureRoom(tx, { periodId: it.list.periodId, unitType: ut, unitId: it.list.unitId, unitName, userId: it.userId, award: d.award as AwardKey, people: false, skipItemId: id });
+      await ensureRoom(tx, { periodId: it.list.periodId, unitType: ut, unitId: it.list.unitId, unitName, userId: it.userId, award: d.award!, people: false, skipItemId: id });
       await tx.nomination.update({ where: { id }, data });
     });
   } else await prisma.nomination.update({ where: { id }, data });
@@ -220,10 +222,11 @@ export async function submitNominationList(actor: Actor, listId: string) {
   const ess = await prisma.essaySheet.findMany({ where: { id: { in: l.items.filter((i) => i.sheetType === "ESSAY" && i.sheetId).map((i) => i.sheetId!) } }, select: { id: true, status: true } });
   const st = new Map([...bch, ...ess].map((x) => [x.id, x.status]));
   const miss: string[] = [];
+  const titles = await awardTitles();
   for (const i of l.items) {
     const f = i.form as NominationForm | null;
     const why = [
-      ...(i.award === "KHAC" && !i.awardOther?.trim() ? ["ghi rõ nội dung khen thưởng"] : []),
+      ...(titles.find((t) => t.code === i.award)?.needsText && !i.awardOther?.trim() ? ["ghi rõ nội dung khen thưởng"] : []),
       ...(!f?.reason?.trim() ? ["phiếu đề xuất (mục II)"] : []),
       ...(!i.sheetId || !SENT.has(st.get(i.sheetId) as EvalStatus) ? ["phiếu KPI chưa gửi Cấp 2"] : []),
     ];

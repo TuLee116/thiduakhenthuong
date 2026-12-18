@@ -1403,3 +1403,7 @@ select.xl-in { text-align: left; padding-right: 2px; }
 .ld--empty { justify-content: center; align-items: center; min-height: 12rem; border-style: dashed; box-shadow: none; }
 .ld--empty .ld-eyebrow { color: #64748b; }
 .ld--empty p { margin: 6px 0 0; font-size: 13px; color: #94a3b8; }
+
+/* ===== Danh hiệu đề xuất khen thưởng (BKS / quản trị sửa) ===== */
+.aw-ed .xl td { vertical-align: top; }
+.aw-ed tr.aw-ed-off td:not(.xl-n) { background: color-mix(in srgb, var(--shell-line) 35%, var(--shell-panel)); color: var(--shell-muted); }

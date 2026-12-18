@@ -12,12 +12,16 @@ import { forbidden, invalid, notFound } from "@/lib/errors";
 import type { Actor } from "@/lib/auth";
 import { isLevel2, isLevel3 } from "@/lib/levels";
 import { periodScope } from "@/lib/demo";
+import { awardName, awardTitles } from "./award-titles";
 
 export type UnitType = "SITE" | "BLOCK";
-export type AwardKey = "XS" | "TOT" | "KHAC";
+/** Mã danh hiệu: XS / TOT / KHAC có trần suất riêng; danh hiệu thêm mới (D1…) chỉ tính trần số người */
+export type AwardKey = string;
+type CapKey = "XS" | "TOT" | "KHAC";
+const CAP_KEYS: CapKey[] = ["XS", "TOT", "KHAC"];
+const isCap = (k: string): k is CapKey => (CAP_KEYS as string[]).includes(k);
 export const DEFAULT_UNIT = "";
 export const TOTAL = "*";
-const AWARD_NAME: Record<AwardKey, string> = { XS: "Hoàn thành xuất sắc nhiệm vụ", TOT: "Hoàn thành tốt nhiệm vụ", KHAC: "Khác" };
 export type Caps = { people: number | null; XS: number | null; TOT: number | null; KHAC: number | null };
 export type Use = { people: number; XS: number; TOT: number; KHAC: number };
 const NONE: Caps = { people: null, XS: null, TOT: null, KHAC: null };
@@ -45,7 +49,7 @@ export async function usageOf(periodId: string, unitType: UnitType, db: Db = pri
   for (const i of items) {
     const s = sets.get(i.list.unitId) ?? { people: new Set(), XS: new Set(), TOT: new Set(), KHAC: new Set() };
     sets.set(i.list.unitId, s);
-    for (const t of [s, total]) { t.people.add(i.userId); t[i.award as AwardKey]?.add(i.userId); }
+    for (const t of [s, total]) { t.people.add(i.userId); if (isCap(i.award)) t[i.award].add(i.userId); }
   }
   const count = (t: Record<keyof Use, Set<string>>): Use => ({ people: t.people.size, XS: t.XS.size, TOT: t.TOT.size, KHAC: t.KHAC.size });
   return { sets, totalSets: total, unit: (unitId: string) => count(sets.get(unitId) ?? { people: new Set(), XS: new Set(), TOT: new Set(), KHAC: new Set() }), total: count(total) };
@@ -69,15 +73,16 @@ export async function ensureRoom(db: Db, x: { periodId: string; unitType: UnitTy
     const has = (k: keyof Use) => s?.[k].has(x.userId) ?? false;
     const size = (k: keyof Use) => s?.[k].size ?? 0;
     if (x.people && c.people !== null && !has("people") && size("people") + 1 > c.people) throw invalid(`Đã đủ trần đề xuất ${where}: tối đa ${c.people} người`);
+    if (!isCap(x.award)) continue;
     const cap = c[x.award];
-    if (cap !== null && !has(x.award) && size(x.award) + 1 > cap) throw invalid(`Hết suất “${AWARD_NAME[x.award]}” ${where}: tối đa ${cap} người`);
+    if (cap !== null && !has(x.award) && size(x.award) + 1 > cap) throw invalid(`Hết suất “${awardName(await awardTitles(), x.award)}” ${where}: tối đa ${cap} người`);
   }
 }
 
-/** Nội dung khen thưởng mặc định khi chọn người: suất đầu tiên còn chỗ (XS → Tốt → Khác); hết cả 3 → lỗi của XS */
+/** Nội dung khen thưởng mặc định khi chọn người: danh hiệu đang dùng đầu tiên còn suất (theo thứ tự quản trị xếp); hết cả → lỗi đầu tiên */
 export async function defaultAward(db: Db, x: { periodId: string; unitType: UnitType; unitId: string; unitName?: string; userId: string }): Promise<AwardKey> {
   let first: unknown = null;
-  for (const award of ["XS", "TOT", "KHAC"] as AwardKey[]) {
+  for (const award of (await awardTitles()).filter((t) => t.active).map((t) => t.code)) {
     try { await ensureRoom(db, { ...x, award, people: true }); return award; } catch (e) { first ??= e; }
   }
   throw first;
@@ -94,7 +99,7 @@ export async function overLimits(periodId: string, unitType: UnitType, unitId: s
   const out: string[] = [];
   for (const [c, u, where] of [[lim.of(unitId), use.unit(unitId), unitName], [lim.total, use.total, `toàn đợt (${scopeName(unitType)})`]] as const) {
     if (c.people !== null && u.people > c.people) out.push(`${where}: ${u.people}/${c.people} người`);
-    for (const k of ["XS", "TOT", "KHAC"] as AwardKey[]) if (c[k] !== null && u[k] > c[k]!) out.push(`${where}: “${AWARD_NAME[k]}” ${u[k]}/${c[k]}`);
+    for (const k of CAP_KEYS) if (c[k] !== null && u[k] > c[k]!) out.push(`${where}: “${awardName(await awardTitles(), k)}” ${u[k]}/${c[k]}`);
   }
   return out;
 }

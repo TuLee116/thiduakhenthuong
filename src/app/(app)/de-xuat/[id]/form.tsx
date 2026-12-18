@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { Hero, accentOf } from "../../bao-cao/visual";
+import { awardChoices, awardNeedsText, type AwardOpt } from "../awards";
 
 type Form = { seniority: string; reason: string; achievements: { content: string; result: string; evidence: string; note: string }[]; strengths: string; weaknesses: string; conditions: boolean[]; headComment: string };
 type View = {
@@ -14,11 +15,10 @@ type View = {
   sheetId: string | null; sheetType: string; kpi: number | null; review: { note: string | null; priority: number | null; reason: string | null }; canEdit: boolean;
   peers: { id: string; name: string; position: string }[];
 };
-const AWARD = { XS: "Hoàn thành xuất sắc nhiệm vụ", TOT: "Hoàn thành tốt nhiệm vụ", KHAC: "Khác" } as const;
 const CONDITIONS = ["Đã ký HĐLĐ chính thức, có thâm niên từ 1 năm trở lên", "Không bị kỷ luật, biên bản xử phạt trong năm", "Không gây thiệt hại tài chính, pháp lý cho Công ty", "Không vi phạm trung thực, đạo đức", "CBQL: đạt “Chuẩn Thủ lĩnh – Vững Quy trình”"];
 const emptyRow = () => ({ content: "", result: "", evidence: "", note: "" });
 
-export default function NominationForm({ view }: { view: View }) {
+export default function NominationForm({ view, awards }: { view: View; awards: AwardOpt[] }) {
   const router = useRouter();
   const ro = !view.canEdit;
   const [f, setF] = useState<Form>({ ...view.form, achievements: view.form.achievements.length ? view.form.achievements : [emptyRow(), emptyRow(), emptyRow()] });
@@ -83,8 +83,8 @@ export default function NominationForm({ view }: { view: View }) {
           <span>Thâm niên</span><input className="input" value={f.seniority} readOnly={ro} placeholder="Ví dụ: 3 năm 6 tháng" onChange={(e) => set("seniority", e.target.value)} />
           <span>Nội dung khen thưởng đề xuất</span>
           <div className="flex flex-wrap items-center gap-3">
-            {Object.entries(AWARD).map(([k, v]) => <label key={k} className="flex items-center gap-1.5 text-sm"><input type="radio" name="award" checked={award === k} disabled={ro} onChange={() => setAward(k)} />{v}</label>)}
-            {award === "KHAC" && <input className="input max-w-80" value={awardOther} readOnly={ro} placeholder="Ghi rõ…" onChange={(e) => setAwardOther(e.target.value)} />}
+            {awardChoices(awards, view.award).map((a) => <label key={a.code} className="flex items-center gap-1.5 text-sm"><input type="radio" name="award" checked={award === a.code} disabled={ro || (!a.active && award !== a.code)} onChange={() => setAward(a.code)} />{a.name}{!a.active ? " (đã ẩn)" : ""}</label>)}
+            {awardNeedsText(awards, award) && <input className="input max-w-80" value={awardOther} readOnly={ro} placeholder="Ghi rõ…" onChange={(e) => setAwardOther(e.target.value)} />}
           </div>
         </div>
       </section>

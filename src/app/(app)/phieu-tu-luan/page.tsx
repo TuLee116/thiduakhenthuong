@@ -11,6 +11,8 @@ import { ReviewBoard } from "../de-xuat/review-board";
 import { LimitPanel } from "../de-xuat/limits";
 import { limitBoard } from "@/server/services/nomination-limits";
 import { NominationBoard } from "../de-xuat/nomination-board";
+import { awardTitles, awardUsage, canEditAwards } from "@/server/services/award-titles";
+import { AwardEditor } from "../de-xuat/award-editor";
 import { boardUnits } from "../de-xuat/units";
 import { listEssaySheets } from "@/server/services/essay";
 
@@ -25,6 +27,7 @@ export default async function Page() {
   // BKS / Lãnh đạo: BTH đã gửi của các đơn vị
   const review = await nominationReviewBoard(a, "BLOCK");
   const limits = await limitBoard(a, "BLOCK");
+  const awards = await awardTitles();
   const units = (await isRepresentative(a)) ? boardUnits(await nominationBoard(a), "BLOCK") : [];
   const inBoard = new Set(units.flatMap((u) => u.members.flatMap((m) => (m.item?.sheetId ? [m.item.sheetId] : []))));
   const others = rows.filter((r) => !inBoard.has(r.id));
@@ -36,9 +39,10 @@ export default async function Page() {
           { v: rows.filter((r) => r.myTurn).length, l: "phiếu đến lượt bạn", warn: rows.some((r) => r.myTurn) },
           { v: `${rows.length ? Math.round((rows.filter((r) => r.official).length / rows.length) * 100) : 0}%`, ring: rows.length ? (rows.filter((r) => r.official).length / rows.length) * 100 : 0, l: `đã chốt ${rows.filter((r) => r.official).length}/${rows.length}` },
         ]} />
-      {units.length > 0 && <NominationBoard units={units} />}
-      <LimitPanel periods={limits} site={false} />
-      {review.length > 0 && <ReviewBoard lists={review} site={false} canReview={isLevel2(a) || isLevel3(a)} />}
+      {units.length > 0 && <NominationBoard units={units} awards={awards} />}
+      {canEditAwards(a) && <AwardEditor awards={awards} usage={await awardUsage()} />}
+      <LimitPanel periods={limits} site={false} awards={awards} />
+      {review.length > 0 && <ReviewBoard lists={review} site={false} canReview={isLevel2(a) || isLevel3(a)} awards={awards} />}
       {(others.length > 0 || !units.length) && <section className="crit-card">
       <CardHead title={units.length ? "Phiếu khác (tập thể, duyệt / theo dõi)" : "Danh sách phiếu"} sub={`${others.length} phiếu`} />
       <div className="tbl-wrap">

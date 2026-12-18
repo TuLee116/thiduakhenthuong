@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
+import type { AwardOpt } from "./awards";
 
 type Caps = { people: number | null; XS: number | null; TOT: number | null; KHAC: number | null };
 type Use = { people: number; XS: number; TOT: number; KHAC: number };
@@ -12,12 +13,15 @@ type K = (typeof KEYS)[number][0];
 
 /** Còn suất (cả đơn vị và toàn đợt) — phía máy chủ vẫn kiểm tra lại */
 export const hasRoom = (l: LimitView | null, k: K) => !l || ((l.unit[k] === null || l.unitUse[k] < l.unit[k]!) && (l.total[k] === null || l.totalUse[k] < l.total[k]!));
+/** Tên ngắn danh hiệu theo cấu hình (quản trị đổi tên được) */
+const nameOf = (k: K, def: string, awards?: AwardOpt[]) => (k === "people" ? def : awards?.find((a) => a.code === k)?.short ?? def);
 const any = (c: Caps) => KEYS.some(([k]) => c[k] !== null);
 
 /** Dải trần trên BTH: chỉ hiện mục có đặt trần; đủ = vàng, vượt = đỏ */
-export function LimitBar({ l, unitName }: { l: LimitView | null; unitName: string }) {
+export function LimitBar({ l, unitName, awards }: { l: LimitView | null; unitName: string; awards?: AwardOpt[] }) {
   if (!l || (!any(l.unit) && !any(l.total))) return null;
-  const chips = (c: Caps, u: Use) => KEYS.filter(([k]) => c[k] !== null).map(([k, name]) => {
+  const chips = (c: Caps, u: Use) => KEYS.filter(([k]) => c[k] !== null).map(([k, def]) => {
+    const name = nameOf(k, def, awards);
     const cls = u[k] > c[k]! ? "lim-over" : u[k] === c[k] ? "lim-full" : "";
     return <span key={k} className={`lim-chip ${cls}`}>{name} <b>{u[k]}/{c[k]}</b></span>;
   });
@@ -36,12 +40,12 @@ export type LimitPeriod = {
 };
 
 /** BKS đặt giới hạn: dạng bảng tính — mức chung mỗi đơn vị, tổng toàn đợt, mức riêng từng đơn vị (trống = không giới hạn) */
-export function LimitPanel({ periods, site }: { periods: LimitPeriod[]; site: boolean }) {
+export function LimitPanel({ periods, site, awards }: { periods: LimitPeriod[]; site: boolean; awards?: AwardOpt[] }) {
   if (!periods.length) return null;
-  return <>{periods.map((p) => <PeriodLimits key={p.periodId} p={p} site={site} />)}</>;
+  return <>{periods.map((p) => <PeriodLimits key={p.periodId} p={p} site={site} awards={awards} />)}</>;
 }
 
-function PeriodLimits({ p, site }: { p: LimitPeriod; site: boolean }) {
+function PeriodLimits({ p, site, awards }: { p: LimitPeriod; site: boolean; awards?: AwardOpt[] }) {
   const [add, setAdd] = useState("");
   const [extra, setExtra] = useState<string[]>([]);
   const own = p.units.filter((u) => u.own || extra.includes(u.id));
@@ -58,7 +62,7 @@ function PeriodLimits({ p, site }: { p: LimitPeriod; site: boolean }) {
       <div className="tbl-wrap mt-3"><table className="xl" style={{ minWidth: "56rem" }}>
         <thead>
           <tr><th className="xl-n" /><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th>{p.editable && <th>G</th>}</tr>
-          <tr className="xl-h"><th className="xl-n">1</th><th className="text-left">Phạm vi</th>{KEYS.map(([, n]) => <th key={n}>{n === "Số người" ? "Số người tối đa" : `Suất “${n}”`}</th>)}<th>Đã dùng<span className="th-sub">người · XS · Tốt · Khác</span></th>{p.editable && <th />}</tr>
+          <tr className="xl-h"><th className="xl-n">1</th><th className="text-left">Phạm vi</th>{KEYS.map(([k, n]) => <th key={k}>{k === "people" ? "Số người tối đa" : `Suất “${nameOf(k, n, awards)}”`}</th>)}<th>Đã dùng<span className="th-sub">người · {KEYS.slice(1).map(([k, n]) => nameOf(k, n, awards)).join(" · ")}</span></th>{p.editable && <th />}</tr>
         </thead>
         <tbody>
           <Row p={p} n={2} unitId="" label={`Mỗi ${unitWord} (mức chung)`} caps={p.def} />

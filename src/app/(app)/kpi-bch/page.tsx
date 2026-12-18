@@ -12,6 +12,8 @@ import { ReviewBoard } from "../de-xuat/review-board";
 import { LimitPanel } from "../de-xuat/limits";
 import { limitBoard } from "@/server/services/nomination-limits";
 import { NominationBoard } from "../de-xuat/nomination-board";
+import { awardTitles, awardUsage, canEditAwards } from "@/server/services/award-titles";
+import { AwardEditor } from "../de-xuat/award-editor";
 import { boardUnits } from "../de-xuat/units";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
 
@@ -28,6 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   // BKS / Lãnh đạo: BTH đã gửi của các đơn vị
   const review = await nominationReviewBoard(a, "SITE");
   const limits = await limitBoard(a, "SITE");
+  const awards = await awardTitles();
   const units = (await isRepresentative(a)) ? boardUnits(await nominationBoard(a), "SITE") : [];
   const inBoard = new Set(units.flatMap((u) => u.members.flatMap((m) => (m.item?.sheetId ? [m.item.sheetId] : []))));
   const others = rows.filter((r) => !inBoard.has(r.id));
@@ -42,9 +45,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
           { v: rows.filter((r) => r.myTurn).length, l: "phiếu đến lượt bạn", warn: rows.some((r) => r.myTurn) },
           { v: `${rows.length ? Math.round((rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100) : 0}%`, ring: rows.length ? (rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100 : 0, l: `đã chốt ${rows.filter((r) => r.status === "FINALIZED").length}/${rows.length}` },
         ]} />
-      {units.length > 0 && <NominationBoard units={units} />}
-      <LimitPanel periods={limits} site={true} />
-      {review.length > 0 && <ReviewBoard lists={review} site={true} canReview={isLevel2(a) || isLevel3(a)} />}
+      {units.length > 0 && <NominationBoard units={units} awards={awards} />}
+      {canEditAwards(a) && <AwardEditor awards={awards} usage={await awardUsage()} />}
+      <LimitPanel periods={limits} site={true} awards={awards} />
+      {review.length > 0 && <ReviewBoard lists={review} site={true} canReview={isLevel2(a) || isLevel3(a)} awards={awards} />}
       {(others.length > 0 || !!sp.q || !!sp.turn) && <form className="crit-card flex flex-wrap items-center gap-2" method="get">
         <input name="q" defaultValue={sp.q ?? ""} className="input max-w-72" placeholder="Tìm tên, mã, chức danh, cụm…" />
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="turn" value="1" defaultChecked={!!sp.turn} /> Chỉ phiếu đến lượt tôi ({mine})</label>

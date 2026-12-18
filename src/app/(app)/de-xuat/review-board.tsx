@@ -6,25 +6,25 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { LimitBar, type LimitView } from "./limits";
+import { awardLabel, type AwardOpt } from "./awards";
 
 type Item = { id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: { note: string | null; priority: number | null; reason: string | null } };
 export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; items: Item[] };
-const AWARD: Record<string, string> = { XS: "Hoàn thành xuất sắc nhiệm vụ", TOT: "Hoàn thành tốt nhiệm vụ", KHAC: "Khác" };
 const NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"];
 /** Cấp bậc so tự nhiên (2D < 3A < 3B < 4A < 5); chưa có xếp cuối */
 export const gradeCmp = (a: string | null | undefined, b: string | null | undefined) => (a && b ? a.localeCompare(b, "vi", { numeric: true }) : a ? -1 : b ? 1 : 0);
 
 /** Gộp BTH: công trình theo người đánh giá Cấp 1 (cột Cụm) · văn phòng theo Ban (cột Người đề xuất); máy chủ vẫn lưu theo từng đơn vị */
-export function ReviewBoard({ lists, site, canReview }: { lists: ReviewList[]; site: boolean; canReview: boolean }) {
+export function ReviewBoard({ lists, site, canReview, awards }: { lists: ReviewList[]; site: boolean; canReview: boolean; awards: AwardOpt[] }) {
   if (!lists.length) return null;
   const groups = new Map<string, ReviewList[]>();
   for (const l of lists) { const k = `${l.period}\u0000${site ? l.proposer : l.unit}`; groups.set(k, [...(groups.get(k) ?? []), l]); }
-  return <>{[...groups.entries()].map(([k, ls]) => <GroupCard key={k} ls={ls} site={site} canReview={canReview} />)}</>;
+  return <>{[...groups.entries()].map(([k, ls]) => <GroupCard key={k} ls={ls} site={site} canReview={canReview} awards={awards} />)}</>;
 }
 
 const ST: Record<string, [string, string]> = { DRAFT: ["Đang lập · Cấp 1 chưa gửi", "bg-slate-100 text-slate-700"], SUBMITTED: ["Đã gửi · chờ duyệt", "bg-blue-100 text-blue-800"], RETURNED: ["Đã trả lại", "bg-amber-100 text-amber-800"] };
 
-function GroupCard({ ls, site, canReview }: { ls: ReviewList[]; site: boolean; canReview: boolean }) {
+function GroupCard({ ls, site, canReview, awards }: { ls: ReviewList[]; site: boolean; canReview: boolean; awards: AwardOpt[] }) {
   const router = useRouter();
   const [err, setErr] = useState<ApiError | Error | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,7 +57,7 @@ function GroupCard({ ls, site, canReview }: { ls: ReviewList[]; site: boolean; c
         <span className={`badge ml-auto ${ST[st][1]}`}>{label}</span>
         {anyEdit && <button type="button" className="btn btn-sm" disabled={busy} onClick={ret}>Trả lại</button>}
       </header>
-      {lim && <LimitBar l={{ ...lim, unit: { people: null, XS: null, TOT: null, KHAC: null } }} unitName="" />}
+      {lim && <LimitBar l={{ ...lim, unit: { people: null, XS: null, TOT: null, KHAC: null } }} unitName="" awards={awards} />}
       {ls.filter((l) => l.status === "RETURNED" && l.returnReason).map((l) => <div key={l.id} className="warn text-sm">Đã trả lại{ls.length > 1 ? ` (${site ? l.unit : l.proposer})` : ""}: {l.returnReason}</div>)}
       <ErrorBox error={err} />
       <div className="tbl-wrap"><table className="xl xl-fixed text-sm" style={{ minWidth: `${w.reduce((t, x) => t + x, 0)}rem` }}>
@@ -73,7 +73,7 @@ function GroupCard({ ls, site, canReview }: { ls: ReviewList[]; site: boolean; c
             {site && <td>Điểm KPI<span className="th-sub">BCH đánh giá</span></td>}
             <td>Phiếu</td><td>Ghi chú<span className="th-sub">BKS / Lãnh đạo</span></td><td>Điều chỉnh ưu tiên<span className="th-sub">kèm lý do</span></td>{anyEdit && <td />}
           </tr>
-          {rows.map(({ it, l }, i) => <Row key={it.id} it={it} i={i} unit={site ? l.unit : l.proposer} site={site} edit={canReview && l.status === "SUBMITTED"} saveCol={anyEdit} />)}
+          {rows.map(({ it, l }, i) => <Row key={it.id} it={it} i={i} unit={site ? l.unit : l.proposer} site={site} edit={canReview && l.status === "SUBMITTED"} saveCol={anyEdit} awards={awards} />)}
           {!rows.length && <tr><td className="xl-n">4</td><td colSpan={cols} className="py-3 text-center text-[var(--shell-muted)]">Cấp 1 chưa chọn CBNV nào.</td></tr>}
         </tbody>
       </table></div>
@@ -81,7 +81,7 @@ function GroupCard({ ls, site, canReview }: { ls: ReviewList[]; site: boolean; c
   );
 }
 
-function Row({ it, i, unit, site, edit, saveCol }: { it: Item; i: number; unit: string; site: boolean; edit: boolean; saveCol: boolean }) {
+function Row({ it, i, unit, site, edit, saveCol, awards }: { it: Item; i: number; unit: string; site: boolean; edit: boolean; saveCol: boolean; awards: AwardOpt[] }) {
   const router = useRouter();
   const [note, setNote] = useState(it.review.note ?? "");
   const [pr, setPr] = useState<string>(it.review.priority ? String(it.review.priority) : "");
@@ -100,7 +100,7 @@ function Row({ it, i, unit, site, edit, saveCol }: { it: Item; i: number; unit: 
   return (
     <tr>
       <td className="xl-n">{i + 4}</td><td className="text-center">{i + 1}</td><td className="font-semibold">{it.name}</td><td>{it.position}</td><td className="text-center font-semibold">{it.grade || "—"}</td><td className="text-xs">{unit}</td>
-      <td>{AWARD[it.award] ?? it.award}{it.award === "KHAC" && it.awardOther ? `: ${it.awardOther}` : ""}</td>
+      <td>{awardLabel(awards, it.award, it.awardOther)}</td>
       <td className="whitespace-nowrap text-center font-semibold">{it.priority ? `Ưu tiên ${it.priority}` : "—"}</td>
       {site && <td className="text-center font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td>}
       <td className="text-center"><span className="inline-flex flex-nowrap gap-1"><Link href={`/de-xuat/${it.id}`} className="btn btn-sm no-underline">Đề xuất</Link>{kpiHref && <Link href={kpiHref} className="btn btn-sm no-underline">KPI</Link>}</span></td>

@@ -11,6 +11,7 @@ import { api, ErrorBox, type ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { LimitBar, hasRoom, type LimitView } from "./limits";
 import { gradeCmp } from "./review-board";
+import { awardChoices, awardLabel, awardNeedsText, isCapAward, type AwardOpt } from "./awards";
 
 export type BoardUnit = {
   type: "SITE" | "BLOCK"; id: string; name: string; limit: LimitView | null; periodId: string; periodName: string; open: boolean;
@@ -20,32 +21,31 @@ export type BoardUnit = {
     item: { id: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; sheetStatus: string | null; kpi: number | null; formDone: boolean; review: { note: string | null; priority: number | null; reason: string | null } } | null;
   }[];
 };
-const AWARD = { XS: "Hoàn thành xuất sắc nhiệm vụ", TOT: "Hoàn thành tốt nhiệm vụ", KHAC: "Khác" } as const;
 const LIST_ST: Record<string, [string, string]> = { DRAFT: ["Đang lập", "bg-slate-100 text-slate-700"], SUBMITTED: ["Đã gửi BKS", "bg-blue-100 text-blue-800"], RETURNED: ["Bị trả lại", "bg-amber-100 text-amber-800"] };
 const fmt = (v: number | null) => (v === null ? "—" : v.toLocaleString("vi-VN", { maximumFractionDigits: 2 }));
 
 type Member = BoardUnit["members"][number];
 const SENT = (st: string | null) => !!st && st !== "DRAFT" && st !== "RETURNED";
 /** Đủ điều kiện gửi BKS: đã điền phiếu đề xuất + phiếu KPI (nếu có) đã gửi Cấp 2 */
-const missing = (m: Member) => {
+const missing = (m: Member, awards: AwardOpt[]) => {
   const it = m.item!; const out: string[] = [];
-  if (it.award === "KHAC" && !it.awardOther?.trim()) out.push("ghi rõ nội dung khen thưởng");
+  if (awardNeedsText(awards, it.award) && !it.awardOther?.trim()) out.push("ghi rõ nội dung khen thưởng");
   if (!it.formDone) out.push("phiếu đề xuất");
   if (!SENT(it.sheetStatus)) out.push("gửi phiếu KPI");
   return out;
 };
 
 /** Gộp mọi đơn vị bạn phụ trách thành 1 danh sách chung (mỗi đợt 1 khung); máy chủ vẫn lưu BTH theo từng đơn vị */
-export function NominationBoard({ units }: { units: BoardUnit[] }) {
+export function NominationBoard({ units, awards }: { units: BoardUnit[]; awards: AwardOpt[] }) {
   const periods = [...new Map(units.map((u) => [u.periodId, u.periodName])).entries()];
-  return <>{periods.map(([pid, name]) => <Board key={pid} periodName={periods.length > 1 ? name : null} units={units.filter((u) => u.periodId === pid)} />)}</>;
+  return <>{periods.map(([pid, name]) => <Board key={pid} awards={awards} periodName={periods.length > 1 ? name : null} units={units.filter((u) => u.periodId === pid)} />)}</>;
 }
 
 type Row = { u: BoardUnit; m: Member };
 const editable = (u: BoardUnit) => { const st = u.list?.status ?? "DRAFT"; return u.open && (st === "DRAFT" || st === "RETURNED"); };
-const roomOf = (u: BoardUnit) => hasRoom(u.limit, "people") && (["XS", "TOT", "KHAC"] as const).some((k) => hasRoom(u.limit, k));
+const roomOf = (u: BoardUnit, awards: AwardOpt[]) => hasRoom(u.limit, "people") && awards.some((a) => a.active && (!isCapAward(a.code) || hasRoom(u.limit, a.code)));
 
-function Board({ units, periodName }: { units: BoardUnit[]; periodName: string | null }) {
+function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: string | null; awards: AwardOpt[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | Error | null>(null);
@@ -64,7 +64,7 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
   }, [units]);
   const picked = people.filter((r) => r.m.item).sort((a, b) => gradeCmp(a.m.grade, b.m.grade) || a.m.position.localeCompare(b.m.position, "vi") || a.m.name.localeCompare(b.m.name, "vi"));
   const shown = useMemo(() => { const k = q.trim().toLowerCase(); return k ? people.filter(({ u, m }) => `${m.name} ${m.position} ${m.grade ?? ""} ${u.name}`.toLowerCase().includes(k)) : people; }, [q, people]);
-  const todo = picked.map((r) => ({ r, miss: missing(r.m) })).filter((x) => x.miss.length && editable(x.r.u));
+  const todo = picked.map((r) => ({ r, miss: missing(r.m, awards) })).filter((x) => x.miss.length && editable(x.r.u));
   const [openG, setOpenG] = useState<Set<string>>(new Set());
   const returned = units.filter((u) => u.list?.status === "RETURNED" && u.list.returnReason);
   const toSend = units.filter((u) => editable(u) && u.list && u.members.some((m) => m.item));
@@ -128,7 +128,7 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
     { n: 3 as const, t: "Chuyển thông tin đến BKS", s: sentAll ? "Đã chuyển thành công" : toSend.length ? "Chưa gửi" : "—", done: sentAll },
   ];
   const lim = units.find((u) => u.limit)?.limit ?? null;
-  const fullUnits = units.filter((u) => editable(u) && !roomOf(u)).map((u) => u.name);
+  const fullUnits = units.filter((u) => editable(u) && !roomOf(u, awards)).map((u) => u.name);
   const st = sentAll ? "SUBMITTED" : returned.length ? "RETURNED" : "DRAFT";
 
   return (
@@ -151,7 +151,7 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
           </li>
         ))}
       </ol>
-      {lim && <LimitBar l={{ ...lim, unit: { people: null, XS: null, TOT: null, KHAC: null } }} unitName="" />}
+      {lim && <LimitBar l={{ ...lim, unit: { people: null, XS: null, TOT: null, KHAC: null } }} unitName="" awards={awards} />}
       {fullUnits.length > 0 && <div className="warn text-sm">Đã đủ trần BKS đặt: {fullUnits.join(", ")} — bỏ bớt người mới chọn thêm được.</div>}
       {returned.map((u) => <div key={u.id} className="warn text-sm">BKS / Lãnh đạo trả lại{multi ? ` (${u.name})` : ""}: {u.list!.returnReason}</div>)}
       <ErrorBox error={err} />
@@ -182,11 +182,11 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
                       {open && (
                         <ul className="nb-list">
                           {rest.map((r) => {
-                            const dis = busy || !editable(r.u) || !r.m.selectable || !roomOf(r.u);
+                            const dis = busy || !editable(r.u) || !r.m.selectable || !roomOf(r.u, awards);
                             return (
                               <li key={r.m.userId}>
                                 <button type="button" disabled={dis} onClick={() => toggle(r, true)}
-                                  title={!r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : !editable(r.u) ? "Đã gửi BKS" : !roomOf(r.u) ? "Đã đủ trần BKS đặt" : "Thêm vào danh sách đề xuất"}>
+                                  title={!r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : !editable(r.u) ? "Đã gửi BKS" : !roomOf(r.u, awards) ? "Đã đủ trần BKS đặt" : "Thêm vào danh sách đề xuất"}>
                                   <span className="nb-name">{r.m.name}</span>{multi && <span className="nb-unit-tag">{r.u.name}</span>}<span className="nb-add" aria-hidden>＋</span>
                                 </button>
                               </li>
@@ -253,11 +253,11 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
                       {ed ? (
                         <div className="space-y-1">
                           <select className="input !py-1 text-sm" value={it.award} disabled={busy} onChange={(e) => save(it.id, { award: e.target.value })} aria-label="Nội dung khen thưởng">
-                            {Object.entries(AWARD).map(([k, v]) => { const full = k !== it.award && !hasRoom(u.limit, k as "XS"); return <option key={k} value={k} disabled={full}>{v}{full ? " (hết suất)" : ""}</option>; })}
+                            {awardChoices(awards, it.award).map((a) => { const full = a.code !== it.award && isCapAward(a.code) && !hasRoom(u.limit, a.code); return <option key={a.code} value={a.code} disabled={full || !a.active}>{a.name}{full ? " (hết suất)" : !a.active ? " (đã ẩn)" : ""}</option>; })}
                           </select>
-                          {it.award === "KHAC" && <input className="input !py-1 text-sm" defaultValue={it.awardOther ?? ""} placeholder="Ghi rõ nội dung…" onBlur={(e) => e.target.value !== (it.awardOther ?? "") && save(it.id, { awardOther: e.target.value })} />}
+                          {awardNeedsText(awards, it.award) && <input className="input !py-1 text-sm" defaultValue={it.awardOther ?? ""} placeholder="Ghi rõ nội dung…" onBlur={(e) => e.target.value !== (it.awardOther ?? "") && save(it.id, { awardOther: e.target.value })} />}
                         </div>
-                      ) : <>{AWARD[it.award as keyof typeof AWARD]}{it.award === "KHAC" && it.awardOther ? `: ${it.awardOther}` : ""}</>}
+                      ) : <>{awardLabel(awards, it.award, it.awardOther)}</>}
                     </td>
                     <td className="text-center">
                       {ed ? (
@@ -302,7 +302,7 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
             <span className="nb-no">3</span>
             <div className="min-w-0 flex-1 space-y-1">
               <b>Chuyển thông tin đến Ban Kiểm soát</b>
-              <div className="nb-sum"><span><b>{picked.length}</b> người</span><span>Xuất sắc <b>{cnt("XS")}</b></span><span>Tốt <b>{cnt("TOT")}</b></span><span>Khác <b>{cnt("KHAC")}</b></span><span>Hoàn thành <b>{doneN}/{picked.length}</b></span></div>
+              <div className="nb-sum"><span><b>{picked.length}</b> người</span>{awards.filter((a) => a.active || cnt(a.code) > 0).map((a) => <span key={a.code}>{a.short} <b>{cnt(a.code)}</b></span>)}<span>Hoàn thành <b>{doneN}/{picked.length}</b></span></div>
               {!picked.length ? <div className="text-sm text-amber-700">Chưa có người được đề xuất.</div>
                 : todo.length ? <div className="text-sm text-amber-700">Còn {todo.length} người chưa xong ({todo.slice(0, 5).map((x) => x.r.m.name).join(", ")}{todo.length > 5 ? "…" : ""}) — cần: {[...new Set(todo.flatMap((x) => x.miss))].join(", ")}. <button type="button" className="underline" onClick={() => go(2)}>Về Bước 2</button></div>
                 : <div className="text-sm text-emerald-700">✓ Đủ {picked.length}/{picked.length} người — sẵn sàng gửi.</div>}
