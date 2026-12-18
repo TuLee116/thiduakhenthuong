@@ -187,7 +187,7 @@ export async function listSheets(actor: Actor, periodId?: string) {
     const acc = sheetAccess(actor, s);
     return {
       id: s.id, period: s.period, status: s.status, stage, snapshot: s.snapshot as { code: string; name: string; location: string },
-      aTemp: r?.aTemp ?? null, classTemp: r?.classTemp ?? null, flags: r?.flags ?? [], missing: r?.missing.length ?? null,
+      aTemp: r?.aTemp ?? null, classTemp: l1 ? null : r?.classTemp ?? null, flags: l1 ? [] : r?.flags ?? [], missing: r?.missing.length ?? null,
       myTurn: acc.edit, role: s.preparerId === actor.id ? "Người lập" : holdsLevel(actor, s.checkerId, 2) ? "BKS kiểm tra" : holdsLevel(actor, s.finalizerId, 3) ? "BLĐ chốt" : null,
     };
   });
@@ -237,7 +237,7 @@ export async function periodSummary(actor: Actor, periodId: string) {
   const valid = vis.map((r) => r.a).filter((v): v is number => typeof v === "number");
   const goodMin = [...cfg.grading].sort((x, y) => y.min - x.min)[Math.min(1, cfg.grading.length - 1)].min;
   // Người chấm: không lộ hạng so với cụm khác, bình quân / ngưỡng phạt toàn công ty
-  const sum = own ? { ...all, avgPenaltyRate: null, threshold: null, rows: all.rows.map((r) => ({ ...r, overallRank: null, penaltyRank: null })), average: valid.length ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10 : null, goodOrBetter: valid.filter((v) => v >= goodMin).length, flagged: vis.filter((r) => r.flag).length, complete: vis.filter((r) => r.missingCount === 0).length } : all;
+  const sum = own ? { ...all, avgPenaltyRate: null, threshold: null, rows: all.rows.map((r) => ({ ...r, overallRank: null, penaltyRank: null, classification: null, flag: "" })), average: valid.length ? Math.round((valid.reduce((a, b) => a + b, 0) / valid.length) * 10) / 10 : null, goodOrBetter: valid.filter((v) => v >= goodMin).length, flagged: vis.filter((r) => r.flag).length, complete: vis.filter((r) => r.missingCount === 0).length } : all;
   return {
     config: cfg, official: (own ? sheets.filter((s) => own.has(s.id)) : sheets).every((s) => s.status === EvalStatus.FINALIZED), ...sum,
     rows: sum.rows.filter((r) => !own || own.has(r.id)).map((r) => {

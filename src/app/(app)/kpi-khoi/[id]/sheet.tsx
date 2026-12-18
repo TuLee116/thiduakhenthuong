@@ -50,6 +50,8 @@ export default function BlockSheet({ view }: { view: View }) {
     return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
   const ks = view.visibleStages;
+  /** Người đánh giá Cấp 1: chỉ thấy điểm mình đánh — không thấy kết quả xét thi đua / điểm BKS, BLĐ */
+  const onlyL1 = ks.length === 1 && ks[0] === 0;
   const prevOf = (k: number) => (k === 2 && view.skipBks ? 0 : k - 1);
   const bc = unit.criteria.find((c) => c.method === "BC");
   const cols = useMemo(() => [0, 1, 2].map((k) => {
@@ -253,7 +255,7 @@ export default function BlockSheet({ view }: { view: View }) {
                       {edit ? <input className="kpi-in w-16" inputMode="numeric" value={vt?.[f] ?? ""} onChange={(e) => setVotes(f, toNum(e.target.value))} /> : <b>{vt?.[f] ?? "—"}</b>}
                     </label>
                   ))}
-                  <span className="text-xs text-slate-500">{(cfg.params.version ?? 3) >= 8 ? <>→ điểm phiếu <b>{showVal(bc, cols[k].input?.values[bc.code] ?? null)}</b>{cols[k].result?.voteRank ? <> · xếp hạng <b>{cols[k].result!.voteRank}</b></> : null}</> : <>→ tỷ lệ {showVal(bc, cols[k].input?.values[bc.code] ?? null)}</>}</span>
+                  <span className="text-xs text-slate-500">{(cfg.params.version ?? 3) >= 8 ? <>→ điểm phiếu <b>{showVal(bc, cols[k].input?.values[bc.code] ?? null)}</b>{!onlyL1 && cols[k].result?.voteRank ? <> · xếp hạng <b>{cols[k].result!.voteRank}</b></> : null}</> : <>→ tỷ lệ {showVal(bc, cols[k].input?.values[bc.code] ?? null)}</>}</span>
                 </div>
               );
             })}
@@ -302,8 +304,8 @@ export default function BlockSheet({ view }: { view: View }) {
               <tr><td>Trọng số các tiêu chí ghi N/A (%)</td>{ks.map((k) => <td key={k} className="text-right">{res(k) ? res(k)!.naWeight : "—"}</td>)}</tr>
               <tr className="kpi-sum"><td className="font-semibold">TỔNG ĐIỂM (thang 100; có N/A thì quy đổi)</td>{ks.map((k) => <td key={k} className="text-right font-bold tabular-nums">{fmt(res(k)?.total, 1)}</td>)}</tr>
               {unit.dkkc.length > 0 && <tr><td>Vi phạm điều kiện khống chế</td>{ks.map((k) => <td key={k} className="text-right">{res(k) ? (res(k)!.violations.length ? `Có (${res(k)!.violations.length} dòng)` : "Không") : "—"}</td>)}</tr>}
-              <tr className="kpi-sum"><td className="font-semibold">Kết quả xét thi đua</td>{ks.map((k) => <td key={k} className={`text-right font-bold ${res(k)?.eligible ? "text-emerald-700" : res(k)?.pending ? "text-amber-700" : "text-red-700"}`}>{res(k)?.result ?? "—"}</td>)}</tr>
-              <tr><td>Số ô đã điều chỉnh so với bên trước</td>{ks.map((k) => <td key={k} className="text-right">{k === 0 ? "—" : (view.changes[k]?.length ?? 0)}</td>)}</tr>
+              {!onlyL1 && <tr className="kpi-sum"><td className="font-semibold">Kết quả xét thi đua</td>{ks.map((k) => <td key={k} className={`text-right font-bold ${res(k)?.eligible ? "text-emerald-700" : res(k)?.pending ? "text-amber-700" : "text-red-700"}`}>{res(k)?.result ?? "—"}</td>)}</tr>}
+              {!onlyL1 && <tr><td>Số ô đã điều chỉnh so với bên trước</td>{ks.map((k) => <td key={k} className="text-right">{k === 0 ? "—" : (view.changes[k]?.length ?? 0)}</td>)}</tr>}
               <tr><td>Ô còn trống</td>{ks.map((k) => <td key={k} className="text-right text-xs text-amber-700">{res(k) ? (res(k)!.missing.filter((x) => k > 0 || x !== bc?.code).join(", ") || "✓ Đã nhập đủ") : "—"}</td>)}</tr>
             </tbody>
           </table>

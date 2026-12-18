@@ -289,7 +289,7 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
     const asMerged = !!g && !l1; // dòng phiếu gộp: điểm chỉ có khi đã gộp
     const shown = l1 ? r.res[0] : asMerged ? (isMerged(s.entries.find((e) => e.stage === 1)?.input) ? r.latest : null) : r.latest; // Cấp 1 chỉ thấy điểm cột của mình
     const snap = s.snapshot as unknown as Snap;
-    return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, weight: s.weight === null ? null : Number(s.weight), a: shown?.a ?? null, classification: shown?.classification ?? null,
+    return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, weight: s.weight === null ? null : Number(s.weight), a: shown?.a ?? null, classification: l1 ? null : shown?.classification ?? null,
       /** Kiêm nhiệm: số phiếu Cấp 1 · dòng gộp (BKS/Lãnh đạo) · còn chờ người chấm khác */
       merge: g ? { n: g.n, merged: asMerged, waiting: !g.ready } : null,
       myTurn: acc.myTurn, role: isAssessor(actor, s) ? "Cấp 1" : holdsLevel(actor, s.reviewerId, 2) ? "Cấp 2 – BKS" : holdsLevel(actor, s.approverId, 3) ? "Cấp 3 – Lãnh đạo" : s.userId === actor.id ? "Phiếu của bạn" : null };
@@ -425,7 +425,8 @@ export async function bchSummary(actor: Actor, periodId: string) {
     // Kiêm nhiệm: chỉ điểm phần mình chấm, không lộ phần / điểm chung của người khác
     const pr = r.parts.length ? partRows.find((x) => x.sheet.id === own.id) : undefined;
     // Không lộ hạng so với người khác (hạng tính trên toàn bộ)
-    return [pr ? { ...r, id: own.id, status: own.status, a: pr.a, classification: pr.classification, groups: pr.groups, groupMax: pr.groupMax, parts: [], coverage: 100, merged: false, award: null, rank: 0, tieNote: null } : { ...r, id: own.id, rank: 0, tieNote: null }];
+    // Cấp 1: chỉ điểm mình chấm — không xếp loại, không kết quả xét thi đua, không KPI cụm
+    return [pr ? { ...r, id: own.id, status: own.status, a: pr.a, classification: null, groups: pr.groups, groupMax: pr.groupMax, parts: [], coverage: 100, merged: false, award: null, cluster: null, rank: 0, tieNote: null } : { ...r, id: own.id, classification: null, award: null, cluster: null, parts: r.parts.map((p) => ({ ...p, classification: null })), rank: 0, tieNote: null }];
   });
   const valid = mine.map((r) => r.a).filter((x): x is number => x !== null);
   return {

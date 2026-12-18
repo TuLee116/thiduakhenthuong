@@ -61,6 +61,8 @@ export default function SiteKpiSheet({ view }: { view: View }) {
     return () => mq.removeEventListener("change", on);
   }, []);
   const focus = es ?? (view.status === "FINALIZED" ? 2 : view.stage);
+  /** Người đánh giá Cấp 1: chỉ thấy điểm mình đánh — không thấy kết quả / xếp loại / hạng / điểm BKS, BLĐ */
+  const onlyL1 = view.visibleStages.length === 1 && view.visibleStages[0] === 0;
   const ks = mobile ? [view.visibleStages.includes(focus) ? focus : 0] : view.visibleStages;
   const meta = !mobile;
   useEffect(() => {
@@ -369,7 +371,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       </section>
 
       <section className="card space-y-2">
-        <h2>Bước 5 – Kết quả của cụm <span className="muted text-sm font-normal">{v18 ? "(điểm chính thức: cột BLĐ chốt)" : "(tạm tính; TC2 chưa gồm mục 4.1 — điểm chính thức xem bảng tổng hợp)"}</span></h2>
+        <h2>Bước 5 – {onlyL1 ? "Điểm tự đánh giá của cụm" : "Kết quả của cụm"} <span className="muted text-sm font-normal">{onlyL1 ? "(điểm theo số liệu bạn nhập)" : v18 ? "(điểm chính thức: cột BLĐ chốt)" : "(tạm tính; TC2 chưa gồm mục 4.1 — điểm chính thức xem bảng tổng hợp)"}</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl"><thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`kpi-stage-head text-right ${sc(k, true)}`}>{COLS[k]}</th>)}</tr></thead><tbody>
           {(v18 ? ([
             [`Tiêu chí 01 quy đổi (tối đa ${cfg.weights.tc1})`, (r: StageResult | null) => (r?.tc1Na ? "Không áp dụng" : fmt(r?.tc1w, 1))],
@@ -385,11 +387,11 @@ export default function SiteKpiSheet({ view }: { view: View }) {
             ["ĐIỂM A TẠM TÍNH", (r: StageResult | null) => (r?.aTemp != null ? fmt(r.aTemp, 1) : r ? "Chưa đủ số liệu" : "")],
             ["Xếp loại tạm", (r: StageResult | null) => r?.classTemp ?? "—"],
             ["Lỗi nghiêm trọng (BLĐ xem xét)", (r: StageResult | null) => (r ? r.flags.join("; ") || "Không" : "")],
-          ] as const)).map(([label, f]) => (
+          ] as const)).slice(0, onlyL1 ? 4 : 6).map(([label, f]) => (
             <tr key={label} className={label === "ĐIỂM A TẠM TÍNH" ? "kpi-sum" : ""}><td className="font-semibold">{label}</td>{ks.map((k) => <td key={k} className={`text-right ${sc(k, true)} ${label.startsWith("Lỗi") && cols[k].result?.flags.length ? "font-bold text-red-600" : ""}`}>{f(cols[k].result)}</td>)}</tr>
           ))}
-          <tr><td className="font-semibold">Số ô đã điều chỉnh so với bên trước</td>
-            {ks.map((k) => { if (k === 0) return <td key={k} className={`text-right ${sc(k, true)}`}>—</td>; const p = cols[k - 1].input, n = cols[k].input; const ch = p && n ? changedCells(cfg, p, n) : null; return <td key={k} className={`text-right ${sc(k, true)}`} title={ch?.cells.join(", ")}>{ch ? ch.count : ""}</td>; })}</tr>
+          {!onlyL1 && <tr><td className="font-semibold">Số ô đã điều chỉnh so với bên trước</td>
+            {ks.map((k) => { if (k === 0) return <td key={k} className={`text-right ${sc(k, true)}`}>—</td>; const p = cols[k - 1].input, n = cols[k].input; const ch = p && n ? changedCells(cfg, p, n) : null; return <td key={k} className={`text-right ${sc(k, true)}`} title={ch?.cells.join(", ")}>{ch ? ch.count : ""}</td>; })}</tr>}
         </tbody></table></div>
       </section>
 

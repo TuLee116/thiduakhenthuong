@@ -209,7 +209,9 @@ function latestOf(actor: Actor, s: Loaded, wide: boolean, votePoints?: (number |
   const l1 = level1(actor, s, wide);
   const k = (l1 ? [0] : [2, 1, 0]).find((x) => s.entries.some((e) => e.stage === x));
   const inp = k === undefined ? null : entryOf(s, k);
-  return { cfg, stage: k ?? null, input: inp, result: inp ? computeBlock(fullCfg(cfg), cfg.unit, inp, planOf(s), { votePoints }) : null };
+  const r = inp ? computeBlock(fullCfg(cfg), cfg.unit, inp, planOf(s), { votePoints }) : null;
+  // Cấp 1: chỉ điểm mình đánh — không kết quả xét thi đua / xếp hạng phiếu bình chọn
+  return { cfg, stage: k ?? null, input: inp, l1, result: r && l1 ? { ...r, result: null as unknown as string, eligible: null as unknown as boolean, pending: false, voteRank: null } : r };
 }
 
 export async function listBlockSheets(actor: Actor, periodId?: string) {
