@@ -1272,3 +1272,23 @@ tr:has(a.row-link):hover a.row-link { color: var(--c-teal); text-decoration: und
 :root[data-theme="dark"] .nb-pane:not(.nb-pane--sel) > .nb-pane-h { background: color-mix(in srgb, #14b8a6 16%, var(--shell-panel)); border-bottom-color: color-mix(in srgb, #14b8a6 35%, transparent); }
 :root[data-theme="dark"] .nb-pane:not(.nb-pane--sel) .nb-pane-t, :root[data-theme="dark"] .nb-pane:not(.nb-pane--sel) .nb-pane-s { color: #99f6e4; }
 .crit-card.nb > .nb-wz { margin-block-end: 18px; }
+/* Đề xuất khen thưởng: tông NAVY (thay teal) */
+.crit-card.nb { --aw: #1e3a8a; }
+.nb-dual { --t: #1e3a8a; --t2: #3b82f6; --tl: color-mix(in srgb, #3b82f6 9%, var(--shell-panel)); }
+.nb-pane--sel .nb-pane-h { background: linear-gradient(120deg, #0b1f4d, #1e3a8a 55%, #2747a8); }
+.nb-pane { box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px -18px rgba(30, 58, 138, .5); }
+.nb-pane:not(.nb-pane--sel) > .nb-pane-h { background: linear-gradient(120deg, #dbeafe, #eef2ff 70%, #f8fafc); border-bottom-color: #bfdbfe; }
+.nb-pane:not(.nb-pane--sel) .nb-pane-t { color: #1e3a8a; }
+.nb-pane:not(.nb-pane--sel) .nb-pane-s { color: #1e40af; }
+.nb-pane:not(.nb-pane--sel) .nb-count, .nb-pane-ic { background: #1e3a8a; }
+.nb-wz-no { color: #1e3a8a; background: color-mix(in srgb, #3b82f6 12%, transparent); }
+.nb-wz-k { color: #1d4ed8; }
+.nb-wz-line { background: color-mix(in srgb, #3b82f6 35%, var(--shell-line)); }
+.nb-wz button:hover { border-color: #3b82f6; }
+.nb-wz li.on button { background: linear-gradient(120deg, #0b1f4d, #1e3a8a 55%, #2747a8); box-shadow: 0 10px 26px -14px rgba(30, 58, 138, .85); }
+.nb-sum span { background: color-mix(in srgb, #3b82f6 10%, transparent); }
+.nb-sum b { color: #1e3a8a; }
+:root[data-theme="dark"] .crit-card.nb { --aw: #93c5fd; }
+:root[data-theme="dark"] .nb-dual { --t: #93c5fd; }
+:root[data-theme="dark"] .nb-pane:not(.nb-pane--sel) > .nb-pane-h { background: color-mix(in srgb, #3b82f6 16%, var(--shell-panel)); border-bottom-color: color-mix(in srgb, #3b82f6 35%, transparent); }
+:root[data-theme="dark"] .nb-pane:not(.nb-pane--sel) .nb-pane-t, :root[data-theme="dark"] .nb-pane:not(.nb-pane--sel) .nb-pane-s { color: #bfdbfe; }
