@@ -9,8 +9,8 @@ import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 
 const NUMS = [
-  ["contractCount", "Số công trình", "A.4"], ["contractValue", "Giá trị HĐ đã ký (tỷ)", "A.5"], ["plan", "KH SL cam kết (tỷ)", "1.1"],
-  ["actualSL", "SL hoàn thành (tỷ)", "1.2 · 2.1"], ["docValue", "DT theo SL hồ sơ (tỷ)", "IV.5"], ["penalty", "Tổng phạt CĐT (tỷ)", "2.2"], ["unresolved", "Phạt chưa khắc phục (tỷ)", "2.3"],
+  ["contractCount", "Số CT", "A.4"], ["contractValue", "Giá trị HĐ", "A.5"], ["plan", "KH cam kết", "1.1"],
+  ["actualSL", "SL hoàn thành", "1.2"], ["docValue", "DT SL hồ sơ", "IV.5"], ["penalty", "Tổng phạt", "2.2"], ["unresolved", "Phạt chưa KP", "2.3"],
 ] as const;
 type NumKey = (typeof NUMS)[number][0];
 type Target = { [K in NumKey]: number | null } & { noCommit: boolean; explain: string | null; note: string | null };
@@ -59,30 +59,37 @@ export function TargetPanel({ periodId, periodName, rows }: { periodId: string; 
           <span className="crit-sub">Như sheet “4. Thông tin cụm công trình” — phiếu cụm tự lấy và khoá các ô này; Cấp 1 chỉ nhập 2.6, Tiêu chí 03 và diễn giải · đã đủ {done}/{rows.length} cụm</span>
         </div>
       </summary>
-      <div className="tbl-wrap mt-3"><table className="xl" style={{ minWidth: "108rem" }}>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--shell-line)] bg-[color-mix(in_srgb,#3b82f6_6%,transparent)] px-3 py-2 text-xs">
+        <span><b>Đơn vị tiền: tỷ đồng (VNĐ)</b> — như file mẫu</span>
+        <span>Nhập số, dấu phẩy là thập phân: <code>343,12</code> = 343,12 tỷ = 343.120.000.000 đ</span>
+        <span>Phạt nhỏ: <code>0,63</code> = 630 triệu đồng</span>
+        <span>Ô vàng trống = chưa có số liệu</span>
+      </div>
+      <div className="tbl-wrap mt-2"><table className="xl xl-tg">
+        <colgroup><col style={{ width: "2.2rem" }} /><col style={{ width: "15rem" }} />{NUMS.map(([k]) => <col key={k} style={{ width: k === "contractCount" ? "4.5rem" : "6.6rem" }} />)}<col style={{ width: "4rem" }} /><col style={{ width: "8.5rem" }} /><col style={{ width: "13rem" }} /></colgroup>
         <thead>
           <tr>
-            <th className="xl-n" /><th>Cụm công trình</th>
-            {NUMS.map(([k, l, c]) => <th key={k}>{l}<span className="th-sub">{c}</span></th>)}
-            <th>Không ký cam kết<span className="th-sub">1.1</span></th><th>Đánh giá giải trình<span className="th-sub">1.4</span></th><th>Nhận xét của BKS</th>
+            <th className="xl-n" /><th className="text-left">Cụm công trình</th>
+            {NUMS.map(([k, l, c]) => <th key={k} title={`Mục ${c}`}>{l}<span className="th-sub">{c} · {k === "contractCount" ? "công trình" : "tỷ đồng"}</span></th>)}
+            <th title="Không ký cam kết sản lượng">Không ký<span className="th-sub">1.1</span></th><th>Giải trình<span className="th-sub">1.4</span></th><th>Nhận xét BKS</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => {
             const v = f[r.sheetId];
             return (
-              <tr key={r.sheetId}>
+              <tr key={r.sheetId} className={r.locked ? "xl-lock" : ""}>
                 <td className="xl-n">{i + 1}</td>
-                <td><b>{r.code}</b><div className="text-xs text-[var(--shell-muted)]">{r.name}{r.locked ? " · đã chốt" : ""}</div></td>
+                <td className="xl-name" title={`${r.code} · ${r.name}`}><b>{r.code}</b> <span>{r.name}</span>{r.locked ? " · đã chốt" : ""}</td>
                 {NUMS.map(([k]) => (
-                  <td key={k}><input className={`input !py-1 text-right ${bad(r.sheetId, k) ? "!border-red-400" : ""}`} inputMode="decimal" disabled={r.locked || (k === "plan" && v.noCommit)}
-                    value={k === "plan" && v.noCommit ? "" : v[k]} placeholder="—" onChange={(e) => set(r.sheetId, { [k]: e.target.value } as Partial<Form>)} aria-label={`${k} ${r.code}`} /></td>
+                  <td key={k} className="xl-c"><input className={`xl-in ${bad(r.sheetId, k) ? "xl-in--bad" : ""}`} inputMode="decimal" disabled={r.locked || (k === "plan" && v.noCommit)}
+                    value={k === "plan" && v.noCommit ? "" : v[k]} placeholder={k === "plan" && v.noCommit ? "Không ký" : ""} onChange={(e) => set(r.sheetId, { [k]: e.target.value } as Partial<Form>)} aria-label={`${k} ${r.code}`} /></td>
                 ))}
-                <td className="text-center"><input type="checkbox" disabled={r.locked} checked={v.noCommit} onChange={(e) => set(r.sheetId, { noCommit: e.target.checked })} aria-label={`Không ký cam kết ${r.code}`} /></td>
-                <td><select className="input !py-1" disabled={r.locked} value={v.explain} onChange={(e) => set(r.sheetId, { explain: e.target.value })} aria-label={`Giải trình ${r.code}`}>
-                  <option value="">—</option><option>Phù hợp</option><option>Không phù hợp</option><option>Chưa có</option>
+                <td className="xl-c text-center"><input type="checkbox" disabled={r.locked} checked={v.noCommit} onChange={(e) => set(r.sheetId, { noCommit: e.target.checked })} aria-label={`Không ký cam kết ${r.code}`} /></td>
+                <td className="xl-c"><select className="xl-in" disabled={r.locked} value={v.explain} onChange={(e) => set(r.sheetId, { explain: e.target.value })} aria-label={`Giải trình ${r.code}`}>
+                  <option value=""></option><option>Phù hợp</option><option>Không phù hợp</option><option>Chưa có</option>
                 </select></td>
-                <td><input className="input !py-1" disabled={r.locked} maxLength={500} value={v.note} onChange={(e) => set(r.sheetId, { note: e.target.value })} aria-label={`Nhận xét ${r.code}`} /></td>
+                <td className="xl-c"><input className="xl-in xl-in--txt" disabled={r.locked} maxLength={500} value={v.note} onChange={(e) => set(r.sheetId, { note: e.target.value })} aria-label={`Nhận xét ${r.code}`} /></td>
               </tr>
             );
           })}

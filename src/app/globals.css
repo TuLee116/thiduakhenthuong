@@ -1340,3 +1340,20 @@ tr:has(a.row-link):hover a.row-link { color: var(--c-teal); text-decoration: und
 .kpi-in:not(:disabled), select.kpi-in, .kpi-note-in { background: #fff2b3; border-color: #e5c76b; color: #1f2937; }
 .kpi-in.kpi-in--empty { background: #fff2b3; border-color: #f87171; }
 :root[data-theme="dark"] .kpi-in:not(:disabled), :root[data-theme="dark"] select.kpi-in, :root[data-theme="dark"] .kpi-note-in { background: #4a3f12; border-color: #8a7425; color: #fef3c7; }
+/* Bảng Thông tin cụm (BKS) — gọn như bảng tính: ô nhập liền ô, dòng thấp */
+.xl-tg { table-layout: fixed; min-width: 82rem; font-size: 13px; }
+.xl-tg th { padding: 4px 6px; font-size: 12px; line-height: 1.2; }
+.xl-tg td { padding: 0; height: 30px; }
+.xl-tg td.xl-n { padding: 0 4px; }
+.xl-tg .xl-name { padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xl-tg .xl-name span { color: var(--shell-muted); }
+.xl-tg .xl-c { padding: 0; }
+.xl-in { display: block; width: 100%; height: 30px; padding: 0 6px; border: 0; border-radius: 0; background: #fff2b3; color: #1f2937; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+.xl-in:focus { outline: 2px solid #1e3a8a; outline-offset: -2px; background: #fff8d6; }
+.xl-in:disabled { background: transparent; color: var(--shell-muted); }
+.xl-in--txt { text-align: left; }
+select.xl-in { text-align: left; padding-right: 2px; }
+.xl-in--bad { outline: 2px solid #ef4444; outline-offset: -2px; }
+.xl-tg tr.xl-lock td { background: color-mix(in srgb, var(--shell-line) 30%, transparent); }
+:root[data-theme="dark"] .xl-in { background: #4a3f12; color: #fef3c7; }
+.xl-tg .xl-in--txt { text-align: left !important; }

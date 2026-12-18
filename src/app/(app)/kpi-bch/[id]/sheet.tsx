@@ -1,4 +1,5 @@
 "use client";
+import { XfInfo, XfSwatch } from "@/components/xf-info";
 import { uiConfirm, uiPrompt } from "@/components/dialog";
 import { useLocalDraft } from "@/components/local-draft";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -239,17 +240,21 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
       <ErrorBox error={err} />
       {msg && !err && <div className={msgWarn ? "warn" : "ok"}>{msg}</div>}
 
-      {t.projects && (
-        <section className="card flex flex-wrap items-center gap-3 text-sm">
-          <b>{t.projects.code} {t.projects.label}</b>
-          {es === 0 && draft ? <input className="kpi-in w-24" inputMode="numeric" aria-label="Số dự án phụ trách" value={draft.projects ?? ""} onChange={(e) => { const n = toNum(e.target.value); setDraft({ ...draft, projects: n === null ? null : Math.round(n) }); }} />
-            : <span>{projects ?? "—"}</span>}
-          <span className="muted text-xs">Định mức các tiêu chí đếm lỗi = định mức 1 dự án × số dự án.</span>
-        </section>
-      )}
+      <XfInfo title="A. THÔNG TIN ĐÁNH GIÁ" cells={[
+        [1, "Họ và tên", view.snapshot.fullName], [5, "Kỳ đánh giá", view.period.name],
+        [2, "Chức danh", `${String(t.no).padStart(2, "0")}. ${t.name}`], [6, "Cấp bậc", view.snapshot.grade || "—"],
+        [3, t.projects ? `${t.projects.label}` : "Phòng ban", t.projects
+          ? (es === 0 && draft
+            ? <input className={`kpi-in w-24 ${draft.projects == null ? "kpi-in--empty" : ""}`} inputMode="numeric" aria-label="Số dự án phụ trách" value={draft.projects ?? ""} onChange={(e) => { const n = toNum(e.target.value); setDraft({ ...draft, projects: n === null ? null : Math.round(n) }); }} />
+            : <span>{projects ?? "—"}</span>)
+          : view.snapshot.department],
+        [7, "Số tiêu chí", t.criteria.length],
+        [4, "Dự án / cụm phụ trách", (view.snapshot.projects?.length ? view.snapshot.projects.map((p) => p.name).join(", ") : view.snapshot.site?.name) || "—"],
+        [8, "Địa điểm", view.snapshot.site ? `${view.snapshot.site.name} · ${view.snapshot.site.location}` : "—"],
+      ]} note={<>Thông tin cố định từ hồ sơ CBNV và mẫu KPI. Ô <XfSwatch /> tô vàng là ô cần đánh giá{t.projects ? " (số dự án: định mức các tiêu chí đếm lỗi = định mức 1 dự án × số dự án)" : ""}.</>} />
 
       <section className="card space-y-2">
-        <h2>Bước 2 – Chấm điểm theo tiêu chí</h2>
+        <h2 className="xf-h">B. BẢNG CHẤM ĐIỂM</h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl">
           <thead>
             <tr><th rowSpan={2} className="w-10">STT</th><th rowSpan={2}>Tiêu chí đánh giá</th>{!mobile && <><th rowSpan={2} className="w-14">ĐVT</th><th rowSpan={2} className="w-24 text-right">Định mức / Mục tiêu</th><th rowSpan={2} className="w-16 text-right">Trọng số (%)</th></>}
@@ -296,7 +301,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
 
 {!b5 && (
       <section className="card space-y-2">
-        <h2>Điều kiện khống chế (ĐKKC) <span className="muted text-sm font-normal">— BKS ghi nhận khi có kết luận điều tra, kiểm tra hoặc văn bản</span></h2>
+        <h2 className="xf-sub">ĐIỀU KIỆN KHỐNG CHẾ (ĐKKC) <span className="muted text-sm font-normal">— BKS ghi nhận khi có kết luận điều tra, kiểm tra hoặc văn bản</span></h2>
         <div className="grid gap-2 md:grid-cols-2">
           {t.groups.map((g) => {
             const code = t.dkkc[g.code];
@@ -318,7 +323,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
       )}
 
       <section className="card space-y-2">
-        <h2>Bước 3 – Kết luận</h2>
+        <h2 className="xf-h">C. ĐIỂM SỐ – {t.name.toUpperCase()}</h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl">
           <thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`kpi-stage-head text-right ${sc(k, true)}`}>{colName(k)}</th>)}</tr></thead>
           <tbody>

@@ -1,4 +1,5 @@
 "use client";
+import { XfInfo, XfSwatch } from "@/components/xf-info";
 import { uiConfirm, uiPrompt } from "@/components/dialog";
 import { useLocalDraft } from "@/components/local-draft";
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -103,6 +104,8 @@ export default function BlockSheet({ view }: { view: View }) {
         </div>
       );
     }
+    // Tiêu chí bình chọn (Tiêu chí 02): không nhập trực tiếp — BKS nhập số phiếu ở khung bình chọn (file mẫu: ô Khối không tô vàng)
+    if (c.method === "BC") return k === 0 && v === null ? <span className="text-xs text-slate-400">BKS nhập</span> : <span className={ch ? "font-bold text-red-600" : "font-semibold"}>{showVal(c, v)}</span>;
     if (k === es && draft) {
       const shown = v === null || v === "N/A" ? "" : c.pct ? String(Number((v * 100).toFixed(4))) : String(v);
       return (
@@ -156,8 +159,14 @@ export default function BlockSheet({ view }: { view: View }) {
       {es === 1 && <div className="ok">BKS đối chiếu chứng từ gốc: số của Khối đã điền sẵn, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Nhập <b>số phiếu bình chọn</b>{unit.dkkc.length > 0 ? <> và <b>điều kiện khống chế</b></> : null} bên dưới.</div>}
       {es === 2 && <div className="ok">Ban lãnh đạo: số của {view.skipBks ? "Ban" : "BKS"} đã điền sẵn, gõ đè nếu điều chỉnh (ghi căn cứ). Điểm cột Ban lãnh đạo là <b>điểm chính thức</b>.</div>}
 
+      <XfInfo title="A. THÔNG TIN KHỐI" cells={[
+        [1, "Tên Khối", view.snapshot.name], [4, "Kỳ đánh giá", view.period.name],
+        [2, "Chịu trách nhiệm đánh giá", view.people.preparer.replace(/\s*\(.*\)$/, "")], [5, "Kế hoạch năm (Tiêu chí 01)", view.plan != null ? `${view.plan.toLocaleString("vi-VN")} tỷ đồng` : "—"],
+        [3, "Số tiêu chí", unit.criteria.length], [6, "Điểm chính thức", `Cột ${cfg.labels.lead}`],
+      ]} note={<>Thông tin cố định (kế hoạch năm do quản trị / BKS thiết lập theo đợt). Ô <XfSwatch /> tô vàng là ô cần đánh giá.</>} />
+
       <section className="card space-y-3">
-        <h2 className="!mb-0">Bảng chấm điểm</h2>
+        <h2 className="xf-h">B. BẢNG CHẤM ĐIỂM</h2>
         <div className="tbl-wrap">
           <table className="tbl kpi-tbl tbl-fixed text-sm" style={{ minWidth: `${43 + ks.length * 25}rem` }}>
             <colgroup><col style={{ width: "3rem" }} /><col style={{ width: "22rem" }} /><col style={{ width: "5.5rem" }} /><col style={{ width: "8rem" }} /><col style={{ width: "4.5rem" }} />
@@ -234,7 +243,7 @@ export default function BlockSheet({ view }: { view: View }) {
 
       {bc && (
         <section className="card space-y-2">
-          <h2 className="!mb-0">{cfg.parts.find((p) => p.no === bc.part)?.name ?? "Bình chọn của cán bộ điều hành"}</h2>
+          <h2 className="xf-sub">{(cfg.parts.find((p) => p.no === bc.part)?.name ?? "Bình chọn của cán bộ điều hành").toUpperCase()}</h2>
           {view.voteCounts && draft && es !== null && es >= 1 && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span>Cuộc bình chọn đã đóng: Xuất sắc <b>{view.voteCounts.xs}</b> · Tốt <b>{view.voteCounts.tot}</b> · Tổng phiếu <b>{view.voteCounts.total}</b></span>
@@ -264,7 +273,7 @@ export default function BlockSheet({ view }: { view: View }) {
       )}
 
       {unit.dkkc.length > 0 && <section className="card space-y-2">
-        <h2 className="!mb-0">Điều kiện khống chế (ngoài thang 100)</h2>
+        <h2 className="xf-sub">ĐIỀU KIỆN KHỐNG CHẾ (ngoài thang 100)</h2>
         <p className="muted text-xs">Xảy ra 01 vụ có kết luận bằng văn bản: {cfg.labels.dkkc}, dù đủ điểm.</p>
         <div className="tbl-wrap">
           <table className="tbl kpi-tbl tbl-fixed text-sm" style={{ minWidth: `${43 + ks.length * 25}rem` }}>
@@ -295,7 +304,7 @@ export default function BlockSheet({ view }: { view: View }) {
       </section>}
 
       <section className="card space-y-2">
-        <h2 className="!mb-0">Kết quả – {view.snapshot.name}</h2>
+        <h2 className="xf-h">C. ĐIỂM SỐ – {view.snapshot.name.toUpperCase()}</h2>
         <div className="tbl-wrap">
           <table className="tbl kpi-tbl text-sm">
             <thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`kpi-stage-head text-right ${sc(k, true)}`}>{headName(k)}</th>)}</tr></thead>
