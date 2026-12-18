@@ -450,4 +450,11 @@ export const SITE_KPI_V18_RAW = {
 /** V18 — phạt nhập theo triệu đồng */
 export const SITE_KPI_V18: SiteKpiConfig = SITE_KPI_V18_RAW as SiteKpiConfig;
 /** V20 (file KPI_15_cum_CT_BCH_V20) — giống V18, biên bản phạt nhập theo tỷ đồng */
-export const SITE_KPI_V20: SiteKpiConfig = { ...SITE_KPI_V18, v18: { ...SITE_KPI_V18.v18!, penaltyUnit: "ty" } };
+export const SITE_KPI_V20_FILE: SiteKpiConfig = { ...SITE_KPI_V18, v18: { ...SITE_KPI_V18.v18!, penaltyUnit: "ty" } };
+/** Mốc điểm TC1 (điều chỉnh 12/2026): theo điểm tỷ trọng, tối đa 35; giải trình phù hợp +10% số điểm đạt ở mốc */
+export const TC1_POINT_BANDS = [
+  { min: 0, score: 0 }, { min: 0.7, score: 5 }, { min: 0.75, score: 10 }, { min: 0.8, score: 15 },
+  { min: 0.85, score: 20 }, { min: 0.9, score: 25 }, { min: 0.95, score: 30 }, { min: 1, score: 35 },
+];
+/** V20 đang dùng: như file V20, TC1 chấm theo mốc điểm mới */
+export const SITE_KPI_V20: SiteKpiConfig = { ...SITE_KPI_V20_FILE, v18: { ...SITE_KPI_V20_FILE.v18!, tc1Bands: TC1_POINT_BANDS, tc1Points: true } };

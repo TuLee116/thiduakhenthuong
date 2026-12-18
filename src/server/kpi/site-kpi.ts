@@ -65,6 +65,8 @@ export const siteKpiConfigSchema = z.object({
     autoRatio: z.string().optional(),
     /** V20: biên bản phạt nhập theo tỷ đồng (tỷ lệ = phạt ÷ sản lượng); V18: triệu đồng (÷ sản lượng × 1.000) */
     penaltyUnit: z.enum(["trieu", "ty"]).optional(),
+    /** Điểm các mốc TC1 tính thẳng theo điểm tỷ trọng (vd tối đa 35 = tỷ trọng TC1), không theo thang 100 */
+    tc1Points: z.boolean().optional(),
   }).optional(),
 }).superRefine((c, ctx) => {
   const w = c.weights.tc1 + c.weights.tc2 + c.weights.tc3;
@@ -250,8 +252,12 @@ function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]
     const r = isNum(ratio) ? xround(ratio, 10) : 0;
     const band = [...v.tc1Bands].sort((a, b) => a.min - b.min).filter((b) => r >= b.min).pop();
     const base = isNum(ratio) ? xround(band?.score ?? 0, 2) : 0;
-    tc1 = isNum(ratio) && ratio < 1 && inp.explain === "Phù hợp" ? Math.min(100, xround(base * (1 + v.tc1Bonus), 2)) : base;
+    const cap = v.tc1Points ? cfg.weights.tc1 : 100;
+    tc1 = isNum(ratio) && ratio < 1 && inp.explain === "Phù hợp" ? Math.min(cap, xround(base * (1 + v.tc1Bonus), 2)) : base;
   }
+  /** Theo điểm tỷ trọng: tc1Pts = điểm mốc (+ thưởng); tc1 quy về thang 100 để tổng hợp */
+  const tc1Pts = v.tc1Points && tc1 !== null ? tc1 : null;
+  if (tc1Pts !== null) tc1 = cfg.weights.tc1 > 0 ? xround((tc1Pts * 100) / cfg.weights.tc1, 4) : 0;
   // TC2: 2.4 tỷ lệ phạt chưa khắc phục / SL hoàn thành · 2.5 tỷ lệ đã khắc phục · 2.6 giải trình đúng hạn
   const sl = inp.actualSL, pen = inp.penalty, un = inp.unresolved;
   const tc2Have = isNum(sl) && isNum(pen) && isNum(un);
@@ -291,7 +297,7 @@ function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]
   const kApplied = resetK ? 1 : baseK;
   const tc3 = xround(Math.min(100, tc3Sum * kApplied), 2);
   const w = cfg.weights;
-  const tc1w = tc1Na ? null : xround(((tc1 ?? 0) * w.tc1) / 100, 1);
+  const tc1w = tc1Na ? null : tc1Pts !== null ? xround(tc1Pts, 2) : xround(((tc1 ?? 0) * w.tc1) / 100, 1);
   const tc2w = xround((tc2 * w.tc2) / 100, 1);
   const tc3w = xround((tc3 * w.tc3) / 100, 1);
   const total = tc1Na ? xround(((tc2w + tc3w) * 100) / (w.tc2 + w.tc3), 1) : xround((tc1w ?? 0) + tc2w + tc3w, 1);

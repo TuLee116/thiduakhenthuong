@@ -271,10 +271,13 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { target: "100% KH", hint: "Doanh thu theo sản lượng hoàn thành, lũy kế đến ngày chốt số liệu." })}
           {sumRow("1.3 Tỷ lệ sản lượng thực hiện / kế hoạch", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1Ratio != null ? fmtPct(r.tc1Ratio) : ""))}
           {choiceRow("1.4", `BKS đánh giá giải trình nguyên nhân chưa đạt kế hoạch (Phù hợp: +${Math.round(v.tc1Bonus * 100)}%)`, "explain", ["Phù hợp", "Không phù hợp", "Chưa có"], { hint: "Chỉ cần khi tỷ lệ dưới 100%." })}
-          {sumRow("ĐIỂM TIÊU CHÍ 01 (thang 100)", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1))}
+          {v.tc1Points
+            ? sumRow(`ĐIỂM TIÊU CHÍ 01 (tối đa ${cfg.weights.tc1} điểm)`, (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1w))
+            : sumRow("ĐIỂM TIÊU CHÍ 01 (thang 100)", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1))}
         </tbody></table></div>
-        <Scale title="Thang điểm Tiêu chí 01 — tỷ lệ thực hiện / kế hoạch (mục tiêu 100%):" items={t1.map((x, i) => (x.min > 0 ? `≥ ${p(x.min)} → ${n(x.score)}` : `dưới ${p(t1[i - 1]?.min ?? 0)} → ${n(x.score)}`))}
-          tail={`Chưa đạt 100% mà giải trình Phù hợp: +${Math.round(v.tc1Bonus * 100)}% điểm (tối đa 100).`} />
+        <Scale title={`Thang điểm Tiêu chí 01 — tỷ lệ thực hiện / kế hoạch${v.tc1Points ? ` (điểm, tối đa ${cfg.weights.tc1})` : " (thang 100)"}:`}
+          items={t1.map((x, i) => (x.min > 0 ? `${i > 0 ? `${p(x.min)}–${p(t1[i - 1].min)}` : `≥ ${p(x.min)}`} → ${n(x.score)}` : `dưới ${p(t1[i - 1]?.min ?? 0)} → ${n(x.score)}`))}
+          tail={`Chưa đạt 100% mà giải trình Phù hợp: +${Math.round(v.tc1Bonus * 100)}% số điểm đạt ở mốc (tối đa ${v.tc1Points ? cfg.weights.tc1 : 100}).`} />
       </section>
 
       <section className="card space-y-2">

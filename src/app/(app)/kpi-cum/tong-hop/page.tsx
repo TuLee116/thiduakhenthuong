@@ -52,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
       {!s ? <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có đợt nào chấm KPI cụm.</div> : (
         <>
           <p className="sum-note">
-            Tổng điểm = TC1 × {s.config.weights.tc1}% + TC2 × {s.config.weights.tc2}% + TC3 × {s.config.weights.tc3}%. {s.official ? "Mọi phiếu đã được BLĐ chốt." : `Còn ${s.rows.length - done} phiếu chưa chốt — số liệu lấy cột mới nhất của từng phiếu, mục 4.1 (TC2) tính theo bình quân các cụm hiện có.`}
+            Tổng điểm = {s.config.v18?.tc1Points ? `điểm TC1 (tối đa ${s.config.weights.tc1})` : `TC1 × ${s.config.weights.tc1}%`} + TC2 × {s.config.weights.tc2}% + TC3 × {s.config.weights.tc3}%. {s.official ? "Mọi phiếu đã được BLĐ chốt." : `Còn ${s.rows.length - done} phiếu chưa chốt — số liệu lấy cột mới nhất của từng phiếu, mục 4.1 (TC2) tính theo bình quân các cụm hiện có.`}
           </p>
 
           <section className="crit-card">

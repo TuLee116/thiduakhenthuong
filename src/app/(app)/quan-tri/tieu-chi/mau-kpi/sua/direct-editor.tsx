@@ -327,7 +327,7 @@ function V18Bands({ c, edit }: { c: SiteKpiConfig; edit: Edit }) {
     <section className="card space-y-3">
       <div><h2 className="!mb-0">Thang điểm Tiêu chí 01 / 02 & hệ số</h2><p className="text-xs text-slate-500">Các mức tự sắp xếp khi tính; tỷ lệ gõ số %, vd 95 = 95%.</p></div>
       <div className="grid gap-4 lg:grid-cols-3">
-        {band("tc1Bands", "min", "TC1 – Tỷ lệ sản lượng thực hiện / kế hoạch", "Tỷ lệ đạt mức nào → điểm mức đó (thang 100).")}
+        {band("tc1Bands", "min", "TC1 – Tỷ lệ sản lượng thực hiện / kế hoạch", v.tc1Points ? `Tỷ lệ đạt mốc nào → điểm mốc đó (điểm thẳng, tối đa ${c.weights.tc1} = tỷ trọng TC1).` : "Tỷ lệ đạt mức nào → điểm mức đó (thang 100).")}
         {band("b24", "max", `TC2 – Mục 2.4 tỷ lệ phạt chưa khắc phục / sản lượng`, `Tỷ lệ ≤ mức → điểm; vượt mức cao nhất → ${v.over24} điểm.`)}
         {band("b25", "min", "TC2 – Mục 2.5 tỷ lệ đã khắc phục", "Tỷ lệ khắc phục ≥ mức → điểm.")}
       </div>

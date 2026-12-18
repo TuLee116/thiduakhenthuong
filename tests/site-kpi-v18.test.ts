@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { computeStage, siteKpiConfigSchema, type SiteKpiInput } from "@/server/kpi/site-kpi";
-import { SITE_KPI_V18, SITE_KPI_V20 } from "@/server/kpi/site-kpi-v18";
+import { SITE_KPI_V18, SITE_KPI_V20_FILE as SITE_KPI_V20, SITE_KPI_V20 as SITE_KPI_V20_NEW } from "@/server/kpi/site-kpi-v18";
 
 type Exp = { tc1raw: number | string; tc2raw: number; tc3sum: number; k: number; tc3: number; tc1w: number | string; tc2w: number; tc3w: number; total: number; result: string; items: Record<string, number | string>; groups: Record<string, number | string> };
 type Fx = { code: string; input: Omit<SiteKpiInput, "values" | "iv1a" | "slCum">; stages: { values: Record<string, number | "NA" | null>; iv1a: number | null; onTime: "Có" | "Không" | null; exp: Exp }[] };
@@ -57,5 +57,24 @@ describe("Phiếu KPI cụm V18 — luồng Cấp 1 → Cấp 2 → Cấp 3 gi�
     const sum = await periodSummary(bks, f.period.id);
     const row = sum!.rows.find((r) => r.id === sheet.id)!;
     expect([row.a, row.classification, row.overallRank]).toEqual([c.stages[2].exp.total, c.stages[2].exp.result, 1]);
+  });
+});
+
+describe("V20 — Tiêu chí 01 theo mốc điểm (tối đa 35), giải trình phù hợp +10% số điểm đạt ở mốc", () => {
+  const c = siteKpiConfigSchema.parse(SITE_KPI_V20_NEW);
+  const base = { ...FX20[0].input, values: FX20[0].stages[0].values, iv1a: FX20[0].stages[0].iv1a, onTime: FX20[0].stages[0].onTime, slCum: null } as SiteKpiInput;
+  const run = (actual: number, explain: string | null = "Không phù hợp") => computeStage(c, { ...base, plan: 100, actualSL: actual, noCommit: undefined, explain } as SiteKpiInput);
+  it.each([[69.9, 0], [70, 5], [74.9, 5], [75, 10], [80, 15], [85, 20], [90, 25], [95, 30], [99.9, 30], [100, 35], [130, 35]])("thực hiện %s%% → %s điểm", (pct, pts) => {
+    expect(run(pct).tc1w).toBe(pts);
+  });
+  it("giải trình phù hợp: +10% số điểm mốc; đạt 100% thì không cộng", () => {
+    expect(run(92, "Phù hợp").tc1w).toBe(27.5);
+    expect(run(72, "Phù hợp").tc1w).toBe(5.5);
+    expect(run(97, "Phù hợp").tc1w).toBe(33);
+    expect(run(100, "Phù hợp").tc1w).toBe(35);
+  });
+  it("tổng điểm cộng thẳng điểm TC1", () => {
+    const r = run(92);
+    expect(r.aTemp).toBeCloseTo((r.tc1w ?? 0) + (r.tc2wTemp ?? 0) + (r.tc3w ?? 0), 1);
   });
 });
