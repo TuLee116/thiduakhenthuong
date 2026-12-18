@@ -1357,3 +1357,49 @@ select.xl-in { text-align: left; padding-right: 2px; }
 .xl-tg tr.xl-lock td { background: color-mix(in srgb, var(--shell-line) 30%, transparent); }
 :root[data-theme="dark"] .xl-in { background: #4a3f12; color: #fef3c7; }
 .xl-tg .xl-in--txt { text-align: left !important; }
+
+/* ===== Tổng quan: đơn vị dẫn đầu (nâng cấp từ khối DẪN ĐẦU của sheet 1. Dashboard Excel) ===== */
+.ld-wrap { position: relative; }
+.ld-title { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; font-size: 14px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #111b43; }
+.ld-title::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #c5cbe0, transparent); }
+.ld-title-ic { font-size: 16px; }
+.ld-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 18px; max-width: 72rem; }
+.ld { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: #fff; color: #111b43; border: 1px solid #dfe3ef; box-shadow: 0 2px 4px rgba(17,27,67,.04), 0 10px 28px -12px rgba(17,27,67,.22); transition: transform .18s, box-shadow .18s; }
+.ld:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(17,27,67,.06), 0 18px 40px -14px rgba(22,71,161,.38); }
+.ld-head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 20px 22px; color: #fff; overflow: hidden;
+  background: radial-gradient(120% 140% at 100% 0%, rgba(245,158,11,.22), transparent 45%), linear-gradient(135deg, #0b1437 0%, #1b2d63 55%, #1647a1 100%); }
+.ld-head::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 2px, transparent 2px 14px); pointer-events: none; }
+.ld-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #c1262d, #f59e0b 60%, #ffe08a); }
+.ld-medal { position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(from 210deg, #fff3c4, #f59e0b, #b45309, #fde68a, #fff3c4); box-shadow: 0 0 0 4px rgba(255,255,255,.12), 0 6px 16px rgba(0,0,0,.35); }
+.ld-medal span { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(160deg, #c1262d, #8f1a20); font-size: 22px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.ld-id { position: relative; min-width: 0; }
+.ld-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #ffd36b; }
+.ld-name { margin-top: 3px; font-size: 21px; line-height: 1.2; font-weight: 900; letter-spacing: .01em; text-transform: uppercase; }
+.ld-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ld-cls { padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: linear-gradient(90deg, #ffe08a, #f59e0b); color: #4a2c00; }
+.ld-code { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: rgba(255,255,255,.12); color: #dbe4ff; border: 1px solid rgba(255,255,255,.18); }
+.ld-head .pring { position: relative; }
+.ld-head .pring-in { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.ld-score { font-size: 26px; font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; }
+.ld-score-u { margin-top: 4px; font-size: 10.5px; color: #c7d2fe; }
+.ld-tcs { display: grid; gap: 12px; padding: 18px 22px 6px; }
+.ld-tc-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 13px; color: #475569; }
+.ld-tc-top span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ld-tc-top b { color: #1647a1; font-weight: 800; margin-right: 4px; }
+.ld-tc-top em { font-style: normal; font-weight: 800; font-size: 15px; color: #111b43; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ld-tc-top em small { font-size: 11.5px; font-weight: 600; color: #94a3b8; }
+.ld-bar { margin-top: 6px; height: 8px; border-radius: 999px; background: #eef1f8; overflow: hidden; }
+.ld-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #293f75, #1d6acd); }
+.ld-bar span.is-full { background: linear-gradient(90deg, #1d6acd, #f59e0b); }
+.ld-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 10px; padding: 14px 22px 4px; }
+.ld-stat { padding: 10px 12px; border-radius: 12px; background: #f5f7fc; border: 1px solid #e5e9f4; }
+.ld-stat span { display: block; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: #64748b; }
+.ld-stat b { display: inline-block; margin-top: 3px; font-size: 17px; font-weight: 800; color: #111b43; font-variant-numeric: tabular-nums; }
+.ld-stat > small { display: block; font-size: 10.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ld-stat span { white-space: nowrap; }
+.ld-stat b { white-space: nowrap; }
+.ld-foot { margin-top: auto; padding: 12px 22px 16px; font-size: 12.5px; font-weight: 700; color: #1647a1; text-align: right; }
+.ld:hover .ld-foot { color: #c1262d; }
+.ld--empty { justify-content: center; align-items: center; min-height: 12rem; border-style: dashed; box-shadow: none; }
+.ld--empty .ld-eyebrow { color: #64748b; }
+.ld--empty p { margin: 6px 0 0; font-size: 13px; color: #94a3b8; }
