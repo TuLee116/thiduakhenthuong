@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { LimitBar, hasRoom, type LimitView } from "./limits";
+import { gradeCmp } from "./review-board";
 
 export type BoardUnit = {
   type: "SITE" | "BLOCK"; id: string; name: string; limit: LimitView | null; periodId: string; periodName: string; open: boolean;
@@ -61,7 +62,7 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
     }
     return [...by.values()];
   }, [units]);
-  const picked = people.filter((r) => r.m.item);
+  const picked = people.filter((r) => r.m.item).sort((a, b) => gradeCmp(a.m.grade, b.m.grade) || a.m.position.localeCompare(b.m.position, "vi") || a.m.name.localeCompare(b.m.name, "vi"));
   const shown = useMemo(() => { const k = q.trim().toLowerCase(); return k ? people.filter(({ u, m }) => `${m.name} ${m.position} ${m.grade ?? ""} ${u.name}`.toLowerCase().includes(k)) : people; }, [q, people]);
   const todo = picked.map((r) => ({ r, miss: missing(r.m) })).filter((x) => x.miss.length && editable(x.r.u));
   const [openG, setOpenG] = useState<Set<string>>(new Set());

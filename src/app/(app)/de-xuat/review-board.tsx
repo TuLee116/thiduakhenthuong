@@ -11,12 +11,14 @@ type Item = { id: string; name: string; position: string; grade: string; award: 
 export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; items: Item[] };
 const AWARD: Record<string, string> = { XS: "Hoàn thành xuất sắc nhiệm vụ", TOT: "Hoàn thành tốt nhiệm vụ", KHAC: "Khác" };
 const NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"];
+/** Cấp bậc so tự nhiên (2D < 3A < 3B < 4A < 5); chưa có xếp cuối */
+export const gradeCmp = (a: string | null | undefined, b: string | null | undefined) => (a && b ? a.localeCompare(b, "vi", { numeric: true }) : a ? -1 : b ? 1 : 0);
 
-/** Gộp BTH theo người đánh giá Cấp 1 (mỗi người 1 bảng, cột Đơn vị cho biết cụm / Khối); máy chủ vẫn lưu theo từng đơn vị */
+/** Gộp BTH: công trình theo người đánh giá Cấp 1 (cột Cụm) · văn phòng theo Ban (cột Người đề xuất); máy chủ vẫn lưu theo từng đơn vị */
 export function ReviewBoard({ lists, site, canReview }: { lists: ReviewList[]; site: boolean; canReview: boolean }) {
   if (!lists.length) return null;
   const groups = new Map<string, ReviewList[]>();
-  for (const l of lists) { const k = `${l.period}\u0000${l.proposer}`; groups.set(k, [...(groups.get(k) ?? []), l]); }
+  for (const l of lists) { const k = `${l.period}\u0000${site ? l.proposer : l.unit}`; groups.set(k, [...(groups.get(k) ?? []), l]); }
   return <>{[...groups.entries()].map(([k, ls]) => <GroupCard key={k} ls={ls} site={site} canReview={canReview} />)}</>;
 }
 
@@ -31,9 +33,10 @@ function GroupCard({ ls, site, canReview }: { ls: ReviewList[]; site: boolean; c
   const anyEdit = canReview && sent.length > 0;
   const st = ls.every((l) => l.status === "SUBMITTED") ? "SUBMITTED" : ls.some((l) => l.status === "RETURNED") ? "RETURNED" : sent.length ? "SUBMITTED" : "DRAFT";
   const label = sent.length && sent.length < ls.length ? `Đã gửi ${sent.length}/${ls.length} đơn vị` : ST[st][0];
-  const rows = ls.flatMap((l) => l.items.map((it) => ({ it, l })));
+  // Sắp xếp theo cấp bậc (2D → 3A → 3B → 4A → 5), rồi chức danh, họ tên
+  const rows = ls.flatMap((l) => l.items.map((it) => ({ it, l }))).sort((a, b) => gradeCmp(a.it.grade, b.it.grade) || a.it.position.localeCompare(b.it.position, "vi") || a.it.name.localeCompare(b.it.name, "vi"));
   const ret = async () => {
-    const reason = await uiPrompt(`Trả lại danh sách đề xuất cho ${l0.proposer}\n\nLý do trả lại:`);
+    const reason = await uiPrompt(`Trả lại danh sách đề xuất ${site ? `cho ${l0.proposer}` : `của ${l0.unit}`}\n\nLý do trả lại:`);
     if (reason === null || !reason.trim()) return;
     setBusy(true); setErr(null);
     try { for (const l of sent) await api(`/api/khen-thuong/bth/${l.id}`, { body: { action: "return", reason } }); router.refresh(); } catch (e) { setErr(e as ApiError); router.refresh(); } finally { setBusy(false); }
@@ -48,14 +51,14 @@ function GroupCard({ ls, site, canReview }: { ls: ReviewList[]; site: boolean; c
     <section className="crit-card space-y-3">
       <header className="crit-head !mb-0">
         <div className="min-w-0">
-          <h2 className="crit-title">Đề xuất khen thưởng · Cấp 1: {l0.proposer}</h2>
-          <span className="crit-sub">{l0.period} · {rows.length} người · {ls.length} {unitWord.toLowerCase()}</span>
+          <h2 className="crit-title">Đề xuất khen thưởng · {site ? `Cấp 1: ${l0.proposer}` : l0.unit}</h2>
+          <span className="crit-sub">{l0.period} · {rows.length} người · {site ? `${ls.length} ${unitWord.toLowerCase()}` : `Cấp 1: ${[...new Set(ls.map((l) => l.proposer))].join(", ")}`}</span>
         </div>
         <span className={`badge ml-auto ${ST[st][1]}`}>{label}</span>
         {anyEdit && <button type="button" className="btn btn-sm" disabled={busy} onClick={ret}>Trả lại</button>}
       </header>
       {lim && <LimitBar l={{ ...lim, unit: { people: null, XS: null, TOT: null, KHAC: null } }} unitName="" />}
-      {ls.filter((l) => l.status === "RETURNED" && l.returnReason).map((l) => <div key={l.id} className="warn text-sm">Đã trả lại{ls.length > 1 ? ` (${l.unit})` : ""}: {l.returnReason}</div>)}
+      {ls.filter((l) => l.status === "RETURNED" && l.returnReason).map((l) => <div key={l.id} className="warn text-sm">Đã trả lại{ls.length > 1 ? ` (${site ? l.unit : l.proposer})` : ""}: {l.returnReason}</div>)}
       <ErrorBox error={err} />
       <div className="tbl-wrap"><table className="xl xl-fixed text-sm" style={{ minWidth: `${w.reduce((t, x) => t + x, 0)}rem` }}>
         <colgroup>{w.map((x, i) => <col key={i} style={{ width: `${x}rem` }} />)}</colgroup>
@@ -64,13 +67,13 @@ function GroupCard({ ls, site, canReview }: { ls: ReviewList[]; site: boolean; c
         </thead>
         <tbody>
           <tr className="xl-title"><td className="xl-n">1</td><td colSpan={cols}>DANH SÁCH CÁ NHÂN ĐƯỢC ĐỀ XUẤT KHEN THƯỞNG</td></tr>
-          <tr className="xl-cap"><td className="xl-n">2</td><td colSpan={cols}>Người đánh giá (Cấp 1): <b>{l0.proposer}</b> · {l0.period}</td></tr>
+          <tr className="xl-cap"><td className="xl-n">2</td><td colSpan={cols}>{site ? <>Người đánh giá (Cấp 1): <b>{l0.proposer}</b></> : <>Đơn vị: <b>{l0.unit}</b></>} · {l0.period}</td></tr>
           <tr className="xl-h">
-            <td className="xl-n">3</td><td>STT</td><td>Họ và tên</td><td>Chức danh</td><td>Cấp bậc</td><td>{site ? "Cụm" : "Đơn vị"}</td><td>Nội dung khen thưởng</td><td>Ưu tiên<span className="th-sub">Cấp 1</span></td>
+            <td className="xl-n">3</td><td>STT</td><td>Họ và tên</td><td>Chức danh</td><td>Cấp bậc</td><td>{site ? "Cụm" : "Người đề xuất"}</td><td>Nội dung khen thưởng</td><td>Ưu tiên<span className="th-sub">Cấp 1</span></td>
             {site && <td>Điểm KPI<span className="th-sub">BCH đánh giá</span></td>}
             <td>Phiếu</td><td>Ghi chú<span className="th-sub">BKS / Lãnh đạo</span></td><td>Điều chỉnh ưu tiên<span className="th-sub">kèm lý do</span></td>{anyEdit && <td />}
           </tr>
-          {rows.map(({ it, l }, i) => <Row key={it.id} it={it} i={i} unit={l.unit} site={site} edit={canReview && l.status === "SUBMITTED"} saveCol={anyEdit} />)}
+          {rows.map(({ it, l }, i) => <Row key={it.id} it={it} i={i} unit={site ? l.unit : l.proposer} site={site} edit={canReview && l.status === "SUBMITTED"} saveCol={anyEdit} />)}
           {!rows.length && <tr><td className="xl-n">4</td><td colSpan={cols} className="py-3 text-center text-[var(--shell-muted)]">Cấp 1 chưa chọn CBNV nào.</td></tr>}
         </tbody>
       </table></div>
