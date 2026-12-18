@@ -276,7 +276,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
             : sumRow("ĐIỂM TIÊU CHÍ 01 (thang 100)", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1))}
         </tbody></table></div>
         <Scale title={`Thang điểm Tiêu chí 01 — tỷ lệ thực hiện / kế hoạch${v.tc1Points ? ` (điểm, tối đa ${cfg.weights.tc1})` : " (thang 100)"}:`}
-          items={t1.map((x, i) => (x.min > 0 ? `${i > 0 ? `${p(x.min)}–${p(t1[i - 1].min)}` : `≥ ${p(x.min)}`} → ${n(x.score)}` : `dưới ${p(t1[i - 1]?.min ?? 0)} → ${n(x.score)}`))}
+          items={t1.map((x, i) => (x.min > 0 ? `${i > 0 ? `${p(x.min)} – <${p(t1[i - 1].min)}` : `≥ ${p(x.min)}`} → ${n(x.score)}` : `<${p(t1[i - 1]?.min ?? 0)} → ${n(x.score)}`))}
           tail={`Chưa đạt 100% mà giải trình Phù hợp: +${Math.round(v.tc1Bonus * 100)}% số điểm đạt ở mốc (tối đa ${v.tc1Points ? cfg.weights.tc1 : 100}).`} />
       </section>
 
