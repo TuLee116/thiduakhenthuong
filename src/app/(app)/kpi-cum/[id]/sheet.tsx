@@ -271,18 +271,28 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           <div className="kpi-scale"><b>{title}</b>{items.map((x) => <span key={x}>{x}</span>)}{tail && <i>{tail}</i>}</div>
         );
         return (<>
-      <section className="card space-y-2">
-        <h2>Bước 1 – Thông tin cụm công trình</h2>
-        <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
-          {fieldRow("A.4", "Số công trình đang thi công trong cụm", "Công trình", "contractCount", { int: true, lock: bksLock("contractCount"), hint: "Theo sheet Thông tin cụm công trình. Dùng kiểm tra đủ số liệu IV.1." })}
-          {fieldRow("A.5", "Giá trị hợp đồng đã ký (tỷ đồng)", "Tỷ đồng", "contractValue", { lock: bksLock("contractValue"), hint: "Giá trị hợp đồng / phụ lục đã ký của cụm. Dùng tính hệ số K." })}
-          {sumRow("Hệ số K (giá trị hợp đồng, tự tính)", (r) => (r?.kTier ? `${r.kTier.label} – K = ${r.kTier.k.toLocaleString("vi-VN", { minimumFractionDigits: 2 })}` : ""))}
-        </tbody></table></div>
+      <section className="card space-y-3">
+        <h2 className="xf-h">A. THÔNG TIN CỤM CÔNG TRÌNH</h2>
+        {(() => {
+          const ci = cols[ks[0]]?.input ?? null;
+          const kt0 = cols[ks[0]]?.result?.kTier ?? null;
+          const val = (x: number | null | undefined) => (x === null || x === undefined ? <span className="xf-wait">Chờ BKS nhập</span> : fmt(x));
+          const cells: [number, string, React.ReactNode][] = [
+            [1, "Mã cụm", view.snapshot.code], [5, "Giá trị hợp đồng đã ký (tỷ đồng)", val(ci?.contractValue)],
+            [2, "Tên cụm công trình", view.snapshot.name], [6, "Kỳ đánh giá", view.period.name],
+            [3, "GĐĐH / GĐDA phụ trách (đại diện)", view.people.preparer.replace(/\s*\(.*\)$/, "")], [7, "Khu vực", view.snapshot.location],
+            [4, "Số công trình đang thi công trong cụm", val(ci?.contractCount)], [8, "Hệ số K (giá trị hợp đồng)", kt0 ? `${kt0.label} – K = ${kt0.k.toLocaleString("vi-VN", { minimumFractionDigits: 2 })}` : "—"],
+          ];
+          return <div className="xf-info">{cells.map(([no, l, v]) => <div key={no} className="xf-cell"><span className="xf-no">{no}</span><span className="xf-l">{l}</span><span className="xf-v">{v}</span></div>)}</div>;
+        })()}
+        <p className="text-xs text-[var(--shell-muted)]">Thông tin cố định do Ban Kiểm soát thiết lập (sheet “Thông tin cụm công trình”). Ô <span className="xf-swatch" /> tô vàng bên dưới là ô cần đánh giá.</p>
         <Scale title="Hệ số K theo giá trị hợp đồng (tỷ đồng):" items={kt.map((x) => `${x.label}: từ ${n(x.min)} → K ${n(x.k)}`)} tail={`K tối đa ${n(v.kMax)}`} />
       </section>
 
+      <h2 className="xf-h xf-h--b">B. BẢNG CHẤM ĐIỂM</h2>
+
       <section className="card space-y-2">
-        <h2>Bước 2 – Tiêu chí 01 · Theo sản lượng <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc1}%)</span></h2>
+        <h2 className="xf-sub">TIÊU CHÍ 01 – THEO SẢN LƯỢNG <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc1}%)</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {fieldRow("1.1", "Kế hoạch sản lượng năm của cụm (doanh thu theo sản lượng cam kết)", "Tỷ đồng", "plan", { lock: bksLock("plan"), target: view.target?.noCommit ? "Không ký cam kết" : view.target?.plan != null ? fmt(view.target.plan) : undefined, hint: bksLock("plan") ? "Target do Ban Kiểm soát thiết lập — ô này tự lấy theo target, không sửa." : "Doanh thu theo sản lượng cam kết. Cụm không ký cam kết: tick ô bên dưới (Tiêu chí 01 Không áp dụng, cụm không xét thi đua)." })}
           <tr>{meta && <td className="font-mono text-xs">1.1a</td>}<td colSpan={meta ? 4 : 1} className="text-sm">Cụm không ký cam kết sản lượng (Tiêu chí 01 Không áp dụng — không xét thi đua)</td>
@@ -302,7 +312,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       </section>
 
       <section className="card space-y-2">
-        <h2>Bước 3 – Tiêu chí 02 · Theo biên bản phạt của CĐT <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc2}%)</span></h2>
+        <h2 className="xf-sub">TIÊU CHÍ 02 – THEO BIÊN BẢN PHẠT CỦA CĐT <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc2}%)</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {sumRow("2.1 Sản lượng hoàn thành trong năm (= mục 1.2)", (r) => (r ? fmt(cols[ks[0]]?.input?.actualSL ?? null) : ""))}
           {fieldRow("2.2", "Tổng giá trị biên bản phạt của CĐT", v.penaltyUnit === "ty" ? "Tỷ đồng" : "Triệu đồng", "penalty", { lock: bksLock("penalty"), hint: "Không bị phạt nhập 0 (Tiêu chí 02 = 100 điểm)." })}
@@ -319,7 +329,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       })()}
       {!v18 && <>
       <section className="card space-y-2">
-        <h2>Bước 1 – Thông tin cụm công trình</h2>
+        <h2 className="xf-h">A. THÔNG TIN CỤM CÔNG TRÌNH</h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {fieldRow("1.4", "Số hợp đồng (HĐ) đang thi công trong cụm", "HĐ", "contractCount", { int: true, hint: "Đếm tất cả HĐ đang thi công trong cụm (theo danh sách mã DTCP của Khối KT-KH). Dùng để kiểm tra đủ số liệu IV.1." })}
           {fieldRow("1.5", "Tổng giá trị các HĐ đang thi công (chưa VAT)", "Tỷ đồng", "contractValue", { hint: "Cộng giá trị các HĐ (kể cả phụ lục) đang thi công, chốt đầu kỳ. Dùng xác định quy mô và hệ số K." })}
@@ -328,7 +338,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       </section>
 
       <section className="card space-y-2">
-        <h2>Bước 2 – TC1 Sản lượng <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc1}% điểm A)</span></h2>
+        <h2 className="xf-sub">TC1 – SẢN LƯỢNG <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc1}% điểm A)</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {fieldRow("2.1", "Kế hoạch sản lượng năm BLĐ duyệt cho cụm", "Tỷ đồng", "plan", { hint: "Theo văn bản BLĐ giao/duyệt, chốt đầu kỳ. Điều chỉnh giữa năm phải có văn bản BLĐ." })}
           {fieldRow("2.2", "Sản lượng thực hiện trong năm", "Tỷ đồng", "actualSL", { target: plan != null ? fmt(plan) : "KH", score: (r) => r?.tc1, hint: "SL thực hiện lũy kế trong năm đến ngày chốt (chưa VAT). Điểm = 100 × thực hiện ÷ kế hoạch, tối đa 100." })}
@@ -337,7 +347,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       </section>
 
       <section className="card space-y-2">
-        <h2>Bước 3 – TC2 Phạt của CĐT/PMU <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc2}% điểm A)</span></h2>
+        <h2 className="xf-sub">TC2 – PHẠT CỦA CĐT/PMU <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc2}% điểm A)</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {fieldRow("3.1", "Giá trị sản lượng hoàn thành lũy kế đến ngày chốt", "Tỷ đồng", "slCum", { hint: "Mẫu số tỷ lệ phạt." })}
           {fieldRow("3.2", "Tổng giá trị phạt của CĐT/PMU (lũy kế)", "Triệu đồng", "penalty", { hint: "Cộng tất cả biên bản phạt đến ngày chốt. Không bị phạt nhập 0." })}
@@ -349,7 +359,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       </>}
 
       <section className="card space-y-2">
-        <h2>Bước 4 – TC3 An toàn – Chất lượng – Tiến độ – Hiệu quả <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc3}% điểm A)</span></h2>
+        <h2 className="xf-sub">TIÊU CHÍ 03 – AN TOÀN – CHẤT LƯỢNG – TIẾN ĐỘ – HIỆU QUẢ <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc3}% điểm A)</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {cfg.groups.map((g) => (
             <Fragment key={g.code}>
@@ -385,7 +395,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       </section>
 
       <section className="card space-y-2">
-        <h2>Bước 5 – {onlyL1 ? "Điểm tự đánh giá của cụm" : "Kết quả của cụm"} <span className="muted text-sm font-normal">{onlyL1 ? "(điểm theo số liệu bạn nhập)" : v18 ? "(điểm chính thức: cột BLĐ chốt)" : "(tạm tính; TC2 chưa gồm mục 4.1 — điểm chính thức xem bảng tổng hợp)"}</span></h2>
+        <h2 className="xf-h">C. ĐIỂM SỐ – {onlyL1 ? "ĐIỂM TỰ ĐÁNH GIÁ CỦA CỤM" : "CỤM CÔNG TRÌNH"} <span className="muted text-sm font-normal">{onlyL1 ? "(điểm theo số liệu bạn nhập)" : v18 ? "(điểm chính thức: cột BLĐ chốt)" : "(tạm tính; TC2 chưa gồm mục 4.1 — điểm chính thức xem bảng tổng hợp)"}</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl"><thead><tr><th>Nội dung</th>{ks.map((k) => <th key={k} className={`kpi-stage-head text-right ${sc(k, true)}`}>{COLS[k]}</th>)}</tr></thead><tbody>
           {(v18 ? ([
             [`Tiêu chí 01 quy đổi (tối đa ${cfg.weights.tc1})`, (r: StageResult | null) => (r?.tc1Na ? "Không áp dụng" : fmt(r?.tc1w, 1))],
@@ -411,7 +421,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
 
       {es !== null && (
         <section className="card space-y-2">
-          <h2>Bước 6 – Kiểm tra dữ liệu còn thiếu</h2>
+          <h2 className="xf-h">KIỂM TRA DỮ LIỆU CÒN THIẾU</h2>
           {missing.length === 0 ? <div className="ok">✓ Đã nhập đủ dữ liệu cột {COLS[es]}.</div>
             : <div className="err">Còn {missing.length} mục chưa nhập: <b>{missing.join(", ")}</b></div>}
         </section>

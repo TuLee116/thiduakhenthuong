@@ -1322,3 +1322,21 @@ tr:has(a.row-link):hover a.row-link { color: var(--c-teal); text-decoration: und
 .hqc-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; font-size: 13px; font-weight: 700; color: var(--shell-muted); }
 .hqc-det summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--aw, #1e3a8a); }
 .hqc-det[open] summary { margin-bottom: 8px; }
+/* Phiếu chấm dạng form Excel: A. thông tin cố định · B. bảng chấm · C. điểm số; ô cần đánh giá tô vàng như file mẫu */
+.xf-h { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #1e3a8a; }
+.xf-h--b { padding: 4px 2px 0; }
+.xf-sub { margin: 0; font-size: 14px; font-weight: 800; letter-spacing: .02em; color: #1e3a8a; }
+:root[data-theme="dark"] .xf-h, :root[data-theme="dark"] .xf-sub { color: #93c5fd; }
+.xf-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid #a9b5cf; border-radius: 10px; overflow: hidden; }
+@media (max-width: 760px) { .xf-info { grid-template-columns: 1fr; } }
+.xf-cell { display: grid; grid-template-columns: 2rem minmax(0, 15rem) minmax(0, 1fr); align-items: center; border-bottom: 1px solid #e3e6f1; font-size: 13.5px; }
+.xf-cell:nth-child(odd) { border-right: 1px solid #e3e6f1; }
+.xf-no { align-self: stretch; display: grid; place-items: center; font-weight: 700; color: #fff; background: #293f75; }
+.xf-l { padding: 8px 10px; color: var(--shell-muted); background: color-mix(in srgb, #e3e6f1 45%, var(--shell-panel)); align-self: stretch; display: flex; align-items: center; }
+.xf-v { padding: 8px 12px; font-weight: 700; color: var(--shell-ink); font-variant-numeric: tabular-nums; }
+.xf-wait { font-weight: 500; font-size: 12px; color: #94a3b8; }
+.xf-swatch { display: inline-block; width: 14px; height: 10px; border: 1px solid #e5c76b; background: #fff2b3; vertical-align: middle; border-radius: 2px; }
+/* Ô nhập đánh giá = ô vàng (FFF2B3) như file mẫu */
+.kpi-in:not(:disabled), select.kpi-in, .kpi-note-in { background: #fff2b3; border-color: #e5c76b; color: #1f2937; }
+.kpi-in.kpi-in--empty { background: #fff2b3; border-color: #f87171; }
+:root[data-theme="dark"] .kpi-in:not(:disabled), :root[data-theme="dark"] select.kpi-in, :root[data-theme="dark"] .kpi-note-in { background: #4a3f12; border-color: #8a7425; color: #fef3c7; }
