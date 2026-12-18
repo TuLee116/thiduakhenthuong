@@ -62,6 +62,7 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
         <Link href="/quan-tri/binh-chon" className="btn btn-sm">← Danh sách</Link>
       </div>
 
+      {c.status === "DRAFT" && <div className="warn text-sm"><b>Cuộc bình chọn chưa mở.</b> {p.eligible} người bình chọn đã có trong danh sách nhưng <b>chưa thấy phiếu</b> (trang Bình chọn của họ ghi “Chưa mở”). Lưu cấu hình xong, bấm <b>Mở bình chọn</b> để họ bắt đầu bình chọn.</div>}
       <section className="card flex flex-wrap items-center gap-2">
         {c.status === "DRAFT" && <button className="btn btn-primary" disabled={busy} onClick={() => act("open", "Mở bình chọn? Sau khi mở, cấu hình bị khóa.")}>Mở bình chọn</button>}
         {c.status === "OPEN" && <button className="btn btn-primary" disabled={busy} onClick={() => act("close", "Đóng bình chọn? Kết quả xếp hạng sẽ công bố trên màn hình tổng /bks.")}>Đóng bình chọn</button>}

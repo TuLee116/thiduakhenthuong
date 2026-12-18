@@ -7,7 +7,7 @@ import type { Actor } from "@/lib/auth";
 import { myKpiSheetTasks } from "./site-kpi-sheets";
 import { myBchTasks } from "./bch-kpi-sheets";
 import { myEssayTasks } from "./essay";
-import { myVotes } from "./votes";
+import { myVoteList, myVotes } from "./votes";
 import { myBlockTasks } from "./block-kpi-sheets";
 import { myNominationTasks } from "./nominations";
 
@@ -15,6 +15,7 @@ const LEVEL = (s: string) => (s === "IN_REVIEW" ? "Cấp 2 – duyệt" : s === 
 
 export const myTasks = cache(async (actor: Actor) => {
   const [kpi, bch, essay, votes, block, nom] = await Promise.all([myKpiSheetTasks(actor), myBchTasks(actor), myEssayTasks(actor), myVotes(actor), myBlockTasks(actor), myNominationTasks(actor)]);
+  const allVotes = await myVoteList(actor); // kể cả cuộc chưa mở / đã đóng: người chỉ bình chọn vẫn vào được trang Bình chọn
   const tone = (s: string) => (s === "RETURNED" ? "warn" as const : "info" as const);
   const openVotes = votes.filter((v) => !v.submittedAt);
   const items = [
@@ -26,6 +27,6 @@ export const myTasks = cache(async (actor: Actor) => {
     ...openVotes.map((v) => ({ key: `vote-${v.id}`, href: `/binh-chon/${v.id}`, title: "Bình chọn phòng/ban/khối chưa gửi", sub: v.name, tone: "info" as const })),
   ];
   const nomSite = nom.filter((n) => n.unitType === "SITE").length;
-  return { kpi: kpi.length, bch: bch.length + nomSite, essay: essay.length + nom.length - nomSite, block: block.length, votes: openVotes.length, votesTotal: votes.length, items };
+  return { kpi: kpi.length, bch: bch.length + nomSite, essay: essay.length + nom.length - nomSite, block: block.length, votes: openVotes.length, votesTotal: allVotes.length, items };
 });
 export type MyTasks = Awaited<ReturnType<typeof myTasks>>;

@@ -245,6 +245,19 @@ export async function myVotes(actor: Actor) {
   return open.map((c) => ({ id: c.id, name: c.name, period: c.period.name, submittedAt: c.ballots[0]?.submittedAt ?? null }));
 }
 
+/** Mọi cuộc bình chọn có tên mình (kể cả chưa mở / đã đóng) — trang Bình chọn báo đúng trạng thái */
+export async function myVoteList(actor: Actor) {
+  const u = await voterProfile(actor.id);
+  if (!u.active || u.deletedAt) return [];
+  const rows = await prisma.voteCampaign.findMany({
+    where: { period: u.isDemo ? { isDemo: true, code: { startsWith: SIM_PREFIX } } : { NOT: { isDemo: true, code: { startsWith: SIM_PREFIX } } }, OR: [{ voterUserIds: { has: u.id } }, ...(u.evaluator ? [{ voterGradeIds: { has: u.gradeId } }, { voterPositionIds: { has: u.positionId } }] : [])] },
+    include: { period: { select: { name: true, status: true } }, ballots: { where: { voterId: actor.id }, select: { submittedAt: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  return rows.filter((c) => c.period.status !== "PUBLISHED" || c.status !== VoteStatus.DRAFT)
+    .map((c) => ({ id: c.id, name: c.name, period: c.period.name, status: c.status, submittedAt: c.ballots[0]?.submittedAt ?? null }));
+}
+
 /** Dữ liệu mẫu phiếu cho người bầu */
 export async function ballotForm(actor: Actor, campaignId: string) {
   const c = await prisma.voteCampaign.findUnique({ where: { id: campaignId }, include: { period: { select: { name: true } } } });
