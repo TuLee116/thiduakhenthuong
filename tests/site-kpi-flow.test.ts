@@ -99,7 +99,7 @@ describe("KPI cụm — diễn biến qua các đợt", () => {
     // Đợt 2 (mới): sao chép phiếu, chỉ có cột BCH với số liệu cụm khác (CT05) → tạm tính
     const p2 = await prisma.period.create({ data: { code: "D2", name: "Đợt 2", startDate: new Date("2026-01-01"), endDate: old.endDate, submitDeadline: old.submitDeadline, status: "OPEN" } });
     const s1 = await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } });
-    const { id: _id, createdAt: _c, updatedAt: _u, ...rest } = s1; // eslint-disable-line @typescript-eslint/no-unused-vars
+    const { id: _id, createdAt: _c, updatedAt: _u, target: _t, ...rest } = s1; // eslint-disable-line @typescript-eslint/no-unused-vars
     const s2 = await prisma.siteKpiSheet.create({ data: { ...rest, periodId: p2.id, status: "DRAFT", stage: 0, config: rest.config as object, snapshot: rest.snapshot as object } });
     await prisma.siteKpiEntry.create({ data: { sheetId: s2.id, stage: 0, input: inputOf(4, "BCH") as object } });
 

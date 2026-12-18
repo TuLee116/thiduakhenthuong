@@ -16,6 +16,8 @@ type View = {
   /** Nhập / xuất Excel phiếu: chỉ quản trị */
   excel: boolean;
   id: string; version: number; status: keyof typeof EVAL_STATUS; stage: number; returnReason: string | null;
+  /** Mục tiêu BKS giao (kế hoạch sản lượng cam kết) — có thì ô 1.1 khoá */
+  target?: { plan: number | null; noCommit: boolean } | null;
   period: { id: string; name: string; status: string };
   snapshot: { code: string; name: string; location: string; template: { code: string; name: string } };
   config: SiteKpiConfig; stages: Stage[]; visibleStages: number[]; changes: { count: number; cells: string[] }[];
@@ -37,7 +39,10 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   const cfg = view.config;
   const es = view.access.editStage;
   const ro = es !== 0; // cột Diễn giải chỉ nhập ở bước BCH → các bước khác thu hẹp
-  const initial = es !== null ? view.stages[es].input ?? (es > 0 ? view.stages[es - 1].input : null) ?? emptySiteKpiInput() : null;
+  const initial0 = es !== null ? view.stages[es].input ?? (es > 0 ? view.stages[es - 1].input : null) ?? emptySiteKpiInput() : null;
+  // Mục tiêu BKS giao luôn đè số kế hoạch (kể cả bản nháp lưu trên máy)
+  const pinTarget = (i: SiteKpiInput): SiteKpiInput => (view.target ? { ...i, plan: view.target.noCommit ? null : view.target.plan, noCommit: view.target.noCommit || undefined } : i);
+  const initial = initial0 ? pinTarget(initial0) : null;
   const [draft, setDraft] = useState<SiteKpiInput | null>(initial);
   const [version, setVersion] = useState(view.version);
   const [savedJson, setSavedJson] = useState(JSON.stringify(initial));
@@ -46,7 +51,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   const [msgWarn, setMsgWarn] = useState(false);
   const [busy, setBusy] = useState(false);
   const dirty = draft !== null && JSON.stringify(draft) !== savedJson;
-  const local = useLocalDraft(es !== null ? `kpi-cum:${view.id}:${es}` : null, draft, dirty, view.version, (v) => setDraft(v));
+  const local = useLocalDraft(es !== null ? `kpi-cum:${view.id}:${es}` : null, draft, dirty, view.version, (v) => setDraft(v ? pinTarget(v) : v));
   // Điện thoại: chỉ hiện cột đang nhập (hoặc cột mới nhất khi chỉ xem); mã/ĐVT/mục tiêu chuyển xuống dưới tên
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
@@ -141,14 +146,14 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       <tr>{ks.map((k) => <Fragment key={k}><th className={`text-right ${sc(k, true)}`}>Thực tế</th><th className={`text-right ${sc(k)}`}>Điểm</th>{k === 0 && <th className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>Diễn giải / Mô tả</th>}</Fragment>)}</tr>
     </>
   );
-  const fieldRow = (code: string, name: string, unit: string, f: Field, o: { int?: boolean; target?: string; score?: (r: StageResult | null) => NumOrNa | undefined; hint?: string } = {}) => (
+  const fieldRow = (code: string, name: string, unit: string, f: Field, o: { int?: boolean; lock?: boolean; target?: string; score?: (r: StageResult | null) => NumOrNa | undefined; hint?: string } = {}) => (
     <tr key={code}>
       {meta && <td className="font-mono text-xs">{code}</td>}
       <td><CellGuide guide={o.hint} title={`${code}. ${name}`}>{name}{o.hint && <span className="kpi-hint" aria-hidden> ⓘ</span>}</CellGuide>{!meta && <div className="text-xs text-slate-500">{code} · {unit}{o.target ? ` · mục tiêu ${o.target}` : ""}</div>}</td>
       {meta && <><td className="text-xs">{unit}</td><td className="text-right">{o.target ?? "—"}</td><td className="text-right">{o.score ? "100" : "—"}</td></>}
       {ks.map((k) => (
         <Fragment key={k}>
-          <td className={`text-right ${sc(k, true)}`}><CellGuide guide={o.hint} title={`${code}. ${name}`}>{cell(k, (i) => i[f], { int: o.int, set: (v) => setField(f, v as number | null), label: code })}</CellGuide></td>
+          <td className={`text-right ${sc(k, true)}`}><CellGuide guide={o.hint} title={`${code}. ${name}`}>{cell(k, (i) => i[f], { int: o.int, set: o.lock ? undefined : (v) => setField(f, v as number | null), label: code })}</CellGuide></td>
           <td className={`text-right ${sc(k)}`}>{o.score ? scoreCell(k, o.score(cols[k].result), 100) : ""}</td>
           {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(code)}</td>}
         </Fragment>
@@ -263,12 +268,12 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       <section className="card space-y-2">
         <h2>Bước 2 – Tiêu chí 01 · Theo sản lượng <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc1}%)</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
-          {fieldRow("1.1", "Kế hoạch sản lượng năm của cụm (doanh thu theo sản lượng cam kết)", "Tỷ đồng", "plan", { hint: "Doanh thu theo sản lượng cam kết. Cụm không ký cam kết: tick ô bên dưới (Tiêu chí 01 Không áp dụng, cụm không xét thi đua)." })}
+          {fieldRow("1.1", "Kế hoạch sản lượng năm của cụm (doanh thu theo sản lượng cam kết)", "Tỷ đồng", "plan", { lock: !!view.target, target: view.target ? (view.target.noCommit ? "Không ký cam kết" : fmt(view.target.plan)) : undefined, hint: view.target ? "Target do Ban Kiểm soát thiết lập — ô này tự lấy theo target, không sửa." : "Doanh thu theo sản lượng cam kết. Cụm không ký cam kết: tick ô bên dưới (Tiêu chí 01 Không áp dụng, cụm không xét thi đua)." })}
           <tr>{meta && <td className="font-mono text-xs">1.1a</td>}<td colSpan={meta ? 4 : 1} className="text-sm">Cụm không ký cam kết sản lượng (Tiêu chí 01 Không áp dụng — không xét thi đua)</td>
-            {ks.map((k) => <td key={k} colSpan={span(k)} className={sc(k, true)}>{k === es && draft
+            {ks.map((k) => <td key={k} colSpan={span(k)} className={sc(k, true)}>{k === es && draft && !view.target
               ? <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!draft.noCommit} onChange={(e) => setAny({ noCommit: e.target.checked || undefined })} /> Không ký cam kết</label>
               : <span className="text-sm">{cols[k].input?.noCommit ? "Không ký cam kết" : ""}</span>}</td>)}</tr>
-          {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { target: "100% KH", hint: "Doanh thu theo sản lượng hoàn thành, lũy kế đến ngày chốt số liệu." })}
+          {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { target: view.target?.plan != null ? `${fmt(view.target.plan)} (100% KH)` : "100% KH", hint: "Doanh thu theo sản lượng hoàn thành, lũy kế đến ngày chốt số liệu." })}
           {sumRow("1.3 Tỷ lệ sản lượng thực hiện / kế hoạch", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1Ratio != null ? fmtPct(r.tc1Ratio) : ""))}
           {choiceRow("1.4", `BKS đánh giá giải trình nguyên nhân chưa đạt kế hoạch (Phù hợp: +${Math.round(v.tc1Bonus * 100)}%)`, "explain", ["Phù hợp", "Không phù hợp", "Chưa có"], { hint: "Chỉ cần khi tỷ lệ dưới 100%." })}
           {v.tc1Points

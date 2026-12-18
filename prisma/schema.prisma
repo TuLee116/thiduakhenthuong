@@ -480,6 +480,8 @@ model SiteKpiSheet {
   siteId       String
   site         Site           @relation(fields: [siteId], references: [id])
   config       Json
+  /// Mục tiêu BKS giao cho cụm: { plan: kế hoạch sản lượng cam kết (tỷ) | null, noCommit: không ký cam kết }
+  target       Json?
   snapshot     Json           @default("{}")
   status       EvalStatus     @default(DRAFT)
   /// 0 = BCH tự đánh giá · 1 = BKS kiểm tra · 2 = BLĐ chốt

@@ -5,7 +5,8 @@ import { guard } from "@/lib/page";
 import { canSeeOverview } from "@/server/services/access";
 import { ClassLabel, StatusBadge } from "../bao-cao/parts";
 import { CardHead, Hero, accentOf } from "../bao-cao/visual";
-import { canViewAllSiteKpi, listSheets } from "@/server/services/site-kpi-sheets";
+import { canViewAllSiteKpi, listSheets, siteTargetBoard } from "@/server/services/site-kpi-sheets";
+import { TargetPanel } from "./targets";
 
 export const dynamic = "force-dynamic";
 const STEP = ["BCH tự đánh giá", "BKS kiểm tra", "BLĐ chốt"];
@@ -16,6 +17,8 @@ export default async function Page() {
   const periods = [...new Map(rows.map((r) => [r.period.id, r.period])).values()];
   const all = canViewAllSiteKpi(a);
   const sum = await canSeeOverview(a); // tổng hợp: toàn bộ hoặc đơn vị được giao
+  // BKS: giao mục tiêu sản lượng cho từng cụm (đợt chưa công bố)
+  const targets = await Promise.all(periods.filter((p) => p.status !== "PUBLISHED").map(async (p) => ({ p, rows: await siteTargetBoard(a, p.id) })));
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(1) } as React.CSSProperties}>
       <Hero eyebrow="Danh sách phiếu · Giải 1" title="KPI tập thể Cụm công trình"
@@ -25,6 +28,7 @@ export default async function Page() {
           { v: rows.filter((r) => r.myTurn).length, l: "phiếu đến lượt bạn", warn: rows.some((r) => r.myTurn) },
           { v: `${rows.length ? Math.round((rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100) : 0}%`, ring: rows.length ? (rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100 : 0, l: `đã chốt ${rows.filter((r) => r.status === "FINALIZED").length}/${rows.length}` },
         ]} />
+      {targets.map(({ p, rows: t }) => t && t.length > 0 && <TargetPanel key={p.id} periodId={p.id} periodName={p.name} rows={t} />)}
       {rows.length === 0 && <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có phiếu KPI cụm nào{all ? "" : " được phân công cho bạn"}. Phiếu được tạo khi mở đợt xét có chấm KPI cụm, cho các cụm đã có đại diện.</div>}
       {periods.map((p) => {
         const list = rows.filter((r) => r.period.id === p.id);

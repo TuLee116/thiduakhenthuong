@@ -6,7 +6,8 @@ import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
  *   BCH (GĐDA/GĐĐH) tự đánh giá [cột 0] → gửi → BKS kiểm tra [cột 1] → xác nhận → BLĐ chốt [cột 2].
  *   Bên sau nhận sẵn số liệu bên trước; BKS trả lại → về BCH; BLĐ trả lại → về BKS. Mọi thao tác ghi nhật ký.
  */
-import { EvalStatus, PeriodStatus, type Prisma, type SiteKpiSheet } from "@prisma/client";
+import { EvalStatus, PeriodStatus, Prisma, type SiteKpiSheet } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
@@ -52,9 +53,19 @@ export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparer
 }
 
 const parseCfg = (c: Prisma.JsonValue) => siteKpiConfigSchema.parse(c) as SiteKpiConfig;
+/** Mục tiêu BKS giao (kế hoạch sản lượng cam kết / không ký cam kết) — có thì thay số BCH tự nhập ở mục 1.1 */
+export type SiteTarget = { plan: number | null; noCommit: boolean };
+export const targetOf = (s: { target: Prisma.JsonValue | null }): SiteTarget | null => {
+  const t = s.target as Partial<SiteTarget> | null;
+  return t && (t.noCommit || typeof t.plan === "number") ? { plan: typeof t.plan === "number" ? t.plan : null, noCommit: !!t.noCommit } : null;
+};
+export const withTarget = (s: { target: Prisma.JsonValue | null }, input: SiteKpiInput): SiteKpiInput => {
+  const t = targetOf(s);
+  return t ? { ...input, plan: t.noCommit ? null : t.plan, noCommit: t.noCommit || undefined } : input;
+};
 const entryOf = (s: Loaded, stage: number): SiteKpiInput | null => {
   const e = s.entries.find((x) => x.stage === stage);
-  return e ? siteKpiInputSchema.parse(e.input) : null;
+  return e ? withTarget(s, siteKpiInputSchema.parse(e.input)) : null;
 };
 
 /** Dữ liệu màn hình phiếu: 3 cột nhập + kết quả tính từng cột + ô điều chỉnh */
@@ -77,7 +88,7 @@ export async function getSheetView(actor: Actor, id: string) {
   return {
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 2, returnReason: s.returnReason,
     period: s.period, snapshot: s.snapshot as { code: string; name: string; location: string; template: { code: string; name: string } },
-    config: cfg, stages, changes, access: acc, visibleStages,
+    config: cfg, stages, changes, access: acc, visibleStages, target: targetOf(s),
     people: { preparer: who(s.preparerId), checker: s.checkerId === BY_ROLE ? levelLabel(2) : who(s.checkerId), finalizer: s.finalizerId === BY_ROLE ? levelLabel(3) : who(s.finalizerId) },
   };
 }
@@ -87,7 +98,7 @@ export async function saveSheet(actor: Actor, id: string, version: number, input
   const s = await load(id);
   const acc = sheetAccess(actor, s);
   if (!acc.edit || acc.editStage === null) throw forbidden("Phiếu không ở bước của bạn hoặc đợt đã đóng");
-  const data = siteKpiInputSchema.parse(input);
+  const data = withTarget(s, siteKpiInputSchema.parse(input));
   const cfg = parseCfg(s.config);
   for (const c of cfg.criteria) if (data.values[c.code] === "NA" && !c.allowNa) throw invalid(`Tiêu chí ${c.code} không được nhập N/A`);
   await prisma.$transaction(async (tx) => {
@@ -111,7 +122,7 @@ async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, a
     const r = await tx.siteKpiSheet.updateMany({ where: { id, version, status: s.status }, data: { status: m.to, version: { increment: 1 }, ...m.data } });
     if (!r.count) throw conflict();
     if (m.copyTo !== undefined) {
-      const from = entryOf(s, m.copyTo - 1) ?? emptySiteKpiInput();
+      const from = entryOf(s, m.copyTo - 1) ?? withTarget(s, emptySiteKpiInput());
       await tx.siteKpiEntry.upsert({ where: { sheetId_stage: { sheetId: id, stage: m.copyTo } }, create: { sheetId: id, stage: m.copyTo, input: from, byUserId: null }, update: { input: from, byUserId: null } });
     }
     await audit({ actorId: actor.id, action: m.action, entityType: "SiteKpiSheet", entityId: id, before: { status: s.status }, after: { status: m.to }, reason: m.reason }, tx);
@@ -214,7 +225,7 @@ export async function periodSummary(actor: Actor, periodId: string) {
   const list = sheets.map((s, i) => {
     // BCH (Cấp 1) chỉ thấy số liệu cột của mình — không lộ BKS kiểm tra / BLĐ chốt
     const l1 = !wide && s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3);
-    const input = (l1 ? [0] : [2, 1, 0]).map((k) => entryOf(s, k)).find(Boolean) ?? emptySiteKpiInput();
+    const input = (l1 ? [0] : [2, 1, 0]).map((k) => entryOf(s, k)).find(Boolean) ?? withTarget(s, emptySiteKpiInput());
     const stage = computeStage(cfg, input);
     return { id: s.id, order: i + 1, input, stage, missingCount: stage.missing.length };
   });
@@ -283,7 +294,7 @@ export async function siteKpiResultsBySite(periodId: string) {
   if (!sheets.length) return out;
   const cfg = parseCfg(sheets[0].config);
   const list = sheets.map((s, i) => {
-    const input = [2, 1, 0].map((k) => entryOf(s, k)).find(Boolean) ?? emptySiteKpiInput();
+    const input = [2, 1, 0].map((k) => entryOf(s, k)).find(Boolean) ?? withTarget(s, emptySiteKpiInput());
     const stage = computeStage(cfg, input);
     return { id: s.id, order: i + 1, input, stage, missingCount: stage.missing.length };
   });
@@ -294,4 +305,41 @@ export async function siteKpiResultsBySite(periodId: string) {
     out.set(s.siteId, { a: r.a, classification: r.classification, flag: r.flag, official: s.status === EvalStatus.FINALIZED, code: snap.code, name: snap.name });
   }
   return out;
+}
+
+// ───────── Mục tiêu BKS giao cho từng cụm (kế hoạch sản lượng cam kết) ─────────
+export const canSetSiteTargets = (a: Actor) => isLevel2(a) || canAdmin(a, "dot-xet");
+export const siteTargetsSchema = z.object({ rows: z.array(z.object({ sheetId: z.string(), plan: z.number().min(0).max(1e9).nullable(), noCommit: z.boolean() })).max(2000) });
+
+/** Bảng mục tiêu của đợt: mỗi cụm 1 dòng (BKS nhập) */
+export async function siteTargetBoard(actor: Actor, periodId: string) {
+  if (!canSetSiteTargets(actor)) return null;
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId, ...ON }, select: { id: true, status: true, target: true, snapshot: true, entries: { where: { stage: 0 }, select: { input: true } } }, orderBy: { createdAt: "asc" } });
+  return sheets.map((s) => {
+    const snap = s.snapshot as { code: string; name: string };
+    const own = s.entries[0] ? siteKpiInputSchema.safeParse(s.entries[0].input) : null;
+    return { sheetId: s.id, code: snap.code, name: snap.name, locked: s.status === EvalStatus.FINALIZED, target: targetOf(s), bch: own?.success ? { plan: own.data.plan, noCommit: !!own.data.noCommit } : null };
+  });
+}
+
+/** BKS lưu mục tiêu (trống + không tick = bỏ mục tiêu, BCH tự nhập lại). Phiếu đã chốt không đổi. */
+export async function saveSiteTargets(actor: Actor, periodId: string, input: unknown) {
+  if (!canSetSiteTargets(actor)) throw forbidden("Chỉ Ban Kiểm soát / quản trị đợt thiết lập target cụm");
+  const { rows } = siteTargetsSchema.parse(input);
+  const p = await prisma.period.findUnique({ where: { id: periodId }, select: { status: true } });
+  if (!p || p.status === PeriodStatus.PUBLISHED) throw invalid("Đợt đã công bố — không đổi target");
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId, id: { in: rows.map((r) => r.sheetId) } }, select: { id: true, status: true, target: true, snapshot: true } });
+  let n = 0;
+  await prisma.$transaction(async (tx) => {
+    for (const r of rows) {
+      const s = sheets.find((x) => x.id === r.sheetId);
+      if (!s || s.status === EvalStatus.FINALIZED) continue;
+      const next = r.noCommit || r.plan !== null ? { plan: r.noCommit ? null : r.plan, noCommit: r.noCommit } : null;
+      if (JSON.stringify(targetOf(s)) === JSON.stringify(next)) continue;
+      await tx.siteKpiSheet.update({ where: { id: s.id }, data: { target: next ?? Prisma.DbNull, version: { increment: 1 } } });
+      await audit({ actorId: actor.id, action: "sitekpi.target_set", entityType: "SiteKpiSheet", entityId: s.id, before: targetOf(s), after: next, reason: (s.snapshot as { code?: string }).code }, tx);
+      n++;
+    }
+  });
+  return { changed: n };
 }
