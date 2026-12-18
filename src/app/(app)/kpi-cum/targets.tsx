@@ -1,59 +1,98 @@
 "use client";
-/** BKS thiết lập target từng cụm: kế hoạch sản lượng cam kết (tỷ đồng) — phiếu BCH tự nhận, ô 1.1 bị khoá */
+/**
+ * THÔNG TIN CỤM CÔNG TRÌNH (BKS thiết lập) — như sheet "4. Thông tin cụm công trình" của file KPI cụm:
+ * số công trình, giá trị HĐ, kế hoạch SL cam kết / không ký, SL hoàn thành, DT theo SL hồ sơ, biên bản phạt, giải trình, nhận xét.
+ * Phiếu cụm tự lấy và khoá các ô này; Cấp 1 chỉ nhập 2.6, Tiêu chí 03 và diễn giải.
+ */
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 
-type Row = { sheetId: string; code: string; name: string; locked: boolean; target: { plan: number | null; noCommit: boolean } | null; bch: { plan: number | null; noCommit: boolean } | null };
-const fmt = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v.toLocaleString("vi-VN", { maximumFractionDigits: 2 }));
-const toNum = (s: string) => { const t = s.trim().replace(/\./g, "").replace(",", "."); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : NaN; };
+const NUMS = [
+  ["contractCount", "Số công trình", "A.4"], ["contractValue", "Giá trị HĐ đã ký (tỷ)", "A.5"], ["plan", "KH SL cam kết (tỷ)", "1.1"],
+  ["actualSL", "SL hoàn thành (tỷ)", "1.2 · 2.1"], ["docValue", "DT theo SL hồ sơ (tỷ)", "IV.5"], ["penalty", "Tổng phạt CĐT (tỷ)", "2.2"], ["unresolved", "Phạt chưa khắc phục (tỷ)", "2.3"],
+] as const;
+type NumKey = (typeof NUMS)[number][0];
+type Target = { [K in NumKey]: number | null } & { noCommit: boolean; explain: string | null; note: string | null };
+type Row = { sheetId: string; code: string; name: string; status: string; locked: boolean; target: Target | null; bch: unknown };
+type Form = { [K in NumKey]: string } & { noCommit: boolean; explain: string; note: string };
+
+const toTxt = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v).replace(".", ","));
+/** Có dấu phẩy: phẩy = thập phân, chấm = phân nghìn (1.950,5); không có phẩy: chấm = thập phân */
+const toNum = (s: string) => { let t = s.trim().replace(/\s/g, ""); if (t.includes(",")) t = t.replace(/\./g, "").replace(",", "."); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : NaN; };
+const formOf = (t: Target | null): Form => ({
+  ...(Object.fromEntries(NUMS.map(([k]) => [k, toTxt(t?.[k])])) as { [K in NumKey]: string }),
+  noCommit: !!t?.noCommit, explain: t?.explain ?? "", note: t?.note ?? "",
+});
 
 export function TargetPanel({ periodId, periodName, rows }: { periodId: string; periodName: string; rows: Row[] }) {
   const router = useRouter();
-  const init = useMemo(() => Object.fromEntries(rows.map((r) => [r.sheetId, { plan: r.target?.plan != null ? String(r.target.plan).replace(".", ",") : "", noCommit: !!r.target?.noCommit }])), [rows]);
-  const [f, setF] = useState(init);
+  const init = useMemo(() => Object.fromEntries(rows.map((r) => [r.sheetId, formOf(r.target)])), [rows]);
+  const [f, setF] = useState<Record<string, Form>>(init);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | Error | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const dirty = JSON.stringify(f) !== JSON.stringify(init);
-  const set = (id: string, v: Partial<{ plan: string; noCommit: boolean }>) => { setF((x) => ({ ...x, [id]: { ...x[id], ...v } })); setMsg(null); };
-  const bad = rows.filter((r) => Number.isNaN(toNum(f[r.sheetId].plan)));
-  const given = rows.filter((r) => r.target).length;
+  const set = (id: string, v: Partial<Form>) => { setF((x) => ({ ...x, [id]: { ...x[id], ...v } })); setMsg(null); };
+  const bad = (id: string, k: NumKey) => Number.isNaN(toNum(f[id][k]));
+  const anyBad = rows.some((r) => NUMS.some(([k]) => bad(r.sheetId, k)));
+  const filled = (r: Row) => !!r.target && NUMS.filter(([k]) => k !== "docValue").every(([k]) => k === "plan" ? r.target!.noCommit || r.target!.plan !== null : r.target![k] !== null);
+  const done = rows.filter(filled).length;
   async function save() {
-    if (bad.length) { setErr(new Error(`Số không hợp lệ: ${bad.map((r) => r.code).join(", ")}`)); return; }
+    if (anyBad) { setErr(new Error("Có ô số không hợp lệ (tô đỏ).")); return; }
     setBusy(true); setErr(null);
     try {
-      const r = await api<{ changed: number }>("/api/kpi-cum/muc-tieu", { method: "PUT", body: { periodId, rows: rows.filter((x) => !x.locked).map((x) => ({ sheetId: x.sheetId, plan: f[x.sheetId].noCommit ? null : toNum(f[x.sheetId].plan), noCommit: f[x.sheetId].noCommit })) } });
-      setMsg(`Đã lưu target ${r.changed} cụm.`); router.refresh();
+      const body = rows.filter((x) => !x.locked).map((x) => {
+        const v = f[x.sheetId];
+        const nums = Object.fromEntries(NUMS.map(([k]) => [k, k === "contractCount" ? (toNum(v[k]) === null ? null : Math.round(toNum(v[k])!)) : toNum(v[k])]));
+        return { sheetId: x.sheetId, ...nums, plan: v.noCommit ? null : nums.plan, noCommit: v.noCommit, explain: v.explain || null, note: v.note.trim() || null };
+      });
+      const r = await api<{ changed: number }>("/api/kpi-cum/muc-tieu", { method: "PUT", body: { periodId, rows: body } });
+      setMsg(`Đã lưu thông tin ${r.changed} cụm.`); router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
   return (
-    <details className="crit-card lim-card" open={given < rows.length}>
+    <details className="crit-card lim-card" open={done < rows.length}>
       <summary className="crit-head !mb-0 cursor-pointer">
         <div className="min-w-0">
-          <h2 className="crit-title">Thiết lập target sản lượng từng cụm · {periodName}</h2>
-          <span className="crit-sub">Kế hoạch sản lượng cam kết (mục 1.1, tỷ đồng) — phiếu cụm tự lấy và khoá ô này · đã đặt {given}/{rows.length} cụm · để trống = BCH tự nhập</span>
+          <h2 className="crit-title">Thông tin cụm công trình (BKS thiết lập) · {periodName}</h2>
+          <span className="crit-sub">Như sheet “4. Thông tin cụm công trình” — phiếu cụm tự lấy và khoá các ô này; Cấp 1 chỉ nhập 2.6, Tiêu chí 03 và diễn giải · đã đủ {done}/{rows.length} cụm</span>
         </div>
       </summary>
-      <div className="tbl-wrap mt-3"><table className="xl" style={{ minWidth: "46rem" }}>
-        <thead><tr><th className="xl-n" /><th>Mã cụm</th><th>Cụm công trình</th><th>Kế hoạch SL cam kết (tỷ)</th><th>Không ký cam kết</th><th>BCH đang nhập</th></tr></thead>
+      <div className="tbl-wrap mt-3"><table className="xl" style={{ minWidth: "108rem" }}>
+        <thead>
+          <tr>
+            <th className="xl-n" /><th>Cụm công trình</th>
+            {NUMS.map(([k, l, c]) => <th key={k}>{l}<span className="th-sub">{c}</span></th>)}
+            <th>Không ký cam kết<span className="th-sub">1.1</span></th><th>Đánh giá giải trình<span className="th-sub">1.4</span></th><th>Nhận xét của BKS</th>
+          </tr>
+        </thead>
         <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.sheetId}>
-              <td className="xl-n">{i + 1}</td>
-              <td className="font-semibold">{r.code}</td>
-              <td>{r.name}{r.locked && <span className="ml-1 text-xs text-[var(--shell-muted)]">(đã chốt)</span>}</td>
-              <td><input className={`input !py-1 text-right ${Number.isNaN(toNum(f[r.sheetId].plan)) ? "!border-red-400" : ""}`} inputMode="decimal" disabled={r.locked || f[r.sheetId].noCommit} value={f[r.sheetId].noCommit ? "" : f[r.sheetId].plan} placeholder="Trống" onChange={(e) => set(r.sheetId, { plan: e.target.value })} aria-label={`Kế hoạch ${r.code}`} /></td>
-              <td className="text-center"><input type="checkbox" disabled={r.locked} checked={f[r.sheetId].noCommit} onChange={(e) => set(r.sheetId, { noCommit: e.target.checked })} aria-label={`Không ký cam kết ${r.code}`} /></td>
-              <td className="text-right text-[var(--shell-muted)]">{r.bch ? (r.bch.noCommit ? "Không ký" : fmt(r.bch.plan)) : "—"}</td>
-            </tr>
-          ))}
+          {rows.map((r, i) => {
+            const v = f[r.sheetId];
+            return (
+              <tr key={r.sheetId}>
+                <td className="xl-n">{i + 1}</td>
+                <td><b>{r.code}</b><div className="text-xs text-[var(--shell-muted)]">{r.name}{r.locked ? " · đã chốt" : ""}</div></td>
+                {NUMS.map(([k]) => (
+                  <td key={k}><input className={`input !py-1 text-right ${bad(r.sheetId, k) ? "!border-red-400" : ""}`} inputMode="decimal" disabled={r.locked || (k === "plan" && v.noCommit)}
+                    value={k === "plan" && v.noCommit ? "" : v[k]} placeholder="—" onChange={(e) => set(r.sheetId, { [k]: e.target.value } as Partial<Form>)} aria-label={`${k} ${r.code}`} /></td>
+                ))}
+                <td className="text-center"><input type="checkbox" disabled={r.locked} checked={v.noCommit} onChange={(e) => set(r.sheetId, { noCommit: e.target.checked })} aria-label={`Không ký cam kết ${r.code}`} /></td>
+                <td><select className="input !py-1" disabled={r.locked} value={v.explain} onChange={(e) => set(r.sheetId, { explain: e.target.value })} aria-label={`Giải trình ${r.code}`}>
+                  <option value="">—</option><option>Phù hợp</option><option>Không phù hợp</option><option>Chưa có</option>
+                </select></td>
+                <td><input className="input !py-1" disabled={r.locked} maxLength={500} value={v.note} onChange={(e) => set(r.sheetId, { note: e.target.value })} aria-label={`Nhận xét ${r.code}`} /></td>
+              </tr>
+            );
+          })}
         </tbody>
       </table></div>
+      <p className="mt-2 text-xs text-[var(--shell-muted)]">Đơn vị tỷ đồng (gõ dấu phẩy cho số lẻ, vd 137,95). Ô để trống = chưa có số liệu, phiếu hiện “Chờ BKS nhập”. Giải trình 1.4 chỉ cần khi tỷ lệ thực hiện dưới 100%.</p>
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         <ErrorBox error={err} />
         {msg && <span className="text-sm text-emerald-700">{msg}</span>}
-        <button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Đang lưu…" : "Lưu target"}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Đang lưu…" : "Lưu thông tin cụm"}</button>
       </div>
     </details>
   );

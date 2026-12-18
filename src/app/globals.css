@@ -1292,3 +1292,4 @@ tr:has(a.row-link):hover a.row-link { color: var(--c-teal); text-decoration: und
 :root[data-theme="dark"] .nb-dual { --t: #93c5fd; }
 :root[data-theme="dark"] .nb-pane:not(.nb-pane--sel) > .nb-pane-h { background: color-mix(in srgb, #3b82f6 16%, var(--shell-panel)); border-bottom-color: color-mix(in srgb, #3b82f6 35%, transparent); }
 :root[data-theme="dark"] .nb-pane:not(.nb-pane--sel) .nb-pane-t, :root[data-theme="dark"] .nb-pane:not(.nb-pane--sel) .nb-pane-s { color: #bfdbfe; }
+.xl .th-sub { display: block; font-weight: 400; font-size: 11px; color: var(--shell-muted); }

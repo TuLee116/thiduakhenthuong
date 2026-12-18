@@ -53,19 +53,42 @@ export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparer
 }
 
 const parseCfg = (c: Prisma.JsonValue) => siteKpiConfigSchema.parse(c) as SiteKpiConfig;
-/** Mục tiêu BKS giao (kế hoạch sản lượng cam kết / không ký cam kết) — có thì thay số BCH tự nhập ở mục 1.1 */
-export type SiteTarget = { plan: number | null; noCommit: boolean };
+/**
+ * THÔNG TIN CỤM CÔNG TRÌNH do BKS thiết lập (như sheet "4. Thông tin cụm công trình" của file V20):
+ * số công trình (A.4), giá trị HĐ (A.5), kế hoạch SL cam kết / không ký (1.1), SL hoàn thành (1.2 = 2.1),
+ * doanh thu theo SL hồ sơ (IV.5), tổng phạt (2.2), phạt chưa khắc phục (2.3), đánh giá giải trình (1.4), nhận xét.
+ * Có giá trị thì phiếu cụm tự lấy và khoá ô; Cấp 1 chỉ nhập 2.6, Tiêu chí 03 và diễn giải.
+ */
+export const SITE_INFO_NUM = ["contractCount", "contractValue", "plan", "actualSL", "docValue", "penalty", "unresolved"] as const;
+type InfoNum = (typeof SITE_INFO_NUM)[number];
+export type SiteTarget = { [K in InfoNum]: number | null } & { noCommit: boolean; explain: string | null; note: string | null };
+/** Mục do BKS nhập (V18/V20) — Cấp 1 không nhập, không tính là "còn thiếu" ở cột Cấp 1 */
+export const BKS_OWNED_CODES = ["A.4", "A.5", "1.1", "1.2", "1.4", "2.2", "2.3"];
+const EMPTY_TARGET: SiteTarget = { contractCount: null, contractValue: null, plan: null, actualSL: null, docValue: null, penalty: null, unresolved: null, noCommit: false, explain: null, note: null };
 export const targetOf = (s: { target: Prisma.JsonValue | null }): SiteTarget | null => {
   const t = s.target as Partial<SiteTarget> | null;
-  return t && (t.noCommit || typeof t.plan === "number") ? { plan: typeof t.plan === "number" ? t.plan : null, noCommit: !!t.noCommit } : null;
+  if (!t || typeof t !== "object") return null;
+  const out: SiteTarget = { ...EMPTY_TARGET, noCommit: !!t.noCommit, explain: typeof t.explain === "string" && t.explain ? t.explain : null, note: typeof t.note === "string" && t.note ? t.note : null };
+  for (const k of SITE_INFO_NUM) out[k] = typeof t[k] === "number" ? (t[k] as number) : null;
+  return out.noCommit || out.explain || out.note || SITE_INFO_NUM.some((k) => out[k] !== null) ? out : null;
 };
-export const withTarget = (s: { target: Prisma.JsonValue | null }, input: SiteKpiInput): SiteKpiInput => {
+/** Đè số BKS thiết lập lên số liệu phiếu; clearOwn = cột Cấp 1 đang lập (V18/V20): bỏ mọi số Cấp 1 tự nhập ở các mục BKS */
+export const withTarget = (s: { target: Prisma.JsonValue | null }, input: SiteKpiInput, clearOwn = false): SiteKpiInput => {
   const t = targetOf(s);
-  return t ? { ...input, plan: t.noCommit ? null : t.plan, noCommit: t.noCommit || undefined } : input;
+  const base: SiteKpiInput = clearOwn ? { ...input, contractCount: null, contractValue: null, plan: null, actualSL: null, docValue: null, penalty: null, unresolved: null, noCommit: undefined, explain: null } : input;
+  if (!t) return base;
+  const out: SiteKpiInput = { ...base };
+  for (const k of SITE_INFO_NUM) if (t[k] !== null) (out as Record<string, unknown>)[k] = t[k];
+  if (t.noCommit) { out.plan = null; out.noCommit = true; }
+  if (t.explain) out.explain = t.explain as SiteKpiInput["explain"];
+  return out;
 };
+/** Cột Cấp 1 còn đang lập của phiếu V18/V20: số liệu các mục BKS chỉ lấy từ Thông tin cụm */
+const clearOwnOf = (s: { config: Prisma.JsonValue; status: EvalStatus }, stage: number) =>
+  stage === 0 && (s.status === EvalStatus.DRAFT || s.status === EvalStatus.RETURNED) && !!(s.config as { v18?: unknown })?.v18;
 const entryOf = (s: Loaded, stage: number): SiteKpiInput | null => {
   const e = s.entries.find((x) => x.stage === stage);
-  return e ? withTarget(s, siteKpiInputSchema.parse(e.input)) : null;
+  return e ? withTarget(s, siteKpiInputSchema.parse(e.input), clearOwnOf(s, stage)) : null;
 };
 
 /** Dữ liệu màn hình phiếu: 3 cột nhập + kết quả tính từng cột + ô điều chỉnh */
@@ -98,7 +121,7 @@ export async function saveSheet(actor: Actor, id: string, version: number, input
   const s = await load(id);
   const acc = sheetAccess(actor, s);
   if (!acc.edit || acc.editStage === null) throw forbidden("Phiếu không ở bước của bạn hoặc đợt đã đóng");
-  const data = withTarget(s, siteKpiInputSchema.parse(input));
+  const data = withTarget(s, siteKpiInputSchema.parse(input), clearOwnOf(s, acc.editStage));
   const cfg = parseCfg(s.config);
   for (const c of cfg.criteria) if (data.values[c.code] === "NA" && !c.allowNa) throw invalid(`Tiêu chí ${c.code} không được nhập N/A`);
   await prisma.$transaction(async (tx) => {
@@ -131,7 +154,7 @@ async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, a
 
 const requireComplete = (s: Loaded, stage: number, cfg: SiteKpiConfig) => {
   const input = entryOf(s, stage);
-  const miss = input ? computeStage(cfg, input).missing : ["(chưa nhập)"];
+  const miss = (input ? computeStage(cfg, input).missing : ["(chưa nhập)"]).filter((c) => !(stage === 0 && cfg.v18 && BKS_OWNED_CODES.includes(c)));
   if (miss.length) throw invalid(`Còn ${miss.length} mục chưa nhập: ${miss.slice(0, 12).join(", ")}${miss.length > 12 ? "…" : ""}`);
 };
 
@@ -309,7 +332,11 @@ export async function siteKpiResultsBySite(periodId: string) {
 
 // ───────── Mục tiêu BKS giao cho từng cụm (kế hoạch sản lượng cam kết) ─────────
 export const canSetSiteTargets = (a: Actor) => isLevel2(a) || canAdmin(a, "dot-xet");
-export const siteTargetsSchema = z.object({ rows: z.array(z.object({ sheetId: z.string(), plan: z.number().min(0).max(1e9).nullable(), noCommit: z.boolean() })).max(2000) });
+const num = z.number().min(0).max(1e9).nullable().default(null);
+export const siteTargetsSchema = z.object({ rows: z.array(z.object({
+  sheetId: z.string(), contractCount: z.number().int().min(0).max(1e6).nullable().default(null), contractValue: num, plan: num, actualSL: num, docValue: num, penalty: num, unresolved: num,
+  noCommit: z.boolean().default(false), explain: z.enum(["Phù hợp", "Không phù hợp", "Chưa có"]).nullable().default(null), note: z.string().trim().max(500).nullable().default(null),
+})).max(2000) });
 
 /** Bảng mục tiêu của đợt: mỗi cụm 1 dòng (BKS nhập) */
 export async function siteTargetBoard(actor: Actor, periodId: string) {
@@ -318,7 +345,7 @@ export async function siteTargetBoard(actor: Actor, periodId: string) {
   return sheets.map((s) => {
     const snap = s.snapshot as { code: string; name: string };
     const own = s.entries[0] ? siteKpiInputSchema.safeParse(s.entries[0].input) : null;
-    return { sheetId: s.id, code: snap.code, name: snap.name, locked: s.status === EvalStatus.FINALIZED, target: targetOf(s), bch: own?.success ? { plan: own.data.plan, noCommit: !!own.data.noCommit } : null };
+    return { sheetId: s.id, code: snap.code, name: snap.name, status: s.status, locked: s.status === EvalStatus.FINALIZED, target: targetOf(s), bch: own?.success ? { plan: own.data.plan, noCommit: !!own.data.noCommit } : null };
   });
 }
 
@@ -334,7 +361,9 @@ export async function saveSiteTargets(actor: Actor, periodId: string, input: unk
     for (const r of rows) {
       const s = sheets.find((x) => x.id === r.sheetId);
       if (!s || s.status === EvalStatus.FINALIZED) continue;
-      const next = r.noCommit || r.plan !== null ? { plan: r.noCommit ? null : r.plan, noCommit: r.noCommit } : null;
+      const cand: SiteTarget = { ...EMPTY_TARGET, ...r, plan: r.noCommit ? null : r.plan, note: r.note || null };
+      delete (cand as Partial<SiteTarget> & { sheetId?: string }).sheetId;
+      const next = targetOf({ target: cand as unknown as Prisma.JsonValue });
       if (JSON.stringify(targetOf(s)) === JSON.stringify(next)) continue;
       await tx.siteKpiSheet.update({ where: { id: s.id }, data: { target: next ?? Prisma.DbNull, version: { increment: 1 } } });
       await audit({ actorId: actor.id, action: "sitekpi.target_set", entityType: "SiteKpiSheet", entityId: s.id, before: targetOf(s), after: next, reason: (s.snapshot as { code?: string }).code }, tx);

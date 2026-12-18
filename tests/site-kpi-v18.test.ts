@@ -30,7 +30,7 @@ describe(`KPI Cụm ${label} — khớp file dữ liệu chạy thử (15 cụm 
 import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
 import { saveSiteKpiSetup } from "@/server/services/site-kpi";
-import { approveSheet, finalizeSheet, getSheetView, periodSummary, saveSheet, submitSheet } from "@/server/services/site-kpi-sheets";
+import { approveSheet, finalizeSheet, getSheetView, periodSummary, saveSheet, saveSiteTargets, submitSheet } from "@/server/services/site-kpi-sheets";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
 describe("Phiếu KPI cụm V18 — luồng Cấp 1 → Cấp 2 → Cấp 3 giữ nguyên", () => {
@@ -43,9 +43,13 @@ describe("Phiếu KPI cụm V18 — luồng Cấp 1 → Cấp 2 → Cấp 3 gi�
     const [bch, bks, bld] = await Promise.all([actorOf(f.cht), actorOf(f.viewer), actorOf(f.gd)]);
     const c = FX.find((x) => x.code === "KV1-HXHQ")!; // tỷ lệ < 100%, có phạt → cần 1.4 và 2.6
     const inp = (k: number) => ({ ...c.input, slCum: null, iv1a: c.stages[k].iv1a, onTime: c.stages[k].onTime, values: c.stages[k].values } as SiteKpiInput);
-    let v = (await saveSheet(bch, sheet.id, 1, { ...inp(0), explain: null, onTime: null })).version;
+    // BKS thiết lập Thông tin cụm (sheet 4): A.4, A.5, 1.1, 1.2, 1.4, 2.2, 2.3, IV.5 — Cấp 1 không nhập các mục này
+    const ci = c.input as SiteKpiInput;
+    await saveSiteTargets(bks, f.period.id, { rows: [{ sheetId: sheet.id, contractCount: ci.contractCount, contractValue: ci.contractValue, plan: ci.plan, actualSL: ci.actualSL, docValue: ci.docValue ?? null, penalty: ci.penalty, unresolved: ci.unresolved, noCommit: !!ci.noCommit, explain: ci.explain ?? null, note: null }] });
+    const cur = await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } });
+    let v = (await saveSheet(bch, sheet.id, cur.version, { ...inp(0), onTime: null })).version;
     const err = await expectCode(submitSheet(bch, sheet.id, v), "VALIDATION");
-    expect(String((err as Error).message)).toMatch(/1\.4/);
+    expect(String((err as Error).message)).toMatch(/2\.6/);
     v = (await saveSheet(bch, sheet.id, v, inp(0))).version;
     await submitSheet(bch, sheet.id, v);
     let view = await getSheetView(bks, sheet.id);
