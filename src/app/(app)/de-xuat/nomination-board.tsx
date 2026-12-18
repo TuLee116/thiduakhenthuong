@@ -9,9 +9,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
-import { LimitBar, hasRoom, type LimitView } from "./limits";
+import { LimitBar, NO_CAPS, hasRoom, type LimitView } from "./limits";
 import { gradeCmp } from "./review-board";
-import { awardChoices, awardLabel, awardNeedsText, isCapAward, type AwardOpt } from "./awards";
+import { awardChoices, awardLabel, awardNeedsText, type AwardOpt } from "./awards";
 
 export type BoardUnit = {
   type: "SITE" | "BLOCK"; id: string; name: string; limit: LimitView | null; periodId: string; periodName: string; open: boolean;
@@ -43,7 +43,7 @@ export function NominationBoard({ units, awards }: { units: BoardUnit[]; awards:
 
 type Row = { u: BoardUnit; m: Member };
 const editable = (u: BoardUnit) => { const st = u.list?.status ?? "DRAFT"; return u.open && (st === "DRAFT" || st === "RETURNED"); };
-const roomOf = (u: BoardUnit, awards: AwardOpt[]) => hasRoom(u.limit, "people") && awards.some((a) => a.active && (!isCapAward(a.code) || hasRoom(u.limit, a.code)));
+const roomOf = (u: BoardUnit, awards: AwardOpt[]) => hasRoom(u.limit, "people") && awards.some((a) => a.active && hasRoom(u.limit, a.code));
 
 function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: string | null; awards: AwardOpt[] }) {
   const router = useRouter();
@@ -151,7 +151,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
           </li>
         ))}
       </ol>
-      {lim && <LimitBar l={{ ...lim, unit: { people: null, XS: null, TOT: null, KHAC: null } }} unitName="" awards={awards} />}
+      {lim && <LimitBar l={{ ...lim, unit: NO_CAPS }} unitName="" awards={awards} />}
       {fullUnits.length > 0 && <div className="warn text-sm">Đã đủ trần BKS đặt: {fullUnits.join(", ")} — bỏ bớt người mới chọn thêm được.</div>}
       {returned.map((u) => <div key={u.id} className="warn text-sm">BKS / Lãnh đạo trả lại{multi ? ` (${u.name})` : ""}: {u.list!.returnReason}</div>)}
       <ErrorBox error={err} />
@@ -253,7 +253,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                       {ed ? (
                         <div className="space-y-1">
                           <select className="input !py-1 text-sm" value={it.award} disabled={busy} onChange={(e) => save(it.id, { award: e.target.value })} aria-label="Nội dung khen thưởng">
-                            {awardChoices(awards, it.award).map((a) => { const full = a.code !== it.award && isCapAward(a.code) && !hasRoom(u.limit, a.code); return <option key={a.code} value={a.code} disabled={full || !a.active}>{a.name}{full ? " (hết suất)" : !a.active ? " (đã ẩn)" : ""}</option>; })}
+                            {awardChoices(awards, it.award).map((a) => { const full = a.code !== it.award && !hasRoom(u.limit, a.code); return <option key={a.code} value={a.code} disabled={full || !a.active}>{a.name}{full ? " (hết suất)" : !a.active ? " (đã ẩn)" : ""}</option>; })}
                           </select>
                           {awardNeedsText(awards, it.award) && <input className="input !py-1 text-sm" defaultValue={it.awardOther ?? ""} placeholder="Ghi rõ nội dung…" onBlur={(e) => e.target.value !== (it.awardOther ?? "") && save(it.id, { awardOther: e.target.value })} />}
                         </div>

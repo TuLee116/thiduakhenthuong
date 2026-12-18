@@ -1079,7 +1079,7 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 .xl tbody tr:not(.xl-h):not(.xl-title):not(.xl-cap):hover td:not(.xl-n) { background: color-mix(in srgb, var(--aw, #2563eb) 4%, var(--shell-panel)); }
 .xl .xl-strong td:not(.xl-n) { background: color-mix(in srgb, var(--aw, #2563eb) 5%, var(--shell-panel)); }
 .xl .xl-in { padding: 0; text-align: center; min-width: 7rem; }
-.xl tr td.xl-in:has(input):not(.xl-n) { background: #fff2b3; }
+.xl tr td.xl-in:has(input):not(.xl-n) { background: #fff2b3 !important; }
 .xl .xl-in input { width: 100%; height: 34px; border: 0; background: transparent; text-align: center; font: inherit; font-weight: 700; color: var(--shell-ink); }
 .xl .xl-in input:focus { outline: 2px solid var(--aw, #2563eb); outline-offset: -2px; background: var(--shell-panel); }
 .lim-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; border-radius: 10px; border: 1px dashed color-mix(in srgb, var(--aw, #2563eb) 40%, var(--shell-line)); font-size: 12.5px; }
@@ -1408,3 +1408,5 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 /* ===== Danh hiệu đề xuất khen thưởng (BKS / quản trị sửa) ===== */
 .aw-ed .xl td { vertical-align: top; }
 .aw-ed tr.aw-ed-off td:not(.xl-n) { background: color-mix(in srgb, var(--shell-line) 35%, var(--shell-panel)); color: var(--shell-muted); }
+.aw-ed-rm { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed #f59e0b; background: #fffbeb; font-size: 13px; display: grid; gap: 6px; }
+.aw-ed-rm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

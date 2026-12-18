@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
-import { LimitBar, type LimitView } from "./limits";
+import { LimitBar, NO_CAPS, type LimitView } from "./limits";
 import { awardLabel, type AwardOpt } from "./awards";
 
 type Item = { id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: { note: string | null; priority: number | null; reason: string | null } };
@@ -57,7 +57,7 @@ function GroupCard({ ls, site, canReview, awards }: { ls: ReviewList[]; site: bo
         <span className={`badge ml-auto ${ST[st][1]}`}>{label}</span>
         {anyEdit && <button type="button" className="btn btn-sm" disabled={busy} onClick={ret}>Trả lại</button>}
       </header>
-      {lim && <LimitBar l={{ ...lim, unit: { people: null, XS: null, TOT: null, KHAC: null } }} unitName="" awards={awards} />}
+      {lim && <LimitBar l={{ ...lim, unit: NO_CAPS }} unitName="" awards={awards} />}
       {ls.filter((l) => l.status === "RETURNED" && l.returnReason).map((l) => <div key={l.id} className="warn text-sm">Đã trả lại{ls.length > 1 ? ` (${site ? l.unit : l.proposer})` : ""}: {l.returnReason}</div>)}
       <ErrorBox error={err} />
       <div className="tbl-wrap"><table className="xl xl-fixed text-sm" style={{ minWidth: `${w.reduce((t, x) => t + x, 0)}rem` }}>

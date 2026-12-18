@@ -1,6 +1,6 @@
 /**
  * GIỚI HẠN TRẦN ĐỀ XUẤT KHEN THƯỞNG (BKS — Cấp 2 đặt; Lãnh đạo / Cấp 1 xem):
- *  - Theo đợt + loại đơn vị (Công trình / Phòng-Ban): số người được đề xuất và số suất từng nội dung khen thưởng (XS / Tốt / Khác).
+ *  - Theo đợt + loại đơn vị (Công trình / Phòng-Ban): số người được đề xuất và số suất từng danh hiệu (BKS tự đặt danh sách danh hiệu).
  *  - 2 tầng, áp cùng lúc: mỗi đơn vị (mức chung "", hoặc mức riêng theo id đơn vị — thay mức chung) và tổng toàn đợt ("*").
  *  - Chặn ngay khi Cấp 1 chọn người / đổi nội dung khen thưởng; đếm theo người (kiêm nhiệm 2 người chấm cùng chọn 1 người = 1).
  */
@@ -15,77 +15,86 @@ import { periodScope } from "@/lib/demo";
 import { awardName, awardTitles } from "./award-titles";
 
 export type UnitType = "SITE" | "BLOCK";
-/** Mã danh hiệu: XS / TOT / KHAC có trần suất riêng; danh hiệu thêm mới (D1…) chỉ tính trần số người */
+/** Mã danh hiệu (do BKS / quản trị đặt ở "Danh hiệu đề xuất khen thưởng") */
 export type AwardKey = string;
-type CapKey = "XS" | "TOT" | "KHAC";
-const CAP_KEYS: CapKey[] = ["XS", "TOT", "KHAC"];
-const isCap = (k: string): k is CapKey => (CAP_KEYS as string[]).includes(k);
 export const DEFAULT_UNIT = "";
 export const TOTAL = "*";
-export type Caps = { people: number | null; XS: number | null; TOT: number | null; KHAC: number | null };
-export type Use = { people: number; XS: number; TOT: number; KHAC: number };
-const NONE: Caps = { people: null, XS: null, TOT: null, KHAC: null };
+/** Trần: số người + số suất từng danh hiệu (thiếu mã = không giới hạn) */
+export type Caps = { people: number | null; awards: Record<string, number> };
+export type Use = { people: number; awards: Record<string, number> };
+const NONE: Caps = { people: null, awards: {} };
 
 type Db = Prisma.TransactionClient | typeof prisma;
 const n = z.number().int().min(0).max(9999).nullable();
-export const limitSchema = z.object({ periodId: z.string().min(1), unitType: z.enum(["SITE", "BLOCK"]), unitId: z.string().max(64), maxPeople: n, maxXs: n, maxTot: n, maxKhac: n });
+export const limitSchema = z.object({
+  periodId: z.string().min(1), unitType: z.enum(["SITE", "BLOCK"]), unitId: z.string().max(64), maxPeople: n,
+  /** { mã danh hiệu: trần } — null / thiếu = không giới hạn */
+  awards: z.record(z.string().max(10), n).optional().default({}),
+});
 
-const caps = (r: { maxPeople: number | null; maxXs: number | null; maxTot: number | null; maxKhac: number | null } | undefined): Caps =>
-  r ? { people: r.maxPeople, XS: r.maxXs, TOT: r.maxTot, KHAC: r.maxKhac } : NONE;
+const capsOf = (r: { maxPeople: number | null; awardCaps: Prisma.JsonValue } | undefined): Caps => {
+  if (!r) return NONE;
+  const a = (r.awardCaps && typeof r.awardCaps === "object" && !Array.isArray(r.awardCaps) ? r.awardCaps : {}) as Record<string, unknown>;
+  return { people: r.maxPeople, awards: Object.fromEntries(Object.entries(a).filter(([, v]) => typeof v === "number")) as Record<string, number> };
+};
+const capOf = (c: Caps, k: string) => (k in c.awards ? c.awards[k] : null);
 
 /** Giới hạn của đợt theo loại đơn vị: mức chung mỗi đơn vị, tổng toàn đợt, mức riêng từng đơn vị */
 export async function limitsOf(periodId: string, unitType: UnitType, db: Db = prisma) {
   const rows = await db.nominationLimit.findMany({ where: { periodId, unitType } });
-  const unit = new Map(rows.filter((r) => r.unitId !== DEFAULT_UNIT && r.unitId !== TOTAL).map((r) => [r.unitId, caps(r)]));
-  const def = caps(rows.find((r) => r.unitId === DEFAULT_UNIT));
-  return { def, total: caps(rows.find((r) => r.unitId === TOTAL)), unit, of: (unitId: string) => unit.get(unitId) ?? def };
+  const unit = new Map(rows.filter((r) => r.unitId !== DEFAULT_UNIT && r.unitId !== TOTAL).map((r) => [r.unitId, capsOf(r)]));
+  const def = capsOf(rows.find((r) => r.unitId === DEFAULT_UNIT));
+  return { def, total: capsOf(rows.find((r) => r.unitId === TOTAL)), unit, of: (unitId: string) => unit.get(unitId) ?? def };
 }
 
-/** Số đã dùng: theo đơn vị và tổng — đếm theo người (không trùng), người có nội dung khen thưởng nào thì tính vào suất đó */
+type Sets = { people: Set<string>; awards: Map<string, Set<string>> };
+const newSets = (): Sets => ({ people: new Set(), awards: new Map() });
+const count = (t: Sets): Use => ({ people: t.people.size, awards: Object.fromEntries([...t.awards].map(([k, v]) => [k, v.size])) });
+
+/** Số đã dùng: theo đơn vị và tổng — đếm theo người (không trùng), người có danh hiệu nào thì tính vào suất đó */
 export async function usageOf(periodId: string, unitType: UnitType, db: Db = prisma, skipItemId?: string) {
   const items = await db.nomination.findMany({ where: { list: { periodId, unitType }, ...(skipItemId ? { id: { not: skipItemId } } : {}) }, select: { userId: true, award: true, list: { select: { unitId: true } } } });
-  const sets = new Map<string, Record<keyof Use, Set<string>>>();
-  const total: Record<keyof Use, Set<string>> = { people: new Set(), XS: new Set(), TOT: new Set(), KHAC: new Set() };
+  const sets = new Map<string, Sets>();
+  const total = newSets();
   for (const i of items) {
-    const s = sets.get(i.list.unitId) ?? { people: new Set(), XS: new Set(), TOT: new Set(), KHAC: new Set() };
+    const s = sets.get(i.list.unitId) ?? newSets();
     sets.set(i.list.unitId, s);
-    for (const t of [s, total]) { t.people.add(i.userId); if (isCap(i.award)) t[i.award].add(i.userId); }
+    for (const t of [s, total]) {
+      t.people.add(i.userId);
+      const a = t.awards.get(i.award) ?? new Set<string>(); a.add(i.userId); t.awards.set(i.award, a);
+    }
   }
-  const count = (t: Record<keyof Use, Set<string>>): Use => ({ people: t.people.size, XS: t.XS.size, TOT: t.TOT.size, KHAC: t.KHAC.size });
-  return { sets, totalSets: total, unit: (unitId: string) => count(sets.get(unitId) ?? { people: new Set(), XS: new Set(), TOT: new Set(), KHAC: new Set() }), total: count(total) };
+  return { sets, totalSets: total, unit: (unitId: string) => count(sets.get(unitId) ?? newSets()), total: count(total) };
 }
 
 const scopeName = (t: UnitType) => (t === "SITE" ? "Công trình" : "Phòng/Ban");
 
 /**
  * Kiểm tra còn suất khi thêm người userId (award) vào đơn vị — ném lỗi nếu vượt trần.
- * people=false: chỉ đổi nội dung khen thưởng (không thêm người). skipItemId: dòng BTH đang đổi (không tính nội dung cũ).
+ * people=false: chỉ đổi danh hiệu (không thêm người). skipItemId: dòng BTH đang đổi (không tính danh hiệu cũ).
  */
 export async function ensureRoom(db: Db, x: { periodId: string; unitType: UnitType; unitId: string; unitName?: string; userId: string; award: AwardKey; people: boolean; skipItemId?: string }) {
   const lim = await limitsOf(x.periodId, x.unitType, db);
   const use = await usageOf(x.periodId, x.unitType, db, x.skipItemId);
-  const u = use.sets.get(x.unitId);
-  const levels: [Caps, Record<keyof Use, Set<string>> | undefined, string][] = [
-    [lim.of(x.unitId), u, x.unitName ? `của ${x.unitName}` : "của đơn vị"],
+  const levels: [Caps, Sets | undefined, string][] = [
+    [lim.of(x.unitId), use.sets.get(x.unitId), x.unitName ? `của ${x.unitName}` : "của đơn vị"],
     [lim.total, use.totalSets, `toàn đợt (${scopeName(x.unitType)})`],
   ];
   for (const [c, s, where] of levels) {
-    const has = (k: keyof Use) => s?.[k].has(x.userId) ?? false;
-    const size = (k: keyof Use) => s?.[k].size ?? 0;
-    if (x.people && c.people !== null && !has("people") && size("people") + 1 > c.people) throw invalid(`Đã đủ trần đề xuất ${where}: tối đa ${c.people} người`);
-    if (!isCap(x.award)) continue;
-    const cap = c[x.award];
-    if (cap !== null && !has(x.award) && size(x.award) + 1 > cap) throw invalid(`Hết suất “${awardName(await awardTitles(), x.award)}” ${where}: tối đa ${cap} người`);
+    if (x.people && c.people !== null && !s?.people.has(x.userId) && (s?.people.size ?? 0) + 1 > c.people) throw invalid(`Đã đủ trần đề xuất ${where}: tối đa ${c.people} người`);
+    const cap = capOf(c, x.award);
+    const a = s?.awards.get(x.award);
+    if (cap !== null && !a?.has(x.userId) && (a?.size ?? 0) + 1 > cap) throw invalid(`Hết suất “${awardName(await awardTitles(), x.award)}” ${where}: tối đa ${cap} người`);
   }
 }
 
-/** Nội dung khen thưởng mặc định khi chọn người: danh hiệu đang dùng đầu tiên còn suất (theo thứ tự quản trị xếp); hết cả → lỗi đầu tiên */
+/** Danh hiệu mặc định khi chọn người: danh hiệu đang dùng đầu tiên còn suất (theo thứ tự BKS xếp); hết cả → lỗi đầu tiên */
 export async function defaultAward(db: Db, x: { periodId: string; unitType: UnitType; unitId: string; unitName?: string; userId: string }): Promise<AwardKey> {
   let first: unknown = null;
   for (const award of (await awardTitles()).filter((t) => t.active).map((t) => t.code)) {
     try { await ensureRoom(db, { ...x, award, people: true }); return award; } catch (e) { first ??= e; }
   }
-  throw first;
+  throw first ?? invalid("Chưa có danh hiệu đề xuất nào đang dùng — liên hệ Ban Kiểm soát");
 }
 
 /** Khoá tuần tự theo đợt + loại đơn vị (2 người chấm chọn cùng lúc không vượt trần) */
@@ -99,7 +108,7 @@ export async function overLimits(periodId: string, unitType: UnitType, unitId: s
   const out: string[] = [];
   for (const [c, u, where] of [[lim.of(unitId), use.unit(unitId), unitName], [lim.total, use.total, `toàn đợt (${scopeName(unitType)})`]] as const) {
     if (c.people !== null && u.people > c.people) out.push(`${where}: ${u.people}/${c.people} người`);
-    for (const k of CAP_KEYS) if (c[k] !== null && u[k] > c[k]!) out.push(`${where}: “${awardName(await awardTitles(), k)}” ${u[k]}/${c[k]}`);
+    for (const [k, cap] of Object.entries(c.awards)) if ((u.awards[k] ?? 0) > cap) out.push(`${where}: “${awardName(await awardTitles(), k)}” ${u.awards[k]}/${cap}`);
   }
   return out;
 }
@@ -117,11 +126,13 @@ export async function saveLimit(actor: Actor, input: unknown) {
   }
   const key = { periodId_unitType_unitId: { periodId: d.periodId, unitType: d.unitType, unitId: d.unitId } };
   const before = await prisma.nominationLimit.findUnique({ where: key });
-  const data = { maxPeople: d.maxPeople, maxXs: d.maxXs, maxTot: d.maxTot, maxKhac: d.maxKhac, updatedById: actor.id };
-  const empty = [d.maxPeople, d.maxXs, d.maxTot, d.maxKhac].every((v) => v === null);
+  const codes = new Set((await awardTitles()).map((t) => t.code));
+  const awardCaps = Object.fromEntries(Object.entries(d.awards).filter((e): e is [string, number] => e[1] !== null && codes.has(e[0])));
+  const data = { maxPeople: d.maxPeople, awardCaps, updatedById: actor.id };
+  const empty = d.maxPeople === null && !Object.keys(awardCaps).length;
   if (empty && d.unitId !== DEFAULT_UNIT && d.unitId !== TOTAL) { if (before) await prisma.nominationLimit.delete({ where: key }); }
   else await prisma.nominationLimit.upsert({ where: key, update: data, create: { periodId: d.periodId, unitType: d.unitType, unitId: d.unitId, ...data } });
-  await audit({ actorId: actor.id, action: "nomination.limit", entityType: "Period", entityId: d.periodId, before: before ? caps(before) : null, after: { unitType: d.unitType, unitId: d.unitId, ...data } });
+  await audit({ actorId: actor.id, action: "nomination.limit", entityType: "Period", entityId: d.periodId, before: before ? capsOf(before) : null, after: { unitType: d.unitType, unitId: d.unitId, ...data } });
   return { ok: true };
 }
 

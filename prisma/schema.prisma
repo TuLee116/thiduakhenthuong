@@ -811,6 +811,8 @@ model NominationLimit {
   maxXs       Int?
   maxTot      Int?
   maxKhac     Int?
+  /// Trần suất từng danh hiệu: { mã danh hiệu: số người tối đa } (thay maxXs / maxTot / maxKhac — giữ cột cũ để đối chiếu)
+  awardCaps   Json     @default("{}")
   updatedById String?
   updatedAt   DateTime @updatedAt
 

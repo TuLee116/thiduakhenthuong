@@ -18,7 +18,7 @@ async function setup() {
   return { f, rep: await actorOf(f.cht), bks: await actorOf(f.viewer), lead: await actorOf(f.gd) };
 }
 const L = (periodId: string, unitId: string, v: Partial<Record<"maxPeople" | "maxXs" | "maxTot" | "maxKhac", number | null>>) =>
-  ({ periodId, unitType: "SITE", unitId, maxPeople: null, maxXs: null, maxTot: null, maxKhac: null, ...v });
+  ({ periodId, unitType: "SITE", unitId, maxPeople: v.maxPeople ?? null, awards: { XS: v.maxXs ?? null, TOT: v.maxTot ?? null, KHAC: v.maxKhac ?? null } });
 
 describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đang lập", () => {
   it("chặn ngay khi chọn / đổi nội dung; mức riêng thay mức chung; tổng toàn đợt", async () => {
@@ -38,7 +38,7 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
     const u = (await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.id === f.site.id)!;
     const it = u.members.find((m) => m.userId === f.emp.id)!.item!;
     expect(it.award).toBe("TOT");
-    expect(u.limit).toMatchObject({ unit: { people: 1, XS: 0 }, unitUse: { people: 1, TOT: 1 } });
+    expect(u.limit).toMatchObject({ unit: { people: 1, awards: { XS: 0 } }, unitUse: { people: 1, awards: { TOT: 1 } } });
     await expectCode(saveNomination(rep, it.id, { award: "XS" }), "VALIDATION");
     await saveNomination(rep, it.id, { award: "KHAC" });
 
@@ -51,7 +51,7 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
     await saveLimit(bks, L(f.period.id, f.site.id, {}));
     expect(await prisma.nominationLimit.count({ where: { periodId: f.period.id, unitId: f.site.id } })).toBe(0);
     const lb = (await limitBoard(bks, "SITE")).find((p) => p.periodId === f.period.id)!;
-    expect([lb.editable, lb.def.people, lb.total.KHAC, lb.totalUse.people]).toEqual([true, 0, 0, 1]);
+    expect([lb.editable, lb.def.people, lb.total.awards.KHAC, lb.totalUse.people]).toEqual([true, 0, 0, 1]);
     expect((await limitBoard(lead, "SITE")).find((p) => p.periodId === f.period.id)!.editable).toBe(false);
     expect(await limitBoard(rep, "SITE")).toEqual([]);
 
