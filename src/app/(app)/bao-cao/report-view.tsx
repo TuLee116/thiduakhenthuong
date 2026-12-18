@@ -51,9 +51,9 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
       </section>
       {sum && cur?.has(r) && <KpiRow kpis={[
         { v: sum.n.toLocaleString("vi-VN"), l: sum.unit, icon: "people", tone: "accent" },
-        { v: sum.avgNum === null ? "–" : fmt(sum.avgNum, 1), ring: sum.avgNum ?? 0, l: sum.avgLabel, tone: "accent" },
+        { v: sum.avgNum === null ? "–" : fmt(sum.avgNum, 1), ring: sum.avgNum ?? 0, l: r.all ? sum.avgLabel : "Điểm bạn chấm (bình quân)", tone: "accent" },
         ...(sum.p ? [{ v: `${pct(sum.p.FINALIZED, sum.p.total)}%`, ring: pct(sum.p.FINALIZED, sum.p.total), l: `Đã chốt ${sum.p.FINALIZED}/${sum.p.total}`, sub: `Chờ BKS ${sum.p.IN_REVIEW} · Chờ Lãnh đạo ${sum.p.PENDING_FINAL}`, tone: "green" as const }] : []),
-        ...(sum.extra ? [{ v: sum.extra.v.toLocaleString("vi-VN"), l: sum.extra.l, sub: sum.extra.sub, warn: sum.extra.warn, icon: sum.extra.warn ? "alert" as const : "award" as const }] : []),
+        ...(sum.extra && r.all ? [{ v: sum.extra.v.toLocaleString("vi-VN"), l: sum.extra.l, sub: sum.extra.sub, warn: sum.extra.warn, icon: sum.extra.warn ? "alert" as const : "award" as const }] : []),
       ]} />}
 
 

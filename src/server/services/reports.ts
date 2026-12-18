@@ -52,18 +52,22 @@ export async function periodReport(actor: Actor, periodId: string) {
     blocks: await prisma.block.findMany({ where: { id: { in: vs.blockIds } }, select: { name: true } }),
     assigned: vs.assigned,
   };
-  const essayInd = essay?.rows.filter((r) => r.subjectType === "USER") ?? [];
-  const essayUnit = essay?.rows.filter((r) => r.subjectType === "BLOCK") ?? [];
-  const siteRows = site?.rows ?? [];
-  const bchRows = bch?.rows ?? [];
+  // Cấp 1 (không xem toàn bộ): chỉ tiến trình + điểm mình chấm — không xếp loại, hạng, kết quả xét thi đua, lỗi / ý kiến BKS – LĐ
+  const own = !vs.all;
+  const hide = <T extends object>(rows: T[]): T[] => (own ? rows.map((x) => ({ ...x, classification: null, rank: 0, overallRank: null, penaltyRank: null, award: null, flag: "", tieNote: null, ...("result" in x ? { result: null, eligible: null, pending: false } : {}) })) : rows);
+  const essayInd = hide(essay?.rows.filter((r) => r.subjectType === "USER") ?? []);
+  const essayUnit = hide(essay?.rows.filter((r) => r.subjectType === "BLOCK") ?? []);
+  const siteRows = hide(site?.rows ?? []);
+  const bchRows = hide(bch?.rows ?? []);
+  if (block && own) block.rows = hide(block.rows);
   return {
-    period, all: vs.all, units,
-    site: site ? { rows: siteRows, progress: progressOf(siteRows), classes: byClass(siteRows), weights: site.config.weights, avgPenaltyRate: site.avgPenaltyRate } : null,
-    bch: bch ? { rows: bchRows, totals: bch.totals, progress: progressOf(bchRows), classes: byClass(bchRows) } : null,
+    period, all: vs.all, units, own,
+    site: site ? { rows: siteRows, progress: progressOf(siteRows), classes: own ? [] : byClass(siteRows), weights: site.config.weights, avgPenaltyRate: site.avgPenaltyRate } : null,
+    bch: bch ? { rows: bchRows, totals: bch.totals, progress: progressOf(bchRows), classes: own ? [] : byClass(bchRows) } : null,
     /** KPI tập thể Khối / Phòng / Ban (mẫu 7 Khối) */
-    block: block ? { ...block, progress: progressOf(block.rows), classes: byClass(block.rows.map((x) => ({ classification: x.pending ? "Chưa đánh giá" : x.result }))) } : null,
-    essayInd: essay ? { rows: essayInd, progress: progressOf(essayInd), classes: byClass(essayInd), sections: essay.sectionMeta.USER } : null,
-    essayUnit: essay ? { rows: essayUnit, progress: progressOf(essayUnit), classes: byClass(essayUnit), sections: essay.sectionMeta.BLOCK } : null,
+    block: block ? { ...block, progress: progressOf(block.rows), classes: own ? [] : byClass(block.rows.map((x) => ({ classification: x.pending ? "Chưa đánh giá" : x.result }))) } : null,
+    essayInd: essay ? { rows: essayInd, progress: progressOf(essayInd), classes: own ? [] : byClass(essayInd), sections: essay.sectionMeta.USER } : null,
+    essayUnit: essay ? { rows: essayUnit, progress: progressOf(essayUnit), classes: own ? [] : byClass(essayUnit), sections: essay.sectionMeta.BLOCK } : null,
   };
 }
 export type PeriodReport = Awaited<ReturnType<typeof periodReport>>;

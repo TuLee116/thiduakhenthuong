@@ -69,7 +69,7 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
                         <Ring v={score ?? 0} size={68} stroke={7} color={c} track="var(--shell-line)"><b className="text-[15px]">{score === null ? "–" : fmt(score, 1)}</b></Ring>
                         <div className="min-w-0">
                           <div className="aw-n"><b>{s.n.toLocaleString("vi-VN")}</b> {s.unit}</div>
-                          <div className="aw-sub">{s.avgLabel}</div>
+                          <div className="aw-sub">{r?.all ? s.avgLabel : "Điểm bạn chấm (bình quân)"}</div>
                         </div>
                       </div>
                     ) : <div className="aw-empty">Đợt này chưa có phiếu</div>}
