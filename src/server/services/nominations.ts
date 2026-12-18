@@ -62,7 +62,7 @@ export async function nominationBoard(actor: Actor) {
   const b = await proposalBoard(actor);
   await adoptExisting(actor, b);
   const lists = await prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: true } });
-  const users = await prisma.user.findMany({ where: { id: { in: lists.flatMap((l) => l.items.map((i) => i.userId)) } }, select: { id: true, grade: { select: { code: true } } } });
+  const users = await prisma.user.findMany({ where: { id: { in: [...new Set(b.periods.flatMap((pp) => [...pp.sites.flatMap((s) => s.members.map((m) => m.id)), ...pp.blocks.flatMap((x) => x.members.map((m) => m.id))]))] } }, select: { id: true, grade: { select: { code: true } } } });
   const grade = new Map(users.map((u) => [u.id, u.grade.code]));
   const scores = await level1Scores(lists.flatMap((l) => l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!)));
   const sheetStatus = new Map<string, EvalStatus>();

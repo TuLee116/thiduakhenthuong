@@ -64,6 +64,7 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
   const picked = people.filter((r) => r.m.item);
   const shown = useMemo(() => { const k = q.trim().toLowerCase(); return k ? people.filter(({ u, m }) => `${m.name} ${m.position} ${m.grade ?? ""} ${u.name}`.toLowerCase().includes(k)) : people; }, [q, people]);
   const todo = picked.map((r) => ({ r, miss: missing(r.m) })).filter((x) => x.miss.length && editable(x.r.u));
+  const [openG, setOpenG] = useState<Set<string>>(new Set());
   const returned = units.filter((u) => u.list?.status === "RETURNED" && u.list.returnReason);
   const toSend = units.filter((u) => editable(u) && u.list && u.members.some((m) => m.item));
   const sentAll = picked.length > 0 && !toSend.length && units.every((u) => !u.members.some((m) => m.item) || u.list?.status === "SUBMITTED");
@@ -86,6 +87,17 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
     setEdits({});
   }, [people]);
   const isOn = (m: Member) => opt[m.userId] ?? !!m.item;
+  /** Cấp bậc: so tự nhiên (2D < 3A < 4A < 5); chưa có cấp bậc xếp cuối */
+  const gcmp = (a: string | null, b: string | null) => (a && b ? a.localeCompare(b, "vi", { numeric: true }) : a ? -1 : b ? 1 : 0);
+  const groups = useMemo(() => {
+    const m = new Map<string, Row[]>();
+    for (const r of shown) { const k = r.m.position || "Chưa có chức danh"; m.set(k, [...(m.get(k) ?? []), r]); }
+    return [...m.entries()].map(([position, rows]) => {
+      const grades = [...new Set(rows.map((r) => r.m.grade).filter((x): x is string => !!x))].sort(gcmp);
+      return { key: position, position, grade: grades.join(", ") || null, top: grades[0] ?? null, rows: [...rows].sort((a, b) => gcmp(a.m.grade, b.m.grade) || a.m.name.localeCompare(b.m.name, "vi")) };
+    }).sort((a, b) => gcmp(a.top, b.top) || a.position.localeCompare(b.position, "vi"));
+  }, [shown]);
+  const chosen = people.filter((r) => isOn(r.m)).sort((a, b) => gcmp(a.m.grade, b.m.grade) || a.m.position.localeCompare(b.m.position, "vi") || a.m.name.localeCompare(b.m.name, "vi"));
   const toggle = ({ u, m }: Row, on: boolean) => {
     setOpt((o) => ({ ...o, [m.userId]: on }));
     enqueue(() => api("/api/khen-thuong/chon", { body: { periodId: u.periodId, unitType: u.type, unitId: u.id, userId: m.userId, on } }),
@@ -133,24 +145,65 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
         <div className="nb-block">
           <div className="nb-block-h">
             <span className="nb-no">1</span>
-            <div className="min-w-0 flex-1"><b>Chọn người đề xuất</b><div className="crit-sub">Bấm tên để chọn / bỏ chọn · {people.filter((r) => isOn(r.m)).length}/{people.length} người{syncing ? <span className="nb-sync"> · đang lưu…</span> : ""}</div></div>
-            {people.length > 12 && <input className="input !w-56 !py-1 text-sm" placeholder={multi ? "Tìm tên, chức danh, cụm…" : "Tìm tên, chức danh…"} value={q} onChange={(e) => setQ(e.target.value)} />}
+            <div className="min-w-0 flex-1"><b>Chọn người đề xuất</b><div className="crit-sub">Mở chức danh ở khung trái → bấm tên để đưa sang khung phải · {chosen.length}/{people.length} người</div></div>
+            {people.length > 8 && <input className="input !w-56 !py-1 text-sm" placeholder={multi ? "Tìm tên, chức danh, cụm…" : "Tìm tên, chức danh…"} value={q} onChange={(e) => setQ(e.target.value)} />}
           </div>
-          <div className="nb-people">
-            {shown.map((r) => {
-              const { u, m } = r;
-              const on = isOn(m);
-              const wait = m.userId in opt && opt[m.userId] !== !!m.item;
-              const dis = busy || !editable(u) || (!on && !m.item && (!m.selectable || !roomOf(u)));
-              return (
-                <button key={m.userId} type="button" className={`nb-person ${on ? "nb-person--on" : ""} ${wait ? "nb-person--wait" : ""}`} disabled={dis} aria-pressed={on}
-                  title={!m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : !editable(u) ? "Đã gửi BKS" : on ? "Bấm để bỏ chọn" : "Bấm để chọn"} onClick={() => toggle(r, !on)}>
-                  <span className="nb-tick" aria-hidden>{on ? "✓" : "+"}</span>
-                  <span className="min-w-0"><span className="nb-person-name">{m.name}</span><span className="nb-person-sub">{m.position}{m.grade ? ` · ${m.grade}` : ""}{multi ? ` · ${u.name}` : ""}</span></span>
-                </button>
-              );
-            })}
-            {!shown.length && <span className="text-sm text-[var(--shell-muted)]" style={{ gridColumn: "1 / -1" }}>{people.length ? "Không có người phù hợp." : "Chưa có CBNV nào được phân công cho bạn."}</span>}
+          <div className="nb-dual">
+            <div className="nb-pane">
+              <div className="nb-pane-h"><span className="nb-pane-t">Danh sách CBNV</span><span className="nb-pane-s">Theo cấp bậc · chức danh — bấm tên để thêm</span><span className="nb-count">{people.length - chosen.length}</span></div>
+              <div className="nb-pane-b">
+                {groups.map((g) => {
+                  const rest = g.rows.filter((r) => !isOn(r.m));
+                  const open = !!q.trim() || openG.has(g.key);
+                  return (
+                    <div key={g.key} className={`nb-grp ${open ? "nb-grp--open" : ""}`}>
+                      <button type="button" className="nb-grp-h" onClick={() => setOpenG((x) => { const n = new Set(x); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })} aria-expanded={open}>
+                        <span className="nb-caret" aria-hidden>{open ? "▼" : "▶"}</span>
+                        <span className="nb-grp-name">{g.position}</span>
+                        {g.grade && <span className="nb-grade">{g.grade}</span>}
+                        <span className="nb-grp-n">{rest.length}/{g.rows.length}</span>
+                      </button>
+                      {open && (
+                        <ul className="nb-list">
+                          {rest.map((r) => {
+                            const dis = busy || !editable(r.u) || !r.m.selectable || !roomOf(r.u);
+                            return (
+                              <li key={r.m.userId}>
+                                <button type="button" disabled={dis} onClick={() => toggle(r, true)}
+                                  title={!r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : !editable(r.u) ? "Đã gửi BKS" : !roomOf(r.u) ? "Đã đủ trần BKS đặt" : "Thêm vào danh sách đề xuất"}>
+                                  <span className="nb-name">{r.m.name}</span>{multi && <span className="nb-unit-tag">{r.u.name}</span>}<span className="nb-add" aria-hidden>＋</span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                          {!rest.length && <li className="nb-empty">Đã chọn hết</li>}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+                {!groups.length && <div className="nb-empty">{people.length ? "Không có người phù hợp." : "Chưa có CBNV nào được phân công cho bạn."}</div>}
+              </div>
+            </div>
+            <div className="nb-pane nb-pane--sel">
+              <div className="nb-pane-h"><span className="nb-pane-t">Đã chọn đề xuất</span><span className="nb-pane-s">{syncing ? "Đang lưu…" : "Bấm × để bỏ"}</span><span className="nb-count">{chosen.length}</span></div>
+              <div className="nb-pane-b">
+                {chosen.length ? (
+                  <ol className="nb-list nb-list--sel">
+                    {chosen.map((r, i) => {
+                      const wait = r.m.userId in opt && opt[r.m.userId] !== !!r.m.item;
+                      return (
+                        <li key={r.m.userId} className={wait ? "nb-wait" : ""}>
+                          <span className="nb-idx">{i + 1}</span>
+                          <span className="min-w-0 flex-1"><span className="nb-name">{r.m.name}</span><span className="nb-sub">{r.m.position}{r.m.grade ? ` · ${r.m.grade}` : ""}{multi ? ` · ${r.u.name}` : ""}</span></span>
+                          {editable(r.u) && <button type="button" className="nb-del" disabled={busy} title="Bỏ khỏi danh sách đề xuất" aria-label={`Bỏ ${r.m.name}`} onClick={() => toggle(r, false)}>×</button>}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : <div className="nb-empty">Chưa chọn ai — bấm tên ở khung bên trái.</div>}
+              </div>
+            </div>
           </div>
         </div>
       )}
