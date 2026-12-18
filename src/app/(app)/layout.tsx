@@ -20,6 +20,7 @@ import { AppShell, type NavGroup } from "@/components/app-shell";
 import { ADMIN_MODULES, OWNER_ONLY } from "@/config/admin-modules";
 import { themeImage } from "@/lib/theme";
 import { Credit } from "@/components/credit";
+import { RowLinkNav } from "@/components/row-link-nav";
 import { MUC } from "./bao-cao/muc";
 
 export const dynamic = "force-dynamic";
@@ -92,6 +93,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <AppShell groups={visibleGroups} help={work} logo={logo} tasks={tasks.items} credit={<Credit />} notices={notices}
       user={{ name: a.fullName, id: a.email ? loginId(a.email) : a.code, roles: roles.join(", ") }}>
+      <RowLinkNav />
       {children}
     </AppShell>
   );

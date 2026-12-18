@@ -1187,3 +1187,7 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 .nb-person--wait .nb-tick { animation: nb-pulse 1s ease-in-out infinite; }
 @keyframes nb-pulse { 50% { opacity: .45; } }
 .nb-sync { color: var(--aw); font-weight: 600; }
+/* Dòng bảng có liên kết chi tiết: bấm cả dòng để mở */
+tr:has(a.row-link) { cursor: pointer; }
+tr:has(a.row-link):hover > td { background: color-mix(in srgb, var(--aw, #0e7490) 6%, transparent); }
+tr:has(a.row-link):hover a.row-link { color: var(--c-teal); text-decoration: underline; }
