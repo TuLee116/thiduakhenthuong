@@ -44,7 +44,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       items: [
         // Tổng quan / Báo cáo: toàn bộ (BKS, Lãnh đạo, HĐQT, Xem báo cáo, quản trị) hoặc đơn vị được giao (đại diện)
         ...(overview ? [{ href: "/tong-quan", label: "Tổng quan", icon: "home" as const }, { href: "/bao-cao", label: "Kết quả đánh giá", icon: "report" as const, children: MUC.filter((m) => muc.includes(m.key)).map((m) => ({ href: `/bao-cao/${m.slug}`, label: `${m.no}. ${m.title.replace(/^KQĐG /, "")}` })) }] : []),
-        ...(tasks.votesTotal ? [{ href: "/binh-chon", label: "Bình chọn", icon: "chart" as const, badge: tasks.votes }] : []),
+        // Bình chọn phòng ban: luôn có trên menu (chưa có cuộc bình chọn cho mình thì trang báo trống)
+        { href: "/binh-chon", label: "Bình chọn phòng ban", icon: "chart" as const, badge: tasks.votes },
         ...(canHandleLoginRequests(a) ? [{ href: "/yeu-cau-dang-nhap", label: "Cấp lại đăng nhập", icon: "people" as const, badge: await pendingLoginRequests(a) }] : []),
         ...(canManageLeaders(a) ? [{ href: "/ban-lanh-dao", label: "Ban Lãnh đạo", icon: "people" as const }] : []),
         { href: "/huong-dan", label: "Hướng dẫn", icon: "help" },
@@ -73,7 +74,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (path && !ok) redirect(tasks.votesTotal ? "/binh-chon" : "/khong-co-tinh-nang");
   }
   const visibleGroups = work ? groups.filter((g) => g.items.length > 0)
-    : tasks.votesTotal ? [{ title: "Chính", items: [{ href: "/binh-chon", label: "Bình chọn", icon: "chart" as const, badge: tasks.votes }] }] : [];
+    : tasks.votesTotal ? [{ title: "Chính", items: [{ href: "/binh-chon", label: "Bình chọn phòng ban", icon: "chart" as const, badge: tasks.votes }] }] : [];
   const roles = [...a.roles].filter((r) => r !== "EMPLOYEE").map((r) => ROLE_LABEL[r]);
   const notices = (
     <>

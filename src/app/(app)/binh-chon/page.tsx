@@ -10,7 +10,7 @@ export default async function Page() {
   return (
     <div className="space-y-4">
       <div>
-        <h1>Bình chọn phòng/ban/khối</h1>
+        <h1>Bình chọn phòng ban</h1>
         <p className="text-sm text-slate-600">Các cuộc bình chọn đang mở mà bạn thuộc đối tượng tham gia.</p>
       </div>
       {votes.length === 0 ? (

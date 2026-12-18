@@ -42,7 +42,8 @@ export const isAssessor = (a: { id: string }, s: { assessorId: string; assessorI
  * không được thấy cột / điểm BKS kiểm tra và BLĐ chốt — máy chủ không gửi số liệu các cột đó.
  */
 export function level1Only(a: A, s: { assessorId: string; assessorIds?: string[] | null; reviewerId: string; approverId: string | null }, seesAll: boolean) {
-  return isAssessor(a, s) && !holdsLevel(a, s.reviewerId, 2) && !holdsLevel(a, s.approverId, 3) && !seesAll;
+  void seesAll; // người chấm Cấp 1 của phiếu: luôn chỉ thấy cột mình, kể cả khi có quyền xem toàn bộ báo cáo
+  return isAssessor(a, s) && !holdsLevel(a, s.reviewerId, 2) && !holdsLevel(a, s.approverId, 3);
 }
 
 /** Điều kiện Prisma: phiếu mà người này là người chấm Cấp 1 */

@@ -75,7 +75,7 @@ export async function getSheetView(actor: Actor, id: string) {
   if (!acc.view) throw forbidden("Bạn không có quyền xem phiếu KPI cụm này");
   const cfg = parseCfg(s.config);
   // BCH (Cấp 1) không thấy cột BKS kiểm tra / BLĐ chốt — không gửi số liệu các cột đó
-  const l1 = s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3) && !canViewAllSiteKpi(actor);
+  const l1 = s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3); // Cấp 1 của phiếu: chỉ cột mình
   const visibleStages = l1 ? [0] : [0, 1, 2];
   const stages = [0, 1, 2].map((k) => {
     const input = visibleStages.includes(k) ? entryOf(s, k) : null;
@@ -181,7 +181,7 @@ export async function listSheets(actor: Actor, periodId?: string) {
   return sheets.map((s) => {
     const cfg = parseCfg(s.config);
     const stage = STAGE_OF[s.status] ?? 2;
-    const l1 = s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3) && !all;
+    const l1 = s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3);
     const latest = (l1 ? [0] : [2, 1, 0]).map((k) => entryOf(s, k)).find(Boolean) ?? null; // BCH chỉ thấy cột của mình
     const r = latest ? computeStage(cfg, latest) : null;
     const acc = sheetAccess(actor, s);
@@ -224,7 +224,7 @@ export async function periodSummary(actor: Actor, periodId: string) {
   const wide = vs.all || canViewAllSiteKpi(actor);
   const list = sheets.map((s, i) => {
     // BCH (Cấp 1) chỉ thấy số liệu cột của mình — không lộ BKS kiểm tra / BLĐ chốt
-    const l1 = !wide && s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3);
+    const l1 = s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3);
     const input = (l1 ? [0] : [2, 1, 0]).map((k) => entryOf(s, k)).find(Boolean) ?? withTarget(s, emptySiteKpiInput());
     const stage = computeStage(cfg, input);
     return { id: s.id, order: i + 1, input, stage, missingCount: stage.missing.length };

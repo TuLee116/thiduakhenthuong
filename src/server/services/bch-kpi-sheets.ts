@@ -332,7 +332,7 @@ export async function bchSummary(actor: Actor, periodId: string) {
     const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;
     const full = results(s, cluster);
     // Cấp 1 (không xem toàn bộ): chỉ thấy điểm cột của mình — không lộ điểm / điều chỉnh của BKS
-    const l1 = !wide && !holdsLevel(actor, s.reviewerId, 2) && !holdsLevel(actor, s.approverId, 3);
+    const l1 = (!wide || isAssessor(actor, s)) && !holdsLevel(actor, s.reviewerId, 2) && !holdsLevel(actor, s.approverId, 3);
     const r = l1 ? { ...full, latest: full.res[0], award: null, changed: [] as string[] } : full;
     const t = r.cfg.title;
     const gw = Object.fromEntries(t.groups.map((g) => [g.code, t.criteria.filter((c) => c.group === g.code).reduce((a, c) => a + c.weight, 0)]));

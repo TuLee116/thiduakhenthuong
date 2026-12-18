@@ -36,3 +36,17 @@ describe("BKS giao mục tiêu sản lượng cho cụm", () => {
     expect(v).toBeGreaterThan(0);
   });
 });
+
+describe("Cấp 1 chỉ thấy phần mình chấm", () => {
+  it("người lập phiếu cụm có quyền xem toàn bộ báo cáo vẫn chỉ thấy cột Cấp 1, không thấy kết quả của BKS / LĐ", async () => {
+    const f = await buildFixture({ open: false });
+    await saveSiteKpiSetup(f.adminA, f.period.id, { templateId: (await prisma.siteKpiTemplate.findUniqueOrThrow({ where: { code: "V20" } })).id });
+    await openPeriod(f.adminA, f.period.id);
+    const s = await prisma.siteKpiSheet.findFirstOrThrow({ where: { periodId: f.period.id } });
+    const bch = { ...(await actorOf(f.cht)), seesAllResults: true };
+    const v = await getSheetView(bch, s.id);
+    expect(v.visibleStages).toEqual([0]);
+    const bks = await actorOf(f.viewer);
+    expect((await getSheetView(bks, s.id)).visibleStages).toEqual([0, 1, 2]);
+  });
+});

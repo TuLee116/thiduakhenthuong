@@ -80,7 +80,7 @@ export function blockAccess(a: Actor, s: Pick<BlockKpiSheet, "status" | "prepare
 }
 /** Cấp 1 (đại diện Khối) không thấy cột BKS / Ban lãnh đạo */
 const level1 = (a: Actor, s: Pick<BlockKpiSheet, "preparerId" | "checkerId" | "finalizerId">, wide: boolean) =>
-  s.preparerId === a.id && !holdsLevel(a, s.checkerId, 2) && !holdsLevel(a, s.finalizerId, 3) && !wide;
+  s.preparerId === a.id && !holdsLevel(a, s.checkerId, 2) && !holdsLevel(a, s.finalizerId, 3) && (void wide, true);
 
 export async function getBlockView(actor: Actor, id: string) {
   const s = await load(id);
