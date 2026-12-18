@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import {
+  deleteCampaign,
   ballotForm,
   campaignAction,
   createCampaign,
@@ -139,6 +140,31 @@ describe("Bình chọn phòng/ban/khối (cấp BĐH – BTGĐ)", () => {
     await campaignAction(f.adminA, c.id, "reopen", "Bổ sung người bầu vắng");
     const log = await prisma.auditLog.findMany({ where: { entityType: "VoteCampaign", entityId: c.id }, orderBy: { at: "asc" } });
     expect(log.map((l) => l.action)).toEqual(["vote.created", "vote.config_saved", "vote.open", "vote.close", "vote.reopen"]);
+  });
+
+  it("Đã đóng vẫn điều chỉnh (về cấu hình, hủy phiếu khi có lý do), mở lại, xóa được", async () => {
+    const c = await openCampaign();
+    await submitBallot(await actorOf(f.gd), c.id, { entries: all([9, 8, 7]) });
+    await campaignAction(f.adminA, c.id, "close");
+    // Có phiếu: điều chỉnh bắt buộc lý do; có lý do → về cấu hình, phiếu cũ bị hủy, sửa cấu hình được
+    await expectCode(campaignAction(f.adminA, c.id, "draft"), "VALIDATION");
+    await campaignAction(f.adminA, c.id, "draft", "Sai danh sách đơn vị");
+    let cur = await prisma.voteCampaign.findUniqueOrThrow({ where: { id: c.id } });
+    expect(cur.status).toBe("DRAFT");
+    expect(await prisma.voteBallot.count({ where: { campaignId: c.id } })).toBe(0);
+    await updateCampaign(f.adminA, c.id, cur.version, cfg({ targetTypes: ["DEPARTMENT"] }));
+    await campaignAction(f.adminA, c.id, "open");
+    await campaignAction(f.adminA, c.id, "close");
+    // Chưa có phiếu: điều chỉnh không cần lý do
+    await campaignAction(f.adminA, c.id, "draft");
+    // Xóa: chỉ quản trị, bắt buộc lý do; xóa xong tạo lại được
+    await expectCode(deleteCampaign(await actorOf(f.gd), c.id, "x"), "FORBIDDEN");
+    await expectCode(deleteCampaign(f.adminA, c.id, " "), "VALIDATION");
+    await deleteCampaign(f.adminA, c.id, "Tạo lại cuộc mới");
+    expect(await prisma.voteCampaign.count({ where: { id: c.id } })).toBe(0);
+    cur = await createCampaign(f.adminA, f.period.id);
+    expect(cur.status).toBe("DRAFT");
+    expect((await prisma.auditLog.findFirst({ where: { action: "vote.deleted", entityId: c.id } }))?.reason).toBe("Tạo lại cuộc mới");
   });
 });
 

@@ -28,7 +28,14 @@ export default async function Page() {
                 <td className="text-right">{p.voteCampaign?._count.ballots ?? "—"}</td>
                 <td>
                   {p.voteCampaign ? (
-                    <Link className="btn btn-sm" href={`/quan-tri/binh-chon/${p.voteCampaign.id}`}>Cấu hình</Link>
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      <Link className="btn btn-sm" href={`/quan-tri/binh-chon/${p.voteCampaign.id}`}>{p.voteCampaign.status === "DRAFT" ? "Cấu hình" : "Xem"}</Link>
+                      {p.voteCampaign.status === "CLOSED" && <ActionButton className="btn btn-sm" url={`/api/admin/votes/${p.voteCampaign.id}/action`} body={{ action: "reopen" }} label="Mở lại" askReason="Lý do mở lại bình chọn (người bình chọn được gửi / sửa phiếu tiếp):" />}
+                      {p.voteCampaign.status !== "DRAFT" && <ActionButton className="btn btn-sm" url={`/api/admin/votes/${p.voteCampaign.id}/action`} body={{ action: "draft" }} label="Điều chỉnh"
+                        {...(p.voteCampaign._count.ballots ? { askReason: `Đưa về cấu hình để điều chỉnh — ${p.voteCampaign._count.ballots} phiếu đã gửi sẽ bị HỦY, cần bình chọn lại. Lý do:` } : { confirm: "Đưa bình chọn về cấu hình để điều chỉnh? (chưa có phiếu nào)" })} />}
+                      <ActionButton className="btn btn-sm btn-danger" method="DELETE" url={`/api/admin/votes/${p.voteCampaign.id}`} label="Xóa"
+                        askReason={`Xóa cuộc bình chọn của “${p.name}”${p.voteCampaign._count.ballots ? ` cùng ${p.voteCampaign._count.ballots} phiếu đã gửi` : ""}? Không khôi phục được. Lý do:`} />
+                    </div>
                   ) : (
                     <ActionButton url="/api/admin/votes" body={{ periodId: p.id }} label="Tạo bình chọn" confirm={`Tạo cuộc bình chọn cho “${p.name}”?`} />
                   )}

@@ -48,6 +48,12 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
     else if (!await uiConfirm(q)) return;
     return run(() => api(`/api/admin/votes/${c.id}/action`, { body: { action, reason } }), "Đã thực hiện");
   };
+  const del = async () => {
+    const r = await uiPrompt(`Xóa cuộc bình chọn này${p.voted ? ` cùng ${p.voted} phiếu đã gửi` : ""}? Không khôi phục được. Lý do:`);
+    if (!r?.trim()) return;
+    setBusy(true); setErr(null);
+    try { await api(`/api/admin/votes/${c.id}`, { method: "DELETE", body: { reason: r } }); router.push("/quan-tri/binh-chon"); router.refresh(); } catch (e) { setErr(e as ApiError); setBusy(false); }
+  };
   const toggleType = (t: "DEPARTMENT" | "BLOCK", on: boolean) => set({ targetTypes: on ? [...new Set([...f.targetTypes, t])] : f.targetTypes.filter((x) => x !== t) });
   const p = props.participation;
   const voters = showVoters === "pending" ? p.rows.filter((r) => !r.submittedAt) : p.rows;
@@ -66,8 +72,9 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
       <section className="card flex flex-wrap items-center gap-2">
         {c.status === "DRAFT" && <button className="btn btn-primary" disabled={busy} onClick={() => act("open", "Mở bình chọn? Sau khi mở, cấu hình bị khóa.")}>Mở bình chọn</button>}
         {c.status === "OPEN" && <button className="btn btn-primary" disabled={busy} onClick={() => act("close", "Đóng bình chọn? Kết quả xếp hạng sẽ công bố trên màn hình tổng /bks.")}>Đóng bình chọn</button>}
-        {c.status === "OPEN" && p.voted === 0 && <button className="btn" disabled={busy} onClick={() => act("draft", "Quay về cấu hình (chưa có phiếu nào)?")}>Quay về cấu hình</button>}
+        {c.status !== "DRAFT" && <button className="btn" disabled={busy} onClick={() => p.voted ? act("draft", `Đưa về cấu hình để điều chỉnh — ${p.voted} phiếu đã gửi sẽ bị HỦY, cần bình chọn lại. Lý do:`, true) : act("draft", "Đưa bình chọn về cấu hình để điều chỉnh? (chưa có phiếu nào)")}>Điều chỉnh cấu hình</button>}
         {c.status === "CLOSED" && <button className="btn" disabled={busy} onClick={() => act("reopen", "Lý do mở lại bình chọn:", true)}>Mở lại</button>}
+        <button className="btn btn-danger" disabled={busy} onClick={del}>Xóa bình chọn</button>
         <span className="text-sm text-slate-600">Đã nhận <b>{p.voted}</b>/{p.eligible} phiếu{p.extraVoters > 0 && ` (gồm ${p.extraVoters} người nay không còn trong đối tượng)`} · {props.targetCount} đơn vị được bình chọn</span>
         {msg && <span className="text-sm text-emerald-700">{msg}</span>}
         <div className="w-full"><ErrorBox error={err} /></div>

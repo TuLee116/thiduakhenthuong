@@ -187,13 +187,29 @@ export async function campaignAction(admin: Actor, id: string, action: "open" | 
       if (!reason?.trim()) throw invalid("Cần nêu lý do mở lại");
       data = { status: VoteStatus.OPEN, closedAt: null };
     } else {
-      if (c.status !== VoteStatus.OPEN) throw invalid("Chỉ chuyển về cấu hình khi đang mở");
-      if (c._count.ballots > 0) throw invalid("Đã có phiếu bầu — không thể quay lại cấu hình");
-      data = { status: VoteStatus.DRAFT, openedAt: null };
+      // Điều chỉnh: đưa về cấu hình (từ Đang mở hoặc Đã đóng). Đã có phiếu → phải nêu lý do, phiếu cũ bị hủy để bình chọn lại theo cấu hình mới
+      if (c.status === VoteStatus.DRAFT) throw invalid("Bình chọn đang ở trạng thái cấu hình");
+      if (c._count.ballots > 0) {
+        if (!reason?.trim()) throw invalid(`Đã có ${c._count.ballots} phiếu — cần nêu lý do điều chỉnh (phiếu cũ sẽ bị hủy)`);
+        await tx.voteBallot.deleteMany({ where: { campaignId: id } });
+      }
+      data = { status: VoteStatus.DRAFT, openedAt: null, closedAt: null };
     }
     const r = await tx.voteCampaign.updateMany({ where: { id, version: c.version }, data: { ...data, version: { increment: 1 } } });
     if (r.count === 0) throw conflict();
-    await audit({ actorId: admin.id, action: `vote.${action}`, entityType: "VoteCampaign", entityId: id, before: { status: c.status }, after: { status: data.status }, reason: reason ?? null }, tx);
+    await audit({ actorId: admin.id, action: `vote.${action}`, entityType: "VoteCampaign", entityId: id, before: { status: c.status, ballots: c._count.ballots }, after: { status: data.status, ...(action === "draft" ? { ballots: 0 } : {}) }, reason: reason ?? null }, tx);
+  });
+}
+
+/** Xóa cuộc bình chọn (mọi trạng thái) cùng toàn bộ phiếu — bắt buộc nêu lý do, ghi nhật ký. Sau khi xóa có thể Tạo bình chọn mới cho đợt. */
+export async function deleteCampaign(admin: Actor, id: string, reason: string) {
+  assertAdmin(admin);
+  if (!reason.trim()) throw invalid("Cần nêu lý do xóa bình chọn");
+  return prisma.$transaction(async (tx) => {
+    const c = await tx.voteCampaign.findUnique({ where: { id }, include: { _count: { select: { ballots: true } } } });
+    if (!c) throw notFound("Không tìm thấy cuộc bình chọn");
+    await tx.voteCampaign.delete({ where: { id } });
+    await audit({ actorId: admin.id, action: "vote.deleted", entityType: "VoteCampaign", entityId: id, before: { name: c.name, periodId: c.periodId, status: c.status, ballots: c._count.ballots }, after: null, reason }, tx);
   });
 }
 
