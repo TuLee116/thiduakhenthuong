@@ -118,7 +118,15 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
   };
   const kpiHref = (m: Member) => (m.item?.sheetId ? `${m.item.sheetType === "BCH" ? "/kpi-bch" : "/phieu-tu-luan"}/${m.item.sheetId}` : null);
   const step = !picked.length ? 1 : todo.length ? 2 : 3;
-  const STEPS = ["Chọn người", "Hoàn thiện phiếu", "Gửi BKS"];
+  const [cur, setCur] = useState<1 | 2 | 3>(() => (sentAll ? 3 : (step as 1 | 2 | 3)));
+  const go = (n: 1 | 2 | 3) => { setCur(n); setTimeout(() => document.getElementById("nb-top")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0); };
+  const doneN = picked.length - todo.length;
+  const cnt = (k: string) => picked.filter((r) => (edits[r.m.item!.id]?.award ?? r.m.item!.award) === k).length;
+  const WZ = [
+    { n: 1 as const, t: "Chọn cá nhân đề xuất", s: `${chosen.length}/${people.length} người`, done: picked.length > 0 },
+    { n: 2 as const, t: "Điền thông tin đề xuất · KPI · BTH", s: picked.length ? `${doneN}/${picked.length} người hoàn thành` : "Chưa có người", done: picked.length > 0 && !todo.length },
+    { n: 3 as const, t: "Chuyển thông tin đến BKS", s: sentAll ? "Đã chuyển thành công" : toSend.length ? "Chưa gửi" : "—", done: sentAll },
+  ];
   const lim = units.find((u) => u.limit)?.limit ?? null;
   const fullUnits = units.filter((u) => editable(u) && !roomOf(u)).map((u) => u.name);
   const st = sentAll ? "SUBMITTED" : returned.length ? "RETURNED" : "DRAFT";
@@ -131,18 +139,25 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
           <div className="crit-sub">{picked.length} người được đề xuất</div>
         </div>
         <span className={`badge ${LIST_ST[st][1]}`}>{LIST_ST[st][0]}</span>
-        {edit && (
-          <ol className="nb-steps" aria-label="Các bước">
-            {STEPS.map((t, i) => <li key={t} className={i + 1 < step ? "nb-done" : i + 1 === step ? "nb-now" : ""}><b>{i + 1 < step ? "✓" : i + 1}</b>{t}</li>)}
-          </ol>
-        )}
       </div>
+      <ol className="nb-wz" id="nb-top" aria-label="Các bước đề xuất">
+        {WZ.map((w, i) => (
+          <li key={w.n} className={`${cur === w.n ? "on" : ""} ${w.done ? "done" : ""}`}>
+            <button type="button" onClick={() => go(w.n)} aria-current={cur === w.n ? "step" : undefined}>
+              <span className="nb-wz-no">{w.done && cur !== w.n ? "✓" : w.n}</span>
+              <span className="min-w-0"><span className="nb-wz-k">Bước {w.n}</span><span className="nb-wz-t">{w.t}</span><span className="nb-wz-s">{w.s}</span></span>
+            </button>
+            {i < WZ.length - 1 && <span className="nb-wz-line" aria-hidden />}
+          </li>
+        ))}
+      </ol>
       {lim && <LimitBar l={{ ...lim, unit: { people: null, XS: null, TOT: null, KHAC: null } }} unitName="" />}
       {fullUnits.length > 0 && <div className="warn text-sm">Đã đủ trần BKS đặt: {fullUnits.join(", ")} — bỏ bớt người mới chọn thêm được.</div>}
       {returned.map((u) => <div key={u.id} className="warn text-sm">BKS / Lãnh đạo trả lại{multi ? ` (${u.name})` : ""}: {u.list!.returnReason}</div>)}
       <ErrorBox error={err} />
 
-      {edit && (
+      {cur === 1 && !edit && <div className="nb-empty">Danh sách đã gửi BKS hoặc đợt đã đóng — xem ở Bước 2.</div>}
+      {cur === 1 && edit && (
         <div className="nb-block">
           <div className="nb-block-h">
             <span className="nb-no">1</span>
@@ -151,7 +166,7 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
           </div>
           <div className="nb-dual">
             <div className="nb-pane">
-              <div className="nb-pane-h"><span className="nb-pane-t">Danh sách CBNV</span><span className="nb-pane-s">Theo cấp bậc · chức danh — bấm tên để thêm</span><span className="nb-count">{people.length - chosen.length}</span></div>
+              <div className="nb-pane-h"><span className="nb-pane-ic" aria-hidden>☰</span><span className="nb-pane-t">Danh sách đề xuất</span><span className="nb-pane-s">Theo cấp bậc · chức danh — bấm tên để chọn</span><span className="nb-count">{people.length - chosen.length}</span></div>
               <div className="nb-pane-b">
                 {groups.map((g) => {
                   const rest = g.rows.filter((r) => !isOn(r.m));
@@ -209,7 +224,8 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
         </div>
       )}
 
-      {(picked.length > 0 || !edit) && (
+      {cur === 2 && !picked.length && <div className="nb-empty">Chưa có người được đề xuất — quay lại Bước 1 để chọn.</div>}
+      {cur === 2 && picked.length > 0 && (
         <div className="nb-block">
           <div className="nb-block-h">
             {edit && <span className="nb-no">2</span>}
@@ -275,17 +291,31 @@ function Board({ units, periodName }: { units: BoardUnit[]; periodName: string |
         </div>
       )}
 
-      {toSend.length > 0 && (
-        <div className="nb-block nb-send">
-          <span className="nb-no">3</span>
-          <div className="min-w-0 flex-1">
-            <b>Gửi Ban Kiểm soát</b>
-            {todo.length ? <div className="text-sm text-amber-700">Còn {todo.length}/{picked.length} người chưa xong ({todo.slice(0, 5).map((x) => x.r.m.name).join(", ")}{todo.length > 5 ? "…" : ""}) — cần: {[...new Set(todo.flatMap((x) => x.miss))].join(", ")}. Xem ô chữ cam trong danh sách.</div>
-              : <div className="text-sm text-emerald-700">✓ Đủ {picked.length}/{picked.length} người — sẵn sàng gửi.</div>}
+      {cur === 3 && (
+        sentAll ? (
+          <div className="nb-done-box">
+            <div className="nb-done-ic" aria-hidden>✓</div>
+            <div><b>Đã chuyển thông tin thành công đến Ban Kiểm soát</b><div className="text-sm">{picked.length} người được đề xuất · Ban Kiểm soát đang xem xét. Khi BKS / Lãnh đạo có ý kiến, xem cột “Ý kiến BKS / LĐ” ở Bước 2.</div></div>
           </div>
-          <button type="button" className="btn btn-primary" disabled={busy || syncing || todo.length > 0} onClick={submit}>{busy ? "Đang gửi…" : "Gửi BKS →"}</button>
-        </div>
+        ) : (
+          <div className="nb-block nb-send">
+            <span className="nb-no">3</span>
+            <div className="min-w-0 flex-1 space-y-1">
+              <b>Chuyển thông tin đến Ban Kiểm soát</b>
+              <div className="nb-sum"><span><b>{picked.length}</b> người</span><span>Xuất sắc <b>{cnt("XS")}</b></span><span>Tốt <b>{cnt("TOT")}</b></span><span>Khác <b>{cnt("KHAC")}</b></span><span>Hoàn thành <b>{doneN}/{picked.length}</b></span></div>
+              {!picked.length ? <div className="text-sm text-amber-700">Chưa có người được đề xuất.</div>
+                : todo.length ? <div className="text-sm text-amber-700">Còn {todo.length} người chưa xong ({todo.slice(0, 5).map((x) => x.r.m.name).join(", ")}{todo.length > 5 ? "…" : ""}) — cần: {[...new Set(todo.flatMap((x) => x.miss))].join(", ")}. <button type="button" className="underline" onClick={() => go(2)}>Về Bước 2</button></div>
+                : <div className="text-sm text-emerald-700">✓ Đủ {picked.length}/{picked.length} người — sẵn sàng gửi.</div>}
+            </div>
+            <button type="button" className="btn btn-primary" disabled={busy || syncing || !toSend.length || todo.length > 0} onClick={submit}>{busy ? "Đang gửi…" : "Gửi BKS →"}</button>
+          </div>
+        )
       )}
+
+      <div className="nb-nav">
+        {cur > 1 ? <button type="button" className="btn" onClick={() => go((cur - 1) as 1 | 2)}>← Quay lại</button> : <span />}
+        {cur < 3 && <button type="button" className="btn btn-primary" disabled={cur === 1 && !picked.length && !chosen.length} onClick={() => go((cur + 1) as 2 | 3)}>Tiếp theo: Bước {cur + 1} →</button>}
+      </div>
     </section>
   );
 }
