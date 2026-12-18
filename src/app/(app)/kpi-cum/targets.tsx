@@ -38,6 +38,22 @@ export function TargetPanel({ periodId, periodName, rows }: { periodId: string; 
   const anyBad = rows.some((r) => NUMS.some(([k]) => bad(r.sheetId, k)));
   const filled = (r: Row) => !!r.target && NUMS.filter(([k]) => k !== "docValue").every(([k]) => k === "plan" ? r.target!.noCommit || r.target!.plan !== null : r.target![k] !== null);
   const done = rows.filter(filled).length;
+  const [warn, setWarn] = useState<string[]>([]);
+  /** Đọc file Excel đã điền → đổ vào bảng (chưa ghi; xem lại rồi bấm Lưu) */
+  async function importFile(file: File) {
+    setBusy(true); setErr(null); setMsg(null); setWarn([]);
+    try {
+      const form = new FormData(); form.append("file", file); form.append("periodId", periodId);
+      const res = await api<{ rows: Record<string, Partial<Target>>; read: number; warnings: string[] }>("/api/kpi-cum/muc-tieu/excel", { form });
+      setF((x) => {
+        const n = { ...x };
+        for (const [id, t] of Object.entries(res.rows)) if (n[id]) n[id] = formOf({ ...(Object.fromEntries(NUMS.map(([k]) => [k, null])) as unknown as Target), noCommit: false, explain: null, note: null, ...t } as Target);
+        return n;
+      });
+      setWarn(res.warnings);
+      setMsg(`Đã đọc ${res.read} cụm từ file — xem lại các ô vàng rồi bấm “Lưu thông tin cụm”.`);
+    } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  }
   async function save() {
     if (anyBad) { setErr(new Error("Có ô số không hợp lệ (tô đỏ).")); return; }
     setBusy(true); setErr(null);
@@ -96,7 +112,13 @@ export function TargetPanel({ periodId, periodName, rows }: { periodId: string; 
         </tbody>
       </table></div>
       <p className="mt-2 text-xs text-[var(--shell-muted)]">Đơn vị tỷ đồng (gõ dấu phẩy cho số lẻ, vd 137,95). Ô để trống = chưa có số liệu, phiếu hiện “Chờ BKS nhập”. Giải trình 1.4 chỉ cần khi tỷ lệ thực hiện dưới 100%.</p>
+      {warn.length > 0 && <div className="warn mt-2 text-xs">{warn.slice(0, 8).join(" · ")}{warn.length > 8 ? ` … (+${warn.length - 8})` : ""}</div>}
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+        <a className="btn btn-sm no-underline" href={`/api/kpi-cum/muc-tieu/excel?periodId=${periodId}`}>⬇ Xuất Excel</a>
+        <label className={`btn btn-sm cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>⬆ Nhập từ Excel
+          <input type="file" accept=".xlsx" className="sr-only" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void importFile(file); }} />
+        </label>
+        <span className="mr-auto text-xs text-[var(--shell-muted)]">Xuất file → điền ô vàng (tỷ đồng) → nhập lại → kiểm tra → Lưu</span>
         <ErrorBox error={err} />
         {msg && <span className="text-sm text-emerald-700">{msg}</span>}
         <button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Đang lưu…" : "Lưu thông tin cụm"}</button>
