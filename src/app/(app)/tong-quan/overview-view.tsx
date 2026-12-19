@@ -201,7 +201,7 @@ export function TopUnits({ r, allow }: { r: NonNullable<Awaited<ReturnType<typeo
       <svg width="0" height="0" aria-hidden style={{ position: "absolute" }}><defs>
         <linearGradient id="ld-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffe08a" /><stop offset="1" stopColor="#f59e0b" /></linearGradient>
         <linearGradient id="ld-silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f8fafc" /><stop offset="1" stopColor="#94a3b8" /></linearGradient>
-        <linearGradient id="ld-bronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6c28b" /><stop offset="1" stopColor="#b45309" /></linearGradient>
+        <linearGradient id="ld-bronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e8b08c" /><stop offset="1" stopColor="#8a3f1c" /></linearGradient>
       </defs></svg>
     </section>
   );

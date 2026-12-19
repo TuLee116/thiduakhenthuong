@@ -1435,12 +1435,14 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 .ld--r2 .ld-medal span { background: linear-gradient(160deg, #334155, #1e293b); }
 .ld--r2 .ld-eyebrow { color: #e2e8f0; }
 .ld--r2 .ld-cls { background: linear-gradient(90deg, #f1f5f9, #cbd5e1); color: #1e293b; }
-.ld--r3 .ld-head { background: radial-gradient(120% 140% at 100% 0%, rgba(217,119,6,.20), transparent 45%), linear-gradient(135deg, #0b1437 0%, #2a2d5a 55%, #4a3f6e 100%); }
-.ld--r3 .ld-head::after { background: linear-gradient(90deg, #92400e, #d97706 60%, #fbbf77); }
-.ld--r3 .ld-medal { background: conic-gradient(from 210deg, #fde4c4, #d97706, #7c2d12, #f6c28b, #fde4c4); }
-.ld--r3 .ld-medal span { background: linear-gradient(160deg, #9a3412, #7c2d12); }
-.ld--r3 .ld-eyebrow { color: #fbbf77; }
-.ld--r3 .ld-cls { background: linear-gradient(90deg, #fde4c4, #f6c28b); color: #5a2a06; }
+/* Hạng 3 — ĐỒNG ĐỎ (copper): tông nâu–đồng, tách hẳn vàng (hạng 1) và bạc (hạng 2) */
+.ld--r3 .ld-head { background: radial-gradient(120% 140% at 100% 0%, rgba(205,127,80,.28), transparent 50%), linear-gradient(135deg, #1f120c 0%, #4a2617 55%, #7a3e22 100%); }
+.ld--r3 .ld-head::after { background: linear-gradient(90deg, #6b2f14, #b8653a 60%, #e0a27a); }
+.ld--r3 .ld-medal { background: conic-gradient(from 210deg, #f3c9ab, #b8653a, #5e2a12, #d9926a, #f3c9ab); }
+.ld--r3 .ld-medal span { background: linear-gradient(160deg, #a0522d, #6b2f14); }
+.ld--r3 .ld-eyebrow { color: #f0b48a; }
+.ld--r3 .ld-cls { background: linear-gradient(90deg, #c47a4e, #9a4f2a); color: #fff; }
+.ld--r3:hover { box-shadow: 0 4px 8px rgba(17,27,67,.06), 0 18px 40px -14px rgba(122,62,34,.45); }
 /* 3 thẻ / hàng: thu gọn đầu thẻ cho vừa */
 @media (min-width: 1280px) { .ld-grid .ld-name { font-size: 18px; } .ld-grid .ld-head { padding: 18px 18px; gap: 12px; } .ld-grid .ld-tcs, .ld-grid .ld-stats { padding-left: 18px; padding-right: 18px; } .ld-grid .ld-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Tổng quan · tiêu chí chấm: điểm tối đa từng tiêu chí + thanh phân bổ điểm */
@@ -1454,3 +1456,7 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 .aw-split-bar { display: flex; gap: 2px; height: 18px; border-radius: 6px; overflow: hidden; }
 .aw-split-bar span { display: grid; place-items: center; background: var(--aw); color: #fff; font-size: 10.5px; font-weight: 800; min-width: 2px; }
 .aw-split-note { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--shell-line); font-size: 11.5px; color: var(--shell-muted); }
+/* Ô tiêu chí chấm: cột dọc, phần Phân bổ điểm / ghi chú luôn sát đáy → các thẻ thẳng hàng */
+.aw-crit { display: flex; flex-direction: column; }
+.aw-crit > .aw-split, .aw-crit > .aw-split-note { margin-top: auto; }
+.aw-crit > ol { margin-bottom: 12px; }
