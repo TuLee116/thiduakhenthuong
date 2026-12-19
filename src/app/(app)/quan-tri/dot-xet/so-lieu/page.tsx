@@ -9,6 +9,9 @@ import { limitBoard } from "@/server/services/nomination-limits";
 import { TargetPanel } from "../../../kpi-cum/targets";
 import { LimitPanel } from "../../../de-xuat/limits";
 import { AwardEditor } from "../../../de-xuat/award-editor";
+import { TestFillPanel } from "./test-fill";
+import { lastTestFill } from "@/server/services/site-kpi-testfill";
+import { canAdmin } from "@/lib/auth";
 import { awardTitles, awardUsage, canEditAwards } from "@/server/services/award-titles";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +38,8 @@ export default async function Page() {
         const plans = (p.blockKpiPlans ?? {}) as Record<string, number>;
         const editPlans = p.status === "DRAFT" || p.paused;
         const lims = [...limSite, ...limBlock].filter((x) => x.periodId === p.id);
+        const testFill = !!p.siteKpiTemplateId && p.status !== "DRAFT" && canAdmin(a, "dot-xet");
+        const lastFill = testFill ? await lastTestFill(p.id) : null;
         return (
           <section key={p.id} className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -47,6 +52,8 @@ export default async function Page() {
             {p.siteKpiTemplateId && (site?.length
               ? <TargetPanel periodId={p.id} periodName={p.name} rows={site} />
               : <div className="card text-sm"><b>Thông tin cụm công trình</b> — {p.status === "DRAFT" ? "nhập được sau khi mở đợt (phiếu cụm được tạo khi mở đợt)." : "đợt chưa có phiếu KPI cụm."}</div>)}
+
+            {testFill && <TestFillPanel periodId={p.id} last={lastFill ? { ...lastFill, at: lastFill.at.toISOString() } : null} />}
 
             {tpl && (
               <div className="card space-y-2">
