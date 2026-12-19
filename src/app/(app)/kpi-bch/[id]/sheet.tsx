@@ -242,7 +242,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
 
       <XfInfo title="A. THÔNG TIN ĐÁNH GIÁ" cells={[
         [1, "Họ và tên", view.snapshot.fullName], [5, "Kỳ đánh giá", view.period.name],
-        [2, "Chức danh", t.name], [6, "Cấp bậc", view.snapshot.grade || "—"],
+        [2, "Chức danh", <TitleCell key="cd" position={view.snapshot.position} kpi={t.name} />], [6, "Cấp bậc", view.snapshot.grade || "—"],
         [3, t.projects ? `${t.projects.label}` : "Phòng ban", t.projects
           ? (es === 0 && draft
             ? <input className={`kpi-in w-24 ${draft.projects == null ? "kpi-in--empty" : ""}`} inputMode="numeric" aria-label="Số dự án phụ trách" value={draft.projects ?? ""} onChange={(e) => { const n = toNum(e.target.value); setDraft({ ...draft, projects: n === null ? null : Math.round(n) }); }} />
@@ -360,4 +360,11 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
       )}
     </div>
   );
+}
+
+/** Chức danh đúng theo hồ sơ CBNV (cột Chức vụ); nếu khác tên chức danh trong mẫu KPI thì ghi thêm mẫu áp dụng */
+function TitleCell({ position, kpi }: { position: string; kpi: string }) {
+  const norm = (x: string) => x.normalize("NFC").toLowerCase().replace(/[\s\-–()]+/g, "");
+  const pos = position?.trim() || kpi;
+  return <span>{pos}{norm(pos) !== norm(kpi) && <span className="ml-1 text-xs font-normal text-[var(--shell-muted)]">· mẫu KPI: {kpi}</span>}</span>;
 }

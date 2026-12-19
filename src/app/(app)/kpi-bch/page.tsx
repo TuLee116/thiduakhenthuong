@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const sp = await searchParams;
   const all = canViewAllBch(a);
   const sum = await canSeeOverview(a); // tổng hợp: toàn bộ hoặc đơn vị được giao
-  const rows = (await listBchSheets(a)).filter((r) => (!sp.turn || r.myTurn) && (!sp.q || `${r.snapshot.fullName} ${r.snapshot.title.name} ${r.snapshot.site?.name ?? ""}`.toLowerCase().includes(sp.q.toLowerCase())));
+  const rows = (await listBchSheets(a)).filter((r) => (!sp.turn || r.myTurn) && (!sp.q || `${r.snapshot.fullName} ${r.snapshot.position ?? ""} ${r.snapshot.title.name} ${r.snapshot.site?.name ?? ""}`.toLowerCase().includes(sp.q.toLowerCase())));
   // Cấp 1: BTH đề xuất khen thưởng theo cụm (chọn CBNV → phiếu đề xuất + KPI); phiếu khác (duyệt / theo dõi) bên dưới
   // BKS / Lãnh đạo: BTH đã gửi của các đơn vị
   const review = await nominationReviewBoard(a, "SITE");
@@ -67,7 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
               <tbody>{list.slice(0, 500).map((r) => (
                 <tr key={r.id} className={r.myTurn ? "row-turn" : ""}>
                   <td><div className="font-semibold">{r.snapshot.fullName}</div>{r.role && <div className="text-xs text-[var(--shell-muted)]">Bạn: {r.role}</div>}</td>
-                  <td className="text-sm">{r.snapshot.title.name}</td>
+                  <td className="text-sm">{r.snapshot.position || r.snapshot.title.name}{r.snapshot.position && r.snapshot.position.trim().toLowerCase() !== r.snapshot.title.name.toLowerCase() && <div className="text-xs text-[var(--shell-muted)]">Mẫu KPI: {r.snapshot.title.name}</div>}</td>
                   <td className="text-sm"><span className="whitespace-nowrap">{r.snapshot.site ? r.snapshot.site.code : "—"}</span>{r.merge && <div className="text-xs leading-snug text-indigo-700">{r.merge.merged ? (r.merge.waiting ? `kiêm nhiệm · chờ đủ ${r.merge.n} phiếu cấp 1` : `kiêm nhiệm · gộp ${r.merge.n} phiếu`) : `kiêm nhiệm · phần ${r.weight ?? "—"}%`}</div>}</td>
                   <td className="text-sm">{r.status === "FINALIZED" ? "Đã duyệt" : STEP[r.stage]}{r.myTurn && <span className="badge ml-1 bg-amber-100 text-amber-800">Đến lượt bạn</span>}</td>
                   <td><StatusBadge s={r.status} /></td>
