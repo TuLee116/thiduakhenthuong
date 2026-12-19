@@ -1364,7 +1364,8 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 .ld-title { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; font-size: 14px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #111b43; }
 .ld-title::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #c5cbe0, transparent); }
 .ld-title-ic { font-size: 16px; }
-.ld-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: 18px; max-width: 72rem; }
+.ld-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 16px; }
+@media (min-width: 1280px) { .ld-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .ld { display: flex; flex-direction: column; border-radius: 18px; overflow: hidden; background: #fff; color: #111b43; border: 1px solid #dfe3ef; box-shadow: 0 2px 4px rgba(17,27,67,.04), 0 10px 28px -12px rgba(17,27,67,.22); transition: transform .18s, box-shadow .18s; }
 .ld:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(17,27,67,.06), 0 18px 40px -14px rgba(22,71,161,.38); }
 .ld-head { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 20px 22px; color: #fff; overflow: hidden;
@@ -1434,3 +1435,11 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 .ld--r2 .ld-medal span { background: linear-gradient(160deg, #334155, #1e293b); }
 .ld--r2 .ld-eyebrow { color: #e2e8f0; }
 .ld--r2 .ld-cls { background: linear-gradient(90deg, #f1f5f9, #cbd5e1); color: #1e293b; }
+.ld--r3 .ld-head { background: radial-gradient(120% 140% at 100% 0%, rgba(217,119,6,.20), transparent 45%), linear-gradient(135deg, #0b1437 0%, #2a2d5a 55%, #4a3f6e 100%); }
+.ld--r3 .ld-head::after { background: linear-gradient(90deg, #92400e, #d97706 60%, #fbbf77); }
+.ld--r3 .ld-medal { background: conic-gradient(from 210deg, #fde4c4, #d97706, #7c2d12, #f6c28b, #fde4c4); }
+.ld--r3 .ld-medal span { background: linear-gradient(160deg, #9a3412, #7c2d12); }
+.ld--r3 .ld-eyebrow { color: #fbbf77; }
+.ld--r3 .ld-cls { background: linear-gradient(90deg, #fde4c4, #f6c28b); color: #5a2a06; }
+/* 3 thẻ / hàng: thu gọn đầu thẻ cho vừa */
+@media (min-width: 1280px) { .ld-grid .ld-name { font-size: 18px; } .ld-grid .ld-head { padding: 18px 18px; gap: 12px; } .ld-grid .ld-tcs, .ld-grid .ld-stats { padding-left: 18px; padding-right: 18px; } .ld-grid .ld-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -124,9 +124,9 @@ const ty = (v: unknown) => (num(v) === null ? "—" : fmt(num(v), 1));
  */
 export function TopUnits({ r, allow }: { r: NonNullable<Awaited<ReturnType<typeof periodReport>>>; allow: string[] }) {
   const on = (slug: string) => MUC.some((m) => m.slug === slug && allow.includes(m.key));
-  /** Mỗi loại: 2 đơn vị dẫn đầu (hạng 1, hạng 2 — đồng điểm thì đồng hạng) */
+  /** Mỗi loại: 3 đơn vị dẫn đầu (hạng 1, 2, 3 — đồng điểm thì đồng hạng) */
   const groups: { key: string; kind: string; items: { rank: number; lead: Lead }[] }[] = [];
-  const top2 = <T,>(sc: T[], score: (x: T) => number) => sc.slice(0, 2).map((x) => ({ x, rank: 1 + sc.filter((y) => score(y) > score(x)).length }));
+  const top2 = <T,>(sc: T[], score: (x: T) => number) => sc.slice(0, 3).map((x) => ({ x, rank: 1 + sc.filter((y) => score(y) > score(x)).length }));
   if (r.site && on("cum-cong-trinh")) {
     const sc = r.site.rows.filter((x) => x.a !== null).sort((x, y) => (x.overallRank ?? 999) - (y.overallRank ?? 999) || (y.a ?? 0) - (x.a ?? 0));
     const w = r.site.weights;
@@ -158,7 +158,7 @@ export function TopUnits({ r, allow }: { r: NonNullable<Awaited<ReturnType<typeo
   }
   if (!groups.length) return null;
   const card = (kind: string, rank: number, lead: Lead) => (
-    <Link key={lead.id} href={lead.href} className={`ld no-underline ${rank > 1 ? "ld--r2" : ""}`} title="Mở phiếu chi tiết">
+    <Link key={lead.id} href={lead.href} className={`ld no-underline ${rank === 2 ? "ld--r2" : rank >= 3 ? "ld--r3" : ""}`} title="Mở phiếu chi tiết">
       <div className="ld-head">
         <div className="ld-medal" aria-label={`Hạng ${rank}`}><span>{rank}</span></div>
         <div className="ld-id">
@@ -166,7 +166,7 @@ export function TopUnits({ r, allow }: { r: NonNullable<Awaited<ReturnType<typeo
           <div className="ld-name">{lead.name}</div>
           <div className="ld-tags">{lead.cls && <span className="ld-cls">{lead.cls}</span>}{lead.code && <span className="ld-code">{lead.code}</span>}</div>
         </div>
-        <Ring v={lead.total} size={104} stroke={9} color={rank > 1 ? "url(#ld-silver)" : "url(#ld-gold)"} track="rgba(255,255,255,.14)">
+        <Ring v={lead.total} size={104} stroke={9} color={rank === 1 ? "url(#ld-gold)" : rank === 2 ? "url(#ld-silver)" : "url(#ld-bronze)"} track="rgba(255,255,255,.14)">
           <b className="ld-score">{fmt(lead.total, 1)}</b><small className="ld-score-u">/ 100 {lead.unit}</small>
         </Ring>
       </div>
@@ -191,13 +191,14 @@ export function TopUnits({ r, allow }: { r: NonNullable<Awaited<ReturnType<typeo
           <div className="ld-group-h">{g.kind} dẫn đầu</div>
           <div className="ld-grid">
             {g.items.map((x) => card(g.kind, x.rank, x.lead))}
-            {g.items.length < 2 && <div className="ld ld--empty"><div className="ld-eyebrow">Hạng {g.items.length + 1} · {g.kind}</div><p>Chưa có đơn vị được xếp hạng</p></div>}
+            {Array.from({ length: Math.max(0, 3 - g.items.length) }, (_, k) => <div key={`e${k}`} className="ld ld--empty"><div className="ld-eyebrow">Hạng {g.items.length + k + 1} · {g.kind}</div><p>Chưa có đơn vị được xếp hạng</p></div>)}
           </div>
         </div>
       ))}
       <svg width="0" height="0" aria-hidden style={{ position: "absolute" }}><defs>
         <linearGradient id="ld-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffe08a" /><stop offset="1" stopColor="#f59e0b" /></linearGradient>
         <linearGradient id="ld-silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f8fafc" /><stop offset="1" stopColor="#94a3b8" /></linearGradient>
+        <linearGradient id="ld-bronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6c28b" /><stop offset="1" stopColor="#b45309" /></linearGradient>
       </defs></svg>
     </section>
   );
