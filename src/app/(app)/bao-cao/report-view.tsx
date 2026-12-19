@@ -12,7 +12,7 @@ import { MUC } from "./muc";
 import { ClusterPicker } from "../kpi-cum/cluster-picker";
 import { canPickClusterSites, clusterSiteOptions } from "@/server/services/cluster-kpi-sites";
 
-export type SP = { periodId?: string; status?: string; q?: string; muc?: string };
+export type SP = { periodId?: string; status?: string; q?: string; muc?: string; sx?: string };
 
 /** Kết quả đánh giá theo phạm vi xem — 4 giải (Tập thể Công trình · Tập thể Phòng/Ban · Cá nhân Công trình · Cá nhân Phòng/Ban): tóm tắt + bảng chi tiết */
 export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
@@ -26,6 +26,7 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
   const q = (sp.q ?? "").trim().toLowerCase();
   const filtered = !!(sp.status || q);
   const keep = (status: string, ...names: (string | null | undefined)[]) => (!sp.status || status === sp.status) && (!q || names.some((n) => (n ?? "").toLowerCase().includes(q)));
+  const order = sp.sx === "list" ? "list" as const : "rank" as const;
   const scope = r.all ? "Toàn công ty" : "Phiếu bạn được giao chấm";
   const muc = await mucFor(a);
   const allow = MUC.filter((m) => muc.includes(m.key));
@@ -64,12 +65,22 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
             <label><span className="label">Trạng thái</span><select name="status" defaultValue={sp.status ?? ""} className="input !w-auto"><option value="">Tất cả</option>{Object.entries(EVAL_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
             <label className="min-w-56 flex-1"><span className="label">Tìm kiếm</span><input name="q" defaultValue={sp.q ?? ""} className="input" placeholder="Họ tên, cụm, chức danh, Khối / phòng ban…" /></label>
             <button className="btn btn-primary">Lọc</button>
-            {filtered && <Link href={`/bao-cao/${cur.slug}?periodId=${pid}`} className="btn">Xoá lọc</Link>}
+            {filtered && <Link href={`/bao-cao/${cur.slug}?periodId=${pid}${order === "list" ? "&sx=list" : ""}`} className="btn">Xoá lọc</Link>}
+            {order === "list" && <input type="hidden" name="sx" value="list" />}
           </form>
+          <div className="rv-sort" role="group" aria-label="Sắp xếp">
+            <span className="label">Sắp xếp</span>
+            <div className="rv-seg">
+              {([["rank", "Theo xếp hạng"], ["list", "Danh sách ban đầu"]] as const).map(([k, l]) => {
+                const qs = new URLSearchParams({ periodId: pid, ...(slug ? {} : { muc: cur.key }), ...(sp.status ? { status: sp.status } : {}), ...(sp.q ? { q: sp.q } : {}), ...(k === "list" ? { sx: "list" } : {}) });
+                return <Link key={k} href={`${base}?${qs}`} className={order === k ? "on" : ""} aria-current={order === k ? "true" : undefined}>{l}</Link>;
+              })}
+            </div>
+          </div>
         </div>
       )}
 
-      {cur && cur.has(r) ? <cur.Report r={r} pid={pid} keep={keep} />
+      {cur && cur.has(r) ? <cur.Report r={r} pid={pid} keep={keep} order={order} />
         : <div className="crit-card text-sm text-[var(--shell-muted)]">{cur ? `${cur.no}. ${cur.title}: đợt này chưa có phiếu trong phạm vi của bạn.` : "Đợt này chưa có phiếu đánh giá trong phạm vi của bạn."}</div>}
 
       {/* Bảng kết quả chi tiết (có lọc) ở trên · tiêu chí chấm & biểu đồ ở dưới */}

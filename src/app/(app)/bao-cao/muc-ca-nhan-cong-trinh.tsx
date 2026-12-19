@@ -4,7 +4,7 @@ import { Cols } from "@/components/cols";
 import { Award, ClassLabel, Rank, Score, StatusBadge, fmt } from "./parts";
 import { Histogram } from "./charts";
 import { CritList, Panel } from "./visual";
-import { Empty, SecHead, avg, type Crit, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 
 const GROUPS = [["I", "An toàn"], ["II", "Chất lượng"], ["III", "Tiến độ"], ["IV", "Hiệu quả"]] as const;
@@ -40,7 +40,7 @@ function Overview({ r }: SecProps) {
   );
 }
 
-function Report({ r, pid, keep }: SecProps) {
+function Report({ r, pid, keep, order }: SecProps) {
   const b = r.bch!;
   const list = b.rows.filter((x) => keep(x.status, x.snapshot.fullName, x.snapshot.title.name, x.snapshot.site?.code, x.snapshot.site?.name));
   const titles = [...new Set(list.map((x) => x.snapshot.title.no))].sort((x, y) => x - y);
@@ -53,7 +53,8 @@ function Report({ r, pid, keep }: SecProps) {
         <thead><tr>{!own && <th>Hạng</th>}<th>Họ tên</th><th>Cụm</th>{GROUPS.map(([k, n]) => <th key={k} className="text-right">{k}<span className="th-sub">{n}</span></th>)}<th className="text-right">Tổng điểm<span className="th-sub">/100 sau ĐKKC</span></th>{!own && <><th>Xếp loại</th><th>Xét thi đua</th></>}<th>Trạng thái</th></tr></thead>
         <tbody>
           {titles.map((no) => {
-            const rows = list.filter((x) => x.snapshot.title.no === no).sort((x, y) => x.rank - y.rank);
+            const rows = list.filter((x) => x.snapshot.title.no === no)
+              .sort((x, y) => (order === "list" ? natural(x.snapshot.code, y.snapshot.code) || natural(x.snapshot.fullName, y.snapshot.fullName) : x.rank - y.rank));
             return [
               <tr key={`g${no}`} className="grp"><td colSpan={11}>{String(no).padStart(2, "0")}. {rows[0].snapshot.title.name} <span className="font-normal text-[var(--shell-muted)]">· {rows.length} người</span></td></tr>,
               ...rows.map((x) => (

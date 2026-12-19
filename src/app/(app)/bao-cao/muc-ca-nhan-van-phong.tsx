@@ -4,7 +4,7 @@ import { Cols } from "@/components/cols";
 import { ClassLabel, Rank, Score, StatusBadge, fmt } from "./parts";
 import { Histogram } from "./charts";
 import { CritList, Panel } from "./visual";
-import { Empty, SecHead, avg, type Crit, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 
 const Kn = ({ parts, coverage }: { parts: { assessor: string; weight: number }[]; coverage: number }) =>
@@ -35,10 +35,11 @@ function Overview({ r }: SecProps) {
   );
 }
 
-function Report({ r, keep }: SecProps) {
+function Report({ r, keep, order }: SecProps) {
   const e = r.essayInd!;
   const secs = e.sections;
-  const list = e.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.block, x.snapshot.position));
+  const list = e.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.block, x.snapshot.position))
+    .sort((x, y) => (order === "list" ? natural(x.snapshot.block, y.snapshot.block) || natural(x.snapshot.name, y.snapshot.name) : (x.percent === null ? 1 : 0) - (y.percent === null ? 1 : 0) || x.rank - y.rank));
   return (
     <section className="crit-card space-y-3">
       <SecHead title="Bảng kết quả chi tiết" sub="Phiếu tự luận cá nhân" />

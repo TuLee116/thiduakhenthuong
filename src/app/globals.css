@@ -1415,3 +1415,13 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 /* Phiếu KPI cụm: chữ trong ô số liệu (Không áp dụng, Thiếu số liệu…) xuống dòng gọn trong ô, không tràn sang cột khác */
 .kpi-tbl td { overflow-wrap: anywhere; }
 .kpi-txt { display: inline-block; max-width: 100%; white-space: normal; font-size: 11.5px; line-height: 1.25; font-weight: 600; text-align: right; }
+
+/* Kết quả đánh giá: chọn sắp xếp (Theo xếp hạng / Danh sách ban đầu) */
+.rv-sort { display: flex; flex-direction: column; gap: 2px; }
+.rv-seg { display: inline-flex; padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--shell-line) 55%, transparent); border: 1px solid var(--shell-line); }
+.rv-seg a { padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--shell-muted); text-decoration: none; white-space: nowrap; }
+.rv-seg a:hover { color: var(--shell-ink); }
+.rv-seg a.on { background: var(--shell-panel); color: var(--aw, #1e3a8a); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+/* Nhãn kết quả / xếp loại dài (vd "Chờ Ban Lãnh đạo xem xét") xuống dòng trong ô, không tràn sang cột bên */
+.tbl td .cls { display: inline-flex; align-items: flex-start; gap: 6px; white-space: normal; line-height: 1.3; }
+.tbl td .cls .dot { margin-top: 5px; flex-shrink: 0; }

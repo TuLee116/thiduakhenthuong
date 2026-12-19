@@ -4,7 +4,7 @@ import { Cols } from "@/components/cols";
 import { ClassLabel, Rank, Score, StatusBadge, fmt } from "./parts";
 import { HBarChart } from "./charts";
 import { CritList, Panel } from "./visual";
-import { Empty, SecHead, avg, type Crit, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 
 const N = ({ v, d = 1, unit = "" }: { v: number | null | undefined; d?: number; unit?: string }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums">{fmt(v, d)}{unit}</span>);
@@ -66,9 +66,10 @@ function Table({ rows, w, short = false, own = false }: { rows: Row[]; w: { tc1:
   );
 }
 
-function Report({ r, pid, keep }: SecProps) {
+function Report({ r, pid, keep, order }: SecProps) {
   const s = r.site!;
-  const rows = s.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.code, x.snapshot.location)).sort((x, y) => (x.overallRank ?? 999) - (y.overallRank ?? 999));
+  const rows = s.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.code, x.snapshot.location))
+    .sort((x, y) => (order === "list" ? natural(x.snapshot.code, y.snapshot.code) : (x.overallRank ?? 999) - (y.overallRank ?? 999) || natural(x.snapshot.code, y.snapshot.code)));
   return (
     <section className="crit-card space-y-3">
       <SecHead title="Bảng kết quả chi tiết" sub="KPI tập thể cụm" href={`/kpi-cum/tong-hop?periodId=${pid}`} />

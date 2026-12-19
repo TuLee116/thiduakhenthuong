@@ -6,7 +6,10 @@ import Link from "next/link";
 import type { PeriodReport } from "@/server/services/reports";
 
 export type Muc = "ct" | "vp" | "cum" | "pb";
-export type SecProps = { r: PeriodReport; pid: string; keep: (status: string, ...names: (string | null | undefined)[]) => boolean };
+/** order: "rank" = theo xếp hạng (mặc định) · "list" = theo danh sách ban đầu (mã / thứ tự danh mục) */
+export type SecProps = { r: PeriodReport; pid: string; keep: (status: string, ...names: (string | null | undefined)[]) => boolean; order?: "rank" | "list" };
+/** So sánh chữ có số tự nhiên (CT2 < CT10), tiếng Việt */
+export const natural = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").localeCompare(b ?? "", "vi", { numeric: true, sensitivity: "base" });
 /** 1 mục: thông tin + phần Tổng quan (gọn) + phần Báo cáo (bảng đầy đủ) */
 export type SecDef = {
   key: Muc; no: number; title: string; /** Đường dẫn riêng trên menu: /bao-cao/<slug> */ slug: string; has: (r: PeriodReport) => boolean; count: (r: PeriodReport) => number;
