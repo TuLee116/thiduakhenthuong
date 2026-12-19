@@ -140,8 +140,7 @@ export default function BlockSheet({ view }: { view: View }) {
       {local.banner}
       <Hero eyebrow="Phiếu chấm · Giải 2 · KPI tập thể Khối / Phòng / Ban" title={view.snapshot.name}
         meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.period.name}</span></>}
-        actions={<Link href="/kpi-khoi" className="btn btn-sm no-underline">← Danh sách phiếu</Link>}
-        kpis={[{ v: `${view.status === "FINALIZED" ? steps.length : stepIdx(view.stage)}/${steps.length}`, ring: (view.status === "FINALIZED" ? steps.length : stepIdx(view.stage)) / (steps.length) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã chốt" : `Đang ở: ${steps[stepIdx(view.stage)]?.[0] ?? ""}` }]} />
+        actions={<Link href="/kpi-khoi" className="btn btn-sm no-underline">← Danh sách phiếu</Link>} />
 
       <div className="kpi-flow">
         {steps.map(([lbl, p], i) => {

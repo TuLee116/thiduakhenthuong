@@ -236,8 +236,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       {local.banner}
       <Hero eyebrow="Phiếu chấm · Giải 1 · KPI tập thể Cụm công trình" title={`${view.snapshot.code} · ${view.snapshot.name}`}
         meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.period.name} · {view.snapshot.location}</span></>}
-        actions={<><Link href="/kpi-cum" className="btn btn-sm no-underline">← Danh sách phiếu</Link><Link href="/kpi-cum/huong-dan" className="btn btn-sm no-underline">? Hướng dẫn chấm</Link></>}
-        kpis={[{ v: `${view.status === "FINALIZED" ? 3 : view.stage}/${3}`, ring: (view.status === "FINALIZED" ? 3 : view.stage) / (3) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã chốt" : `Đang ở: ${["BCH tự đánh giá", "BKS kiểm tra", "BLĐ chốt"][view.stage]}` }]} />
+        actions={<><Link href="/kpi-cum" className="btn btn-sm no-underline">← Danh sách phiếu</Link><Link href="/kpi-cum/huong-dan" className="btn btn-sm no-underline">? Hướng dẫn chấm</Link></>} />
 
       <div className="kpi-flow">
         {[["BCH tự đánh giá", view.people.preparer], ["BKS kiểm tra", view.people.checker], ["BLĐ chốt", view.people.finalizer]].map(([t, p], k) => (
