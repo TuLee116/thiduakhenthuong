@@ -176,11 +176,11 @@ export default function SiteKpiSheet({ view }: { view: View }) {
     </tr>
   );
   /** V18: ô chọn (giải trình / đúng hạn) — chữ đỏ nếu khác bên trước */
-  const choiceRow = (code: string, name: string, f: "explain" | "onTime", options: string[], o: { hint?: string; lock?: boolean; score?: (r: StageResult | null) => NumOrNa | string | undefined } = {}) => (
+  const choiceRow = (code: string, name: string, f: "explain" | "onTime", options: string[], o: { hint?: string; lock?: boolean; target?: string; score?: (r: StageResult | null) => NumOrNa | string | undefined } = {}) => (
     <tr key={code}>
       {meta && <td className="font-mono text-xs">{code}</td>}
       <td><CellGuide guide={o.hint} title={`${code}. ${name}`}>{name}{o.hint && <span className="kpi-hint" aria-hidden> ⓘ</span>}</CellGuide></td>
-      {meta && <><td className="text-xs">—</td><td className="text-right">{options[0]}</td><td className="text-right">—</td></>}
+      {meta && <><td className="text-xs">—</td><td className="text-right">{o.target ?? options[0]}</td><td className="text-right">—</td></>}
       {ks.map((k) => {
         const v = (cols[k].input?.[f] as string | null | undefined) ?? null;
         const pv = k > 0 ? ((prevOf(k)?.[f] as string | null | undefined) ?? null) : null;
@@ -301,7 +301,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
               : <span className="text-sm">{cols[k].input?.noCommit ? "Không ký cam kết" : ""}</span>}</td>)}</tr>
           {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { lock: bksLock("actualSL"), target: view.target?.plan != null ? `${fmt(view.target.plan)} (100% KH)` : "100% KH", hint: "Doanh thu theo sản lượng hoàn thành, lũy kế đến ngày chốt số liệu." })}
           {sumRow("1.3 Tỷ lệ sản lượng thực hiện / kế hoạch", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1Ratio != null ? fmtPct(r.tc1Ratio) : ""))}
-          {choiceRow("1.4", `BKS đánh giá giải trình nguyên nhân chưa đạt kế hoạch (Phù hợp: +${Math.round(v.tc1Bonus * 100)}%)`, "explain", ["Phù hợp", "Không phù hợp", "Chưa có"], { lock: bksLock("explain"), hint: "Chỉ cần khi tỷ lệ dưới 100%." })}
+          {choiceRow("1.4", `BKS đánh giá giải trình nguyên nhân chưa đạt kế hoạch (Phù hợp: +${Math.round(v.tc1Bonus * 100)}%)`, "explain", ["Phù hợp", "Không phù hợp", "Chưa có"], { lock: bksLock("explain"), target: `Phù hợp: +${Math.round(v.tc1Bonus * 100)}%`, hint: "Chỉ cần khi tỷ lệ dưới 100%." })}
           {v.tc1Points
             ? sumRow(`ĐIỂM TIÊU CHÍ 01 (tối đa ${cfg.weights.tc1} điểm)`, (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1w))
             : sumRow("ĐIỂM TIÊU CHÍ 01 (thang 100)", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1))}

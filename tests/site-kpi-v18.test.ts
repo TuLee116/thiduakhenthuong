@@ -9,11 +9,14 @@ type Exp = { tc1raw: number | string; tc2raw: number; tc3sum: number; k: number;
 type Fx = { code: string; input: Omit<SiteKpiInput, "values" | "iv1a" | "slCum">; stages: { values: Record<string, number | "NA" | null>; iv1a: number | null; onTime: "Có" | "Không" | null; exp: Exp }[] };
 const FX: Fx[] = JSON.parse(readFileSync(join(__dirname, "fixtures/site-kpi-v18.json"), "utf8"));
 const FX20: Fx[] = JSON.parse(readFileSync(join(__dirname, "fixtures/site-kpi-v20.json"), "utf8"));
+/** File "KPI_15_cum_CT_BCH_V21_du_lieu_gia_dinh": Tiêu chí 01 theo mốc điểm (tối đa 35), giải trình phù hợp +10% số điểm mốc */
+const FX21: Fx[] = JSON.parse(readFileSync(join(__dirname, "fixtures/site-kpi-v21.json"), "utf8"));
 const cfg = siteKpiConfigSchema.parse(SITE_KPI_V18);
 const cfg20 = siteKpiConfigSchema.parse(SITE_KPI_V20);
 const na = (x: unknown) => (x === "Không áp dụng" ? "NA" : x);
 
-for (const [label, fx, cf] of [["V18", FX, cfg], ["V20 (phạt theo tỷ đồng)", FX20, cfg20]] as const)
+const cfg21 = siteKpiConfigSchema.parse(SITE_KPI_V20_NEW);
+for (const [label, fx, cf] of [["V18", FX, cfg], ["V20 (phạt theo tỷ đồng)", FX20, cfg20], ["V21 (Tiêu chí 01 theo mốc điểm)", FX21, cfg21]] as const)
 describe(`KPI Cụm ${label} — khớp file dữ liệu chạy thử (15 cụm × 3 cột)`, () => {
   for (const c of fx) for (const [k, st] of c.stages.entries()) {
     it(`${c.code} · cột ${["Cấp 1", "Cấp 2", "Cấp 3"][k]}`, () => {
@@ -21,7 +24,9 @@ describe(`KPI Cụm ${label} — khớp file dữ liệu chạy thử (15 cụm 
       const e = st.exp;
       for (const [code, v] of Object.entries(e.items)) expect([code, r.items[code]]).toEqual([code, na(v)]);
       for (const [g, v] of Object.entries(e.groups)) expect([g, r.groups[g]]).toEqual([g, na(v)]);
-      expect({ tc1: r.tc1Na ? "NA" : r.tc1, tc2: r.tc2, tc3sum: r.tc3Sum, k: r.kApplied, tc3: r.tc3, tc1w: r.tc1Na ? "NA" : r.tc1w, tc2w: r.tc2wTemp, tc3w: r.tc3w, total: r.aTemp, result: r.result })
+      // Mẫu điểm mốc (V21): file ghi điểm mốc (thang 35); máy tính giữ thang 100 nội bộ → quy về điểm mốc để so
+      const tc1 = cf.v18?.tc1Points ? Math.round(((r.tc1 ?? 0) * cf.weights.tc1) / 100 * 100) / 100 : r.tc1;
+      expect({ tc1: r.tc1Na ? "NA" : tc1, tc2: r.tc2, tc3sum: r.tc3Sum, k: r.kApplied, tc3: r.tc3, tc1w: r.tc1Na ? "NA" : r.tc1w, tc2w: r.tc2wTemp, tc3w: r.tc3w, total: r.aTemp, result: r.result })
         .toEqual({ tc1: na(e.tc1raw), tc2: e.tc2raw, tc3sum: e.tc3sum, k: e.k, tc3: e.tc3, tc1w: na(e.tc1w), tc2w: e.tc2w, tc3w: e.tc3w, total: e.total, result: e.result });
     });
   }
