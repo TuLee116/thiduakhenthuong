@@ -378,14 +378,14 @@ export default function SiteKpiSheet({ view }: { view: View }) {
                     {ks.map((k) => (
                       <Fragment key={k}>
                         <td className={`text-right ${sc(k, true)}`}><CellGuide guide={guideOf(c)} title={`${c.code} – ${c.short || c.name}`}>{c.code === cfg.v18?.autoRatio
-                          ? <span className="text-xs text-slate-500" title="Tự tính = doanh thu theo SL hồ sơ ÷ SL hoàn thành">{(() => { const i = cols[k].input; return i && i.actualSL && i.docValue != null ? fmtPct(i.docValue / i.actualSL) : "tự tính"; })()}</span>
+                          ? <span className="text-xs text-slate-500" title="Tự tính = doanh thu theo SL hồ sơ (BKS nhập ở Thông tin cụm công trình) ÷ SL hoàn thành">{(() => { const i = cols[k].input; return i && i.actualSL && i.docValue != null ? fmtPct(i.docValue / i.actualSL) : "Chờ BKS nhập"; })()}</span>
                           : cell(k, (i) => i.values[c.code], { pct: isPct(c), int: !isPct(c), allowNa: c.allowNa, set: (v) => setValue(c.code, v), label: c.code })}</CellGuide></td>
                         <td className={`text-right ${sc(k)}`}>{scoreCell(k, cols[k].result?.items[c.code], c.maxScore)}</td>
                         {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(c.code)}</td>}
                       </Fragment>
                     ))}
                   </tr>
-                  {c.code === cfg.v18?.autoRatio && fieldRow(`${c.code}a`, "Doanh thu theo sản lượng hồ sơ (tỷ đồng) — để tính tỷ lệ trên", "Tỷ đồng", "docValue", { lock: bksLock("docValue") })}
+                  {/* IV.5 tự tính = doanh thu theo SL hồ sơ (BKS nhập ở Thông tin cụm công trình) ÷ SL hoàn thành — file mẫu không có dòng nhập riêng */}
                   {c.method === "LZ" && fieldRow(`${c.code}a`, "Số HĐ đã có số liệu DT–CP thực tế hoặc TĐ3 (ít hơn số HĐ ở 1.4 thì tiêu chí trên = 0 điểm)", "HĐ", "iv1a", { int: true })}
                 </Fragment>
               ))}
