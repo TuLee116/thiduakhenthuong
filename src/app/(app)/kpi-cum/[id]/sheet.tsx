@@ -337,7 +337,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {choiceRow("2.6", `Báo cáo giải trình biên bản phạt đúng thời gian quy định (Không: × ${Math.round(v.lateFactor * 100)}%)`, "onTime", ["Có", "Không"], { hint: "Chỉ cần khi có biên bản phạt." })}
           {sumRow("ĐIỂM TIÊU CHÍ 02 (thang 100)", (r) => r?.tc2)}
         </tbody></table></div>
-        <Scale title={`Mục 2.4 — phạt chưa khắc phục / sản lượng (tối đa ${cfg.tc2.max41}):`} items={t24.map((x) => (x.max === 0 ? `0% → ${n(x.score)}` : `≤ ${p(x.max)} → ${n(x.score)}`))} tail={`vượt → ${n(v.over24)}`} />
+        <Scale title={`Mục 2.4 — phạt chưa khắc phục / sản lượng (tối đa ${cfg.tc2.max41}):`} items={[...t24.map((x) => (x.max === 0 ? `0% → ${n(x.score)}` : `≤ ${p(x.max)} → ${n(x.score)}`)), `> ${p(Math.max(...t24.map((x) => x.max)))} → ${n(v.over24)}`]} />
         <Scale title={`Mục 2.5 — tỷ lệ đã khắc phục (tối đa ${cfg.tc2.max42}):`} items={t25.map((x) => (x.min >= 1 ? `100% → ${n(x.score)}` : `≥ ${p(x.min)} → ${n(x.score)}`))} tail={`có khắc phục dưới mức → ${n(v.partial25)} · chưa khắc phục → ${n(v.zero25)} · không bị phạt: Tiêu chí 02 = 100`} />
       </section>
       </>);
