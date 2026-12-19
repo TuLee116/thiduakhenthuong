@@ -453,7 +453,6 @@ export default function SiteKpiSheet({ view }: { view: View }) {
               const top = Math.max(...t24.map((x) => x.max));
               const pct = (x: number) => `${(x * 100).toLocaleString("vi-VN", { maximumFractionDigits: 3 })}%`;
               const num = (x: number) => x.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
-              const perTy = top * 1000; // triệu đồng phạt / 1 tỷ sản lượng
               const step = t24.find((x) => x.max > 0)?.max ?? 0;
               const kk = [...ks].reverse().find((k) => cols[k].input && cols[k].result) ?? null;
               const inp = kk !== null ? cols[kk].input! : null, res = kk !== null ? cols[kk].result : null;
@@ -462,10 +461,10 @@ export default function SiteKpiSheet({ view }: { view: View }) {
               return (
                 <div className="ref-row ref-row--note"><span>Mục 2.4 – tỷ lệ phạt chưa khắc phục</span>
                   <div className="ref-note">
-                    <div><b>Cách tính:</b> Tỷ lệ = Giá trị phạt chưa và không khắc phục được (mục 2.3) ÷ Sản lượng hoàn thành trong năm (mục 2.1){v.penaltyUnit === "ty" ? "" : " — phạt tính bằng triệu, sản lượng bằng tỷ nên quy đổi ×1.000"}. So tỷ lệ với các mốc: thấp hơn hoặc bằng mốc nào thì lấy điểm mốc đó.</div>
-                    <div><b>Mốc {pct(top)} nghĩa là:</b> cứ 1 tỷ đồng sản lượng hoàn thành thì phạt chưa khắc phục không quá {num(perTy)} triệu đồng (100 tỷ sản lượng ↔ {num(perTy * 100)} triệu). Vượt {pct(top)} → mục 2.4 = {num(v.over24)} điểm. Mỗi bậc cách nhau {pct(step)} (≈ {num(step * 1000)} triệu / 1 tỷ sản lượng). Các mốc theo Bảng 3 – Tiêu chí 02 của mẫu KPI cụm, không thay đổi cách tính.</div>
+                    <div><b>Cách tính:</b> mục 2.3 ÷ mục 2.1; tỷ lệ ≤ mốc nào thì lấy điểm mốc đó.</div>
+                    <div><b>Mốc {pct(top)}:</b> {Math.abs(top - 0.002) < 1e-9 ? <>bình quân 15 cụm (tổng phạt chưa khắc phục ÷ tổng sản lượng = 0,196%) làm tròn lên; </> : null}mỗi bậc {pct(step)} = ¼ mốc {pct(top)}.</div>
                     {res && un !== null && sl !== null && sl > 0 && (
-                      <div><b>Cụm này ({["BCH tự đánh giá", "BKS kiểm tra", "BLĐ chốt"][kk!]}):</b> {num(Math.min(un, pen ?? un))} {unit} ÷ {num(sl)} tỷ = <b>{res.penaltyRate != null ? pct(res.penaltyRate) : "—"}</b> → mục 2.4 = <b>{res.tc2m24 != null ? num(res.tc2m24) : "—"}</b> điểm.</div>
+                      <div><b>Cụm này:</b> {num(Math.min(un, pen ?? un))} {unit} ÷ {num(sl)} tỷ = <b>{res.penaltyRate != null ? pct(res.penaltyRate) : "—"}</b> → mục 2.4 = <b>{res.tc2m24 != null ? num(res.tc2m24) : "—"}</b> điểm.</div>
                     )}
                   </div>
                 </div>
