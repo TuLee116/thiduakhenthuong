@@ -2231,7 +2231,7 @@ export const BCH_KPI_B5: BchConfig = {
   {
    "no": 15,
    "sheet": "3.15 QS",
-   "name": "QS",
+   "name": "Nhân viên QS",
    "section": "THANH TOÁN – QS",
    "grade": "5",
    "assessor": "Trưởng phòng thanh toán (hoặc Phó phòng thanh toán được ủy quyền)",
@@ -2817,7 +2817,7 @@ export const BCH_KPI_B5: BchConfig = {
   {
    "no": 19,
    "sheet": "3.19 Shop Drawing",
-   "name": "Shop Drawing",
+   "name": "Nhân viên Shop Drawing",
    "section": "SHOP DRAWING",
    "grade": "5",
    "assessor": "Chỉ huy trưởng",
@@ -3249,7 +3249,7 @@ export const BCH_KPI_B5: BchConfig = {
   {
    "no": 22,
    "sheet": "3.22 QA-QC",
-   "name": "QA/QC",
+   "name": "Nhân viên QA/QC",
    "section": "QA/QC",
    "grade": "5",
    "assessor": "Chỉ huy trưởng",

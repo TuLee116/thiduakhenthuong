@@ -167,7 +167,9 @@ function resolver<T extends { id: string; code: string; name: string }>(xs: T[],
   return (v: string): { item?: T; error?: string } => {
     const c = byCode.get(v.trim().toUpperCase());
     if (c) return { item: c };
-    const n = byName.get(fold(v)) ?? [];
+    let n = byName.get(fold(v)) ?? [];
+    // Chức vụ cấp 5 ghi trơn trong file CBNV ("QS", "Shop Drawing", "QA/QC"…) → danh mục đã đổi thành "Nhân viên …"
+    if (!n.length && label === "Chức vụ") n = byName.get(fold(`Nhân viên ${v}`)) ?? [];
     if (n.length === 1) return { item: n[0] };
     if (n.length > 1) return { error: `${label} "${v}" trùng tên trong danh mục (mã ${n.map((x) => x.code).join(", ")}) — ghi mã, hoặc xoá/đổi tên mục trùng ở Tổ chức` };
     return { error: `${label} "${v}" không có trong danh mục` };
