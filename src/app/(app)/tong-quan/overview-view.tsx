@@ -124,72 +124,81 @@ const ty = (v: unknown) => (num(v) === null ? "—" : fmt(num(v), 1));
  */
 export function TopUnits({ r, allow }: { r: NonNullable<Awaited<ReturnType<typeof periodReport>>>; allow: string[] }) {
   const on = (slug: string) => MUC.some((m) => m.slug === slug && allow.includes(m.key));
-  const cards: { no: number; kind: string; lead: Lead | null; tie: number }[] = [];
+  /** Mỗi loại: 2 đơn vị dẫn đầu (hạng 1, hạng 2 — đồng điểm thì đồng hạng) */
+  const groups: { key: string; kind: string; items: { rank: number; lead: Lead }[] }[] = [];
+  const top2 = <T,>(sc: T[], score: (x: T) => number) => sc.slice(0, 2).map((x) => ({ x, rank: 1 + sc.filter((y) => score(y) > score(x)).length }));
   if (r.site && on("cum-cong-trinh")) {
     const sc = r.site.rows.filter((x) => x.a !== null).sort((x, y) => (x.overallRank ?? 999) - (y.overallRank ?? 999) || (y.a ?? 0) - (x.a ?? 0));
     const w = r.site.weights;
-    const x = sc[0];
-    const done = x && num(x.plan) && num(x.actualSL) !== null ? ((x.actualSL as number) / (x.plan as number)) * 100 : null;
-    cards.push({ no: 1, kind: "Cụm công trình", tie: x ? sc.filter((y) => y.a === x.a).length : 0, lead: x ? { id: x.id, name: x.snapshot.name.replace(/^Cụm\s+/i, ""), code: x.snapshot.code, total: x.a as number, unit: "điểm", cls: x.classification, href: `/kpi-cum/${x.id}`,
-      tcs: [
-        { code: "Tiêu chí 01", name: "Theo sản lượng", v: num(x.h), max: w.tc1 },
-        { code: "Tiêu chí 02", name: "Theo biên bản phạt của CĐT", v: num(x.i), max: w.tc2 },
-        { code: "Tiêu chí 03", name: "An toàn – Chất lượng – Tiến độ – Hiệu quả", v: num(x.j), max: w.tc3 },
-      ],
-      stats: [
-        { l: "SL thực hiện", v: ty(x.actualSL), sub: "tỷ đồng" },
-        { l: "SL cam kết", v: ty(x.plan), sub: "tỷ đồng" },
-        { l: "Hoàn thành", v: done === null ? "—" : `${fmt(done, 1)}%`, sub: "so với cam kết" },
-        { l: "Tỷ lệ phạt", sub: "trên sản lượng", v: num(x.penaltyRate) === null ? "—" : `${fmt((x.penaltyRate as number) * 100, 3)}%` },
-      ] } : null });
+    groups.push({ key: "cum", kind: "Cụm công trình", items: top2(sc, (x) => x.a as number).map(({ x, rank }) => {
+      const done = num(x.plan) && num(x.actualSL) !== null ? ((x.actualSL as number) / (x.plan as number)) * 100 : null;
+      return { rank, lead: { id: x.id, name: x.snapshot.name.replace(/^Cụm\s+/i, ""), code: x.snapshot.code, total: x.a as number, unit: "điểm", cls: x.classification, href: `/kpi-cum/${x.id}`,
+        tcs: [
+          { code: "Tiêu chí 01", name: "Theo sản lượng", v: num(x.h), max: w.tc1 },
+          { code: "Tiêu chí 02", name: "Theo biên bản phạt của CĐT", v: num(x.i), max: w.tc2 },
+          { code: "Tiêu chí 03", name: "An toàn – Chất lượng – Tiến độ – Hiệu quả", v: num(x.j), max: w.tc3 },
+        ],
+        stats: [
+          { l: "SL thực hiện", v: ty(x.actualSL), sub: "tỷ đồng" },
+          { l: "SL cam kết", v: ty(x.plan), sub: "tỷ đồng" },
+          { l: "Hoàn thành", v: done === null ? "—" : `${fmt(done, 1)}%`, sub: "so với cam kết" },
+          { l: "Tỷ lệ phạt", sub: "trên sản lượng", v: num(x.penaltyRate) === null ? "—" : `${fmt((x.penaltyRate as number) * 100, 3)}%` },
+        ] } };
+    }) });
   }
   if (on("phong-ban") && r.block) {
     const parts = r.block.parts ?? [];
     const sc = r.block.rows.filter((x) => !x.pending && x.total !== null).sort((x, y) => (y.total ?? 0) - (x.total ?? 0));
-    const x = sc[0];
-    cards.push({ no: 2, kind: "Phòng ban", tie: x ? sc.filter((y) => y.total === x.total).length : 0, lead: x ? { id: x.id, name: x.snapshot.name, code: x.snapshot.code, total: x.total as number, unit: "điểm", cls: x.result, href: `/kpi-khoi/${x.id}`,
-      tcs: parts.map((p) => ({ code: `Tiêu chí ${String(p.no).padStart(2, "0")}`, name: p.name.replace(/^Tiêu chí \d+\s*[–-]\s*/, ""), v: num(x.parts?.[p.no]), max: p.weight })), stats: [] } : null });
+    groups.push({ key: "pb", kind: "Phòng ban", items: top2(sc, (x) => x.total as number).map(({ x, rank }) => ({ rank, lead: { id: x.id, name: x.snapshot.name, code: x.snapshot.code, total: x.total as number, unit: "điểm", cls: x.result, href: `/kpi-khoi/${x.id}`,
+      tcs: parts.map((p) => ({ code: `Tiêu chí ${String(p.no).padStart(2, "0")}`, name: p.name.replace(/^Tiêu chí \d+\s*[–-]\s*/, ""), v: num(x.parts?.[p.no]), max: p.weight })), stats: [] } })) });
   } else if (on("phong-ban") && r.essayUnit) {
     const sc = r.essayUnit.rows.filter((x) => x.percent !== null).sort((x, y) => (y.percent ?? 0) - (x.percent ?? 0));
-    const x = sc[0];
-    cards.push({ no: 2, kind: "Phòng ban", tie: x ? sc.filter((y) => y.percent === x.percent).length : 0, lead: x ? { id: x.id, name: x.snapshot.name, total: x.percent as number, unit: "%", cls: x.classification, href: `/phieu-tu-luan/${x.id}`, tcs: [],
-      stats: [{ l: "Điểm đạt", v: x.max && x.total !== null ? `${fmt(x.total, 1)} / ${fmt(x.max, 0)}` : "—" }] } : null });
+    groups.push({ key: "pb", kind: "Phòng ban", items: top2(sc, (x) => x.percent as number).map(({ x, rank }) => ({ rank, lead: { id: x.id, name: x.snapshot.name, total: x.percent as number, unit: "%", cls: x.classification, href: `/phieu-tu-luan/${x.id}`, tcs: [],
+      stats: [{ l: "Điểm đạt", v: x.max && x.total !== null ? `${fmt(x.total, 1)} / ${fmt(x.max, 0)}` : "—" }] } })) });
   }
-  if (!cards.length) return null;
+  if (!groups.length) return null;
+  const card = (kind: string, rank: number, lead: Lead) => (
+    <Link key={lead.id} href={lead.href} className={`ld no-underline ${rank > 1 ? "ld--r2" : ""}`} title="Mở phiếu chi tiết">
+      <div className="ld-head">
+        <div className="ld-medal" aria-label={`Hạng ${rank}`}><span>{rank}</span></div>
+        <div className="ld-id">
+          <div className="ld-eyebrow">★ Hạng {rank} · {kind}</div>
+          <div className="ld-name">{lead.name}</div>
+          <div className="ld-tags">{lead.cls && <span className="ld-cls">{lead.cls}</span>}{lead.code && <span className="ld-code">{lead.code}</span>}</div>
+        </div>
+        <Ring v={lead.total} size={104} stroke={9} color={rank > 1 ? "url(#ld-silver)" : "url(#ld-gold)"} track="rgba(255,255,255,.14)">
+          <b className="ld-score">{fmt(lead.total, 1)}</b><small className="ld-score-u">/ 100 {lead.unit}</small>
+        </Ring>
+      </div>
+      {lead.tcs.length > 0 && <div className="ld-tcs">{lead.tcs.map((t) => {
+        const f = t.v === null || !t.max ? 0 : Math.max(0, Math.min(100, (t.v / t.max) * 100));
+        return (
+          <div key={t.code} className="ld-tc">
+            <div className="ld-tc-top"><span><b>{t.code}</b> {t.name}</span><em>{fmt(t.v, 1)}<small> / {fmt(t.max, 0)}</small></em></div>
+            <div className="ld-bar"><span style={{ width: `${f}%` }} className={f >= 99.9 ? "is-full" : ""} /></div>
+          </div>
+        );
+      })}</div>}
+      {lead.stats.length > 0 && <div className="ld-stats">{lead.stats.map((x) => <div key={x.l} className="ld-stat"><span>{x.l}</span><b>{x.v}</b><small>{x.sub ?? "\u00a0"}</small></div>)}</div>}
+      <div className="ld-foot">Xem phiếu chi tiết →</div>
+    </Link>
+  );
   return (
     <section className="ld-wrap">
       <div className="ld-title"><span className="ld-title-ic" aria-hidden>🏆</span>Đơn vị dẫn đầu</div>
-      <div className="ld-grid">
-        {cards.map((c) => c.lead ? (
-          <Link key={c.no} href={c.lead.href} className="ld no-underline" title="Mở phiếu chi tiết">
-            <div className="ld-head">
-              <div className="ld-medal" aria-label="Hạng 1"><span>1</span></div>
-              <div className="ld-id">
-                <div className="ld-eyebrow">★ Hạng 1 · {c.kind}</div>
-                <div className="ld-name">{c.lead.name}</div>
-                <div className="ld-tags">{c.lead.cls && <span className="ld-cls">{c.lead.cls}</span>}{c.lead.code && <span className="ld-code">{c.lead.code}</span>}{c.tie > 1 && <span className="ld-code">Đồng điểm {c.tie} đơn vị</span>}</div>
-              </div>
-              <Ring v={c.lead.total} size={104} stroke={9} color="url(#ld-gold)" track="rgba(255,255,255,.14)">
-                <b className="ld-score">{fmt(c.lead.total, 1)}</b><small className="ld-score-u">/ 100 {c.lead.unit}</small>
-              </Ring>
-            </div>
-            {c.lead.tcs.length > 0 && <div className="ld-tcs">{c.lead.tcs.map((t) => {
-              const f = t.v === null || !t.max ? 0 : Math.max(0, Math.min(100, (t.v / t.max) * 100));
-              return (
-                <div key={t.code} className="ld-tc">
-                  <div className="ld-tc-top"><span><b>{t.code}</b> {t.name}</span><em>{fmt(t.v, 1)}<small> / {fmt(t.max, 0)}</small></em></div>
-                  <div className="ld-bar"><span style={{ width: `${f}%` }} className={f >= 99.9 ? "is-full" : ""} /></div>
-                </div>
-              );
-            })}</div>}
-            {c.lead.stats.length > 0 && <div className="ld-stats">{c.lead.stats.map((x) => <div key={x.l} className="ld-stat"><span>{x.l}</span><b>{x.v}</b><small>{x.sub ?? "\u00a0"}</small></div>)}</div>}
-            <div className="ld-foot">Xem phiếu chi tiết →</div>
-          </Link>
-        ) : (
-          <div key={c.no} className="ld ld--empty"><div className="ld-eyebrow">{c.kind} dẫn đầu</div><p>Chưa có đơn vị được xếp hạng</p></div>
-        ))}
-      </div>
-      <svg width="0" height="0" aria-hidden style={{ position: "absolute" }}><defs><linearGradient id="ld-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffe08a" /><stop offset="1" stopColor="#f59e0b" /></linearGradient></defs></svg>
+      {groups.map((g) => (
+        <div key={g.key} className="ld-group">
+          <div className="ld-group-h">{g.kind} dẫn đầu</div>
+          <div className="ld-grid">
+            {g.items.map((x) => card(g.kind, x.rank, x.lead))}
+            {g.items.length < 2 && <div className="ld ld--empty"><div className="ld-eyebrow">Hạng {g.items.length + 1} · {g.kind}</div><p>Chưa có đơn vị được xếp hạng</p></div>}
+          </div>
+        </div>
+      ))}
+      <svg width="0" height="0" aria-hidden style={{ position: "absolute" }}><defs>
+        <linearGradient id="ld-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffe08a" /><stop offset="1" stopColor="#f59e0b" /></linearGradient>
+        <linearGradient id="ld-silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f8fafc" /><stop offset="1" stopColor="#94a3b8" /></linearGradient>
+      </defs></svg>
     </section>
   );
 }
