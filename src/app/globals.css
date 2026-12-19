@@ -1412,3 +1412,6 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 .aw-ed-rm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 /* Cấp 1 chưa chọn danh hiệu đề xuất */
 .nb-need { border-color: #f59e0b !important; background: #fffbeb !important; color: #92400e; font-weight: 600; }
+/* Phiếu KPI cụm: chữ trong ô số liệu (Không áp dụng, Thiếu số liệu…) xuống dòng gọn trong ô, không tràn sang cột khác */
+.kpi-tbl td { overflow-wrap: anywhere; }
+.kpi-txt { display: inline-block; max-width: 100%; white-space: normal; font-size: 11.5px; line-height: 1.25; font-weight: 600; text-align: right; }
