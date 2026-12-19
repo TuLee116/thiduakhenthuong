@@ -49,6 +49,8 @@ export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparer
     canFinalize: edit && stage === 2,
     canReturn: edit && (stage === 1 || stage === 2),
     canReopen: s.status === EvalStatus.FINALIZED && canAdmin(a, "dot-xet") && s.period.status !== PeriodStatus.PUBLISHED,
+    /** Quản trị: đánh giá lại từ đầu (xóa số liệu 3 cột, về Cấp 1 lập phiếu) — mọi trạng thái trừ phiếu nháp chưa có gì, đợt chưa công bố */
+    canReset: canAdmin(a, "dot-xet") && s.period.status !== PeriodStatus.PUBLISHED && s.status !== EvalStatus.DRAFT,
   };
 }
 
@@ -189,6 +191,40 @@ export const reopenSheet = (actor: Actor, id: string, version: number, reason: s
   if (!reason?.trim()) throw invalid("Cần nhập lý do mở lại");
   return { to: EvalStatus.PENDING_FINAL, data: { stage: 2, finalizedAt: null }, action: "sitekpi.reopened", reason };
 });
+
+/**
+ * Quản trị: ĐÁNH GIÁ LẠI TỪ ĐẦU — xóa số liệu cả 3 cột (Cấp 1 · BKS · Lãnh đạo), phiếu về Nháp ở bước Cấp 1.
+ * Giữ Thông tin cụm (target BKS thiết lập). Số liệu cũ lưu ở nhật ký (before) để tra cứu.
+ */
+export async function resetSheet(actor: Actor, id: string, version: number, reason: string) {
+  if (!reason?.trim()) throw invalid("Cần nhập lý do đánh giá lại");
+  const s = await load(id);
+  if (!sheetAccess(actor, s).canReset) throw forbidden("Chỉ quản trị đợt, khi đợt chưa công bố và phiếu đã có số liệu");
+  await prisma.$transaction(async (tx) => {
+    const r = await tx.siteKpiSheet.updateMany({ where: { id, version }, data: { status: EvalStatus.DRAFT, stage: 0, submittedAt: null, finalizedAt: null, returnReason: null, version: { increment: 1 } } });
+    if (!r.count) throw conflict();
+    await tx.siteKpiEntry.deleteMany({ where: { sheetId: id } });
+    await audit({ actorId: actor.id, action: "sitekpi.reset", entityType: "SiteKpiSheet", entityId: id, before: { status: s.status, entries: s.entries.map((e) => ({ stage: e.stage, input: e.input })) }, after: { status: EvalStatus.DRAFT }, reason: reason.trim() }, tx);
+  });
+}
+
+/** Quản trị: đánh giá lại từ đầu TOÀN BỘ phiếu cụm của đợt (chưa công bố) */
+export async function resetPeriodSheets(actor: Actor, periodId: string, reason: string) {
+  if (!canAdmin(actor, "dot-xet")) throw forbidden("Chỉ quản trị đợt");
+  if (!reason?.trim()) throw invalid("Cần nhập lý do đánh giá lại");
+  const p = await prisma.period.findUnique({ where: { id: periodId }, select: { status: true } });
+  if (!p) throw notFound("Không tìm thấy đợt");
+  if (p.status === PeriodStatus.PUBLISHED) throw invalid("Đợt đã công bố — không đánh giá lại được");
+  const sheets = await prisma.siteKpiSheet.findMany({ where: { periodId, OR: [{ status: { not: EvalStatus.DRAFT } }, { entries: { some: {} } }] }, include: { entries: true } });
+  await prisma.$transaction(async (tx) => {
+    for (const s of sheets) {
+      await tx.siteKpiSheet.update({ where: { id: s.id }, data: { status: EvalStatus.DRAFT, stage: 0, submittedAt: null, finalizedAt: null, returnReason: null, version: { increment: 1 } } });
+      await tx.siteKpiEntry.deleteMany({ where: { sheetId: s.id } });
+      await audit({ actorId: actor.id, action: "sitekpi.reset", entityType: "SiteKpiSheet", entityId: s.id, before: { status: s.status, entries: s.entries.map((e) => ({ stage: e.stage, input: e.input })) }, after: { status: EvalStatus.DRAFT }, reason: `${reason.trim()} (toàn đợt)` }, tx);
+    }
+  }, { timeout: 120_000 });
+  return { reset: sheets.length };
+}
 
 /** Danh sách phiếu: người được phân công thấy phiếu của mình; HĐQT/quản trị/xem báo cáo thấy toàn bộ */
 /** Chỉ cụm có chấm KPI tập thể (cụm "chỉ đánh giá cá nhân" — vd nhà tư — không vào danh sách / tổng hợp) */

@@ -21,7 +21,7 @@ type View = {
   period: { id: string; name: string; status: string };
   snapshot: { code: string; name: string; location: string; template: { code: string; name: string } };
   config: SiteKpiConfig; stages: Stage[]; visibleStages: number[]; changes: { count: number; cells: string[] }[];
-  access: { edit: boolean; editStage: number | null; canSubmit: boolean; canApprove: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean };
+  access: { edit: boolean; editStage: number | null; canSubmit: boolean; canApprove: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean; canReset?: boolean };
   people: { preparer: string; checker: string; finalizer: string };
 };
 type Field = "contractCount" | "contractValue" | "plan" | "actualSL" | "slCum" | "penalty" | "unresolved" | "iv1a" | "docValue";
@@ -452,6 +452,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {view.access.canApprove && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0} onClick={() => act("approve", "", "Ý kiến kiểm tra (không bắt buộc):")}>Xác nhận & chuyển BLĐ</button>}
           {view.access.canFinalize && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0} onClick={() => act("finalize", "", "Ý kiến chốt (không bắt buộc):")}>Chốt kết quả</button>}
           {view.access.canReopen && <button type="button" className="btn btn-danger" disabled={busy} onClick={() => act("reopen", "", "Lý do mở lại phiếu đã chốt:", true)}>Mở lại</button>}
+          {view.access.canReset && <button type="button" className="btn" disabled={busy} title="Xóa số liệu cả 3 cột, phiếu về Cấp 1 chấm lại (giữ Thông tin cụm do BKS thiết lập)" onClick={() => act("reset", "", "Đánh giá lại từ đầu: xóa số liệu cả 3 cột (Cấp 1 · BKS · Lãnh đạo), phiếu về Cấp 1 chấm lại. Thông tin cụm giữ nguyên. Lý do:", true)}>↺ Đánh giá lại từ đầu</button>}
         </span>
       </div>
     </div>

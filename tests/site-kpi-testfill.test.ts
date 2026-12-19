@@ -5,7 +5,7 @@ import { join } from "path";
 import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
 import { saveSiteKpiSetup } from "@/server/services/site-kpi";
-import { periodSummary } from "@/server/services/site-kpi-sheets";
+import { getSheetView, periodSummary, resetPeriodSheets, resetSheet } from "@/server/services/site-kpi-sheets";
 import { commitTestFill, lastTestFill, previewTestFill, revertTestFill } from "@/server/services/site-kpi-testfill";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
@@ -72,5 +72,31 @@ describe("Dữ liệu thử KPI cụm từ file giả định (quản trị)", (
     expect(await lastTestFill(f.period.id)).toBeNull();
     await expectCode(revertTestFill(f.adminA, last.batchId), "CONFLICT");
     expect(await prisma.auditLog.count({ where: { action: { in: ["sitekpi.test_filled", "sitekpi.test_reverted"] } } })).toBe(2);
+  });
+
+  it("Đánh giá lại từ đầu: quản trị xóa số liệu 3 cột, phiếu về Cấp 1; giữ Thông tin cụm; cả đợt", async () => {
+    const f = await buildFixture({ open: false });
+    const tpl = await prisma.siteKpiTemplate.findUniqueOrThrow({ where: { code: "V21" } });
+    await saveSiteKpiSetup(f.adminA, f.period.id, { templateId: tpl.id });
+    await openPeriod(f.adminA, f.period.id);
+    const sheet = await prisma.siteKpiSheet.findFirstOrThrow({ where: { periodId: f.period.id } });
+    await prisma.siteKpiSheet.update({ where: { id: sheet.id }, data: { snapshot: { ...(sheet.snapshot as object), code: "KV1-DN", name: "Cụm Đà Nẵng còn lại" } } });
+    const c = FX21.find((x) => x.code === "KV1-DN")!;
+    await commitTestFill(f.adminA, (await previewTestFill(f.adminA, f.period.id, "v21.xlsx", await fileOf(c))).batchId!);
+    const cht = await actorOf(f.cht);
+    expect((await getSheetView(f.adminA, sheet.id)).access.canReset).toBe(true);
+    const cur = await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } });
+    await expectCode(resetSheet(cht, sheet.id, cur.version, "x"), "FORBIDDEN");
+    await expectCode(resetSheet(f.adminA, sheet.id, cur.version, " "), "VALIDATION");
+    await resetSheet(f.adminA, sheet.id, cur.version, "Chấm lại theo số liệu mới");
+    const s1 = await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id }, include: { entries: true } });
+    expect([s1.status, s1.stage, s1.entries.length, s1.finalizedAt, (s1.target as { plan: number }).plan]).toEqual(["DRAFT", 0, 0, null, c.input.plan]);
+    expect((await getSheetView(f.adminA, sheet.id)).access.canReset).toBe(false); // nháp trống: không cần
+    expect((await prisma.auditLog.findFirstOrThrow({ where: { action: "sitekpi.reset", entityId: sheet.id } })).reason).toBe("Chấm lại theo số liệu mới");
+    // Cả đợt
+    await commitTestFill(f.adminA, (await previewTestFill(f.adminA, f.period.id, "v21.xlsx", await fileOf(c))).batchId!);
+    await expectCode(resetPeriodSheets(cht, f.period.id, "x"), "FORBIDDEN");
+    expect(await resetPeriodSheets(f.adminA, f.period.id, "Làm lại")).toEqual({ reset: 1 });
+    expect((await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } })).status).toBe("DRAFT");
   });
 });

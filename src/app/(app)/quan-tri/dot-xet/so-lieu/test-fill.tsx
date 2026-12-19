@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
-import { uiConfirm } from "@/components/dialog";
+import { uiConfirm, uiPrompt } from "@/components/dialog";
 import type { TestFillPreview } from "@/server/services/site-kpi-testfill";
 
 const fmt = (v: number | null) => (v === null ? "—" : v.toLocaleString("vi-VN", { maximumFractionDigits: 1 }));
@@ -32,11 +32,18 @@ export function TestFillPanel({ periodId, last }: { periodId: string; last: { ba
     setMsg(`Đã xóa dữ liệu thử — khôi phục ${r.reverted} phiếu.`); router.refresh();
   });
 
+  const resetAll = () => run(async () => {
+    const reason = await uiPrompt("Đánh giá lại từ đầu TOÀN BỘ phiếu KPI cụm của đợt: xóa số liệu cả 3 cột (Cấp 1 · BKS · Lãnh đạo), mọi phiếu về Cấp 1 chấm lại; Thông tin cụm giữ nguyên. Lý do:");
+    if (!reason?.trim()) return;
+    const r = await api<{ reset: number }>("/api/admin/kpi-cum/thu", { method: "PUT", body: { action: "reset", periodId, reason } });
+    setP(null); setMsg(`Đã đưa ${r.reset} phiếu cụm về đánh giá lại từ đầu.`); router.refresh();
+  });
+
   return (
     <details className="crit-card lim-card">
       <summary className="crit-head !mb-0 cursor-pointer">
         <div className="min-w-0 flex-1">
-          <h2 className="crit-title">Dữ liệu thử KPI cụm (file giả định)</h2>
+          <h2 className="crit-title">Dữ liệu thử KPI cụm (file giả định) · Đánh giá lại từ đầu</h2>
           <span className="crit-sub">Tải file “KPI_15_cum_CT_BCH_V…_du_lieu_gia_dinh.xlsx” → tự điền Thông tin cụm và cả 3 cột (Cấp 1 · BKS · Lãnh đạo) cho từng cụm theo mã cụm, rồi chốt — không cần đăng nhập từng tài khoản</span>
         </div>
         {last && <span className="badge bg-amber-100 text-amber-800">Đang có dữ liệu thử · {last.sheets} phiếu</span>}
@@ -45,6 +52,7 @@ export function TestFillPanel({ periodId, last }: { periodId: string; last: { ba
         <div className="flex flex-wrap items-center gap-2">
           <label className="btn btn-sm cursor-pointer">⬆ Chọn file giả định (.xlsx)<input type="file" accept=".xlsx" className="hidden" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} /></label>
           {last && <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={revert}>Xóa dữ liệu thử ({last.sheets} phiếu)</button>}
+          <button type="button" className="btn btn-sm ml-auto" disabled={busy} onClick={resetAll} title="Xóa số liệu cả 3 cột của mọi phiếu cụm trong đợt, về Cấp 1 chấm lại (giữ Thông tin cụm)">↺ Đánh giá lại từ đầu toàn bộ phiếu cụm</button>
           {busy && <span className="text-sm text-[var(--shell-muted)]">Đang xử lý…</span>}
           {msg && <span className="text-sm font-semibold text-emerald-700">✓ {msg}</span>}
         </div>
