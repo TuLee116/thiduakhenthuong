@@ -171,7 +171,8 @@ export async function getBchView(actor: Actor, id: string, opts: { part?: boolea
     };
   }
   return {
-    group, excel: canExcel(actor), l1By,
+    // Kiêm nhiệm (các phần, trọng số, người chấm khác): chỉ BKS / Lãnh đạo thấy — Cấp 1 không thấy để tránh cảm tính
+    group: viewerL1 ? null : group, excel: canExcel(actor), l1By: viewerL1 ? null : l1By,
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period,
     snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, visibleStages,
     stages: [0, 1, 2].map((k) => (visibleStages.includes(k) ? { stage: k, label: merged && k === 0 ? "Cấp 1 – gộp các người chấm" : partMode && k === 0 ? "Cấp 1 – bản chấm độc lập" : BCH_STAGE[k], input: r.inputs[k], result: r.res[k] } : { stage: k, label: BCH_STAGE[k], input: null, result: null })),
@@ -289,9 +290,9 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
     const asMerged = !!g && !l1; // dòng phiếu gộp: điểm chỉ có khi đã gộp
     const shown = l1 ? r.res[0] : asMerged ? (isMerged(s.entries.find((e) => e.stage === 1)?.input) ? r.latest : null) : r.latest; // Cấp 1 chỉ thấy điểm cột của mình
     const snap = s.snapshot as unknown as Snap;
-    return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, weight: s.weight === null ? null : Number(s.weight), a: shown?.a ?? null, classification: l1 ? null : shown?.classification ?? null,
-      /** Kiêm nhiệm: số phiếu Cấp 1 · dòng gộp (BKS/Lãnh đạo) · còn chờ người chấm khác */
-      merge: g ? { n: g.n, merged: asMerged, waiting: !g.ready } : null,
+    return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, weight: s.weight === null || l1 ? null : Number(s.weight), a: shown?.a ?? null, classification: l1 ? null : shown?.classification ?? null,
+      /** Kiêm nhiệm: số phiếu Cấp 1 · dòng gộp · còn chờ người chấm khác — chỉ BKS / Lãnh đạo thấy, Cấp 1 không thấy */
+      merge: g && !l1 ? { n: g.n, merged: asMerged, waiting: !g.ready } : null,
       myTurn: acc.myTurn, role: isAssessor(actor, s) ? "Cấp 1" : holdsLevel(actor, s.reviewerId, 2) ? "Cấp 2 – BKS" : holdsLevel(actor, s.approverId, 3) ? "Cấp 3 – Lãnh đạo" : s.userId === actor.id ? "Phiếu của bạn" : null };
   });
 }

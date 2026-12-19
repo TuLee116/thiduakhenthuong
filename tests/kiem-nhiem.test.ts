@@ -83,9 +83,11 @@ describe("Kiêm nhiệm nhiều cụm — mỗi cụm 1 phần, đại diện c�
     await saveBchSheet(repA, sA.id, await ver(sA.id), input());
     await saveBchSheet(repB, sBh.id, await ver(sBh.id), input(2));
     let v = await getBchView(repA, sA.id);
-    expect(v.group).toMatchObject({ coverage: 100, weight: 70 });
-    // Người chấm Cấp 1 chỉ thấy phần mình — không thấy điểm phần cụm khác, không có điểm chung
-    expect([v.group!.parts.map((x) => x.id), v.group!.hidden, v.group!.a]).toEqual([[sA.id], 1, null]);
+    // Người chấm Cấp 1 không thấy mục kiêm nhiệm (phần, trọng số, người chấm khác) — tránh cảm tính
+    expect([v.group, v.l1By]).toEqual([null, null]);
+    const vb = await getBchView(bks, sA.id);
+    expect(vb.group).toMatchObject({ coverage: 100, weight: 70 });
+    expect(vb.group!.parts.length).toBe(2);
 
     // Tổng hợp: 1 dòng / người, điểm chung; đại diện mở phần của cụm mình
     const all = await bchSummary(f.adminA, f.period.id);
