@@ -20,7 +20,8 @@ function criteria(r: PeriodReport): Crit[] {
   if (!b) return [];
   return GROUPS.map(([k, name]) => {
     const has = b.rows.filter((x) => typeof x.groups?.[k] === "number" && x.groupMax?.[k]);
-    const maxs = [...new Set(b.rows.map((x) => x.groupMax?.[k]).filter((m): m is number => !!m))];
+    const rg = b.groupRange?.[k];
+    const maxs = [...new Set([...b.rows.map((x) => x.groupMax?.[k]), ...(rg ? [rg.min, rg.max] : [])].filter((m): m is number => !!m))];
     return { id: k, code: `Nhóm ${k}`, label: name, max: maxs.length === 1 ? maxs[0] : null, maxNote: maxs.length > 1 ? `${fmt(Math.min(...maxs), 1)}–${fmt(Math.max(...maxs), 1)}` : undefined,
       score: avg(has.map((x) => x.groups![k])), rate: avg(has.map((x) => (x.groups![k]! / x.groupMax![k]) * 100)) };
   });

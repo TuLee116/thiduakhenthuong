@@ -83,7 +83,10 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
                   <Link href={href(m.slug)} className="aw-crit no-underline" title="Xem kết quả (có số liệu từng tiêu chí)">
                     <div className="aw-crit-head"><span>Tiêu chí chấm</span><span aria-hidden>→</span></div>
                     {cs.length ? (
-                      <ol>{cs.map((x) => <li key={x.id}><b>{x.code}</b><CritLabel text={x.label} /></li>)}</ol>
+                      <>
+                        <ol>{cs.map((x) => <li key={x.id} className="aw-li"><b>{x.code}</b><CritLabel text={x.label} /><em className="aw-pt" title="Điểm tối đa của tiêu chí">{x.max !== null ? <>{fmt(x.max, 1)}<small>đ</small></> : x.maxNote ? <>{x.maxNote}<small>đ</small></> : "—"}</em></li>)}</ol>
+                        <CritSplit cs={cs} />
+                      </>
                     ) : <p className="crit-none !m-0">{has ? "Mẫu phiếu không có tiêu chí chấm theo điểm." : "Đợt này chưa có phiếu."}</p>}
                   </Link>
                 </div>
@@ -201,5 +204,22 @@ export function TopUnits({ r, allow }: { r: NonNullable<Awaited<ReturnType<typeo
         <linearGradient id="ld-bronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6c28b" /><stop offset="1" stopColor="#b45309" /></linearGradient>
       </defs></svg>
     </section>
+  );
+}
+
+/** Phân bổ điểm: thanh xếp đoạn theo điểm tối đa từng tiêu chí + tổng (để Lãnh đạo thấy tỷ trọng). Điểm khác nhau theo chức danh → ghi chú */
+function CritSplit({ cs }: { cs: { id: string; code: string; max: number | null; maxNote?: string }[] }) {
+  if (cs.some((x) => x.max === null)) return cs.some((x) => x.maxNote) ? <p className="aw-split-note">Điểm tối đa từng nhóm khác nhau theo chức danh (tổng 100 điểm)</p> : null;
+  const total = cs.reduce((t, x) => t + (x.max ?? 0), 0);
+  if (!total) return null;
+  return (
+    <div className="aw-split" aria-label={`Phân bổ điểm: ${cs.map((x) => `${x.code} ${fmt(x.max, 1)}`).join(", ")} — tổng ${fmt(total, 1)}`}>
+      <div className="aw-split-h"><span>Phân bổ điểm</span><b>Tổng {fmt(total, 1)} điểm</b></div>
+      <div className="aw-split-bar">{cs.map((x, i) => (
+        <span key={x.id} style={{ width: `${((x.max ?? 0) / total) * 100}%`, opacity: 1 - (i / Math.max(1, cs.length)) * 0.55 }} title={`${x.code}: ${fmt(x.max, 1)} điểm (${Math.round(((x.max ?? 0) / total) * 100)}%)`}>
+          {((x.max ?? 0) / total) * 100 >= 12 ? `${Math.round(((x.max ?? 0) / total) * 100)}%` : ""}
+        </span>
+      ))}</div>
+    </div>
   );
 }

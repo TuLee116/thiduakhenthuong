@@ -16,6 +16,22 @@ import { periodSummary } from "./site-kpi-sheets";
 import { bchSummary } from "./bch-kpi-sheets";
 import { essaySummary } from "./essay";
 import { blockSummary } from "./block-kpi-sheets";
+import { bchConfigSchema } from "@/server/kpi/bch-kpi";
+
+/** Điểm tối đa từng nhóm I–IV của mẫu KPI cá nhân (theo chức danh: khoảng nhỏ nhất – lớn nhất) — hiện ở Tổng quan cả khi chưa có phiếu */
+async function bchGroupRange(templateId: string | null) {
+  if (!templateId) return null;
+  const t = await prisma.bchKpiTemplate.findUnique({ where: { id: templateId }, select: { config: true } });
+  const c = t ? bchConfigSchema.safeParse(t.config) : null;
+  if (!c?.success) return null;
+  const out: Record<string, { min: number; max: number }> = {};
+  for (const title of c.data.titles) for (const g of title.groups) {
+    const w = title.criteria.filter((x) => x.group === g.code).reduce((a, x) => a + x.weight, 0);
+    const o = out[g.code];
+    out[g.code] = o ? { min: Math.min(o.min, w), max: Math.max(o.max, w) } : { min: w, max: w };
+  }
+  return out;
+}
 
 export const STAGE_KEYS = ["DRAFT", "RETURNED", "IN_REVIEW", "PENDING_FINAL", "FINALIZED"] as const satisfies readonly EvalStatus[];
 type Progress = Record<(typeof STAGE_KEYS)[number], number> & { total: number };
@@ -63,7 +79,7 @@ export async function periodReport(actor: Actor, periodId: string) {
   return {
     period, all: vs.all, units, own,
     site: site ? { rows: siteRows, progress: progressOf(siteRows), classes: own ? [] : byClass(siteRows), weights: site.config.weights, avgPenaltyRate: site.avgPenaltyRate } : null,
-    bch: bch ? { rows: bchRows, totals: bch.totals, progress: progressOf(bchRows), classes: own ? [] : byClass(bchRows) } : null,
+    bch: bch ? { rows: bchRows, totals: bch.totals, progress: progressOf(bchRows), classes: own ? [] : byClass(bchRows), groupRange: await bchGroupRange(period.bchKpiTemplateId) } : null,
     /** KPI tập thể Khối / Phòng / Ban (mẫu 7 Khối) */
     block: block ? { ...block, progress: progressOf(block.rows), classes: own ? [] : byClass(block.rows.map((x) => ({ classification: x.pending ? "Chưa đánh giá" : x.result }))) } : null,
     essayInd: essay ? { rows: essayInd, progress: progressOf(essayInd), classes: own ? [] : byClass(essayInd), sections: essay.sectionMeta.USER } : null,
