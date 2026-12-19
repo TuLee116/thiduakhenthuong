@@ -115,7 +115,7 @@ describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
 
     // Nhập lại: EMP = TPB + TPA (TPB thay CHT) → phiếu chưa chốt của CHT chuyển cho TPB; TPA giữ phiếu mình
     const p = await previewAssignments(f.adminA, "ds2.xlsx", await fileOf([["EMP", "TPB\nTPA"], ["EMPVP", "TPA"]]));
-    expect(p.diff).toEqual({ added: 1, removed: 2, unchanged: 2 });
+    expect(p.diff).toMatchObject({ added: 1, removed: 2, unchanged: 2 });
     expect(await commitAssignments(f.adminA, p.batchId)).toEqual({ pairs: 3, sheetsUpdated: 1 });
     expect(await prisma.essaySheet.findUniqueOrThrow({ where: { id } })).toMatchObject({ assessorIds: [f.tpB.id], assessorId: f.tpB.id });
     expect(await prisma.essaySheet.findUniqueOrThrow({ where: { id: idA } })).toMatchObject({ assessorIds: [f.tpA.id] });

@@ -589,6 +589,8 @@ model EvalAssign {
   evaluator   User     @relation("AssignEvaluator", fields: [evaluatorId], references: [id], onDelete: Cascade)
   userId      String
   user        User     @relation("AssignSubject", fields: [userId], references: [id], onDelete: Cascade)
+  /// Trọng số % phần của người chấm này (kiêm nhiệm, từ cột "Phân bổ trọng số" của file). null = hệ thống tự tính
+  weight      Decimal? @db.Decimal(6, 2)
   createdAt   DateTime @default(now())
 
   @@id([evaluatorId, userId])

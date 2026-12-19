@@ -18,7 +18,7 @@ import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, i
 import { viewScope } from "./access";
 import { applyEssayTemplate, contentMode } from "./period-content";
 import { evaluatorsOf, isAssigned, sheetAssessors } from "./assignments";
-import { essayWeights, syncEssayParts } from "./essay-parts";
+import { assignedWithWeights, essayWeights, syncEssayParts } from "./essay-parts";
 import { weightedScore } from "@/lib/work-parts";
 import { MERGED, gateAccess, groupOf, groupsBy, isMerged, partWeight, type Grp } from "@/lib/merge-parts";
 import { classifyEssay, computeEssay, essayChanged, essaySections, mergeEssayInputs, essayConfigSchema, essayInputSchema, type EssayConfig, type EssayInput, type EssayKind } from "@/server/kpi/essay";
@@ -301,7 +301,7 @@ export async function proposeEssay(actor: Actor, periodId: string, subjectType: 
       // Kiêm nhiệm: mỗi người chấm 1 phiếu riêng — tách phiếu chấm chung cũ, tạo phiếu cho người còn thiếu
       await syncEssayParts(tx, [subjectId], { assessors: true });
       const have = await tx.essaySheet.findMany({ where: { periodId, subjectType, subjectId }, select: { assessorIds: true } });
-      const ws = essayWeights(evs.length);
+      const ws = essayWeights(evs.length, (await assignedWithWeights(tx, [subjectId])).get(subjectId)?.ws);
       const todo = evs.map((e, i) => ({ e, w: ws[i] })).filter((x) => !have.some((h) => h.assessorIds.includes(x.e)));
       if (!todo.length) throw conflict("Người này đã có phiếu tự luận trong đợt");
       const out = [];

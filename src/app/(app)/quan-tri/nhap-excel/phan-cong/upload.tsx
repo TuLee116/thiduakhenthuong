@@ -45,8 +45,14 @@ export function AssignUpload() {
         <div className="space-y-2">
           <div className={p.errors.length ? "err" : "ok"}>
             {p.rows} dòng có Người đánh giá · {p.subjects} CBNV được phân công ({p.multi} kiêm nhiệm) · {p.skipped} không đánh giá (Lãnh đạo / Không xét) · {p.pairs} phân công
-            {" · "}so với hiện tại: +{p.diff.added} / −{p.diff.removed} / giữ {p.diff.unchanged}
+            {" · "}so với hiện tại: +{p.diff.added} / −{p.diff.removed} / giữ {p.diff.unchanged}{p.diff.reweighted ? ` · đổi trọng số ${p.diff.reweighted}` : ""}
             {p.errors.length ? ` · ${p.errors.length} lỗi — sửa file và tải lại` : " · sẵn sàng ghi"}
+          </div>
+          <div className="card text-sm">
+            <b>Trọng số kiêm nhiệm:</b>{" "}
+            {p.weightSheet
+              ? <>đọc từ sheet <b>“{p.weightSheet}”</b> (cột Phân bổ trọng số) — <b>{p.weighted}</b>/{p.multi} CBNV kiêm nhiệm dùng trọng số của file; phiếu KPI chức danh / tự luận chưa chốt cập nhật theo trọng số này, phiếu đã chốt giữ nguyên.</>
+              : <>file không có sheet “Phân bổ trọng số” — hệ thống tự tính (theo cụm nếu khớp, không thì chia đều).</>}
           </div>
           {p.errors.length > 0 && (
             <div className="card text-sm"><b>Lỗi (phải sửa):</b>

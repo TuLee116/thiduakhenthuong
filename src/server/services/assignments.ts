@@ -4,6 +4,9 @@
  *  - Người chấm CHỈ thấy & chấm CBNV được phân công cho mình. KPI chức danh: kiêm nhiệm 2–3 người chấm → MỖI NGƯỜI 1 PHIẾU RIÊNG,
  *    điểm chung theo trọng số (bch-parts.ts). Phiếu tự luận cá nhân: cũng mỗi người chấm 1 phiếu riêng (essay-parts.ts).
  *  - Nhóm "Lãnh đạo" và "Không xét" → không đánh giá (không phân công).
+ *  - Trọng số kiêm nhiệm: nếu file có sheet chứa cột "PHÂN BỔ TRỌNG SỐ" (mỗi dòng 1 cặp CBNV – người đánh giá, ví dụ sheet
+ *    "THONG KE NGUOI DANH GIA"), đọc trọng số từng người đánh giá (khớp HỌ VÀ TÊN + NGÀY SINH + NGƯỜI ĐÁNH GIÁ); tổng mỗi CBNV phải = 100%.
+ *    Ghi vào phân công → phiếu KPI chức danh / tự luận cá nhân dùng đúng trọng số này (bch-parts, essay-parts).
  *  - Khớp người theo HỌ VÀ TÊN (không phân biệt hoa thường / khoảng trắng; tên có hậu tố "(GS)", "(QS)" khớp đúng hậu tố,
  *    nếu không có thì thử bỏ hậu tố khi chỉ có đúng 1 người trùng).
  */
@@ -52,7 +55,8 @@ export async function sheetAssessors(userId: string, firstId: string, db: Pick<T
 
 // ───────── Đọc file Excel ─────────
 
-type Parsed = { row: number; name: string; evaluators: string[]; skip: string | null; userId?: string };
+/** weights: { tên người đánh giá (chuẩn hoá): trọng số % } — từ sheet "Phân bổ trọng số" (nếu có); weightSheet: tên sheet đó */
+type Parsed = { row: number; name: string; evaluators: string[]; skip: string | null; userId?: string; dob?: string; weights?: Map<string, number> | null; weightSheet?: string };
 
 function cellText(v: ExcelJS.CellValue): string {
   if (v === null || v === undefined) return "";
@@ -65,34 +69,83 @@ function cellText(v: ExcelJS.CellValue): string {
   return String(v);
 }
 
+/** Ngày sinh → "dd/mm/yyyy" (ô ngày của Excel hoặc chữ) — để khớp người trùng tên */
+function dobText(v: ExcelJS.CellValue): string {
+  if (v instanceof Date) return `${String(v.getUTCDate()).padStart(2, "0")}/${String(v.getUTCMonth() + 1).padStart(2, "0")}/${v.getUTCFullYear()}`;
+  const t = cellText(v).trim();
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t);
+  return m ? `${m[1].padStart(2, "0")}/${m[2].padStart(2, "0")}/${m[3]}` : t;
+}
+function cellNum(v: ExcelJS.CellValue): number | null {
+  if (v && typeof v === "object" && "result" in v) return cellNum(v.result as ExcelJS.CellValue);
+  if (typeof v === "number") return v;
+  const t = cellText(v).trim().replace("%", "").replace(",", ".");
+  return t && !Number.isNaN(Number(t)) ? Number(t) : null;
+}
+
+type Header = { row: number; name: number; ev: number; dob: number; weight: number };
+function headerOf(ws: ExcelJS.Worksheet): Header | null {
+  for (let r = 1; r <= Math.min(40, ws.rowCount); r++) {
+    const h: Header = { row: r, name: 0, ev: 0, dob: 0, weight: 0 };
+    ws.getRow(r).eachCell((c, col) => {
+      const t = normName(cellText(c.value));
+      if (!h.name && t === "họ và tên") h.name = col;
+      if (!h.ev && t === "người đánh giá") h.ev = col;
+      if (!h.dob && t === "ngày sinh") h.dob = col;
+      if (!h.weight && t.includes("trọng số")) h.weight = col;
+    });
+    if (h.name && h.ev) return h;
+  }
+  return null;
+}
+
+/** Sheet trọng số: mỗi dòng 1 cặp CBNV – người đánh giá – trọng số (0–1 hoặc %) → "tên|ngày sinh" → { người đánh giá: % } */
+function readWeights(ws: ExcelJS.Worksheet, h: Header) {
+  const byKey = new Map<string, Map<string, number>>();
+  const byName = new Map<string, Set<string>>(); // tên → các khoá (để khớp khi thiếu ngày sinh)
+  for (let i = h.row + 1; i <= ws.rowCount; i++) {
+    const x = ws.getRow(i);
+    const name = cellText(x.getCell(h.name).value).replace(/\s+/g, " ").trim();
+    const ev = cellText(x.getCell(h.ev).value).replace(/\s+/g, " ").trim();
+    const w = cellNum(x.getCell(h.weight).value);
+    if (!name || !ev || w === null) continue; // dòng tiêu đề nhóm / tổng
+    const key = `${normName(name)}|${h.dob ? dobText(x.getCell(h.dob).value) : ""}`;
+    const m = byKey.get(key) ?? new Map<string, number>();
+    m.set(normName(ev), w <= 1.0001 ? w * 100 : w);
+    byKey.set(key, m);
+    byName.set(normName(name), (byName.get(normName(name)) ?? new Set()).add(key));
+  }
+  return (name: string, dob: string) => {
+    const exact = byKey.get(`${normName(name)}|${dob}`);
+    if (exact) return exact;
+    const ks = [...(byName.get(normName(name)) ?? [])];
+    return ks.length === 1 ? byKey.get(ks[0])! : null;
+  };
+}
+
 export async function parseAssignmentFile(buf: Buffer): Promise<Parsed[]> {
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as unknown as ArrayBuffer); } catch { throw invalid("Không đọc được file Excel (.xlsx)"); }
-  for (const ws of wb.worksheets) {
-    for (let r = 1; r <= Math.min(40, ws.rowCount); r++) {
-      const row = ws.getRow(r);
-      let nameCol = 0, evalCol = 0;
-      row.eachCell((c, col) => {
-        const t = normName(cellText(c.value));
-        if (!nameCol && t === "họ và tên") nameCol = col;
-        if (!evalCol && t === "người đánh giá") evalCol = col;
-      });
-      if (!nameCol || !evalCol) continue;
-      const out: Parsed[] = [];
-      for (let i = r + 1; i <= ws.rowCount; i++) {
-        const x = ws.getRow(i);
-        const name = cellText(x.getCell(nameCol).value).replace(/\s+/g, " ").trim();
-        const ev = cellText(x.getCell(evalCol).value).trim();
-        if (!name || !ev) continue; // dòng tiêu đề nhóm / tổng cộng
-        const list = splitEvaluators(ev);
-        const skip = list.find((e) => SKIP_LABELS.includes(normName(e))) ?? null;
-        out.push({ row: i, name, evaluators: skip ? [] : list, skip });
-      }
-      if (!out.length) throw invalid(`Sheet “${ws.name}” không có dòng nào có Người đánh giá`);
-      return out;
-    }
+  const heads = wb.worksheets.map((ws) => ({ ws, h: headerOf(ws) })).filter((x): x is { ws: ExcelJS.Worksheet; h: Header } => !!x.h);
+  // Sheet danh sách: có HỌ VÀ TÊN + NGƯỜI ĐÁNH GIÁ, không có cột trọng số. Sheet trọng số: có thêm cột "... trọng số"
+  const main = heads.find((x) => !x.h.weight);
+  if (!main) throw invalid("Không tìm thấy dòng tiêu đề có cột “HỌ VÀ TÊN” và “NGƯỜI ĐÁNH GIÁ”");
+  const wsheet = heads.find((x) => x.h.weight);
+  const weightOf = wsheet ? readWeights(wsheet.ws, wsheet.h) : null;
+  const { ws, h } = main;
+  const out: Parsed[] = [];
+  for (let i = h.row + 1; i <= ws.rowCount; i++) {
+    const x = ws.getRow(i);
+    const name = cellText(x.getCell(h.name).value).replace(/\s+/g, " ").trim();
+    const ev = cellText(x.getCell(h.ev).value).trim();
+    if (!name || !ev) continue; // dòng tiêu đề nhóm / tổng cộng
+    const list = splitEvaluators(ev);
+    const skip = list.find((e) => SKIP_LABELS.includes(normName(e))) ?? null;
+    const dob = h.dob ? dobText(x.getCell(h.dob).value) : "";
+    out.push({ row: i, name, evaluators: skip ? [] : list, skip, dob, weights: weightOf ? weightOf(name, dob) : undefined, weightSheet: wsheet?.ws.name });
   }
-  throw invalid("Không tìm thấy dòng tiêu đề có cột “HỌ VÀ TÊN” và “NGƯỜI ĐÁNH GIÁ”");
+  if (!out.length) throw invalid(`Sheet “${ws.name}” không có dòng nào có Người đánh giá`);
+  return out;
 }
 
 // ───────── Xem trước / ghi ─────────
@@ -119,9 +172,11 @@ function matcher(users: U[]) {
 
 export type AssignPreview = {
   batchId: string; fileName: string; rows: number; pairs: number; subjects: number; multi: number; skipped: number;
+  /** Sheet trọng số đọc được (null = file không có) · số CBNV kiêm nhiệm dùng trọng số của file */
+  weightSheet: string | null; weighted: number;
   errors: { row: number; message: string }[]; warnings: { row: number; message: string }[];
   evaluators: { id: string; name: string; login: string; count: number; multi: number; canLogin: boolean }[];
-  diff: { added: number; removed: number; unchanged: number };
+  diff: { added: number; removed: number; unchanged: number; reweighted: number };
 };
 
 export async function previewAssignments(actor: Actor, fileName: string, buf: Buffer): Promise<AssignPreview> {
@@ -160,7 +215,8 @@ async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): 
   // Người đánh giá: ưu tiên TÀI KHOẢN ĐÁNH GIÁ (đăng nhập được) — tránh khớp nhầm bản ghi CBNV cùng tên ở danh sách ①
   const findEval = (() => { const m = matcher(users.filter((u) => u.evaluator && u.active)); return (n: string) => { const x = m(n); return x.u ? x : find(n); }; })();
   const errors: AssignPreview["errors"] = [], warnings: AssignPreview["warnings"] = [];
-  const pairs: [string, string][] = [];
+  const pairs: [string, string, number | null][] = [];
+  let weighted = 0;
   const seen = new Map<string, number>();
   const evalCache = new Map<string, ReturnType<typeof find>>();
   let skipped = 0, multi = 0;
@@ -171,14 +227,28 @@ async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): 
     if (seen.has(s.u.id)) { errors.push({ row: p.row, message: `CBNV “${p.name}” lặp lại (đã có ở dòng ${seen.get(s.u.id)})` }); continue; }
     seen.set(s.u.id, p.row);
     let n = 0;
+    const mine: [string, string, number | null][] = [];
     for (const en of p.evaluators) {
       const k = normName(en);
       if (!evalCache.has(k)) evalCache.set(k, findEval(en));
       const e = evalCache.get(k)!;
       if (!e.u) { errors.push({ row: p.row, message: `${p.userId ? `${p.name} — ` : ""}Người đánh giá “${en}”: ${e.why}` }); continue; }
       if (e.u.id === s.u.id) warnings.push({ row: p.row, message: `“${p.name}” tự chấm chính mình (Hội đồng chấm) — vẫn phân công; BKS/Lãnh đạo duyệt như thường` });
-      pairs.push([e.u.id, s.u.id]); n++;
+      if (mine.some((x) => x[0] === e.u!.id)) continue; // cùng 1 người đánh giá ghi 2 lần
+      mine.push([e.u.id, s.u.id, p.weights?.get(normName(en)) ?? null]); n++;
     }
+    // Trọng số từ sheet trọng số: ≥ 2 người chấm → đủ cho từng người, tổng 100%; 1 người → 100% (bỏ trọng số)
+    if (mine.length > 1 && p.weightSheet) {
+      if (!p.weights) warnings.push({ row: p.row, message: `“${p.name}”: không thấy ở sheet “${p.weightSheet}” — trọng số chia tự động` });
+      else {
+        const miss = mine.filter((x) => x[2] === null).map((x) => users.find((u) => u.id === x[0])?.fullName ?? "?");
+        const sum = mine.reduce((t, x) => t + (x[2] ?? 0), 0);
+        if (miss.length) errors.push({ row: p.row, message: `“${p.name}”: sheet “${p.weightSheet}” thiếu trọng số của ${miss.join(", ")}` });
+        else if (Math.abs(sum - 100) > 0.5) errors.push({ row: p.row, message: `“${p.name}”: tổng trọng số ${Math.round(sum * 100) / 100}% ≠ 100% (${mine.map((x) => `${users.find((u) => u.id === x[0])?.fullName}: ${Math.round(x[2]! * 100) / 100}%`).join(", ")})` });
+        else weighted++;
+      }
+    }
+    for (const x of mine) pairs.push([x[0], x[1], mine.length > 1 ? x[2] : null]);
     if (n > 1) multi++;
     if (!n && p.evaluators.length) warnings.push({ row: p.row, message: `“${p.name}” không còn người chấm hợp lệ — chưa được đánh giá` });
   }
@@ -192,13 +262,17 @@ async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): 
     return { id, name: u.fullName, login: u.email ? u.email.split("@")[0] : "", count: x.count, multi: x.multi, canLogin: u.evaluator && u.active };
   }).sort((a, b) => b.count - a.count);
 
-  const current = await prisma.evalAssign.findMany({ where: { user: { isDemo: false } }, select: { evaluatorId: true, userId: true } });
+  const current = await prisma.evalAssign.findMany({ where: { user: { isDemo: false } }, select: { evaluatorId: true, userId: true, weight: true } });
   const key = (e: string, u: string) => `${e}|${u}`;
   const cur = new Set(current.map((c) => key(c.evaluatorId, c.userId))), next = new Set(pairs.map(([e, u]) => key(e, u)));
+  const curW = new Map(current.map((c) => [key(c.evaluatorId, c.userId), c.weight === null ? null : Math.round(Number(c.weight) * 100) / 100]));
+  const r2 = (w: number | null) => (w === null ? null : Math.round(w * 100) / 100);
   const batch = await prisma.importBatch.create({ data: { createdById: actor.id, fileName: `phan-cong:${fileName}`, rows: { kind: "assign", pairs } as unknown as Prisma.InputJsonValue, errorCount: errors.length } });
   return {
     batchId: batch.id, fileName, rows: parsed.length, pairs: pairs.length, subjects: seen.size, multi, skipped, errors, warnings, evaluators,
-    diff: { added: [...next].filter((k) => !cur.has(k)).length, removed: [...cur].filter((k) => !next.has(k)).length, unchanged: [...next].filter((k) => cur.has(k)).length },
+    weightSheet: parsed.find((p) => p.weightSheet)?.weightSheet ?? null, weighted,
+    diff: { added: [...next].filter((k) => !cur.has(k)).length, removed: [...cur].filter((k) => !next.has(k)).length, unchanged: [...next].filter((k) => cur.has(k)).length,
+      reweighted: pairs.filter(([e, u, w]) => cur.has(key(e, u)) && curW.get(key(e, u)) !== r2(w)).length },
   };
 }
 
@@ -211,15 +285,15 @@ export async function commitAssignments(actor: Actor, batchId: string) {
   if (b.committedAt) throw conflict("Bản này đã được ghi");
   if (b.errorCount) throw invalid("File còn lỗi — sửa file và tải lên lại");
   if (Date.now() - b.createdAt.getTime() > 60 * 60_000) throw invalid("Bản xem trước đã quá 1 giờ — tải file lên lại");
-  const pairs = (b.rows as { pairs: [string, string][] }).pairs;
+  const pairs = (b.rows as { pairs: [string, string, (number | null)?][] }).pairs;
   return prisma.$transaction(async (tx) => {
     const done = await tx.importBatch.updateMany({ where: { id: batchId, committedAt: null }, data: { committedAt: new Date() } });
     if (!done.count) throw conflict("Bản này đã được ghi");
     const removed = await tx.evalAssign.deleteMany({ where: { user: { isDemo: false } } });
-    for (let i = 0; i < pairs.length; i += 1000) await tx.evalAssign.createMany({ data: pairs.slice(i, i + 1000).map(([evaluatorId, userId]) => ({ evaluatorId, userId })), skipDuplicates: true });
+    for (let i = 0; i < pairs.length; i += 1000) await tx.evalAssign.createMany({ data: pairs.slice(i, i + 1000).map(([evaluatorId, userId, w]) => ({ evaluatorId, userId, weight: w === null || w === undefined ? null : Math.round(w * 100) / 100 })), skipDuplicates: true });
     const synced = await syncOpenSheets(tx);
     await audit({ actorId: actor.id, action: "assign.imported", entityType: "EvalAssign", entityId: null, reason: b.fileName.slice("phan-cong:".length),
-      before: { pairs: removed.count }, after: { pairs: pairs.length, subjects: new Set(pairs.map((p) => p[1])).size, evaluators: new Set(pairs.map((p) => p[0])).size, sheetsUpdated: synced } }, tx);
+      before: { pairs: removed.count }, after: { pairs: pairs.length, weighted: new Set(pairs.filter((p) => p[2] !== null && p[2] !== undefined).map((p) => p[1])).size, subjects: new Set(pairs.map((p) => p[1])).size, evaluators: new Set(pairs.map((p) => p[0])).size, sheetsUpdated: synced } }, tx);
     return { pairs: pairs.length, sheetsUpdated: synced };
   }, { timeout: 120_000 });
 }

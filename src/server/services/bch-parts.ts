@@ -3,7 +3,10 @@
  *  - Có phân công chấm (bảng người đánh giá):
  *      1 người chấm → 1 phiếu (100%).
  *      ≥ 2 người chấm → MỖI NGƯỜI 1 PHIẾU RIÊNG (không chấm chung). Trọng số: theo cụm / công trình của người được chấm
- *      khi mỗi người chấm khớp 1 cụm và cụm nào cũng có người chấm (trọng số cụm chia đều cho người chấm cùng cụm); không thì chia đều.
+ *      ƯU TIÊN trọng số nhập từ file phân công (cột "Phân bổ trọng số", mỗi người chấm 1 trọng số, tổng 100%);
+ *      không có thì theo cụm / công trình của người được chấm khi mỗi người chấm khớp 1 cụm và cụm nào cũng có người chấm
+ *      (trọng số cụm chia đều cho người chấm cùng cụm); không thì chia đều.
+ *  - Phiếu đã có phần CHỐT trong đợt: giữ nguyên trọng số của đợt đó (không đổi điểm đã chốt).
  *  - Chưa có phân công: mỗi cụm 1 phần, đại diện cụm đó chấm (trọng số theo cụm).
  *  - Điểm chung = Σ trọng số × điểm A từng phần (bch-kpi-sheets).
  */
@@ -20,9 +23,15 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 /** Làm tròn 2 chữ số, phần chênh dồn vào phần cuối để tổng đúng 100 */
 export const fix100 = (ws: number[]) => { const out = ws.map(r2); const d = r2(100 - out.reduce((a, b) => a + b, 0)); if (out.length && d) out[out.length - 1] = r2(out[out.length - 1] + d); return out; };
 
+/** Trọng số nhập từ file phân công: đủ cho mọi người chấm (≥ 2) và tổng ≈ 100 → làm tròn 2 số; không thì null (hệ thống tự tính) */
+export const givenWeights = (ws: (number | null)[]): number[] | null =>
+  ws.length > 1 && ws.every((w) => w !== null && w >= 0) && Math.abs((ws as number[]).reduce((a, b) => a + b, 0) - 100) <= 0.5 ? fix100(ws as number[]) : null;
+
 export async function planBchParts(db: Db, u: WorkUser): Promise<PlanPart[]> {
   const cum = workParts(u);
-  const assigned = [...new Set((await db.evalAssign.findMany({ where: { userId: u.id }, orderBy: { createdAt: "asc" }, select: { evaluatorId: true } })).map((x) => x.evaluatorId))];
+  const rows = await db.evalAssign.findMany({ where: { userId: u.id }, orderBy: { createdAt: "asc" }, select: { evaluatorId: true, weight: true } });
+  const assigned = [...new Set(rows.map((x) => x.evaluatorId))];
+  const wOf = (id: string) => { const w = rows.find((x) => x.evaluatorId === id)?.weight; return w === null || w === undefined ? null : Number(w); };
   const reps = await db.unitRep.findMany({ where: { unit: "SITE", unitId: { in: cum.map((x) => x.siteId) } }, orderBy: { id: "asc" } });
   if (!assigned.length) {
     // Chưa phân công: mỗi cụm 1 phần, đại diện cụm chấm
@@ -33,7 +42,9 @@ export async function planBchParts(db: Db, u: WorkUser): Promise<PlanPart[]> {
   const siteOf = new Map(assigned.map((id) => [id, cum.find((x) => at(id, x.siteId))?.siteId ?? null]));
   const home = u.siteId ?? cum[0]?.siteId ?? null;
   if (assigned.length === 1) return [{ evaluatorId: assigned[0], siteId: siteOf.get(assigned[0]) ?? home, weight: null, assessorIds: assigned }];
-  // Trọng số theo cụm khi khớp trọn vẹn; không thì chia đều
+  // Trọng số nhập từ file (đủ, tổng 100%) → dùng nguyên; không thì theo cụm khi khớp trọn vẹn; không nữa thì chia đều
+  const given = givenWeights(assigned.map(wOf));
+  if (given) return assigned.map((id, i) => ({ evaluatorId: id, siteId: siteOf.get(id) ?? home, weight: given[i], assessorIds: [id] }));
   const byCum = cum.length > 1 && assigned.every((id) => siteOf.get(id)) && cum.every((x) => assigned.some((id) => siteOf.get(id) === x.siteId));
   const raw = assigned.map((id) => {
     if (!byCum) return 100 / assigned.length;
@@ -64,6 +75,7 @@ export async function syncBchParts(tx: Pick<Tx, "user" | "unitRep" | "evalAssign
     const periods = new Map<string, typeof sheets>();
     sheets.filter((x) => x.userId === u.id).forEach((x) => periods.set(x.periodId, [...(periods.get(x.periodId) ?? []), x]));
     for (const list of periods.values()) {
+      const locked = list.some((x) => x.status === EvalStatus.FINALIZED); // đã có phần chốt → giữ trọng số đợt này
       const left = [...list];
       const take = (f: (s: (typeof list)[number]) => boolean) => { const i = left.findIndex(f); return i < 0 ? null : left.splice(i, 1)[0]; };
       for (const part of plan) {
@@ -75,7 +87,7 @@ export async function syncBchParts(tx: Pick<Tx, "user" | "unitRep" | "evalAssign
         // Chỉ còn 1 phiếu cho người này → 100%; còn phần chưa đề xuất → giữ trọng số theo kế hoạch
         const weight = plan.length > 1 ? part.weight : null;
         const data: Prisma.BchKpiSheetUpdateInput = {};
-        if ((s.weight === null ? null : Number(s.weight)) !== weight) data.weight = weight;
+        if (!locked && (s.weight === null ? null : Number(s.weight)) !== weight) data.weight = weight;
         if (part.siteId && s.siteId !== part.siteId && s.status !== EvalStatus.FINALIZED) data.site = { connect: { id: part.siteId } };
         if (opts.assessors && s.status !== EvalStatus.FINALIZED && part.assessorIds.length && part.assessorIds.join() !== s.assessorIds.join()) {
           data.assessorIds = part.assessorIds;
