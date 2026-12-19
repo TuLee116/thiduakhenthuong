@@ -3,6 +3,7 @@ export type AwardOpt = { code: string; name: string; short: string; needsText: b
 export const awardOf = (list: AwardOpt[], code: string) => list.find((x) => x.code === code);
 /** Tên hiển thị: tên danh hiệu (+ nội dung ghi rõ nếu danh hiệu cần ghi rõ) */
 export const awardLabel = (list: AwardOpt[], code: string, other?: string | null) => {
+  if (!code) return "— Chưa chọn danh hiệu —";
   const a = awardOf(list, code);
   return `${a?.name ?? code}${a?.needsText && other?.trim() ? `: ${other.trim()}` : ""}`;
 };

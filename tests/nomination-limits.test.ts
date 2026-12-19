@@ -32,14 +32,15 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
     await expectCode(toggleNomination(rep, { ...key, on: true }), "VALIDATION");
     expect(await prisma.bchKpiSheet.count({ where: { periodId: f.period.id, userId: f.emp.id } })).toBe(0);
 
-    // Mức riêng cụm: 1 người, XS 0 → chọn được, nội dung mặc định chuyển sang "Tốt"; đổi sang XS bị chặn
+    // Mức riêng cụm: 1 người, XS 0 → chọn được (chưa có danh hiệu); chọn XS bị chặn, chọn Tốt được
     await saveLimit(bks, L(f.period.id, f.site.id, { maxPeople: 1, maxXs: 0 }));
     await toggleNomination(rep, { ...key, on: true });
     const u = (await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.id === f.site.id)!;
     const it = u.members.find((m) => m.userId === f.emp.id)!.item!;
-    expect(it.award).toBe("TOT");
-    expect(u.limit).toMatchObject({ unit: { people: 1, awards: { XS: 0 } }, unitUse: { people: 1, awards: { TOT: 1 } } });
+    expect(it.award).toBe(""); // Cấp 1 tự chọn danh hiệu
+    expect(u.limit).toMatchObject({ unit: { people: 1, awards: { XS: 0 } }, unitUse: { people: 1, awards: {} } });
     await expectCode(saveNomination(rep, it.id, { award: "XS" }), "VALIDATION");
+    await saveNomination(rep, it.id, { award: "TOT" });
     await saveNomination(rep, it.id, { award: "KHAC" });
 
     // Tổng toàn đợt: Khác tối đa 0 → về lại "Tốt" vẫn được; đổi sang "Khác" bị chặn

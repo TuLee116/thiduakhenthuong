@@ -29,6 +29,7 @@ const SENT = (st: string | null) => !!st && st !== "DRAFT" && st !== "RETURNED";
 /** Đủ điều kiện gửi BKS: đã điền phiếu đề xuất + phiếu KPI (nếu có) đã gửi Cấp 2 */
 const missing = (m: Member, awards: AwardOpt[]) => {
   const it = m.item!; const out: string[] = [];
+  if (!it.award) out.push("chọn danh hiệu");
   if (awardNeedsText(awards, it.award) && !it.awardOther?.trim()) out.push("ghi rõ nội dung khen thưởng");
   if (!it.formDone) out.push("phiếu đề xuất");
   if (!SENT(it.sheetStatus)) out.push("gửi phiếu KPI");
@@ -252,7 +253,8 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                     <td>
                       {ed ? (
                         <div className="space-y-1">
-                          <select className="input !py-1 text-sm" value={it.award} disabled={busy} onChange={(e) => save(it.id, { award: e.target.value })} aria-label="Nội dung khen thưởng">
+                          <select className={`input !py-1 text-sm ${it.award ? "" : "nb-need"}`} value={it.award} disabled={busy} onChange={(e) => save(it.id, { award: e.target.value })} aria-label="Nội dung khen thưởng">
+                            {!it.award && <option value="" disabled>— Chọn danh hiệu —</option>}
                             {awardChoices(awards, it.award).map((a) => { const full = a.code !== it.award && !hasRoom(u.limit, a.code); return <option key={a.code} value={a.code} disabled={full || !a.active}>{a.name}{full ? " (hết suất)" : !a.active ? " (đã ẩn)" : ""}</option>; })}
                           </select>
                           {awardNeedsText(awards, it.award) && <input className="input !py-1 text-sm" defaultValue={it.awardOther ?? ""} placeholder="Ghi rõ nội dung…" onBlur={(e) => e.target.value !== (it.awardOther ?? "") && save(it.id, { awardOther: e.target.value })} />}

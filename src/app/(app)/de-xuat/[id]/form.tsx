@@ -40,7 +40,7 @@ export default function NominationForm({ view, awards }: { view: View; awards: A
   const save = async () => {
     setBusy(true); setErr(null); setMsg(null);
     try {
-      await api(`/api/khen-thuong/${view.id}`, { method: "PUT", body: { award, awardOther: awardOther || null, priority, form: { ...f, achievements: f.achievements.filter((r) => r.content || r.result || r.evidence || r.note) } } });
+      await api(`/api/khen-thuong/${view.id}`, { method: "PUT", body: { award: award || undefined, awardOther: awardOther || null, priority, form: { ...f, achievements: f.achievements.filter((r) => r.content || r.result || r.evidence || r.note) } } });
       setSaved(JSON.stringify({ f, award, awardOther, priority })); setMsg("Đã lưu"); router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };

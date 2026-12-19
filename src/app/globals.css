@@ -1410,3 +1410,5 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 .aw-ed tr.aw-ed-off td:not(.xl-n) { background: color-mix(in srgb, var(--shell-line) 35%, var(--shell-panel)); color: var(--shell-muted); }
 .aw-ed-rm { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px dashed #f59e0b; background: #fffbeb; font-size: 13px; display: grid; gap: 6px; }
 .aw-ed-rm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* Cấp 1 chưa chọn danh hiệu đề xuất */
+.nb-need { border-color: #f59e0b !important; background: #fffbeb !important; color: #92400e; font-weight: 600; }

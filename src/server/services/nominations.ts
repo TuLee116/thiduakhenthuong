@@ -17,7 +17,7 @@ import { periodScope } from "@/lib/demo";
 import { proposalBoard, proposeBch, withdrawBch } from "./proposals";
 import { proposeEssay, withdrawEssay } from "./essay";
 import { level1Scores } from "./bch-kpi-sheets";
-import { defaultAward, ensureRoom, limitView, lockLimits, overLimits } from "./nomination-limits";
+import { ensureRoom, limitView, lockLimits, overLimits } from "./nomination-limits";
 import { awardTitles } from "./award-titles";
 
 export const REVIEW_NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"] as const;
@@ -136,7 +136,7 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
     if (m.item) return { id: m.item.id, sheetId: m.item.sheetId };
     if (!m.selectable) throw invalid("Chức vụ của người này chưa gắn chức danh KPI — liên hệ quản trị");
     const where = { periodId: b.periodId, unitType: b.unitType, unitId: b.unitId, unitName: u.name, userId: b.userId };
-    await defaultAward(prisma, where); // vượt trần → chặn trước khi tạo phiếu KPI
+    await ensureRoom(prisma, { ...where, award: "", people: true }); // vượt trần số người → chặn trước khi tạo phiếu KPI
     let sheetId: string | null = null;
     let fresh = true;
     try {
@@ -152,8 +152,9 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
     try {
       it = await prisma.$transaction(async (tx) => {
         await lockLimits(tx, b.periodId, b.unitType);
-        const award = await defaultAward(tx, where);
-        return tx.nomination.create({ data: { listId: l.id, userId: b.userId, sheetType, sheetId, award } });
+        await ensureRoom(tx, { ...where, award: "", people: true });
+        // Danh hiệu để trống — Cấp 1 tự chọn (bắt buộc trước khi gửi BKS)
+        return tx.nomination.create({ data: { listId: l.id, userId: b.userId, sheetType, sheetId, award: "" } });
       });
     } catch (e) {
       // Người chấm khác vừa chọn hết suất → bỏ phiếu KPI vừa tạo
@@ -226,6 +227,7 @@ export async function submitNominationList(actor: Actor, listId: string) {
   for (const i of l.items) {
     const f = i.form as NominationForm | null;
     const why = [
+      ...(!i.award ? ["chọn danh hiệu đề xuất"] : []),
       ...(titles.find((t) => t.code === i.award)?.needsText && !i.awardOther?.trim() ? ["ghi rõ nội dung khen thưởng"] : []),
       ...(!f?.reason?.trim() ? ["phiếu đề xuất (mục II)"] : []),
       ...(!i.sheetId || !SENT.has(st.get(i.sheetId) as EvalStatus) ? ["phiếu KPI chưa gửi Cấp 2"] : []),

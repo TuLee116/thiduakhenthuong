@@ -45,6 +45,8 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     const it0 = u.members.find((m) => m.userId === f.emp.id)!.item!;
     expect([it0.sheetType, it0.sheetId, u.list!.status]).toEqual(["BCH", r.sheetId, "DRAFT"]);
 
+    // Chọn người: danh hiệu để trống, Cấp 1 tự chọn
+    expect(it0.award).toBe("");
     // BTH: nội dung khen thưởng, ưu tiên 1; phiếu đề xuất
     await saveNomination(rep, it0.id, { award: "TOT", priority: 1, form: { reason: "Hoàn thành vượt tiến độ 2 công trình", achievements: [{ content: "Bàn giao sớm", result: "Sớm 30 ngày", evidence: "BB bàn giao" }], conditions: [true, true, true, true] } });
     const g = await getNomination(rep, it0.id);

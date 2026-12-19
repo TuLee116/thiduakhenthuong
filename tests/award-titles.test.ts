@@ -33,14 +33,15 @@ describe("Danh hiệu đề xuất khen thưởng do BKS / quản trị tự đ�
     expect(t.map((x) => [x.code, x.short])).toEqual([["D1", "CSTĐ"], ["D2", "LĐTT"]]);
     expect((await awardTitles()).map((x) => x.name)).toEqual(["Chiến sĩ thi đua cơ sở", "Lao động tiên tiến"]);
 
-    // Trần suất theo danh hiệu mới: CSTĐ tối đa 0 → chọn người được gán LĐTT; đổi sang CSTĐ bị chặn
+    // Trần suất theo danh hiệu mới: CSTĐ tối đa 0 → chọn người (chưa có danh hiệu, Cấp 1 tự chọn); chọn CSTĐ bị chặn, LĐTT được
     const key = { periodId: f.period.id, unitType: "SITE" as const, unitId: f.site.id, userId: f.emp.id };
     await saveLimit(bks, { periodId: f.period.id, unitType: "SITE", unitId: "", maxPeople: 5, awards: { D1: 0, XS: 3 } });
     expect((await limitsOf(f.period.id, "SITE")).def.awards).toEqual({ D1: 0 }); // mã không còn trong danh sách bị bỏ
     await toggleNomination(rep, { ...key, on: true });
     const it = await item(rep, f.period.id, f.site.id, f.emp.id);
-    expect(it.award).toBe("D2");
+    expect(it.award).toBe("");
     await expectCode(saveNomination(rep, it.id, { award: "D1" }), "VALIDATION");
+    await saveNomination(rep, it.id, { award: "D2" });
     await expectCode(saveNomination(rep, it.id, { award: "XS" }), "VALIDATION"); // đã xóa
 
     // Xóa D2 đang có 1 người: thiếu chỗ chuyển → chặn; chuyển sang danh hiệu ẩn → chặn; chuyển sang D3 mới tạo cùng lúc → chặn (chưa có mã)

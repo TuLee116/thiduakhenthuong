@@ -61,6 +61,7 @@ export async function usageOf(periodId: string, unitType: UnitType, db: Db = pri
     sets.set(i.list.unitId, s);
     for (const t of [s, total]) {
       t.people.add(i.userId);
+      if (!i.award) continue; // chưa chọn danh hiệu: chỉ tính số người
       const a = t.awards.get(i.award) ?? new Set<string>(); a.add(i.userId); t.awards.set(i.award, a);
     }
   }
@@ -82,19 +83,11 @@ export async function ensureRoom(db: Db, x: { periodId: string; unitType: UnitTy
   ];
   for (const [c, s, where] of levels) {
     if (x.people && c.people !== null && !s?.people.has(x.userId) && (s?.people.size ?? 0) + 1 > c.people) throw invalid(`Đã đủ trần đề xuất ${where}: tối đa ${c.people} người`);
+    if (!x.award) continue;
     const cap = capOf(c, x.award);
     const a = s?.awards.get(x.award);
     if (cap !== null && !a?.has(x.userId) && (a?.size ?? 0) + 1 > cap) throw invalid(`Hết suất “${awardName(await awardTitles(), x.award)}” ${where}: tối đa ${cap} người`);
   }
-}
-
-/** Danh hiệu mặc định khi chọn người: danh hiệu đang dùng đầu tiên còn suất (theo thứ tự BKS xếp); hết cả → lỗi đầu tiên */
-export async function defaultAward(db: Db, x: { periodId: string; unitType: UnitType; unitId: string; unitName?: string; userId: string }): Promise<AwardKey> {
-  let first: unknown = null;
-  for (const award of (await awardTitles()).filter((t) => t.active).map((t) => t.code)) {
-    try { await ensureRoom(db, { ...x, award, people: true }); return award; } catch (e) { first ??= e; }
-  }
-  throw first ?? invalid("Chưa có danh hiệu đề xuất nào đang dùng — liên hệ Ban Kiểm soát");
 }
 
 /** Khoá tuần tự theo đợt + loại đơn vị (2 người chấm chọn cùng lúc không vượt trần) */
