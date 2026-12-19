@@ -1513,3 +1513,7 @@ table.tbl .kpi-in, table.tbl td input.input { text-align: center; }
 .kpi-tbl thead th.w-14 { min-width: 5rem; }
 .kpi-tbl thead th.w-16 { min-width: 5.25rem; }
 .kpi-tbl thead th.w-24 { min-width: 7rem; }
+
+/* Dòng điểm tiêu chí: đậm, rõ hơn (nền teal + viền trên, chữ lớn hơn chút) */
+.kpi-tbl tr.kpi-sum > td { border-top: 1.5px solid color-mix(in srgb, var(--c-teal) 45%, transparent); font-size: 0.95rem; color: var(--shell-ink); }
+.kpi-tbl tr.kpi-sum > td.tabular-nums, .kpi-tbl tr.kpi-sum > td.text-right { font-size: 1.05rem; font-weight: 800; }

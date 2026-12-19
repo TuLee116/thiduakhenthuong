@@ -319,8 +319,8 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {sumRow("1.3 Tỷ lệ sản lượng thực hiện / kế hoạch", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1Ratio != null ? fmtPct(r.tc1Ratio) : ""), false, "actual")}
           {choiceRow("1.4", `BKS đánh giá giải trình nguyên nhân chưa đạt kế hoạch (Phù hợp: +${Math.round(v.tc1Bonus * 100)}%)`, "explain", ["Phù hợp", "Không phù hợp", "Chưa có"], { lock: bksLock("explain"), target: `Phù hợp: +${Math.round(v.tc1Bonus * 100)}%`, note: "Khi dưới 100%", hint: "Chỉ cần khi tỷ lệ dưới 100%." })}
           {v.tc1Points
-            ? sumRow(`ĐIỂM TIÊU CHÍ 01 (tối đa ${cfg.weights.tc1} điểm)`, (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1w))
-            : sumRow("ĐIỂM TIÊU CHÍ 01 (thang 100)", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1))}
+            ? sumRow(`ĐIỂM TIÊU CHÍ 01 (tối đa ${cfg.weights.tc1} điểm)`, (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1w), true)
+            : sumRow("ĐIỂM TIÊU CHÍ 01 (thang 100)", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1), true)}
         </tbody></table></div>
         <Scale title={`Thang điểm Tiêu chí 01 — tỷ lệ thực hiện / kế hoạch${v.tc1Points ? ` (điểm, tối đa ${cfg.weights.tc1})` : " (thang 100)"}:`}
           items={t1.map((x, i) => (x.min > 0 ? `${i > 0 ? `${p(x.min)} – <${p(t1[i - 1].min)}` : `≥ ${p(x.min)}`} → ${n(x.score)}` : `<${p(t1[i - 1]?.min ?? 0)} → ${n(x.score)}`))}
@@ -336,7 +336,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {sumRow(`2.4 Tỷ lệ phạt chưa khắc phục / sản lượng (tối đa ${cfg.tc2.max41} điểm)`, (r) => r?.tc2m24, false, "score", (r) => (r?.penaltyRate != null ? `${(r.penaltyRate * 100).toLocaleString("vi-VN", { maximumFractionDigits: 3 })}%` : ""))}
           {sumRow(`2.5 Tỷ lệ đã khắc phục (tối đa ${cfg.tc2.max42} điểm)`, (r) => (r?.tc2m42 === "NA" ? "Không áp dụng" : r?.tc2m42), false, "score", (_r, k) => { const i = cols[k].input; return i && i.penalty != null && i.unresolved != null ? (i.penalty > 0 ? fmtPct(1 - Math.min(1, i.unresolved / i.penalty)) : "Không áp dụng") : ""; })}
           {choiceRow("2.6", `Báo cáo giải trình biên bản phạt đúng thời gian quy định (Không: × ${Math.round(v.lateFactor * 100)}%)`, "onTime", ["Có", "Không"], { hint: "Chỉ cần khi có biên bản phạt." })}
-          {sumRow("ĐIỂM TIÊU CHÍ 02 (thang 100)", (r) => r?.tc2)}
+          {sumRow("ĐIỂM TIÊU CHÍ 02 (thang 100)", (r) => r?.tc2, true)}
         </tbody></table></div>
         <Scale title={`Mục 2.4 — phạt chưa khắc phục / sản lượng (tối đa ${cfg.tc2.max41}):`} items={[...t24.map((x) => (x.max === 0 ? `0% → ${n(x.score)}` : `≤ ${p(x.max)} → ${n(x.score)}`)), `> ${p(Math.max(...t24.map((x) => x.max)))} → ${n(v.over24)}`]} />
         <Scale title={`Mục 2.5 — tỷ lệ đã khắc phục (tối đa ${cfg.tc2.max42}):`} items={t25.map((x) => (x.min >= 1 ? `100% → ${n(x.score)}` : `≥ ${p(x.min)} → ${n(x.score)}`))} tail={`có khắc phục dưới mức → ${n(v.partial25)} · chưa khắc phục → ${n(v.zero25)} · không bị phạt: Tiêu chí 02 = 100`} />
@@ -358,7 +358,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {fieldRow("2.1", "Kế hoạch sản lượng năm BLĐ duyệt cho cụm", "Tỷ đồng", "plan", { hint: "Theo văn bản BLĐ giao/duyệt, chốt đầu kỳ. Điều chỉnh giữa năm phải có văn bản BLĐ." })}
           {fieldRow("2.2", "Sản lượng thực hiện trong năm", "Tỷ đồng", "actualSL", { target: plan != null ? fmt(plan) : "KH", score: (r) => r?.tc1, hint: "SL thực hiện lũy kế trong năm đến ngày chốt (chưa VAT). Điểm = 100 × thực hiện ÷ kế hoạch, tối đa 100." })}
-          {sumRow("ĐIỂM TC1 (thang 100)", (r) => r?.tc1)}
+          {sumRow("ĐIỂM TC1 (thang 100)", (r) => r?.tc1, true)}
         </tbody></table></div>
       </section>
 
