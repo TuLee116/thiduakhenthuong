@@ -241,7 +241,8 @@ export const SITE_KQ = { none: "Chưa đánh giá", pending: "Chờ Ban Lãnh đ
 function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]>, inp: SiteKpiInput): StageResult {
   const missing: string[] = [];
   const need = (code: string, x: unknown) => { if (x === null || x === undefined || x === "") missing.push(code); };
-  need("1.1", inp.plan); need("1.2", inp.actualSL); need("2.2", inp.penalty); need("2.3", inp.unresolved);
+  if (!inp.noCommit) need("1.1", inp.plan); // cụm không ký cam kết: không cần kế hoạch (Tiêu chí 01 Không áp dụng)
+  need("1.2", inp.actualSL); need("2.2", inp.penalty); need("2.3", inp.unresolved);
   const tier = kTier(cfg, inp.contractValue);
   // TC1: tỷ lệ thực hiện / cam kết theo bậc; chưa đạt 100% và giải trình phù hợp → × (1 + thưởng)
   const tc1Na = !!inp.noCommit || !isNum(inp.plan) || inp.plan <= 0;

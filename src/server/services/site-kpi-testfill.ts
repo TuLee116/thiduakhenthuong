@@ -1,7 +1,7 @@
 /**
  * DỮ LIỆU THỬ KPI CỤM từ file "KPI_15_cum_CT_BCH_V…_du_lieu_gia_dinh.xlsx" (quản trị đợt):
  *  - Đọc sheet "4. Thông tin cụm công trình" (số liệu BKS) + từng sheet cụm "5.xx" (cột Cấp 1 G · BKS J · Lãnh đạo L, diễn giải cột I).
- *  - Khớp phiếu trong đợt theo MÃ CỤM; phiếu đã chốt thì bỏ qua.
+ *  - Khớp phiếu trong đợt theo MÃ CỤM, không khớp thì theo TÊN CỤM (mã trên hệ thống có thể khác file); phiếu đã chốt thì bỏ qua.
  *  - Ghi: Thông tin cụm (target) + số liệu 3 cột → phiếu CHỐT (điểm chính thức = cột Lãnh đạo), như đã chấm đủ 3 cấp.
  *  - Lưu trạng thái cũ của từng phiếu → "Xóa dữ liệu thử" khôi phục đúng như trước khi điền. Ghi nhật ký.
  */
@@ -126,10 +126,14 @@ export async function previewTestFill(actor: Actor, periodId: string, fileName: 
   const file = await parseTestFile(buf);
   const sheets = await periodSheets(periodId);
   const byCode = new Map(sheets.map((s) => [String((s.snapshot as { code?: string }).code ?? "").toUpperCase(), s]));
+  // Mã cụm trên hệ thống có thể khác file (vd CT01 ↔ KV1-BN) → khớp tiếp theo tên cụm (bỏ chữ "Cụm", không phân biệt hoa thường)
+  const nm = (x: string) => x.normalize("NFC").replace(/^cụm\s+/i, "").replace(/\s+/g, " ").trim().toLowerCase();
+  const byName = new Map<string, (typeof sheets)[number] | null>();
+  for (const s of sheets) { const k = nm(String((s.snapshot as { name?: string }).name ?? "")); byName.set(k, byName.has(k) ? null : s); }
   const rows: TestFillPreview["rows"] = [];
   const plan: { sheetId: string; stages: SiteKpiInput[] }[] = [];
   for (const c of file) {
-    const s = byCode.get(c.code.toUpperCase());
+    const s = byCode.get(c.code.toUpperCase()) ?? byName.get(nm(c.name)) ?? undefined;
     if (!s) { rows.push({ code: c.code, name: c.name, sheetId: null, status: "missing", total: null, result: null, missing: [] }); continue; }
     const cfg = siteKpiConfigSchema.parse(s.config) as SiteKpiConfig;
     const r = computeStage(cfg, c.stages[2]);

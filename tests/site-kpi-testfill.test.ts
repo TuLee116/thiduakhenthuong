@@ -39,15 +39,20 @@ describe("Dữ liệu thử KPI cụm từ file giả định (quản trị)", (
     await saveSiteKpiSetup(f.adminA, f.period.id, { templateId: tpl.id });
     await openPeriod(f.adminA, f.period.id);
     const sheet = await prisma.siteKpiSheet.findFirstOrThrow({ where: { periodId: f.period.id } });
-    await prisma.siteKpiSheet.update({ where: { id: sheet.id }, data: { snapshot: { ...(sheet.snapshot as object), code: "KV1-DN" } } });
+    await prisma.siteKpiSheet.update({ where: { id: sheet.id }, data: { snapshot: { ...(sheet.snapshot as object), code: "KV1-DN", name: "Cụm Đà Nẵng còn lại" } } });
     const c = FX21.find((x) => x.code === "KV1-DN")!;
     const buf = await fileOf(c);
 
     await expectCode(previewTestFill(await actorOf(f.cht), f.period.id, "v21.xlsx", buf), "FORBIDDEN"); // chỉ quản trị đợt
     const p = await previewTestFill(f.adminA, f.period.id, "v21.xlsx", buf);
     expect(p.rows).toEqual([expect.objectContaining({ code: "KV1-DN", status: "fill", total: 79, result: "Không được xét", missing: [] })]);
+    // Mã khác nhưng cùng tên cụm → khớp theo tên; khác cả tên → không có phiếu
+    const byName = await previewTestFill(f.adminA, f.period.id, "v21.xlsx", await fileOf(c, "KV9-XX"));
+    expect(byName.rows[0]).toMatchObject({ status: "fill", sheetId: sheet.id });
+    await prisma.siteKpiSheet.update({ where: { id: sheet.id }, data: { snapshot: { ...(sheet.snapshot as object), code: "KV1-DN", name: "Cụm khác" } } });
     const miss = await previewTestFill(f.adminA, f.period.id, "v21.xlsx", await fileOf(c, "KV9-XX"));
     expect([miss.batchId, miss.rows[0].status]).toEqual([null, "missing"]);
+    await prisma.siteKpiSheet.update({ where: { id: sheet.id }, data: { snapshot: { ...(sheet.snapshot as object), code: "KV1-DN", name: "Cụm Đà Nẵng còn lại" } } });
 
     await commitTestFill(f.adminA, p.batchId!);
     await expectCode(commitTestFill(f.adminA, p.batchId!), "CONFLICT");
