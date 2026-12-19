@@ -173,7 +173,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
   return (
     <div style={{ "--aw": accentOf(3) } as React.CSSProperties} className="sheet space-y-4 pb-24">
       {local.banner}
-      <Hero eyebrow={`Phiếu chấm · Giải 3 · ${view.snapshot.title.no}. ${view.snapshot.title.name} (cấp ${view.snapshot.title.grade})`} title={view.snapshot.fullName}
+      <Hero eyebrow={`Phiếu chấm · Giải 3 · ${view.snapshot.title.name} (cấp ${view.snapshot.title.grade})`} title={view.snapshot.fullName}
         meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.snapshot.site ? view.snapshot.site.name : "Chưa gắn cụm"} · {view.period.name}</span></>}
         actions={<><Link href="/kpi-bch" className="btn btn-sm no-underline">← Danh sách</Link>{nominationId && <Link href={`/de-xuat/${nominationId}`} className="btn btn-sm no-underline">Phiếu đề xuất →</Link>}{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link></>}
         kpis={[{ v: `${view.status === "FINALIZED" ? 3 : view.stage}/${3}`, ring: (view.status === "FINALIZED" ? 3 : view.stage) / (3) * 100, l: "bước đã xong", sub: view.status === "FINALIZED" ? "Đã duyệt" : `Đang ở: ${["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"][view.stage]}` }]} />
@@ -242,7 +242,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
 
       <XfInfo title="A. THÔNG TIN ĐÁNH GIÁ" cells={[
         [1, "Họ và tên", view.snapshot.fullName], [5, "Kỳ đánh giá", view.period.name],
-        [2, "Chức danh", `${String(t.no).padStart(2, "0")}. ${t.name}`], [6, "Cấp bậc", view.snapshot.grade || "—"],
+        [2, "Chức danh", t.name], [6, "Cấp bậc", view.snapshot.grade || "—"],
         [3, t.projects ? `${t.projects.label}` : "Phòng ban", t.projects
           ? (es === 0 && draft
             ? <input className={`kpi-in w-24 ${draft.projects == null ? "kpi-in--empty" : ""}`} inputMode="numeric" aria-label="Số dự án phụ trách" value={draft.projects ?? ""} onChange={(e) => { const n = toNum(e.target.value); setDraft({ ...draft, projects: n === null ? null : Math.round(n) }); }} />

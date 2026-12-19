@@ -9,7 +9,7 @@ import { actorOf, buildFixture, expectCode } from "./helpers";
 
 async function setup() {
   const f = await buildFixture({ open: false });
-  const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng (hiện trường)" } });
+  const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng" } });
   await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
   await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id, siteId: f.site.id } });
   await prisma.evalAssign.deleteMany({ where: { userId: f.emp.id } });

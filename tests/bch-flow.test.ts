@@ -13,7 +13,7 @@ import { actorOf, buildFixture, expectCode } from "./helpers";
 async function opened() {
   const f = await buildFixture({ open: false });
   const tpl = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B4" } });
-  const pos = await prisma.position.create({ data: { code: "CHT", name: "Chỉ huy trưởng (hiện trường)" } });
+  const pos = await prisma.position.create({ data: { code: "CHT", name: "Chỉ huy trưởng" } });
   await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id } });
   await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
   await saveBchSetup(f.adminA, f.period.id, { templateId: tpl.id });

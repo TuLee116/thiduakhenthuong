@@ -160,7 +160,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   const colW = [...(meta ? ["4rem", null, "4.5rem", "7rem", "5.5rem"] : [null]), ...ks.flatMap((k) => ["7.5rem", "5.5rem", ...(k === 0 ? [ro ? "11rem" : "14rem"] : [])])];
   const stageHead = (
     <>
-      <tr>{meta && <th rowSpan={2} className="w-16">Mã</th>}<th rowSpan={2}>Nội dung</th>{meta && <><th rowSpan={2} className="text-center">ĐVT</th><th rowSpan={2} className="text-center">Hạn mức / Mục tiêu</th><th rowSpan={2} className="text-center">Điểm chuẩn</th></>}
+      <tr>{meta && <th rowSpan={2} className="w-16">STT</th>}<th rowSpan={2}>Nội dung</th>{meta && <><th rowSpan={2} className="text-center">ĐVT</th><th rowSpan={2} className="text-center">Hạn mức / Mục tiêu</th><th rowSpan={2} className="text-center">Điểm chuẩn</th></>}
         {ks.map((k) => <th key={k} colSpan={span(k)} className={`kpi-stage-head text-center ${sc(k, true)}`}>{COLS[k]}</th>)}</tr>
       <tr>{ks.map((k) => <Fragment key={k}><th className={`text-right ${sc(k, true)}`}>Thực tế</th><th className={`text-right ${sc(k)}`}>Điểm</th>{k === 0 && <th className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>Diễn giải / Mô tả</th>}</Fragment>)}</tr>
     </>
@@ -218,7 +218,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   /** Dòng tự tính / dòng điểm: at = "actual" (cột Thực tế) hoặc "score" (cột Điểm, mặc định); both = [Thực tế, Điểm] */
   const sumRow = (label: string, get: (r: StageResult | null) => NumOrNa | string | undefined, strong = false, at: "actual" | "score" = "score", actual?: (r: StageResult | null, k: number) => NumOrNa | string | undefined) => (
     <tr className={strong ? "kpi-sum" : "kpi-sub"}>
-      {meta ? <><td></td><td colSpan={4} className="font-semibold">{label}</td></> : <td className="font-semibold">{label}</td>}
+      {meta ? (() => { const m = /^(\d+\.\d+[a-z]?)\s+(.+)$/.exec(label); return <><td className="font-mono text-xs">{m?.[1] ?? ""}</td><td colSpan={4} className="font-semibold">{m?.[2] ?? label}</td></>; })() : <td className="font-semibold">{label}</td>}
       {ks.map((k) => {
         const r = cols[k].result;
         if (actual) return stageCells(k, showV(actual(r, k)), showV(get(r)));

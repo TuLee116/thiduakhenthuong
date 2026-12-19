@@ -18,7 +18,7 @@ const input = {
 /** EMP (công trường, chức danh 4) được phân công cho CHT chấm */
 async function setup() {
   const f = await buildFixture({ open: false });
-  const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng (hiện trường)" } });
+  const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng" } });
   await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
   await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id, siteId: f.site.id } });
   await prisma.evalAssign.deleteMany({ where: { userId: f.emp.id } });
@@ -111,7 +111,7 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     const pA = await prisma.siteProject.create({ data: { code: "A-01", name: "Dự án A", siteId: f.site.id } });
     const pB = await prisma.siteProject.create({ data: { code: "B-01", name: "Dự án B", siteId: sB.id } });
     await saveUnitReps(f.adminA, "SITE", sB.id, [f.tpB.id]);
-    const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng (hiện trường)" } });
+    const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng" } });
     await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
     await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id, projects: { set: [{ id: pA.id }, { id: pB.id }] } } });
     await prisma.evalAssign.deleteMany({ where: { userId: f.emp.id } });

@@ -640,7 +640,7 @@ export const BCH_KPI_B4: BchConfig = {
   {
    "no": 4,
    "sheet": "04. CHT hiện trường",
-   "name": "Chỉ huy trưởng (hiện trường)",
+   "name": "Chỉ huy trưởng",
    "section": "CHỈ HUY CÔNG TRƯỜNG",
    "grade": "2D",
    "assessor": "Quản lý dự án",

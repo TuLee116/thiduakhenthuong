@@ -9,8 +9,8 @@ describe("KPI cá nhân theo chức danh — cấu hình đợt", () => {
   it("gắn chức vụ → chức danh theo tên; chỉ quản trị; đợt chỉ chọn mẫu, cảnh báo chức danh chưa gắn chức vụ", async () => {
     const f = await buildFixture({ open: false });
     const tpl = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B4" } });
-    const pCht = await prisma.position.create({ data: { code: "CHT", name: "Chỉ huy trưởng (hiện trường)" } });
-    expect(suggestTitleNo(BCH_KPI_B4, "Chỉ huy trưởng (hiện trường)")).toBe(4);
+    const pCht = await prisma.position.create({ data: { code: "CHT", name: "Chỉ huy trưởng" } });
+    expect(suggestTitleNo(BCH_KPI_B4, "Chỉ huy trưởng")).toBe(4);
     expect(suggestTitleNo(BCH_KPI_B4, "giam sat")).toBe(8);
     await expectCode(savePositionTitles(await actorOf(f.emp), [{ positionId: pCht.id, titleNo: 4 }]), "FORBIDDEN");
     await savePositionTitles(f.adminA, [{ positionId: pCht.id, titleNo: 4 }]);

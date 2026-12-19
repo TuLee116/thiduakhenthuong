@@ -44,7 +44,7 @@ async function setup() {
   const pA = await prisma.siteProject.create({ data: { code: "A-01", name: "Dự án A", siteId: f.site.id } });
   const pB = await prisma.siteProject.create({ data: { code: "B-01", name: "Dự án B", siteId: sB.id } });
   await saveUnitReps(f.adminA, "SITE", sB.id, [f.tpB.id]);
-  const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng (hiện trường)" } });
+  const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng" } });
   await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
   await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id, projects: { set: [{ id: pA.id }, { id: pB.id }] } } });
   // Phân công chấm: CHT (đại diện cụm A) và TPB (đại diện cụm B) cùng được phân công chấm EMP

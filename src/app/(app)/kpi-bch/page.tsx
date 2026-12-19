@@ -67,7 +67,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
               <tbody>{list.slice(0, 500).map((r) => (
                 <tr key={r.id} className={r.myTurn ? "row-turn" : ""}>
                   <td><div className="font-semibold">{r.snapshot.fullName}</div>{r.role && <div className="text-xs text-[var(--shell-muted)]">Bạn: {r.role}</div>}</td>
-                  <td className="text-sm">{r.snapshot.title.no}. {r.snapshot.title.name}</td>
+                  <td className="text-sm">{r.snapshot.title.name}</td>
                   <td className="text-sm"><span className="whitespace-nowrap">{r.snapshot.site ? r.snapshot.site.code : "—"}</span>{r.merge && <div className="text-xs leading-snug text-indigo-700">{r.merge.merged ? (r.merge.waiting ? `kiêm nhiệm · chờ đủ ${r.merge.n} phiếu cấp 1` : `kiêm nhiệm · gộp ${r.merge.n} phiếu`) : `kiêm nhiệm · phần ${r.weight ?? "—"}%`}</div>}</td>
                   <td className="text-sm">{r.status === "FINALIZED" ? "Đã duyệt" : STEP[r.stage]}{r.myTurn && <span className="badge ml-1 bg-amber-100 text-amber-800">Đến lượt bạn</span>}</td>
                   <td><StatusBadge s={r.status} /></td>

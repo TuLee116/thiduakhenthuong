@@ -58,7 +58,7 @@ export async function exportBchSheet(actor: Actor, id: string) {
   ws.addRow([]);
   const info: [string, string][] = [
     ["Họ và tên", snap.fullName],
-    ["Chức danh KPI", `${t.no}. ${t.name} — cấp ${snap.title.grade}`],
+    ["Chức danh KPI", `${t.name} — cấp ${snap.title.grade}`],
     ["Chức vụ · Phòng ban", `${snap.position} · ${snap.department}`],
     ["Cụm công trình", snap.site ? `${snap.site.code} – ${snap.site.name}` : "Chưa gắn cụm"],
     ["Trạng thái", official ? `BKS đã duyệt (điểm chính thức)${sheet.finalizedAt ? ` – ${sheet.finalizedAt.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}` : ""}` : "Chưa duyệt – điểm tạm tính"],
