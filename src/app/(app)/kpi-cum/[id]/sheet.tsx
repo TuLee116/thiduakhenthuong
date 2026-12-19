@@ -147,7 +147,9 @@ export default function SiteKpiSheet({ view }: { view: View }) {
     if (v.trim()) notes[code] = v.slice(0, 500); else delete notes[code];
     return { ...d, notes };
   });
-  const noteCell = (code: string) => {
+  /** Diễn giải: fixed = chữ cố định của file mẫu ("—" hoặc "Khi dưới 100%"), không phải ô nhập */
+  const noteCell = (code: string, fixed?: string) => {
+    if (fixed !== undefined) return <span className="text-xs text-slate-500">{fixed}</span>;
     const v = cols[0].input?.notes?.[code] ?? "";
     if (es === 0 && draft) return <input className="kpi-note-in" value={draft.notes?.[code] ?? ""} maxLength={500} placeholder="Diễn giải…" aria-label={`Diễn giải ${code}`} onChange={(e) => setNote(code, e.target.value)} />;
     return v ? <span className="text-xs text-slate-600">{v}</span> : null;
@@ -161,22 +163,23 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       <tr>{ks.map((k) => <Fragment key={k}><th className={`text-right ${sc(k, true)}`}>Thực tế</th><th className={`text-right ${sc(k)}`}>Điểm</th>{k === 0 && <th className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>Diễn giải / Mô tả</th>}</Fragment>)}</tr>
     </>
   );
-  const fieldRow = (code: string, name: string, unit: string, f: Field, o: { int?: boolean; lock?: boolean; target?: string; score?: (r: StageResult | null) => NumOrNa | undefined; hint?: string } = {}) => (
+  /** targetOnly: dòng chỉ có số ở cột Hạn mức / mục tiêu (file mẫu: Thực tế · Điểm · Diễn giải đều "—"); note: diễn giải cố định */
+  const fieldRow = (code: string, name: string, unit: string, f: Field, o: { int?: boolean; lock?: boolean; target?: string; score?: (r: StageResult | null) => NumOrNa | undefined; hint?: string; targetOnly?: boolean; note?: string } = {}) => (
     <tr key={code}>
       {meta && <td className="font-mono text-xs">{code}</td>}
       <td><CellGuide guide={o.hint} title={`${code}. ${name}`}>{name}{o.hint && <span className="kpi-hint" aria-hidden> ⓘ</span>}</CellGuide>{!meta && <div className="text-xs text-slate-500">{code} · {unit}{o.target ? ` · mục tiêu ${o.target}` : ""}</div>}</td>
       {meta && <><td className="text-xs">{unit}</td><td className="text-right">{o.target ?? "—"}</td><td className="text-right">{o.score ? "100" : "—"}</td></>}
       {ks.map((k) => (
         <Fragment key={k}>
-          <td className={`text-right ${sc(k, true)}`}><CellGuide guide={o.hint} title={`${code}. ${name}`}>{o.lock && k === 0 && (cols[k].input?.[f] ?? null) === null ? <span className="text-xs text-slate-400" title="Ban Kiểm soát nhập ở Thông tin cụm công trình">Chờ BKS nhập</span> : cell(k, (i) => i[f], { int: o.int, set: o.lock ? undefined : (v) => setField(f, v as number | null), label: code })}</CellGuide></td>
-          <td className={`text-right ${sc(k)}`}>{o.score ? scoreCell(k, o.score(cols[k].result), 100) : ""}</td>
-          {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(code)}</td>}
+          <td className={`text-right ${sc(k, true)}`}>{o.targetOnly ? <span className="text-slate-400">—</span> : <CellGuide guide={o.hint} title={`${code}. ${name}`}>{o.lock && k === 0 && (cols[k].input?.[f] ?? null) === null ? <span className="text-xs text-slate-400" title="Ban Kiểm soát nhập ở Thông tin cụm công trình">Chờ BKS nhập</span> : cell(k, (i) => i[f], { int: o.int, set: o.lock ? undefined : (v) => setField(f, v as number | null), label: code })}</CellGuide>}</td>
+          <td className={`text-right ${sc(k)}`}>{o.score ? scoreCell(k, o.score(cols[k].result), 100) : o.targetOnly ? <span className="text-slate-400">—</span> : ""}</td>
+          {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(code, o.targetOnly ? "—" : o.note)}</td>}
         </Fragment>
       ))}
     </tr>
   );
   /** V18: ô chọn (giải trình / đúng hạn) — chữ đỏ nếu khác bên trước */
-  const choiceRow = (code: string, name: string, f: "explain" | "onTime", options: string[], o: { hint?: string; lock?: boolean; target?: string; score?: (r: StageResult | null) => NumOrNa | string | undefined } = {}) => (
+  const choiceRow = (code: string, name: string, f: "explain" | "onTime", options: string[], o: { hint?: string; lock?: boolean; target?: string; note?: string; score?: (r: StageResult | null) => NumOrNa | string | undefined } = {}) => (
     <tr key={code}>
       {meta && <td className="font-mono text-xs">{code}</td>}
       <td><CellGuide guide={o.hint} title={`${code}. ${name}`}>{name}{o.hint && <span className="kpi-hint" aria-hidden> ⓘ</span>}</CellGuide></td>
@@ -193,7 +196,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
                 </select>
               : o.lock && k === 0 && v === null ? <span className="text-xs text-slate-400">Chờ BKS nhập</span> : <span className={changed ? "font-bold text-red-600" : ""}>{v ?? ""}</span>}</td>
             <td className={`text-right ${sc(k)}`}>{o.score ? (() => { const x = o.score(cols[k].result); return typeof x === "string" && x !== "NA" ? x : fmt(x as NumOrNa); })() : ""}</td>
-            {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(code)}</td>}
+            {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(code, o.note)}</td>}
           </Fragment>
         );
       })}
@@ -294,14 +297,14 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       <section className="card space-y-2">
         <h2 className="xf-sub">TIÊU CHÍ 01 – THEO SẢN LƯỢNG <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc1}%)</span></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
-          {fieldRow("1.1", "Kế hoạch sản lượng năm của cụm (doanh thu theo sản lượng cam kết)", "Tỷ đồng", "plan", { lock: bksLock("plan"), target: view.target?.noCommit ? "Không ký cam kết" : view.target?.plan != null ? fmt(view.target.plan) : undefined, hint: bksLock("plan") ? "Target do Ban Kiểm soát thiết lập — ô này tự lấy theo target, không sửa." : "Doanh thu theo sản lượng cam kết. Cụm không ký cam kết: tick ô bên dưới (Tiêu chí 01 Không áp dụng, cụm không xét thi đua)." })}
+          {fieldRow("1.1", "Kế hoạch sản lượng năm của cụm (doanh thu theo sản lượng cam kết)", "Tỷ đồng", "plan", { lock: bksLock("plan"), targetOnly: true, target: view.target?.noCommit ? "Không ký cam kết" : view.target?.plan != null ? fmt(view.target.plan) : undefined, hint: bksLock("plan") ? "Target do Ban Kiểm soát thiết lập — ô này tự lấy theo target, không sửa." : "Doanh thu theo sản lượng cam kết. Cụm không ký cam kết: tick ô bên dưới (Tiêu chí 01 Không áp dụng, cụm không xét thi đua)." })}
           <tr>{meta && <td className="font-mono text-xs">1.1a</td>}<td colSpan={meta ? 4 : 1} className="text-sm">Cụm không ký cam kết sản lượng (Tiêu chí 01 Không áp dụng — không xét thi đua)</td>
             {ks.map((k) => <td key={k} colSpan={span(k)} className={sc(k, true)}>{k === es && draft && !bksLock("noCommit")
               ? <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!draft.noCommit} onChange={(e) => setAny({ noCommit: e.target.checked || undefined })} /> Không ký cam kết</label>
               : <span className="text-sm">{cols[k].input?.noCommit ? "Không ký cam kết" : ""}</span>}</td>)}</tr>
-          {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { lock: bksLock("actualSL"), target: view.target?.plan != null ? `${fmt(view.target.plan)} (100% KH)` : "100% KH", hint: "Doanh thu theo sản lượng hoàn thành, lũy kế đến ngày chốt số liệu." })}
+          {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { lock: bksLock("actualSL"), note: "—", target: view.target?.plan != null ? `${fmt(view.target.plan)} (100% KH)` : "100% KH", hint: "Doanh thu theo sản lượng hoàn thành, lũy kế đến ngày chốt số liệu." })}
           {sumRow("1.3 Tỷ lệ sản lượng thực hiện / kế hoạch", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1Ratio != null ? fmtPct(r.tc1Ratio) : ""))}
-          {choiceRow("1.4", `BKS đánh giá giải trình nguyên nhân chưa đạt kế hoạch (Phù hợp: +${Math.round(v.tc1Bonus * 100)}%)`, "explain", ["Phù hợp", "Không phù hợp", "Chưa có"], { lock: bksLock("explain"), target: `Phù hợp: +${Math.round(v.tc1Bonus * 100)}%`, hint: "Chỉ cần khi tỷ lệ dưới 100%." })}
+          {choiceRow("1.4", `BKS đánh giá giải trình nguyên nhân chưa đạt kế hoạch (Phù hợp: +${Math.round(v.tc1Bonus * 100)}%)`, "explain", ["Phù hợp", "Không phù hợp", "Chưa có"], { lock: bksLock("explain"), target: `Phù hợp: +${Math.round(v.tc1Bonus * 100)}%`, note: "Khi dưới 100%", hint: "Chỉ cần khi tỷ lệ dưới 100%." })}
           {v.tc1Points
             ? sumRow(`ĐIỂM TIÊU CHÍ 01 (tối đa ${cfg.weights.tc1} điểm)`, (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1w))
             : sumRow("ĐIỂM TIÊU CHÍ 01 (thang 100)", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1))}
