@@ -1,3 +1,4 @@
+import { attachment } from "@/lib/download";
 import { route } from "@/lib/http";
 import { requireActor } from "@/lib/auth";
 import { invalid } from "@/lib/errors";
@@ -12,6 +13,6 @@ export const GET = route(async (req) => {
   const r = await exportReport(a, periodId);
   await audit({ actorId: a.id, action: "report.exported", entityType: "Period", entityId: periodId });
   return new Response(new Uint8Array(r.buffer), {
-    headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${r.fileName}"`, "Cache-Control": "no-store" },
+    headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": attachment(r.fileName), "Cache-Control": "no-store" },
   });
 });

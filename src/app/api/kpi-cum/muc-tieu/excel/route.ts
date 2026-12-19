@@ -1,3 +1,4 @@
+import { attachment } from "@/lib/download";
 import { route } from "@/lib/http";
 import { formFileAndFields } from "@/lib/body";
 import { requireActor } from "@/lib/auth";
@@ -14,7 +15,7 @@ export const GET = route(async (req) => {
   await audit({ actorId: a.id, action: "sitekpi.target_exported", entityType: "Period", entityId: periodId, after: { rows: r.rows } });
   return new Response(new Uint8Array(r.buffer), { headers: {
     "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "Content-Disposition": `attachment; filename="${r.fileName}"`, "Cache-Control": "no-store",
+    "Content-Disposition": attachment(r.fileName), "Cache-Control": "no-store",
   } });
 });
 
