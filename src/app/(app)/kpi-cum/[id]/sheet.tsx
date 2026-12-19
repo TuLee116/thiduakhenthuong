@@ -457,15 +457,14 @@ export default function SiteKpiSheet({ view }: { view: View }) {
               const kk = [...ks].reverse().find((k) => cols[k].input && cols[k].result) ?? null;
               const inp = kk !== null ? cols[kk].input! : null, res = kk !== null ? cols[kk].result : null;
               const un = inp?.unresolved ?? null, pen = inp?.penalty ?? null, sl = inp?.actualSL ?? null;
-              const unit = v.penaltyUnit === "ty" ? "tỷ" : "triệu";
               return (
                 <div className="ref-row ref-row--note"><span>Mục 2.4 – tỷ lệ phạt chưa khắc phục</span>
                   <div className="ref-note">
-                    <div><b>Cách tính:</b> mục 2.3 ÷ mục 2.1; tỷ lệ ≤ mốc nào thì lấy điểm mốc đó.</div>
-                    <div><b>Mốc {pct(top)}:</b> {Math.abs(top - 0.002) < 1e-9 ? <>bình quân 15 cụm (tổng phạt chưa khắc phục ÷ tổng sản lượng = 0,196%) làm tròn lên; </> : null}mỗi bậc {pct(step)} = ¼ mốc {pct(top)}.</div>
-                    {res && un !== null && sl !== null && sl > 0 && (
-                      <div><b>Cụm này:</b> {num(Math.min(un, pen ?? un))} {unit} ÷ {num(sl)} tỷ = <b>{res.penaltyRate != null ? pct(res.penaltyRate) : "—"}</b> → mục 2.4 = <b>{res.tc2m24 != null ? num(res.tc2m24) : "—"}</b> điểm.</div>
-                    )}
+                    <div>
+                      Tỷ lệ = phạt chưa và không khắc phục được (2.3) ÷ sản lượng hoàn thành (2.1).{" "}
+                      {Math.abs(top - 0.002) < 1e-9 ? <>Tỷ lệ chung của 15 cụm là 0,196%, làm tròn lên thành mốc 0,20%; mỗi bậc {pct(step)} là ¼ của 0,20%.</> : <>Mỗi bậc {pct(step)}, vượt {pct(top)} → 0 điểm.</>}
+                      {res && un !== null && sl !== null && sl > 0 && res.penaltyRate != null && <> Cụm này: {num(Math.min(un, pen ?? un))} ÷ {num(sl)} = <b>{pct(res.penaltyRate)}</b> → <b>{res.tc2m24 != null ? num(res.tc2m24) : "—"}</b> điểm.</>}
+                    </div>
                   </div>
                 </div>
               );
