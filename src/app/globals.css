@@ -1484,3 +1484,14 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 .ref-diff { margin-top: 10px; font-size: 13px; font-weight: 700; }
 .ref-diff.up { color: #047857; } .ref-diff.down { color: #b91c1c; }
 .kpi-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--aw, #2563eb) 9%, transparent); color: var(--shell-ink); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Phiếu KPI cụm: cân đối cột chấm + đường kẻ cột mảnh, nhạt (nhìn ra cột, không nổi hơn vạch phân bước) */
+.kpi-tbl th, .kpi-tbl td { border-left: 1px solid color-mix(in srgb, var(--shell-line) 85%, transparent); }
+.kpi-tbl tr > :first-child { border-left: 0; }
+.kpi-tbl tbody td { border-bottom: 1px solid color-mix(in srgb, var(--shell-line) 70%, transparent); }
+.kpi-tbl .kpi-stage-start { border-left: 2px solid color-mix(in srgb, var(--shell-ink) 22%, transparent); }
+/* Số trong cột chấm (Thực tế · Điểm) căn giữa → khối của từng bước cân đối; Diễn giải giữ căn trái */
+.kpi-tbl td.kpi-s0:not(.kpi-note-col), .kpi-tbl td.kpi-s1, .kpi-tbl td.kpi-s2,
+.kpi-tbl thead tr:last-child th.kpi-s0:not(.kpi-note-col), .kpi-tbl thead tr:last-child th.kpi-s1, .kpi-tbl thead tr:last-child th.kpi-s2 { text-align: center; }
+.kpi-tbl td .kpi-in { text-align: center; }
+.kpi-tbl .kpi-txt { text-align: center; }

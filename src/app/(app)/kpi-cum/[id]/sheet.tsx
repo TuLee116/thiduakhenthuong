@@ -157,7 +157,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
     return v ? <span className="text-xs text-slate-600">{v}</span> : null;
   };
   /** Cột cố định cho các khối bảng xếp chồng: Nội dung / Thực tế / Điểm thẳng hàng từ khối này sang khối khác */
-  const colW = [...(meta ? ["4rem", null, "4.5rem", "6.5rem", "4.5rem"] : [null]), ...ks.flatMap((k) => ["9.5rem", "4.5rem", ...(k === 0 ? [ro ? "11rem" : "14rem"] : [])])];
+  const colW = [...(meta ? ["4rem", null, "4.5rem", "6.5rem", "4.5rem"] : [null]), ...ks.flatMap((k) => ["7.5rem", "5.5rem", ...(k === 0 ? [ro ? "11rem" : "14rem"] : [])])];
   const stageHead = (
     <>
       <tr>{meta && <th rowSpan={2} className="w-16">Mã</th>}<th rowSpan={2}>Nội dung</th>{meta && <><th rowSpan={2} className="w-16">ĐVT</th><th rowSpan={2} className="w-24 text-right">Hạn mức / Mục tiêu</th><th rowSpan={2} className="w-16 text-right">Điểm chuẩn</th></>}
