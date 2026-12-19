@@ -110,7 +110,16 @@ export async function getSheetView(actor: Actor, id: string) {
   const changes = [1, 2].map((k) => (stages[k].input && stages[k - 1].input ? changedCells(cfg, stages[k - 1].input!, stages[k].input!) : { count: 0, cells: [] as string[] }));
   const people = await prisma.user.findMany({ where: { id: { in: [s.preparerId, s.checkerId, s.finalizerId] } }, select: { id: true, fullName: true, email: true, code: true } });
   const who = (uid: string) => { const u = people.find((x) => x.id === uid); return u ? `${u.fullName}${u.email ? ` (${loginId(u.email)})` : ""}` : "—"; };
+  // Tham chiếu so sánh (không cho Cấp 1): hạng của cụm trong đợt, bình quân / cao nhất các cụm có điểm
+  let peer: { rank: number | null; of: number; avg: number | null; best: number | null; a: number | null } | null = null;
+  if (!l1) {
+    const sum = await periodSummary(actor, s.periodId).catch(() => null);
+    const rows = (sum?.rows ?? []).filter((r) => r.a !== null) as { id: string; a: number; overallRank: number | null }[];
+    const me = sum?.rows.find((r) => r.id === s.id);
+    if (rows.length) peer = { rank: me && me.a !== null ? me.overallRank ?? null : null, of: rows.length, a: me?.a ?? null, avg: Math.round((rows.reduce((t, r) => t + r.a, 0) / rows.length) * 10) / 10, best: Math.max(...rows.map((r) => r.a)) };
+  }
   return {
+    peer,
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 2, returnReason: s.returnReason,
     period: s.period, snapshot: s.snapshot as { code: string; name: string; location: string; template: { code: string; name: string } },
     config: cfg, stages, changes, access: acc, visibleStages, target: targetOf(s),

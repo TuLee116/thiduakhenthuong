@@ -23,6 +23,8 @@ type View = {
   config: SiteKpiConfig; stages: Stage[]; visibleStages: number[]; changes: { count: number; cells: string[] }[];
   access: { edit: boolean; editStage: number | null; canSubmit: boolean; canApprove: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean; canReset?: boolean };
   people: { preparer: string; checker: string; finalizer: string };
+  /** Tham chiếu so sánh trong đợt (không gửi cho Cấp 1) */
+  peer?: { rank: number | null; of: number; avg: number | null; best: number | null; a: number | null } | null;
 };
 type Field = "contractCount" | "contractValue" | "plan" | "actualSL" | "slCum" | "penalty" | "unresolved" | "iv1a" | "docValue";
 
@@ -432,6 +434,37 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {!onlyL1 && <tr><td className="font-semibold">Số ô đã điều chỉnh so với bên trước</td>
             {ks.map((k) => { if (k === 0) return <td key={k} className={`text-right ${sc(k, true)}`}>—</td>; const p = cols[k - 1].input, n = cols[k].input; const ch = p && n ? changedCells(cfg, p, n) : null; return <td key={k} className={`text-right ${sc(k, true)}`} title={ch?.cells.join(", ")}>{ch ? ch.count : ""}</td>; })}</tr>}
         </tbody></table></div>
+      </section>
+
+      <section className="card space-y-3">
+        <h2 className="xf-h">D. THAM CHIẾU ĐÁNH GIÁ <span className="muted text-sm font-normal">(cách tính, xếp loại{view.peer ? ", so sánh trong đợt" : ""})</span></h2>
+        <div className={`ref-grid ${view.peer ? "" : "ref-grid--one"}`}>
+          <div className="ref-box">
+            <div className="ref-row"><span>Tổng điểm (thang 100)</span><b>{v18 ? `TC1 (tối đa ${cfg.weights.tc1}) + TC2 × ${cfg.weights.tc2}% + TC3 × ${cfg.weights.tc3}%` : `TC1 × ${cfg.weights.tc1}% + TC2 × ${cfg.weights.tc2}% + TC3 × ${cfg.weights.tc3}%`}</b></div>
+            <div className="ref-row"><span>Xếp loại</span><span className="ref-chips">{[...cfg.grading].sort((a, b) => b.min - a.min).map((g) => <i key={g.label} className="kpi-chip">≥ {g.min} → {g.label}</i>)}<i className="kpi-chip">dưới {Math.min(...cfg.grading.map((g) => g.min))} → {cfg.fallback}</i></span></div>
+            {cfg.v18 && <div className="ref-row"><span>Lỗi nghiêm trọng</span><span className="ref-chips">
+              {cfg.v18.noAward.map((c) => <i key={c} className="kpi-chip ref-bad" title={cfg.criteria.find((x) => x.code === c)?.name}>{c} {cfg.criteria.find((x) => x.code === c)?.short} → Không được xét</i>)}
+              {cfg.v18.pending.map((c) => <i key={c} className="kpi-chip ref-warn" title={cfg.criteria.find((x) => x.code === c)?.name}>{c} {cfg.criteria.find((x) => x.code === c)?.short} → Chờ Ban Lãnh đạo xem xét</i>)}
+            </span></div>}
+            <div className="ref-row"><span>Hệ số K (quy mô)</span><span className="ref-chips">{[...cfg.kTiers].sort((a, b) => a.min - b.min).map((t) => <i key={t.label} className="kpi-chip">{t.label}: từ {t.min.toLocaleString("vi-VN")} tỷ → K {t.k.toLocaleString("vi-VN", { minimumFractionDigits: 2 })}</i>)}<i className="kpi-chip">lỗi {cfg.criteria.filter((c) => c.resetK).map((c) => c.code).join(", ")} → K = 1,00</i></span></div>
+          </div>
+          {view.peer && (() => {
+            const pe = view.peer!;
+            const diff = pe.a !== null && pe.avg !== null ? Math.round((pe.a - pe.avg) * 10) / 10 : null;
+            return (
+              <div className="ref-box ref-peer">
+                <div className="ref-peer-h">So sánh trong đợt <small>({pe.of} cụm có điểm, theo cột mới nhất)</small></div>
+                <div className="ref-kpis">
+                  <div><span>Hạng</span><b>{pe.rank ?? "—"}<small> / {pe.of}</small></b></div>
+                  <div><span>Điểm cụm</span><b>{fmt(pe.a, 1)}</b></div>
+                  <div><span>Bình quân các cụm</span><b>{fmt(pe.avg, 1)}</b></div>
+                  <div><span>Cao nhất</span><b>{fmt(pe.best, 1)}</b></div>
+                </div>
+                {diff !== null && <div className={`ref-diff ${diff >= 0 ? "up" : "down"}`}>{diff >= 0 ? "▲" : "▼"} {diff >= 0 ? "Cao hơn" : "Thấp hơn"} bình quân {Math.abs(diff).toLocaleString("vi-VN")} điểm</div>}
+              </div>
+            );
+          })()}
+        </div>
       </section>
 
       {es !== null && (

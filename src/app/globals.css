@@ -1460,3 +1460,27 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 .aw-crit { display: flex; flex-direction: column; }
 .aw-crit > .aw-split, .aw-crit > .aw-split-note { margin-top: auto; }
 .aw-crit > ol { margin-bottom: 12px; }
+/* Phiếu KPI cụm · D. Tham chiếu đánh giá */
+.ref-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(18rem, 1fr); gap: 14px; }
+.ref-grid--one { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1100px) { .ref-grid { grid-template-columns: minmax(0, 1fr); } }
+.ref-box { border: 1px solid var(--shell-line); border-radius: 12px; padding: 6px 14px; background: var(--shell-panel); }
+.ref-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 0; border-top: 1px dashed var(--shell-line); font-size: 13px; }
+.ref-row:first-child { border-top: 0; }
+.ref-row > span:first-child { font-weight: 700; color: var(--shell-muted); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+.ref-row b { font-weight: 700; }
+.ref-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ref-chips .kpi-chip { font-style: normal; }
+.ref-bad { background: #fee2e2 !important; color: #b91c1c !important; }
+.ref-warn { background: #fef3c7 !important; color: #92400e !important; }
+.ref-peer { padding: 12px 14px; }
+.ref-peer-h { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--shell-muted); margin-bottom: 10px; }
+.ref-peer-h small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.ref-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ref-kpis > div { padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--shell-line) 35%, transparent); }
+.ref-kpis span { display: block; font-size: 11px; font-weight: 700; color: var(--shell-muted); text-transform: uppercase; }
+.ref-kpis b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ref-kpis b small { font-size: 12px; font-weight: 600; color: var(--shell-muted); }
+.ref-diff { margin-top: 10px; font-size: 13px; font-weight: 700; }
+.ref-diff.up { color: #047857; } .ref-diff.down { color: #b91c1c; }
+.kpi-chip { display: inline-block; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--aw, #2563eb) 9%, transparent); color: var(--shell-ink); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
