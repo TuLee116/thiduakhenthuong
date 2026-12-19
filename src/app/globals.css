@@ -1517,3 +1517,8 @@ table.tbl .kpi-in, table.tbl td input.input { text-align: center; }
 /* Dòng điểm tiêu chí: đậm, rõ hơn (nền teal + viền trên, chữ lớn hơn chút) */
 .kpi-tbl tr.kpi-sum > td { border-top: 1.5px solid color-mix(in srgb, var(--c-teal) 45%, transparent); font-size: 0.875rem; color: var(--shell-ink); }
 .kpi-tbl tr.kpi-sum > td.tabular-nums, .kpi-tbl tr.kpi-sum > td.text-right { font-size: 0.9375rem; font-weight: 700; }
+
+/* Mục D: dòng giải thích (mục 2.4) */
+.ref-row--note { align-items: start; }
+.ref-note { display: grid; gap: 4px; line-height: 1.55; color: var(--shell-ink); }
+.ref-note b { font-weight: 700; }

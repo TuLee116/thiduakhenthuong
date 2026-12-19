@@ -446,6 +446,31 @@ export default function SiteKpiSheet({ view }: { view: View }) {
               {cfg.v18.pending.map((c) => <i key={c} className="kpi-chip ref-warn" title={cfg.criteria.find((x) => x.code === c)?.name}>{c} {cfg.criteria.find((x) => x.code === c)?.short} → Chờ Ban Lãnh đạo xem xét</i>)}
             </span></div>}
             <div className="ref-row"><span>Hệ số K (quy mô)</span><span className="ref-chips">{[...cfg.kTiers].sort((a, b) => a.min - b.min).map((t) => <i key={t.label} className="kpi-chip">{t.label}: từ {t.min.toLocaleString("vi-VN")} tỷ → K {t.k.toLocaleString("vi-VN", { minimumFractionDigits: 2 })}</i>)}<i className="kpi-chip">lỗi {cfg.criteria.filter((c) => c.resetK).map((c) => c.code).join(", ")} → K = 1,00</i></span></div>
+            {cfg.v18 && (() => {
+              // Mục 2.4: chỉ giải thích (không đổi công thức) — cách tính, ý nghĩa mốc cao nhất, ví dụ bằng số của cụm này
+              const v = cfg.v18!;
+              const t24 = [...v.b24].sort((a, b) => a.max - b.max);
+              const top = Math.max(...t24.map((x) => x.max));
+              const pct = (x: number) => `${(x * 100).toLocaleString("vi-VN", { maximumFractionDigits: 3 })}%`;
+              const num = (x: number) => x.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+              const perTy = top * 1000; // triệu đồng phạt / 1 tỷ sản lượng
+              const step = t24.find((x) => x.max > 0)?.max ?? 0;
+              const kk = [...ks].reverse().find((k) => cols[k].input && cols[k].result) ?? null;
+              const inp = kk !== null ? cols[kk].input! : null, res = kk !== null ? cols[kk].result : null;
+              const un = inp?.unresolved ?? null, pen = inp?.penalty ?? null, sl = inp?.actualSL ?? null;
+              const unit = v.penaltyUnit === "ty" ? "tỷ" : "triệu";
+              return (
+                <div className="ref-row ref-row--note"><span>Mục 2.4 – tỷ lệ phạt chưa khắc phục</span>
+                  <div className="ref-note">
+                    <div><b>Cách tính:</b> Tỷ lệ = Giá trị phạt chưa và không khắc phục được (mục 2.3) ÷ Sản lượng hoàn thành trong năm (mục 2.1){v.penaltyUnit === "ty" ? "" : " — phạt tính bằng triệu, sản lượng bằng tỷ nên quy đổi ×1.000"}. So tỷ lệ với các mốc: thấp hơn hoặc bằng mốc nào thì lấy điểm mốc đó.</div>
+                    <div><b>Mốc {pct(top)} nghĩa là:</b> cứ 1 tỷ đồng sản lượng hoàn thành thì phạt chưa khắc phục không quá {num(perTy)} triệu đồng (100 tỷ sản lượng ↔ {num(perTy * 100)} triệu). Vượt {pct(top)} → mục 2.4 = {num(v.over24)} điểm. Mỗi bậc cách nhau {pct(step)} (≈ {num(step * 1000)} triệu / 1 tỷ sản lượng). Các mốc theo Bảng 3 – Tiêu chí 02 của mẫu KPI cụm, không thay đổi cách tính.</div>
+                    {res && un !== null && sl !== null && sl > 0 && (
+                      <div><b>Cụm này ({["BCH tự đánh giá", "BKS kiểm tra", "BLĐ chốt"][kk!]}):</b> {num(Math.min(un, pen ?? un))} {unit} ÷ {num(sl)} tỷ = <b>{res.penaltyRate != null ? pct(res.penaltyRate) : "—"}</b> → mục 2.4 = <b>{res.tc2m24 != null ? num(res.tc2m24) : "—"}</b> điểm.</div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
           {view.peer && (() => {
             const pe = view.peer!;
