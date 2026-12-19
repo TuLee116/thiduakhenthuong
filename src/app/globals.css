@@ -1414,7 +1414,7 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 /* Cấp 1 chưa chọn danh hiệu đề xuất */
 .nb-need { border-color: #f59e0b !important; background: #fffbeb !important; color: #92400e; font-weight: 600; }
 /* Phiếu KPI cụm: chữ trong ô số liệu (Không áp dụng, Thiếu số liệu…) xuống dòng gọn trong ô, không tràn sang cột khác */
-.kpi-tbl td { overflow-wrap: anywhere; }
+.kpi-tbl td { overflow-wrap: break-word; }
 .kpi-txt { display: inline-block; max-width: 100%; white-space: normal; font-size: 11.5px; line-height: 1.25; font-weight: 600; text-align: right; }
 
 /* Kết quả đánh giá: chọn sắp xếp (Theo xếp hạng / Danh sách ban đầu) */
@@ -1495,3 +1495,19 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 .kpi-tbl thead tr:last-child th.kpi-s0:not(.kpi-note-col), .kpi-tbl thead tr:last-child th.kpi-s1, .kpi-tbl thead tr:last-child th.kpi-s2 { text-align: center; }
 .kpi-tbl td .kpi-in { text-align: center; }
 .kpi-tbl .kpi-txt { text-align: center; }
+/* Tiêu đề bảng phiếu: chữ xuống dòng gọn trong ô, không chạm vạch */
+.kpi-tbl thead th { white-space: normal; line-height: 1.25; padding-left: 8px; padding-right: 8px; }
+
+/* Toàn hệ thống: tiêu đề cột của mọi bảng căn giữa, canh giữa theo chiều dọc */
+table.tbl thead th, table.kpi-tbl thead th, table.xl thead th { text-align: center !important; vertical-align: middle; }
+
+/* Toàn hệ thống: ô số căn giữa theo tiêu đề (cân đối với tiêu đề căn giữa) */
+table.tbl tbody td.text-right, table.tbl tfoot td.text-right, table.kpi-tbl tbody td.text-right { text-align: center; }
+table.tbl .kpi-in, table.tbl td input.input { text-align: center; }
+/* Bảng phiếu: STT không xuống dòng; tiêu đề phụ (Thực tế, Điểm…) không ngắt; cột ngắn có độ rộng tối thiểu */
+.kpi-tbl tbody td:first-child { white-space: nowrap; }
+.kpi-tbl thead tr:last-child th { white-space: nowrap; }
+.kpi-tbl thead th.w-10 { min-width: 3.25rem; }
+.kpi-tbl thead th.w-14 { min-width: 5rem; }
+.kpi-tbl thead th.w-16 { min-width: 5.25rem; }
+.kpi-tbl thead th.w-24 { min-width: 7rem; }

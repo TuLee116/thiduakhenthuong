@@ -157,10 +157,10 @@ export default function SiteKpiSheet({ view }: { view: View }) {
     return v ? <span className="text-xs text-slate-600">{v}</span> : null;
   };
   /** Cột cố định cho các khối bảng xếp chồng: Nội dung / Thực tế / Điểm thẳng hàng từ khối này sang khối khác */
-  const colW = [...(meta ? ["4rem", null, "4.5rem", "6.5rem", "4.5rem"] : [null]), ...ks.flatMap((k) => ["7.5rem", "5.5rem", ...(k === 0 ? [ro ? "11rem" : "14rem"] : [])])];
+  const colW = [...(meta ? ["4rem", null, "4.5rem", "7rem", "5.5rem"] : [null]), ...ks.flatMap((k) => ["7.5rem", "5.5rem", ...(k === 0 ? [ro ? "11rem" : "14rem"] : [])])];
   const stageHead = (
     <>
-      <tr>{meta && <th rowSpan={2} className="w-16">Mã</th>}<th rowSpan={2}>Nội dung</th>{meta && <><th rowSpan={2} className="w-16">ĐVT</th><th rowSpan={2} className="w-24 text-right">Hạn mức / Mục tiêu</th><th rowSpan={2} className="w-16 text-right">Điểm chuẩn</th></>}
+      <tr>{meta && <th rowSpan={2} className="w-16">Mã</th>}<th rowSpan={2}>Nội dung</th>{meta && <><th rowSpan={2} className="text-center">ĐVT</th><th rowSpan={2} className="text-center">Hạn mức / Mục tiêu</th><th rowSpan={2} className="text-center">Điểm chuẩn</th></>}
         {ks.map((k) => <th key={k} colSpan={span(k)} className={`kpi-stage-head text-center ${sc(k, true)}`}>{COLS[k]}</th>)}</tr>
       <tr>{ks.map((k) => <Fragment key={k}><th className={`text-right ${sc(k, true)}`}>Thực tế</th><th className={`text-right ${sc(k)}`}>Điểm</th>{k === 0 && <th className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>Diễn giải / Mô tả</th>}</Fragment>)}</tr>
     </>
