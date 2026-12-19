@@ -1487,7 +1487,9 @@ input.xl-in--bad, select.xl-in--bad { outline: 2px solid #ef4444; outline-offset
 
 /* Phiếu KPI cụm: cân đối cột chấm + đường kẻ cột mảnh, nhạt (nhìn ra cột, không nổi hơn vạch phân bước) */
 .kpi-tbl th, .kpi-tbl td { border-left: 1px solid color-mix(in srgb, var(--shell-line) 85%, transparent); }
-.kpi-tbl tr > :first-child { border-left: 0; }
+.kpi-tbl tr > :first-child:not(.kpi-stage-start) { border-left: 0; }
+/* Hàng tiêu đề thứ 2 (Thực tế · Điểm…): ô đầu là ô mở đầu bước, giữ vạch phân bước */
+.kpi-tbl thead tr + tr > th.kpi-stage-start, .kpi-tbl tr > .kpi-stage-start { border-left: 2px solid color-mix(in srgb, var(--shell-ink) 22%, transparent); }
 .kpi-tbl tbody td { border-bottom: 1px solid color-mix(in srgb, var(--shell-line) 70%, transparent); }
 .kpi-tbl .kpi-stage-start { border-left: 2px solid color-mix(in srgb, var(--shell-ink) 22%, transparent); }
 /* Số trong cột chấm (Thực tế · Điểm) căn giữa → khối của từng bước cân đối; Diễn giải giữ căn trái */
