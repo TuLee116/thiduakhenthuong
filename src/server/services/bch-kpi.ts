@@ -139,3 +139,21 @@ export async function bindTitlesToPositions(admin: Actor, templateId: string, mo
   await audit({ actorId: admin.id, action: "bch.titles_bound", entityType: "BchKpiTemplate", entityId: templateId, after: { mode, auto, created, skipped } });
   return { auto, created, skipped };
 }
+
+/** Bảng "Trọng số 4 nhóm tiêu chí = Điểm tối đa" theo chức danh — lấy từ mẫu KPI của đợt thật gần nhất (không có: mẫu mặc định) */
+export async function bchWeightTable() {
+  const p = await prisma.period.findFirst({ where: { isDemo: false, bchKpiTemplateId: { not: null } }, orderBy: { startDate: "desc" }, select: { bchKpiTemplate: { select: { code: true, name: true, config: true } } } });
+  const tpl = p?.bchKpiTemplate ?? (await prisma.bchKpiTemplate.findFirst({ where: { isDefault: true }, select: { code: true, name: true, config: true } }));
+  if (!tpl) return null;
+  const cfg = bchConfigSchema.safeParse(tpl.config);
+  if (!cfg.success) return null;
+  const sections: { name: string; rows: { no: number; name: string; grade: string; w: [number, number, number, number]; total: number }[] }[] = [];
+  for (const t of cfg.data.titles) {
+    const g = (c: string) => Math.round(t.criteria.filter((x) => x.group === c).reduce((a, x) => a + x.weight, 0) * 100) / 100;
+    const w: [number, number, number, number] = [g("I"), g("II"), g("III"), g("IV")];
+    let s = sections.find((x) => x.name === t.section);
+    if (!s) sections.push((s = { name: t.section, rows: [] }));
+    s.rows.push({ no: t.no, name: t.name, grade: t.grade, w, total: Math.round(w.reduce((a, x) => a + x, 0) * 100) / 100 });
+  }
+  return { template: { code: tpl.code, name: tpl.name }, sections };
+}

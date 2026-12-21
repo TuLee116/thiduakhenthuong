@@ -62,7 +62,7 @@ function Report({ r, pid, keep, order }: SecProps) {
                 <tr key={x.id}>
                   {!own && <td><Rank n={x.a === null ? null : x.rank} /></td>}
                   <td><Link href={`/kpi-bch/${x.id}`} className="row-link">{x.snapshot.fullName}</Link><Kn parts={x.parts} coverage={x.coverage} /></td>
-                  <td className="text-[13px]">{x.parts.length ? <span className="text-[var(--shell-muted)]">{x.parts.length} phần</span> : <span title={x.snapshot.site?.name}>{x.snapshot.site?.code ?? "—"}</span>}</td>
+                  <td className="text-[13px]">{x.parts.length ? <span className="text-[var(--shell-muted)]">{x.parts.length} phần</span> : <span title={x.snapshot.site?.code}>{x.snapshot.site?.name ?? "—"}</span>}</td>
                   {GROUPS.map(([k]) => <td key={k} className="text-right"><G v={x.groups?.[k]} max={x.groupMax?.[k]} /></td>)}
                   <td><Score v={x.a} /></td>{!own && <><td><ClassLabel label={x.classification} /></td><td><Award a={x.award} /></td></>}<td><StatusBadge s={x.status} /></td>
                 </tr>

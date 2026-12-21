@@ -16,6 +16,8 @@ import { awardTitles, awardUsage, canEditAwards } from "@/server/services/award-
 import { AwardEditor } from "../de-xuat/award-editor";
 import { boardUnits } from "../de-xuat/units";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
+import { bchWeightTable } from "@/server/services/bch-kpi";
+import { BchWeights } from "./weights";
 
 export const dynamic = "force-dynamic";
 const STEP = ["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"];
@@ -31,6 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const review = await nominationReviewBoard(a, "SITE");
   const limits = await limitBoard(a, "SITE");
   const awards = await awardTitles();
+  const weights = await bchWeightTable();
   const units = (await isRepresentative(a)) ? boardUnits(await nominationBoard(a), "SITE") : [];
   const inBoard = new Set(units.flatMap((u) => u.members.flatMap((m) => (m.item?.sheetId ? [m.item.sheetId] : []))));
   const others = rows.filter((r) => !inBoard.has(r.id));
@@ -48,6 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
       {units.length > 0 && <NominationBoard units={units} awards={awards} />}
       {canEditAwards(a) && <AwardEditor awards={awards} usage={await awardUsage()} />}
       <LimitPanel periods={limits} site={true} awards={awards} />
+      {weights && <BchWeights data={weights} />}
       {review.length > 0 && <ReviewBoard lists={review} site={true} canReview={isLevel2(a) || isLevel3(a)} awards={awards} />}
       {(others.length > 0 || !!sp.q || !!sp.turn) && <form className="crit-card flex flex-wrap items-center gap-2" method="get">
         <input name="q" defaultValue={sp.q ?? ""} className="input max-w-72" placeholder="Tìm tên, mã, chức danh, cụm…" />
@@ -68,7 +72,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
                 <tr key={r.id} className={r.myTurn ? "row-turn" : ""}>
                   <td><div className="font-semibold">{r.snapshot.fullName}</div>{r.role && <div className="text-xs text-[var(--shell-muted)]">Bạn: {r.role}</div>}</td>
                   <td className="text-sm">{r.snapshot.position || r.snapshot.title.name}{r.snapshot.position && r.snapshot.position.trim().toLowerCase() !== r.snapshot.title.name.toLowerCase() && <div className="text-xs text-[var(--shell-muted)]">Mẫu KPI: {r.snapshot.title.name}</div>}</td>
-                  <td className="text-sm"><span className="whitespace-nowrap">{r.snapshot.site ? r.snapshot.site.code : "—"}</span>{r.merge && <div className="text-xs leading-snug text-indigo-700">{r.merge.merged ? (r.merge.waiting ? `kiêm nhiệm · chờ đủ ${r.merge.n} phiếu cấp 1` : `kiêm nhiệm · gộp ${r.merge.n} phiếu`) : `kiêm nhiệm · phần ${r.weight ?? "—"}%`}</div>}</td>
+                  <td className="text-sm"><span title={r.snapshot.site?.code}>{r.snapshot.site ? r.snapshot.site.name : "—"}</span>{r.merge && <div className="text-xs leading-snug text-indigo-700">{r.merge.merged ? (r.merge.waiting ? `kiêm nhiệm · chờ đủ ${r.merge.n} phiếu cấp 1` : `kiêm nhiệm · gộp ${r.merge.n} phiếu`) : `kiêm nhiệm · phần ${r.weight ?? "—"}%`}</div>}</td>
                   <td className="text-sm">{r.status === "FINALIZED" ? "Đã duyệt" : STEP[r.stage]}{r.myTurn && <span className="badge ml-1 bg-amber-100 text-amber-800">Đến lượt bạn</span>}</td>
                   <td><StatusBadge s={r.status} /></td>
                   <td className="text-right font-semibold tabular-nums">{r.a?.toLocaleString("vi-VN", { maximumFractionDigits: 2 }) ?? "—"}</td>

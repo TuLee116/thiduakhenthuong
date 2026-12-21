@@ -1547,3 +1547,24 @@ table.tbl .kpi-in, table.tbl td input.input { text-align: center; }
 .smp-tbl td:nth-child(2) { min-width: 15rem; font-weight: 500; }
 .smp-tbl td:nth-child(4) { white-space: nowrap; }
 .smp-warn b { font-weight: 700; }
+
+/* Bảng trọng số 4 nhóm tiêu chí (KPI cá nhân công trình) — 1 sắc xanh dịu, đậm dần theo trọng số; ô bo tròn nhẹ */
+.wt-tbl { border-collapse: separate; border-spacing: 0; }
+.wt-tbl td, .wt-tbl th { font-size: 13px; }
+.wt-tbl tr.wt-sec td { background: color-mix(in srgb, var(--shell-ink) 5%, transparent); color: var(--shell-muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding-top: 10px; }
+.wt-tbl td.wt-c { text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; padding: 4px 6px; background: transparent; }
+.wt-tbl td.wt-c > span { display: block; padding: 5px 0; border-radius: 6px; }
+.wt-tbl td.wt-0 > span { background: #f3f6fa; color: #64748b; }
+.wt-tbl td.wt-1 > span { background: #e6eef7; color: #475569; }
+.wt-tbl td.wt-2 > span { background: #cfe0f1; color: #1e3a5f; }
+.wt-tbl td.wt-3 > span { background: #a9c8e8; color: #16365c; }
+.wt-tbl td.wt-4 > span { background: #5b8fc9; color: #fff; }
+.wt-tbl td.wt-5 > span { background: #2f5f9e; color: #fff; }
+[data-theme="dark"] .wt-tbl td.wt-0 > span, [data-theme="dark"] .wt-tbl td.wt-1 > span { background: color-mix(in srgb, #5b8fc9 14%, transparent); color: var(--shell-ink); }
+[data-theme="dark"] .wt-tbl td.wt-2 > span, [data-theme="dark"] .wt-tbl td.wt-3 > span { background: color-mix(in srgb, #5b8fc9 32%, transparent); color: var(--shell-ink); }
+.wt-legend { display: inline-flex; gap: 4px; margin-top: 6px; }
+.wt-legend i { font-style: normal; font-size: 11px; font-weight: 600; }
+.wt-legend i > span { display: inline-block; padding: 1px 8px; border-radius: 6px; }
+.wt-legend .wt-0 > span { background: #f3f6fa; color: #64748b; } .wt-legend .wt-1 > span { background: #e6eef7; color: #475569; }
+.wt-legend .wt-2 > span { background: #cfe0f1; color: #1e3a5f; } .wt-legend .wt-3 > span { background: #a9c8e8; color: #16365c; }
+.wt-legend .wt-4 > span { background: #5b8fc9; color: #fff; } .wt-legend .wt-5 > span { background: #2f5f9e; color: #fff; }
