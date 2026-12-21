@@ -149,7 +149,6 @@ export function scoreCriterion(c: SiteKpiCriterion, v: NumOrNa, ctx: { iv1a: num
     case "HM": return xround(v <= c.target ? c.maxScore * (1 - v / (c.target + 1)) : 0, 2);
     case "TL": return xround(c.maxScore * Math.min(v / c.target, 1), 2);
     case "LZ": {
-      if (v <= 0) return 0; // 0% = chưa có số liệu DT–CP → 0 điểm
       const base = v <= c.target ? 1 : Math.max(0, (c.target + 0.1 - v) / 0.1);
       const enough = (ctx.iv1a ?? 0) < (ctx.contractCount ?? 0) ? 0 : 1; // thiếu số liệu HĐ nào trong cụm → 0 điểm
       return xround(c.maxScore * base * enough, 2);

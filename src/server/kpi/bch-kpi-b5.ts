@@ -115,7 +115,7 @@ export const BCH_KPI_B5: BchConfig = {
      "weight": 15.0,
      "method": "DTCP",
      "allowNa": true,
-     "hint": "Cách nhập: Nhập tỷ lệ thực tế so với TĐ2. Vượt 100% thì ghi diễn giải. Tính điểm: 0% (chưa có số liệu): 0 điểm. Trên 0% đến 100%: đủ điểm. Vượt 5%: còn 50% điểm; từ 110%: 0 điểm. Ví dụ: Điểm tối đa 15: 103% → 10,50; 105% → 7,50; từ 110% → 0 điểm.",
+     "hint": "Cách nhập: Nhập tỷ lệ thực tế so với TĐ2. Vượt 100% thì ghi diễn giải. Tính điểm: Đến 100%: đủ điểm. Vượt 5%: còn 50% điểm; từ 110%: 0 điểm. Ví dụ: Điểm tối đa 15: 103% → 10,50; 105% → 7,50; từ 110% → 0 điểm.",
      "maxValue": 5.0,
      "zeroAt": 1.1
     },
@@ -289,7 +289,7 @@ export const BCH_KPI_B5: BchConfig = {
      "weight": 15.0,
      "method": "DTCP",
      "allowNa": true,
-     "hint": "Cách nhập: Nhập tỷ lệ thực tế so với TĐ2. Vượt 100% thì ghi diễn giải. Tính điểm: 0% (chưa có số liệu): 0 điểm. Trên 0% đến 100%: đủ điểm. Vượt 5%: còn 50% điểm; từ 110%: 0 điểm. Ví dụ: Điểm tối đa 15: 103% → 10,50; 105% → 7,50; từ 110% → 0 điểm.",
+     "hint": "Cách nhập: Nhập tỷ lệ thực tế so với TĐ2. Vượt 100% thì ghi diễn giải. Tính điểm: Đến 100%: đủ điểm. Vượt 5%: còn 50% điểm; từ 110%: 0 điểm. Ví dụ: Điểm tối đa 15: 103% → 10,50; 105% → 7,50; từ 110% → 0 điểm.",
      "maxValue": 5.0,
      "zeroAt": 1.1
     },
@@ -456,7 +456,7 @@ export const BCH_KPI_B5: BchConfig = {
      "weight": 15.0,
      "method": "DTCP",
      "allowNa": true,
-     "hint": "Cách nhập: Nhập tỷ lệ thực tế so với TĐ2. Vượt 100% thì ghi diễn giải. Tính điểm: 0% (chưa có số liệu): 0 điểm. Trên 0% đến 100%: đủ điểm. Vượt 5%: còn 50% điểm; từ 110%: 0 điểm. Ví dụ: Điểm tối đa 15: 103% → 10,50; 105% → 7,50; từ 110% → 0 điểm.",
+     "hint": "Cách nhập: Nhập tỷ lệ thực tế so với TĐ2. Vượt 100% thì ghi diễn giải. Tính điểm: Đến 100%: đủ điểm. Vượt 5%: còn 50% điểm; từ 110%: 0 điểm. Ví dụ: Điểm tối đa 15: 103% → 10,50; 105% → 7,50; từ 110% → 0 điểm.",
      "maxValue": 5.0,
      "zeroAt": 1.1
     },
@@ -469,7 +469,7 @@ export const BCH_KPI_B5: BchConfig = {
      "weight": 5.0,
      "method": "DTCP",
      "allowNa": true,
-     "hint": "Cách nhập: Nhập tỷ lệ thực tế so với TĐ2. Vượt 100% thì ghi diễn giải. Tính điểm: 0% (chưa có số liệu): 0 điểm. Trên 0% đến 100%: đủ điểm. Vượt 5%: còn 50% điểm; từ 110%: 0 điểm. Ví dụ: Điểm tối đa 15: 103% → 10,50; 105% → 7,50; từ 110% → 0 điểm.",
+     "hint": "Cách nhập: Nhập tỷ lệ thực tế so với TĐ2. Vượt 100% thì ghi diễn giải. Tính điểm: Đến 100%: đủ điểm. Vượt 5%: còn 50% điểm; từ 110%: 0 điểm. Ví dụ: Điểm tối đa 15: 103% → 10,50; 105% → 7,50; từ 110% → 0 điểm.",
      "maxValue": 5.0,
      "zeroAt": 1.1
     },
@@ -638,7 +638,7 @@ export const BCH_KPI_B5: BchConfig = {
      "weight": 10.0,
      "method": "DTCP",
      "allowNa": true,
-     "hint": "Cách nhập: Nhập tỷ lệ thực tế so với TĐ2. Vượt 100% thì ghi diễn giải. Tính điểm: 0% (chưa có số liệu): 0 điểm. Trên 0% đến 100%: đủ điểm. Vượt 5%: còn 50% điểm; từ 110%: 0 điểm. Ví dụ: Điểm tối đa 15: 103% → 10,50; 105% → 7,50; từ 110% → 0 điểm.",
+     "hint": "Cách nhập: Nhập tỷ lệ thực tế so với TĐ2. Vượt 100% thì ghi diễn giải. Tính điểm: Đến 100%: đủ điểm. Vượt 5%: còn 50% điểm; từ 110%: 0 điểm. Ví dụ: Điểm tối đa 15: 103% → 10,50; 105% → 7,50; từ 110% → 0 điểm.",
      "maxValue": 5.0,
      "zeroAt": 1.1
     },

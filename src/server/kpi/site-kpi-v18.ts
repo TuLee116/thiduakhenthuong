@@ -252,7 +252,7 @@ export const SITE_KPI_V18_RAW = {
    "allowNa": true,
    "resetK": false,
    "naWhen": "Cả cụm chưa công trình nào có DT–CP TĐ2 được duyệt.",
-   "hint": "Nhập tỷ lệ DT–CP thực tế (hoặc TĐ3) ÷ DT–CP TĐ2 của cả cụm (%); nhập số công trình đã có số liệu ở dòng IV.1a của phiếu. 0% (chưa có số liệu): 0 điểm. Trên 0% đến 100%: đủ điểm. Vượt 5% (105%): còn 50% điểm; vượt từ 10% (110%): 0 điểm. Số công trình có số liệu (IV.1a) ít hơn số công trình ở mục A.4: 0 điểm. Ví dụ: 100% → 7 điểm; 103% (vượt 3%) → 4.90; 105% → 3.50; từ 110% → 0 điểm.",
+   "hint": "Nhập tỷ lệ DT–CP thực tế (hoặc TĐ3) ÷ DT–CP TĐ2 của cả cụm (%); nhập số công trình đã có số liệu ở dòng IV.1a của phiếu. ≤ 100%: đủ điểm. Vượt 5% (105%): còn 50% điểm; vượt từ 10% (110%): 0 điểm. Số công trình có số liệu (IV.1a) ít hơn số công trình ở mục A.4: 0 điểm. Ví dụ: 100% → 7 điểm; 103% (vượt 3%) → 4.90; 105% → 3.50; từ 110% → 0 điểm.",
    "source": ""
   },
   {

@@ -68,11 +68,11 @@ describe("Phiếu KPI cá nhân B5 — luồng Cấp 1 → Cấp 2 → Cấp 3 g
   });
 });
 
-describe("B5 – DT–CP 0% không được đủ điểm", () => {
-  it("0% → 0 điểm; 95% → đủ điểm; 103% → giảm; 110% → 0", async () => {
+describe("B5 – DT–CP: ≤ 100% đủ điểm, > 100% trừ điểm", () => {
+  it("0% và 95% → đủ điểm; 103% → giảm; 110% → 0", async () => {
     const { scoreBchB5 } = await import("@/server/kpi/bch-kpi");
     const c = BCH_KPI_B5.titles.flatMap((t) => t.criteria).find((x) => x.method === "DTCP")!;
-    expect(scoreBchB5(c, 0)).toBe(0);
+    expect(scoreBchB5(c, 0)).toBe(c.weight);
     expect(scoreBchB5(c, 0.95)).toBe(c.weight);
     expect(scoreBchB5(c, 1)).toBe(c.weight);
     expect(scoreBchB5(c, 1.03)).toBeCloseTo(c.weight * 0.7, 2);
