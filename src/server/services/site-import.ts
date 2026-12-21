@@ -6,6 +6,7 @@
  *  - Dòng số + Mã CT → Công trình thuộc cụm; dòng "1.1, 1.2…" → hạng mục con của công trình ngay trên.
  *  - Danh sách công trình của mỗi cụm trong file THAY THẾ danh sách cũ của cụm đó. Cụm không có trong file: giữ nguyên.
  */
+import { syncSiteSnapshots } from "./site-snapshots";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -136,6 +137,7 @@ export async function commitSiteImport(admin: Actor, buf: Buffer, fileName: stri
       if (c.action === "create") stats.created++; else stats.updated++;
       await tx.user.updateMany({ where: { siteId: site.id, locationId: { not: site.locationId } }, data: { locationId: site.locationId } });
       await syncSiteProjects(tx, site, c.projects.map((x) => ({ code: x.code, name: x.name, parts: x.parts.length ? x.parts.join("; ") : null })), p._clusters.flatMap((k) => k.projects.map((x) => x.code)));
+      if (c.action !== "create") await syncSiteSnapshots(tx, { siteIds: [site.id] });
     }
   }, { timeout: 60_000 });
   await audit({ actorId: admin.id, action: "org.sites_imported", entityType: "Site", entityId: null, after: { file: fileName, ...stats, clusters: p.totals.clusters } });

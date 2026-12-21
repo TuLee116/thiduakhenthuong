@@ -46,17 +46,17 @@ function Table({ rows, w, short = false, own = false }: { rows: Row[]; w: { tc1:
     <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: short ? "84rem" : "95rem" }}>
       <Cols w={[...(own ? [] : ["4rem"]), "18rem", "7.5rem", "7.5rem", "7rem", "7.5rem", "7rem", "7rem", "7.5rem", ...(own ? [] : ["9rem"]), ...(short ? [] : ["10rem"])]} />
       <thead>
-        <tr>{!own && <th rowSpan={2}>Hạng</th>}<th rowSpan={2}>Cụm công trình</th><th colSpan={3} className="text-center">TC 01 – Theo sản lượng</th><th colSpan={2} className="text-center">TC 02 – Biên bản phạt CĐT</th><th className="text-center">TC 03</th><th rowSpan={2} className="text-right">Tổng điểm<span className="th-sub">/100</span></th>{!own && <th rowSpan={2}>Kết quả</th>}{!short && <th rowSpan={2}>Trạng thái</th>}</tr>
-        <tr><th className="text-right">Cam kết<span className="th-sub">tỷ đồng</span></th><th className="text-right">Thực hiện<span className="th-sub">tỷ đồng</span></th><th className="text-right">Điểm<span className="th-sub">/{w.tc1}</span></th><th className="text-right">Phạt / SL<span className="th-sub">%</span></th><th className="text-right">Điểm<span className="th-sub">/{w.tc2}</span></th><th className="text-right">AT-CL-TĐ-HQ<span className="th-sub">/{w.tc3}</span></th></tr>
+        <tr>{!own && <th rowSpan={2}>Hạng</th>}<th rowSpan={2}>Cụm công trình</th><th colSpan={3} className="text-center tc-h tc-h1">TC 01 – Theo sản lượng</th><th colSpan={2} className="text-center tc-h tc-h2">TC 02 – Biên bản phạt CĐT</th><th className="text-center tc-h tc-h3">TC 03</th><th rowSpan={2} className="text-right tc-h tc-h0">Tổng điểm<span className="th-sub">/100</span></th>{!own && <th rowSpan={2}>Kết quả</th>}{!short && <th rowSpan={2}>Trạng thái</th>}</tr>
+        <tr><th className="text-right tc-s tc-s1">Cam kết<span className="th-sub">tỷ đồng</span></th><th className="text-right tc-s tc-s1">Thực hiện<span className="th-sub">tỷ đồng</span></th><th className="text-right tc-s tc-s1">Điểm<span className="th-sub">/{w.tc1}</span></th><th className="text-right tc-s tc-s2">Phạt / SL<span className="th-sub">%</span></th><th className="text-right tc-s tc-s2">Điểm<span className="th-sub">/{w.tc2}</span></th><th className="text-right tc-s tc-s3">AT-CL-TĐ-HQ<span className="th-sub">/{w.tc3}</span></th></tr>
       </thead>
       <tbody>
         {rows.map((x) => (
           <tr key={x.id}>
             {!own && <td><Rank n={x.a === null ? null : x.overallRank} /></td>}
             <td><Link href={`/kpi-cum/${x.id}`} className="row-link">{x.snapshot.name}</Link><div className="text-xs text-[var(--shell-muted)]">{x.snapshot.code} · {x.snapshot.location}</div>{!own && x.flag && <div className="text-xs font-semibold text-red-700">{x.flag}</div>}</td>
-            <td className="text-right"><N v={x.plan as number | null} /></td><td className="text-right"><N v={x.actualSL as number | null} /></td><td className="text-right font-semibold"><N v={x.h} /></td>
-            <td className="text-right"><N v={pctOf(x.penaltyRate)} d={3} unit="%" /></td><td className="text-right font-semibold"><N v={x.i} /></td>
-            <td className="text-right font-semibold"><N v={x.j} /></td>
+            <td className="text-right tc-d1"><N v={x.plan as number | null} /></td><td className="text-right tc-d1"><N v={x.actualSL as number | null} /></td><td className="text-right font-semibold tc-d1"><N v={x.h} /></td>
+            <td className="text-right tc-d2"><N v={pctOf(x.penaltyRate)} d={3} unit="%" /></td><td className="text-right font-semibold tc-d2"><N v={x.i} /></td>
+            <td className="text-right font-semibold tc-d3"><N v={x.j} /></td>
             <td><Score v={x.a} d={1} /></td>{!own && <td><ClassLabel label={x.classification} /></td>}{!short && <td><StatusBadge s={x.status} /></td>}
           </tr>
         ))}

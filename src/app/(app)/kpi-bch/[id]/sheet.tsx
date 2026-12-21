@@ -1,4 +1,5 @@
 "use client";
+import { FreshInput } from "@/components/fresh-input";
 import { XfInfo, XfSwatch } from "@/components/xf-info";
 import { uiConfirm, uiPrompt } from "@/components/dialog";
 import { useLocalDraft } from "@/components/local-draft";
@@ -131,7 +132,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
       const shown = v === null || v === "N/A" ? "" : isPct(c) ? String(Number(((v as number) * 100).toFixed(4))) : String(v);
       return (
         <div className="flex items-center gap-1">
-          <input className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.no} – ${colName(k)}`} disabled={v === "N/A"}
+          <FreshInput className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.no} – ${colName(k)}`} disabled={v === "N/A"}
             value={shown} placeholder={v === "N/A" ? "N/A" : isPct(c) ? "%" : ""} onChange={(e) => { const n = toNum(e.target.value); setVal(c.no, n === null ? null : isPct(c) ? n / 100 : n); }} />
           {isPct(c) && v !== "N/A" && <span className="text-xs text-slate-400">%</span>}
           {c.allowNa && <label className="flex items-center gap-0.5 text-[11px] text-slate-500" title="Không áp dụng — ghi lý do ở Diễn giải"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.no, e.target.checked ? "N/A" : null)} />N/A</label>}
@@ -156,7 +157,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
   const planCell = (c: BchCriterion) => {
     const key = String(c.no);
     const cur = (es !== null && draft ? draft.plans?.[key] : null) ?? [...cols].reverse().find((x) => x.input?.plans?.[key] != null)?.input?.plans?.[key] ?? null;
-    if (es !== null && draft) return <input className={`kpi-in w-24 ${cur == null ? "kpi-in--empty" : ""}`} inputMode="decimal" placeholder="Kế hoạch" aria-label={`Kế hoạch tiêu chí ${c.no}`} value={draft.plans?.[key] ?? ""} onChange={(e) => setPlan(c.no, toNum(e.target.value))} />;
+    if (es !== null && draft) return <FreshInput className={`kpi-in w-24 ${cur == null ? "kpi-in--empty" : ""}`} inputMode="decimal" placeholder="Kế hoạch" aria-label={`Kế hoạch tiêu chí ${c.no}`} value={draft.plans?.[key] ?? ""} onChange={(e) => setPlan(c.no, toNum(e.target.value))} />;
     return <span>{cur == null ? "Kế hoạch: —" : `KH ${cur.toLocaleString("vi-VN")}`}</span>;
   };
   const span = 3;
@@ -245,7 +246,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
         [2, "Chức danh", <TitleCell key="cd" position={view.snapshot.position} kpi={t.name} />], [6, "Cấp bậc", view.snapshot.grade || "—"],
         [3, t.projects ? `${t.projects.label}` : "Phòng ban", t.projects
           ? (es === 0 && draft
-            ? <input className={`kpi-in w-24 ${draft.projects == null ? "kpi-in--empty" : ""}`} inputMode="numeric" aria-label="Số dự án phụ trách" value={draft.projects ?? ""} onChange={(e) => { const n = toNum(e.target.value); setDraft({ ...draft, projects: n === null ? null : Math.round(n) }); }} />
+            ? <FreshInput className={`kpi-in w-24 ${draft.projects == null ? "kpi-in--empty" : ""}`} inputMode="numeric" aria-label="Số dự án phụ trách" value={draft.projects ?? ""} onChange={(e) => { const n = toNum(e.target.value); setDraft({ ...draft, projects: n === null ? null : Math.round(n) }); }} />
             : <span>{projects ?? "—"}</span>)
           : view.snapshot.department],
         [7, "Số tiêu chí", t.criteria.length],
@@ -286,7 +287,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
                       <tr className="kpi-sub">
                         <td className="text-xs">{c.sub.code}</td><td colSpan={mobile ? 1 : 4} className="text-sm">{c.sub.name}</td>
                         {ks.map((k) => <td key={k} colSpan={span} className={`text-right ${sc(k, true)}`}>
-                          {k === es && draft ? <input className="kpi-in w-24" inputMode="numeric" value={draft.subs?.[c.no] ?? ""} onChange={(e) => setSub(c.no, toNum(e.target.value))} /> : (cols[k].input?.subs?.[String(c.no)] ?? "—")}
+                          {k === es && draft ? <FreshInput className="kpi-in w-24" inputMode="numeric" value={draft.subs?.[c.no] ?? ""} onChange={(e) => setSub(c.no, toNum(e.target.value))} /> : (cols[k].input?.subs?.[String(c.no)] ?? "—")}
                         </td>)}
                       </tr>
                     )}

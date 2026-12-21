@@ -2,6 +2,7 @@
 import { uiConfirm } from "@/components/dialog";
 /** Quản trị thêm / sửa / xoá giải thưởng bổ sung của đợt (tên, loại, tiêu chí) — ngay trên Tổng quan */
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 
@@ -35,7 +36,7 @@ export function AwardEditor({ periodId, award, mode }: { periodId: string; award
       {mode === "add"
         ? <button type="button" className="aw-add" onClick={() => { reset(); setOpen(true); }} title="Thêm giải thưởng và tiêu chí"><span aria-hidden>+</span><em>Thêm giải</em></button>
         : <button type="button" className="aw-edit" onClick={() => { reset(); setOpen(true); }} aria-label={`Sửa giải ${award?.name}`} title="Sửa giải / tiêu chí">✎</button>}
-      {open && (
+      {open && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 p-4" role="dialog" aria-modal onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
           <div className="card w-full max-w-2xl space-y-3">
             <h2 className="!mb-0">{award ? "Sửa giải thưởng" : "Thêm giải thưởng"}</h2>
@@ -66,7 +67,7 @@ export function AwardEditor({ periodId, award, mode }: { periodId: string; award
             </div>
           </div>
         </div>
-      )}
+      , document.body)}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { syncSiteSnapshots } from "@/server/services/site-snapshots";
 import { route } from "@/lib/http";
 import { jsonBody } from "@/lib/body";
 import { canAdmin, requireAdmin } from "@/lib/auth";
@@ -49,6 +50,7 @@ export const POST = route(async (req) => {
       break;
     case "location":
       r = b.id ? await prisma.location.update({ where: { id: b.id }, data: { ...base, type: b.locationType ?? "CLUSTER" } }) : await prisma.location.create({ data: { ...base, type: b.locationType ?? "CLUSTER" } });
+      if (b.id) await prisma.$transaction((tx) => syncSiteSnapshots(tx, { locationId: b.id! }));
       break;
     case "site":
       {
@@ -66,6 +68,8 @@ export const POST = route(async (req) => {
           // Cụm đổi khu vực → người thuộc cụm đổi khu vực theo
           if (prev && prev.locationId !== site.locationId) await tx.user.updateMany({ where: { siteId: site.id }, data: { locationId: site.locationId } });
           if (pj) await syncSiteProjects(tx, site, pj);
+          // Đổi mã / tên / khu vực cụm → cập nhật nhãn trên các phiếu đã tạo
+          if (prev) await syncSiteSnapshots(tx, { siteIds: [site.id] });
           return site;
         });
       }

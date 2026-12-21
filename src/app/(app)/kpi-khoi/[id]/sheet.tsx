@@ -1,4 +1,5 @@
 "use client";
+import { FreshInput } from "@/components/fresh-input";
 import { BlockSample } from "./sample";
 import { XfInfo, XfSwatch } from "@/components/xf-info";
 import { uiConfirm, uiPrompt } from "@/components/dialog";
@@ -111,7 +112,7 @@ export default function BlockSheet({ view }: { view: View }) {
       const shown = v === null || v === "N/A" ? "" : c.pct ? String(Number((v * 100).toFixed(4))) : String(v);
       return (
         <div className="flex items-center justify-end gap-1">
-          <input className={`kpi-in min-w-0 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.code}`} disabled={v === "N/A"}
+          <FreshInput className={`kpi-in min-w-0 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.code}`} disabled={v === "N/A"}
             value={shown} placeholder={v === "N/A" ? "N/A" : c.pct ? "%" : ""} onChange={(e) => { const n = toNum(e.target.value); setVal(c.code, n === null ? null : c.pct ? n / 100 : n); }} />
           {c.pct && v !== "N/A" && <span className="text-xs text-slate-400">%</span>}
           {es >= 1 && <label className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] text-slate-500" title="Không có chứng từ để đếm — loại khỏi mẫu số"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.code, e.target.checked ? "N/A" : null)} />N/A</label>}
@@ -206,7 +207,7 @@ export default function BlockSheet({ view }: { view: View }) {
                                 return (
                                   <Fragment key={k}>
                                     <td className={`text-right ${sc(k, true)}`}>
-                                      {k === es && draft ? <input className={`kpi-in w-20 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="numeric" value={v ?? ""} aria-label={`${c.code}${f}`} onChange={(e) => setDraft({ ...draft, kht: { a: draft.kht?.a ?? null, b: draft.kht?.b ?? null, [f]: toNum(e.target.value) } })} />
+                                      {k === es && draft ? <FreshInput className={`kpi-in w-20 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="numeric" value={v ?? ""} aria-label={`${c.code}${f}`} onChange={(e) => setDraft({ ...draft, kht: { a: draft.kht?.a ?? null, b: draft.kht?.b ?? null, [f]: toNum(e.target.value) } })} />
                                         : <span className={ch ? "font-bold text-red-600" : ""}>{v ?? "—"}</span>}
                                     </td>
                                     <td className={sc(k)} /><td className={nc(k)}>{noteCell(k, `${c.code}${f}`)}</td>
@@ -223,7 +224,7 @@ export default function BlockSheet({ view }: { view: View }) {
                                 const ch = changed(k, "gang", v, prevIn(k)?.gang ?? null);
                                 return (
                                   <td key={k} colSpan={3} className={`text-right ${sc(k, true)}`}>
-                                    {k === es && draft ? <input className={`kpi-in w-20 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="numeric" value={v ?? ""} aria-label="Số mốc đường găng" onChange={(e) => setDraft({ ...draft, gang: toNum(e.target.value) })} />
+                                    {k === es && draft ? <FreshInput className={`kpi-in w-20 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="numeric" value={v ?? ""} aria-label="Số mốc đường găng" onChange={(e) => setDraft({ ...draft, gang: toNum(e.target.value) })} />
                                       : <span className={ch ? "font-bold text-red-600" : ""}>{v ?? "—"}</span>} <span className="text-xs text-slate-500">{c.gang!.unit.toLowerCase()}{typeof v === "number" && v > cfg.params.gangSo ? ` · trừ thêm ${Math.round(cfg.params.gangTru * 100)}%` : ""}</span>
                                   </td>
                                 );
@@ -261,7 +262,7 @@ export default function BlockSheet({ view }: { view: View }) {
                   <div className="mb-1 text-xs font-semibold text-slate-500">{headName(k)}</div>
                   {(["xs", "tot", "total"] as const).map((f) => (
                     <label key={f} className="mr-3 inline-flex items-center gap-1">{f === "xs" ? "Xuất sắc" : f === "tot" ? "Tốt" : "Tổng phiếu"}
-                      {edit ? <input className="kpi-in w-16" inputMode="numeric" value={vt?.[f] ?? ""} onChange={(e) => setVotes(f, toNum(e.target.value))} /> : <b>{vt?.[f] ?? "—"}</b>}
+                      {edit ? <FreshInput className="kpi-in w-16" inputMode="numeric" value={vt?.[f] ?? ""} onChange={(e) => setVotes(f, toNum(e.target.value))} /> : <b>{vt?.[f] ?? "—"}</b>}
                     </label>
                   ))}
                   <span className="text-xs text-slate-500">{(cfg.params.version ?? 3) >= 8 ? <>→ điểm phiếu <b>{showVal(bc, cols[k].input?.values[bc.code] ?? null)}</b>{!onlyL1 && cols[k].result?.voteRank ? <> · xếp hạng <b>{cols[k].result!.voteRank}</b></> : null}</> : <>→ tỷ lệ {showVal(bc, cols[k].input?.values[bc.code] ?? null)}</>}</span>
@@ -289,7 +290,7 @@ export default function BlockSheet({ view }: { view: View }) {
                     return (
                       <Fragment key={k}>
                         <td className={`text-right ${sc(k, true)}`}><CellGuide guide={d.hint ?? ""} title={d.code}>{k === es && draft
-                          ? <input className={`kpi-in w-16 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="numeric" value={v ?? ""} aria-label={`Số vụ ${d.code}`} onChange={(e) => setDraft({ ...draft, dkkc: { ...draft.dkkc, [d.code]: toNum(e.target.value) } })} />
+                          ? <FreshInput className={`kpi-in w-16 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="numeric" value={v ?? ""} aria-label={`Số vụ ${d.code}`} onChange={(e) => setDraft({ ...draft, dkkc: { ...draft.dkkc, [d.code]: toNum(e.target.value) } })} />
                           : <span className={ch ? "font-bold text-red-600" : ""}>{v ?? "—"}</span>}</CellGuide></td>
                         <td className={`text-sm ${sc(k)} ${typeof v === "number" && v > 0 ? "font-semibold text-red-700" : ""}`}>{v === null ? "" : v > 0 ? "Vi phạm" : "Không"}</td>
                         <td className={nc(k)}>{noteCell(k, d.code)}</td>
