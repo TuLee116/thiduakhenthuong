@@ -9,6 +9,9 @@ import { useEffect, useRef, useState } from "react";
 
 /** Tốc độ: 1,6 = nhanh hơn file gốc 1,6 lần (~2,5 giây) */
 const SPEED = 1.6;
+/** Giữ logo đầy đủ ~1 giây trước khi bay về khung đăng nhập */
+const HOLD = 1000;
+const FLY = 3320;
 const DURATION = 3980;
 const MARK_RATIO = 586 / 2048;
 const WORD_START = 598 / 2048;
@@ -83,7 +86,9 @@ export function SignatureIntro({ target = ".auth-logo" }: { target?: string }) {
     };
     const tick = (now: number) => {
       if (start === undefined) start = now;
-      const t = Math.min(DURATION, (now - start) * SPEED);
+      // Logo hiện đủ (mốc 3320) → giữ nguyên HOLD ms rồi mới bay về khung đăng nhập
+      const raw = (now - start) * SPEED, hold = HOLD * SPEED;
+      const t = Math.min(DURATION, raw <= FLY ? raw : raw < FLY + hold ? FLY : raw - hold);
       render(t);
       if (t >= DURATION) { finish(); return; }
       raf = requestAnimationFrame(tick);

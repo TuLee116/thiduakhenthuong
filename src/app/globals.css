@@ -1642,16 +1642,15 @@ table.tbl tbody tr:hover td.tc-d1, table.tbl tbody tr:hover td.tc-d2, table.tbl 
 .sg-track b { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--sg-blue), var(--sg-red)); will-change: width; }
 @media (max-width: 700px) { .sg-stage { width: 94vw; } .sg-corners { font-size: 8px; letter-spacing: .12em; } .sg-foot { display: none; } .sg-caption { top: calc(50% + 84px); font-size: 8px; } }
 
-/* Tổng quan: thẻ "Trọng số 4 nhóm tiêu chí" ở cuối thẻ Tiêu chí chấm (Giải Cá nhân Công trình) */
+/* Tổng quan: khối "Trọng số 4 nhóm theo chức danh" ở cuối thẻ Tiêu chí chấm (Giải Cá nhân Công trình) — cùng khuôn với "Phân bổ điểm" */
 .aw-crit-wrap { position: relative; display: flex; min-width: 0; }
 .aw-crit-wrap > .aw-crit { flex: 1; min-width: 0; }
-.aw-crit.aw-crit--wt { padding-bottom: 78px; }
+.aw-crit.aw-crit--wt { padding-bottom: 64px; }
 .aw-wt-slot { position: absolute; left: 16px; right: 16px; bottom: 14px; }
-.aw-wt-btn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 12px; border-radius: 12px; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--aw) 35%, transparent); background: color-mix(in srgb, var(--aw) 7%, var(--shell-panel)); color: var(--shell-ink); transition: border-color .15s, background .15s, box-shadow .15s; }
-.aw-wt-btn > span:first-child { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--aw); color: #fff; font-size: 15px; flex-shrink: 0; }
-.aw-wt-btn > span:nth-child(2) { display: grid; gap: 1px; min-width: 0; flex: 1; }
-.aw-wt-btn b { font-size: 13px; font-weight: 800; color: var(--aw); }
-.aw-wt-btn small { font-size: 11px; color: var(--shell-muted); line-height: 1.3; }
-.aw-wt-btn > span:last-child { color: var(--aw); font-weight: 800; }
-.aw-wt-btn:hover { border-color: var(--aw); box-shadow: 0 0 0 3px color-mix(in srgb, var(--aw) 14%, transparent); }
+.aw-wt-btn { display: block; width: 100%; text-align: left; padding: 10px 0 0; border: 0; border-top: 1px solid var(--shell-line); background: none; cursor: pointer; }
+.aw-wt-btn .aw-split-h b { color: var(--aw); font-weight: 800; }
+.aw-wt-bar span { flex: 1; opacity: .55; transition: opacity .15s; }
+.aw-wt-bar span:nth-child(2) { opacity: .7; } .aw-wt-bar span:nth-child(3) { opacity: .85; } .aw-wt-bar span:nth-child(4) { opacity: 1; }
+.aw-wt-btn:hover .aw-wt-bar span { opacity: 1; }
+.aw-wt-btn:hover .aw-split-h b { text-decoration: underline; }
+.aw-wt-btn .aw-split-h { white-space: nowrap; gap: 8px; }

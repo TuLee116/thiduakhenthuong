@@ -6,7 +6,7 @@ const lvl = (x: number) => (x >= 45 ? 5 : x >= 35 ? 4 : x >= 25 ? 3 : x >= 20 ? 
 
 export function BchWeights({ data, card = false }: { data: Table; card?: boolean }) {
   return (
-    <HeroDialog btnClass={card ? "aw-wt-btn" : undefined} label={card ? <><span aria-hidden>▦</span><span><b>Trọng số 4 nhóm tiêu chí</b><small>Điểm tối đa từng nhóm theo 33 chức danh (tổng 100)</small></span><span aria-hidden>↗</span></> : "▦ Trọng số 4 nhóm tiêu chí"} eyebrow={`KPI cá nhân theo chức danh · mẫu ${data.template.name}`} title="Trọng số 4 nhóm tiêu chí = Điểm tối đa (cộng 100)">
+    <HeroDialog btnClass={card ? "aw-wt-btn" : undefined} label={card ? <><span className="aw-split-h"><span>Trọng số chức danh</span><b>Xem ↗</b></span><span className="aw-split-bar aw-wt-bar">{["An toàn", "Chất lượng", "Tiến độ", "Hiệu quả"].map((g) => <span key={g}>{g}</span>)}</span></> : "▦ Trọng số 4 nhóm tiêu chí"} eyebrow={`KPI cá nhân theo chức danh · mẫu ${data.template.name}`} title="Trọng số 4 nhóm tiêu chí = Điểm tối đa (cộng 100)">
       <span className="wt-legend">{[["≤ 10", 0], ["15", 1], ["20", 2], ["25–30", 3], ["35–40", 4], ["≥ 45", 5]].map(([l, k]) => <i key={k} className={`wt-c wt-${k}`}><span>{l}</span></i>)}<span className="ml-1 text-xs text-[var(--shell-muted)]">màu càng đậm trọng số càng cao</span></span>
       <div className="tbl-wrap"><table className="tbl wt-tbl">
         <thead><tr><th className="w-12">STT</th><th>Chức danh</th><th className="w-16">Cấp</th><th>I. An toàn</th><th>II. Chất lượng</th><th>III. Tiến độ</th><th>IV. Hiệu quả</th><th className="w-20">Cộng</th></tr></thead>
