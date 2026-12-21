@@ -1,4 +1,5 @@
 "use client";
+import { SignatureIntro } from "@/components/signature-intro";
 import { useState } from "react";
 import { api, ErrorBox, useHydrated } from "@/components/client";
 import { AuthTopbar } from "@/components/auth-topbar";
@@ -29,7 +30,8 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
   }
   return (
     <main className="auth-bg">
-      <AuthTopbar />
+      <SignatureIntro />
+      <AuthTopbar homeHref={null} />
       <form onSubmit={submit} className="auth-card space-y-4">
         <div className="space-y-1">
           {logo && (
