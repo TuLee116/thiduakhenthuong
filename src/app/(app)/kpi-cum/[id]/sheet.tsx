@@ -9,6 +9,7 @@ import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { CellGuide } from "@/components/cell-guide";
 import { Cols, minWidthRem } from "@/components/cols";
+import { SampleGuide } from "./sample";
 import { changedCells, computeStage, emptySiteKpiInput, type NumOrNa, type SiteKpiConfig, type SiteKpiCriterion, type SiteKpiInput, type StageResult } from "@/server/kpi/site-kpi";
 
 type Stage = { stage: number; label: string; input: SiteKpiInput | null; result: StageResult | null };
@@ -308,7 +309,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       <h2 className="xf-h xf-h--b">B. BẢNG CHẤM ĐIỂM</h2>
 
       <section className="card space-y-2">
-        <h2 className="xf-sub">TIÊU CHÍ 01 – THEO SẢN LƯỢNG <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc1}%)</span></h2>
+        <h2 className="xf-sub smp-h">TIÊU CHÍ 01 – THEO SẢN LƯỢNG <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc1}%)</span><SampleGuide cfg={cfg} part="tc1" /></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {fieldRow("1.1", "Kế hoạch sản lượng năm của cụm (doanh thu theo sản lượng cam kết)", "Tỷ đồng", "plan", { lock: bksLock("plan"), targetOnly: true, target: view.target?.noCommit ? "Không ký cam kết" : view.target?.plan != null ? fmt(view.target.plan) : undefined, hint: bksLock("plan") ? "Target do Ban Kiểm soát thiết lập — ô này tự lấy theo target, không sửa." : "Doanh thu theo sản lượng cam kết. Cụm không ký cam kết: tick ô bên dưới (Tiêu chí 01 Không áp dụng, cụm không xét thi đua)." })}
           <tr>{meta && <td className="font-mono text-xs">1.1a</td>}<td colSpan={meta ? 4 : 1} className="text-sm">Cụm không ký cam kết sản lượng (Tiêu chí 01 Không áp dụng — không xét thi đua)</td>
@@ -328,7 +329,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       </section>
 
       <section className="card space-y-2">
-        <h2 className="xf-sub">TIÊU CHÍ 02 – THEO BIÊN BẢN PHẠT CỦA CĐT <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc2}%)</span></h2>
+        <h2 className="xf-sub smp-h">TIÊU CHÍ 02 – THEO BIÊN BẢN PHẠT CỦA CĐT <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc2}%)</span><SampleGuide cfg={cfg} part="tc2" /></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {sumRow("2.1 Sản lượng hoàn thành trong năm (= mục 1.2)", (r) => (r ? fmt(cols[ks[0]]?.input?.actualSL ?? null) : ""), false, "actual")}
           {fieldRow("2.2", "Tổng giá trị biên bản phạt của CĐT", v.penaltyUnit === "ty" ? "Tỷ đồng" : "Triệu đồng", "penalty", { lock: bksLock("penalty"), hint: "Không bị phạt nhập 0 (Tiêu chí 02 = 100 điểm)." })}
@@ -375,7 +376,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       </>}
 
       <section className="card space-y-2">
-        <h2 className="xf-sub">TIÊU CHÍ 03 – AN TOÀN – CHẤT LƯỢNG – TIẾN ĐỘ – HIỆU QUẢ <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc3}% điểm A)</span></h2>
+        <h2 className="xf-sub smp-h">TIÊU CHÍ 03 – AN TOÀN – CHẤT LƯỢNG – TIẾN ĐỘ – HIỆU QUẢ <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc3}% điểm A)</span>{v18 && <SampleGuide cfg={cfg} part="tc3" />}</h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {cfg.groups.map((g) => (
             <Fragment key={g.code}>
