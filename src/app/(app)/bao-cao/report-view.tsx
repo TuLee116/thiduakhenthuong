@@ -11,6 +11,8 @@ import { pickMuc } from "./sections";
 import { MUC } from "./muc";
 import { ClusterPicker } from "../kpi-cum/cluster-picker";
 import { canPickClusterSites, clusterSiteOptions } from "@/server/services/cluster-kpi-sites";
+import { bchWeightTable } from "@/server/services/bch-kpi";
+import { BchWeights } from "../kpi-bch/weights";
 
 export type SP = { periodId?: string; status?: string; q?: string; muc?: string; sx?: string };
 
@@ -35,6 +37,7 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
   const cur = slug ? fixed : pickMuc(allow, r, sp.muc);
   const sum = cur ? cur.summary(r) : null;
   const picker = cur?.key === "cum" && canPickClusterSites(a) ? await clusterSiteOptions() : null;
+  const weights = cur?.key === "ct" ? await bchWeightTable() : null;
 
   return (
     <div className="space-y-4" style={{ "--aw": cur ? accentOf(cur.no) : undefined } as React.CSSProperties}>
@@ -46,6 +49,7 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {periods.length > 1 && <PeriodPicker periods={periods} value={pid} action={base} />}
             {canExcel(a) && <a className="btn btn-sm no-underline" href={`/api/reports/export?periodId=${pid}`}>⬇ Xuất Excel</a>}
+            {weights && <BchWeights data={weights} />}
             {picker && <ClusterPicker sites={picker} />}
           </div>
         </div>

@@ -50,18 +50,18 @@ export type LimitPeriod = {
 };
 
 /** BKS đặt giới hạn: dạng bảng tính — mức chung mỗi đơn vị, tổng toàn đợt, mức riêng từng đơn vị (trống = không giới hạn) */
-export function LimitPanel({ periods, site, awards }: { periods: LimitPeriod[]; site: boolean; awards: AwardOpt[] }) {
+export function LimitPanel({ periods, site, awards, defaultOpen }: { periods: LimitPeriod[]; site: boolean; awards: AwardOpt[]; defaultOpen?: boolean }) {
   if (!periods.length) return null;
-  return <>{periods.map((p) => <PeriodLimits key={p.periodId} p={p} site={site} awards={awards} />)}</>;
+  return <>{periods.map((p) => <PeriodLimits key={p.periodId} p={p} site={site} awards={awards} defaultOpen={defaultOpen} />)}</>;
 }
 
-function PeriodLimits({ p, site, awards }: { p: LimitPeriod; site: boolean; awards: AwardOpt[] }) {
+function PeriodLimits({ p, site, awards, defaultOpen }: { p: LimitPeriod; site: boolean; awards: AwardOpt[]; defaultOpen?: boolean }) {
   const cols = colsOf(awards, p.def, p.total, ...p.units.flatMap((u) => (u.own ? [u.own] : [])));
   const letter = (i: number) => String.fromCharCode(65 + i);
   const [add, setAdd] = useState("");
   const [extra, setExtra] = useState<string[]>([]);
   // Mở / đóng do người dùng quyết định (không tự đóng lại sau khi Lưu làm mới dữ liệu)
-  const [open, setOpen] = useState(() => p.editable && !any(p.def) && !any(p.total));
+  const [open, setOpen] = useState(() => defaultOpen ?? (p.editable && !any(p.def) && !any(p.total)));
   const own = p.units.filter((u) => u.own || extra.includes(u.id));
   const free = p.units.filter((u) => !u.own && !extra.includes(u.id));
   const unitWord = site ? "cụm công trình" : "phòng/ban";

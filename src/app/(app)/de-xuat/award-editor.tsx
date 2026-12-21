@@ -11,7 +11,7 @@ import type { AwardOpt } from "./awards";
 type Rowv = { key: string; code: string; name: string; short: string; needsText: boolean; active: boolean };
 const toRows = (a: AwardOpt[]): Rowv[] => a.map((x) => ({ key: x.code, code: x.code, name: x.name, short: x.short === x.name ? "" : x.short, needsText: x.needsText, active: x.active }));
 
-export function AwardEditor({ awards, usage }: { awards: AwardOpt[]; usage: Record<string, number> }) {
+export function AwardEditor({ awards, usage, defaultOpen }: { awards: AwardOpt[]; usage: Record<string, number>; defaultOpen?: boolean }) {
   const router = useRouter();
   const [base, setBase] = useState(awards);
   const [rows, setRows] = useState<Rowv[]>(() => toRows(awards));
@@ -55,7 +55,7 @@ export function AwardEditor({ awards, usage }: { awards: AwardOpt[]; usage: Reco
   };
 
   return (
-    <details className="crit-card lim-card aw-ed">
+    <details className="crit-card lim-card aw-ed" open={defaultOpen}>
       <summary className="crit-head !mb-0 cursor-pointer">
         <div className="min-w-0 flex-1">
           <h2 className="crit-title">Danh hiệu đề xuất khen thưởng</h2>

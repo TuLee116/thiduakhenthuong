@@ -14,6 +14,7 @@ import { limitBoard } from "@/server/services/nomination-limits";
 import { NominationBoard } from "../de-xuat/nomination-board";
 import { awardTitles, awardUsage, canEditAwards } from "@/server/services/award-titles";
 import { AwardEditor } from "../de-xuat/award-editor";
+import { HeroDialog } from "@/components/hero-dialog";
 import { boardUnits } from "../de-xuat/units";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
 import { bchWeightTable } from "@/server/services/bch-kpi";
@@ -33,6 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const review = await nominationReviewBoard(a, "SITE");
   const limits = await limitBoard(a, "SITE");
   const awards = await awardTitles();
+  const usage = canEditAwards(a) ? await awardUsage() : {};
   const weights = await bchWeightTable();
   const units = (await isRepresentative(a)) ? boardUnits(await nominationBoard(a), "SITE") : [];
   const inBoard = new Set(units.flatMap((u) => u.members.flatMap((m) => (m.item?.sheetId ? [m.item.sheetId] : []))));
@@ -42,15 +44,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(3) } as React.CSSProperties}>
       <Hero eyebrow="Chấm điểm · Giải 3" title="Cá nhân Công trình"
-        actions={<><Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link>{weights && <BchWeights data={weights} />}</>}
+        actions={<><Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link>{canEditAwards(a) && <HeroDialog label="★ Danh hiệu đề xuất"><AwardEditor awards={awards} usage={usage} defaultOpen /></HeroDialog>}{limits.length > 0 && <HeroDialog label="⚖ Giới hạn đề xuất"><LimitPanel periods={limits} site={true} awards={awards} defaultOpen /></HeroDialog>}{weights && <BchWeights data={weights} />}</>}
         kpis={[
           { v: rows.length, l: "phiếu" },
           { v: rows.filter((r) => r.myTurn).length, l: "phiếu đến lượt bạn", warn: rows.some((r) => r.myTurn) },
           { v: `${rows.length ? Math.round((rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100) : 0}%`, ring: rows.length ? (rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100 : 0, l: `đã chốt ${rows.filter((r) => r.status === "FINALIZED").length}/${rows.length}` },
         ]} />
       {units.length > 0 && <NominationBoard units={units} awards={awards} />}
-      {canEditAwards(a) && <AwardEditor awards={awards} usage={await awardUsage()} />}
-      <LimitPanel periods={limits} site={true} awards={awards} />
       {review.length > 0 && <ReviewBoard lists={review} site={true} canReview={isLevel2(a) || isLevel3(a)} awards={awards} />}
       {(others.length > 0 || !!sp.q || !!sp.turn) && <form className="crit-card flex flex-wrap items-center gap-2" method="get">
         <input name="q" defaultValue={sp.q ?? ""} className="input max-w-72" placeholder="Tìm tên, mã, chức danh, cụm…" />
