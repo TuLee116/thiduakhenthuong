@@ -28,7 +28,7 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   const scope = r?.all ? "Toàn công ty" : "Phiếu bạn được giao chấm";
   const allow = await mucFor(a);
   // Giải thưởng bổ sung của đợt (quản trị mục Đợt xét thêm bằng dấu +)
-  const extra = r && pid ? await listCustomAwards(pid) : [];
+  const extra = r && pid && r.all ? await listCustomAwards(pid) : []; // Giải khác: chỉ người xem toàn bộ (Cấp 1 không thấy)
   const admin = canAdmin(a, "dot-xet");
   const href = (slug: string) => `/bao-cao/${slug}?periodId=${pid}`;
   const sums = r ? MUC.filter((m) => allow.includes(m.key)).map((m) => ({ m, s: m.summary(r), has: m.has(r), cs: m.criteria(r) })) : [];

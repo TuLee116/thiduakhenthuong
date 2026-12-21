@@ -235,7 +235,8 @@ export function computeStage(cfg: SiteKpiConfig, inp: SiteKpiInput): StageResult
   return { missing, kTier: tier ? { label: tier.label, k: tier.k } : null, kApplied, tc1, penaltyRate, tc2m42, items, groups, tc3Sum, tc3, tc1w, tc2wTemp, tc3w, aTemp, classTemp: classify(cfg, aTemp), flags };
 }
 
-export const SITE_KQ = { none: "Chưa đánh giá", pending: "Chờ Ban Lãnh đạo xem xét" } as const;
+/** noCommit: cụm không ký cam kết sản lượng (Tiêu chí 01 Không áp dụng) — không xét thi đua, không xếp hạng trong năm */
+export const SITE_KQ = { none: "Chưa đánh giá", pending: "Chờ Ban Lãnh đạo xem xét", noCommit: "Chưa được xét trong năm nay" } as const;
 
 /** V18 — tái hiện phiếu "5.xx" file KPI_15_cum_CT_BCH_V18 (mục B, C) */
 function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]>, inp: SiteKpiInput): StageResult {
@@ -303,7 +304,7 @@ function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]
   const tc3w = xround((tc3 * w.tc3) / 100, 1);
   const total = tc1Na ? xround(((tc2w + tc3w) * 100) / (w.tc2 + w.tc3), 1) : xround((tc1w ?? 0) + tc2w + tc3w, 1);
   const tc3Missing = cfg.criteria.some((c) => c.code !== v.autoRatio && (inp.values[c.code] ?? null) === null);
-  const result = tc3Missing ? SITE_KQ.none : tc1Na || hit(v.noAward) ? cfg.fallback : hit(v.pending) ? SITE_KQ.pending : classify(cfg, total)!;
+  const result = tc3Missing ? SITE_KQ.none : inp.noCommit ? SITE_KQ.noCommit : tc1Na || hit(v.noAward) ? cfg.fallback : hit(v.pending) ? SITE_KQ.pending : classify(cfg, total)!;
   const flags: string[] = [];
   for (const c of cfg.criteria) {
     const x = inp.values[c.code];

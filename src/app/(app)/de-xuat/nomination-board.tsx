@@ -32,7 +32,7 @@ const missing = (m: Member, awards: AwardOpt[]) => {
   if (!it.award) out.push("chọn danh hiệu");
   if (awardNeedsText(awards, it.award) && !it.awardOther?.trim()) out.push("ghi rõ nội dung khen thưởng");
   if (!it.formDone) out.push("phiếu đề xuất");
-  if (!SENT(it.sheetStatus)) out.push("gửi phiếu KPI");
+  if (it.sheetType === "BCH" && !SENT(it.sheetStatus)) out.push("gửi phiếu KPI"); // Phòng/Ban: chỉ phiếu đề xuất
   return out;
 };
 
@@ -130,7 +130,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
   const cnt = (k: string) => picked.filter((r) => (edits[r.m.item!.id]?.award ?? r.m.item!.award) === k).length;
   const WZ = [
     { n: 1 as const, t: "Chọn cá nhân đề xuất", s: `${chosen.length}/${people.length} người`, done: picked.length > 0 },
-    { n: 2 as const, t: "Điền thông tin đề xuất · KPI · BTH", s: picked.length ? `${doneN}/${picked.length} người hoàn thành` : "Chưa có người", done: picked.length > 0 && !todo.length },
+    { n: 2 as const, t: site ? "Điền thông tin đề xuất · KPI · BTH" : "Điền phiếu đề xuất · BTH", s: picked.length ? `${doneN}/${picked.length} người hoàn thành` : "Chưa có người", done: picked.length > 0 && !todo.length },
     { n: 3 as const, t: "Chuyển thông tin đến BKS", s: sentAll ? "Đã chuyển thành công" : toSend.length ? "Chưa gửi" : "—", done: sentAll },
   ];
   const lim = units.find((u) => u.limit)?.limit ?? null;
@@ -235,14 +235,14 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
         <div className="nb-block">
           <div className="nb-block-h">
             {edit && <span className="nb-no">2</span>}
-            <div className="min-w-0 flex-1"><b>Danh sách đề xuất</b><div className="crit-sub">{edit ? "Chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất và chấm KPI cho từng người" : "Chỉ xem"}</div></div>
+            <div className="min-w-0 flex-1"><b>Danh sách đề xuất</b><div className="crit-sub">{edit ? (site ? "Chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất và chấm KPI cho từng người" : "Chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất cho từng người") : "Chỉ xem"}</div></div>
           </div>
           <div className="tbl-wrap"><table className="tbl nb-tbl text-sm" style={{ minWidth: site ? "64rem" : "58rem" }}>
             <thead>
               <tr>
                 <th className="w-10">#</th><th>Cá nhân</th><th className="w-64">Nội dung khen thưởng</th><th className="w-28 text-center">Ưu tiên</th>
                 {site && <th className="w-20 text-right">Điểm KPI</th>}
-                <th className="w-36">Phiếu đề xuất</th><th className="w-36">Phiếu KPI</th><th className="w-40">Ý kiến BKS / LĐ</th>
+                <th className="w-36">Phiếu đề xuất</th>{site && <th className="w-36">Phiếu KPI</th>}<th className="w-40">Ý kiến BKS / LĐ</th>
               </tr>
             </thead>
             <tbody>
@@ -278,12 +278,12 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                       <Link href={`/de-xuat/${it.id}`} className={`btn btn-sm no-underline ${ed && !it.formDone ? "btn-primary" : ""}`}>{ed ? (it.formDone ? "Sửa" : "Điền phiếu") : "Xem"}</Link>
                       <div className={`nb-state ${it.formDone ? "ok" : "todo"}`}>{it.formDone ? "✓ Đã điền" : "Chưa điền"}</div>
                     </td>
-                    <td>
+                    {site && <td>
                       {kpiHref(m) ? <>
                         <Link href={kpiHref(m)!} className={`btn btn-sm no-underline ${kpiTodo && ed ? "btn-primary" : ""}`}>{kpiTodo ? "Chấm KPI" : "Xem"}</Link>
                         {sb && <div className={`nb-state ${SENT(it.sheetStatus) ? "ok" : "todo"}`}>{SENT(it.sheetStatus) ? "✓ " : ""}{sb.label}</div>}
                       </> : <span className="text-[var(--shell-muted)]">—</span>}
-                    </td>
+                    </td>}
                     <td className="text-xs">
                       {it.review.note ? <b className={it.review.note === "Đồng ý" ? "text-emerald-700" : it.review.note === "Không đồng ý" ? "text-red-700" : "text-amber-700"}>{it.review.note}</b> : <span className="text-[var(--shell-muted)]">—</span>}
                       {it.review.priority && <div>Điều chỉnh: Ưu tiên {it.review.priority}</div>}
@@ -292,7 +292,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                   </tr>
                 );
               })}
-              {!picked.length && <tr><td colSpan={site ? 8 : 7} className="py-3 text-center text-[var(--shell-muted)]">Chưa có người được đề xuất.</td></tr>}
+              {!picked.length && <tr><td colSpan={site ? 8 : 6} className="py-3 text-center text-[var(--shell-muted)]">Chưa có người được đề xuất.</td></tr>}
             </tbody>
           </table></div>
         </div>

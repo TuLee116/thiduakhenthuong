@@ -95,7 +95,7 @@ export async function nominationBoard(actor: Actor) {
     period: pp.period, open: openPeriod({ status: pp.period.status as PeriodStatus, paused: pp.period.paused }),
     units: [
       ...pp.sites.map((s) => unit(pp.period.id, "SITE", s.site.id, s.site.name, s.members.map((m) => ({ id: m.id, name: m.name, position: m.position, title: m.titleNo ? `${String(m.titleNo).padStart(2, "0")}. ${m.title}` : null, selectable: !!m.titleNo && pp.period.bch })))),
-      ...pp.blocks.filter((bl) => bl.individual).map((bl) => unit(pp.period.id, "BLOCK", bl.block.id, bl.block.name, bl.members.map((m) => ({ id: m.id, name: m.name, position: m.position, selectable: true })))),
+      ...pp.blocks.map((bl) => unit(pp.period.id, "BLOCK", bl.block.id, bl.block.name, bl.members.map((m) => ({ id: m.id, name: m.name, position: m.position, selectable: true })))),
     ],
   }));
 }
@@ -105,7 +105,7 @@ async function adoptExisting(actor: Actor, b: Awaited<ReturnType<typeof proposal
   const todo: { periodId: string; unitType: "SITE" | "BLOCK"; unitId: string; userId: string; sheetType: string; sheetId: string }[] = [];
   for (const pp of b.periods) {
     for (const s of pp.sites) for (const m of s.members) if (m.sheet?.mine) todo.push({ periodId: pp.period.id, unitType: "SITE", unitId: s.site.id, userId: m.id, sheetType: "BCH", sheetId: m.sheet.id });
-    for (const bl of pp.blocks) if (bl.individual) for (const m of bl.members) if (m.sheet?.mine) todo.push({ periodId: pp.period.id, unitType: "BLOCK", unitId: bl.block.id, userId: m.id, sheetType: "ESSAY", sheetId: m.sheet.id });
+    // Cá nhân Phòng/Ban không có phiếu KPI → không tự đưa phiếu tự luận cũ vào BTH
   }
   if (!todo.length) return;
   const have = new Set((await prisma.nomination.findMany({ where: { sheetId: { in: todo.map((x) => x.sheetId) } }, select: { sheetId: true } })).map((x) => x.sheetId));
@@ -139,8 +139,9 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
     await ensureRoom(prisma, { ...where, award: "", people: true }); // vượt trần số người → chặn trước khi tạo phiếu KPI
     let sheetId: string | null = null;
     let fresh = true;
-    try {
-      sheetId = sheetType === "BCH" ? (await proposeBch(actor, b.periodId, b.userId)).id : (await proposeEssay(actor, b.periodId, "USER", b.userId)).id;
+    // Cá nhân Phòng/Ban: chỉ điền phiếu đề xuất — không tạo phiếu KPI / tự luận
+    if (sheetType === "BCH") try {
+      sheetId = (await proposeBch(actor, b.periodId, b.userId)).id;
     } catch (e) {
       if (!(e instanceof AppError && e.code === "CONFLICT")) throw e; // đã có phiếu → dùng phiếu của mình
       fresh = false;
@@ -230,7 +231,8 @@ export async function submitNominationList(actor: Actor, listId: string) {
       ...(!i.award ? ["chọn danh hiệu đề xuất"] : []),
       ...(titles.find((t) => t.code === i.award)?.needsText && !i.awardOther?.trim() ? ["ghi rõ nội dung khen thưởng"] : []),
       ...(!f?.reason?.trim() ? ["phiếu đề xuất (mục II)"] : []),
-      ...(!i.sheetId || !SENT.has(st.get(i.sheetId) as EvalStatus) ? ["phiếu KPI chưa gửi Cấp 2"] : []),
+      // Cá nhân Phòng/Ban: chỉ cần phiếu đề xuất (không có phiếu KPI)
+      ...(i.sheetType === "BCH" && (!i.sheetId || !SENT.has(st.get(i.sheetId) as EvalStatus)) ? ["phiếu KPI chưa gửi Cấp 2"] : []),
     ];
     if (why.length) miss.push(`${names.get(i.userId) ?? "—"}: ${why.join(", ")}`);
   }

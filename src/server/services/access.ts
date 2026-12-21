@@ -28,13 +28,24 @@ export function mucOf(s: ViewScope): ("cum" | "pb" | "ct" | "vp")[] {
   return [...(s.siteIds.length ? ["cum" as const] : []), ...(s.blockIds.length ? ["pb" as const] : []), ...(s.assigned ? ["ct" as const] : []), ...(s.blockIds.length || s.assigned ? ["vp" as const] : [])];
 }
 
-/** Như mucOf, Giải 4 chỉ khi có Khối-Ban được giao hoặc thực sự chấm phiếu tự luận cá nhân */
+/**
+ * Giải hiện ở Tổng quan / Kết quả đánh giá cho người KHÔNG xem toàn bộ (Cấp 1): chỉ giải có người mình chấm —
+ * CBNV công trường (có cụm / công trình / nơi làm việc Khu vực) → Giải 3 · CBNV văn phòng → Giải 4 ·
+ * đại diện cụm → Giải 1 · đại diện Khối-Ban → Giải 2 (và 4 khi chấm tự luận tập thể / cá nhân văn phòng).
+ */
 export async function mucFor(actor: Pick<Actor, "id" | "seesAllResults">) {
   const s = await viewScope(actor);
-  const list = mucOf(s);
-  if (s.all || s.blockIds.length || !list.includes("vp")) return list;
-  const n = await prisma.essaySheet.count({ where: { subjectType: "USER", OR: [{ assessorId: actor.id }, { assessorIds: { has: actor.id } }] } });
-  return n ? list : list.filter((k) => k !== "vp");
+  if (s.all) return mucOf(s);
+  const ids = s.assigned ? (await prisma.evalAssign.findMany({ where: { evaluatorId: actor.id }, select: { userId: true } })).map((x) => x.userId) : [];
+  const us = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { siteId: true, location: { select: { type: true } }, _count: { select: { projects: true } } } }) : [];
+  const site = (u: (typeof us)[number]) => !!u.siteId || u._count.projects > 0 || u.location.type === "CLUSTER";
+  const essay = s.blockIds.length ? 0 : await prisma.essaySheet.count({ where: { subjectType: "USER", OR: [{ assessorId: actor.id }, { assessorIds: { has: actor.id } }] } });
+  return [
+    ...(s.siteIds.length ? ["cum" as const] : []),
+    ...(s.blockIds.length ? ["pb" as const] : []),
+    ...(us.some(site) ? ["ct" as const] : []),
+    ...(s.blockIds.length || us.some((u) => !site(u)) || essay ? ["vp" as const] : []),
+  ];
 }
 
 /** Trang mặc định sau đăng nhập */

@@ -27,7 +27,7 @@ describe(`KPI Cụm ${label} — khớp file dữ liệu chạy thử (15 cụm 
       // Mẫu điểm mốc (V21): file ghi điểm mốc (thang 35); máy tính giữ thang 100 nội bộ → quy về điểm mốc để so
       const tc1 = cf.v18?.tc1Points ? Math.round(((r.tc1 ?? 0) * cf.weights.tc1) / 100 * 100) / 100 : r.tc1;
       expect({ tc1: r.tc1Na ? "NA" : tc1, tc2: r.tc2, tc3sum: r.tc3Sum, k: r.kApplied, tc3: r.tc3, tc1w: r.tc1Na ? "NA" : r.tc1w, tc2w: r.tc2wTemp, tc3w: r.tc3w, total: r.aTemp, result: r.result })
-        .toEqual({ tc1: na(e.tc1raw), tc2: e.tc2raw, tc3sum: e.tc3sum, k: e.k, tc3: e.tc3, tc1w: na(e.tc1w), tc2w: e.tc2w, tc3w: e.tc3w, total: e.total, result: e.result });
+        .toEqual({ tc1: na(e.tc1raw), tc2: e.tc2raw, tc3sum: e.tc3sum, k: e.k, tc3: e.tc3, tc1w: na(e.tc1w), tc2w: e.tc2w, tc3w: e.tc3w, total: e.total, result: c.input.noCommit && e.result === "Không được xét" ? "Chưa được xét trong năm nay" : e.result }); // cụm không ký cam kết: nhãn riêng theo yêu cầu (file ghi "Không được xét")
     });
   }
 });
