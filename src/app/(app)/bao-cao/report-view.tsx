@@ -43,7 +43,6 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
     <div className="space-y-4" style={{ "--aw": cur ? accentOf(cur.no) : undefined } as React.CSSProperties}>
       <section className="ov-hero rv-hero">
         <div className="min-w-0 flex-1">
-          <div className="ov-eyebrow">Kết quả đánh giá{cur ? ` · Giải ${cur.no}/${MUC.length}` : ""}</div>
           <h1 className="ov-title">{cur ? cur.award : "Kết quả đánh giá"}</h1>
           <p className="ov-meta"><b>{r.period.name}</b><span className={`badge ${PERIOD_STATUS[r.period.status].cls}`}>{PERIOD_STATUS[r.period.status].label}</span><span>Phạm vi: <b>{scope}</b></span></p>
           <div className="mt-3 flex flex-wrap items-center gap-2">

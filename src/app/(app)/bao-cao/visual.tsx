@@ -126,11 +126,11 @@ export function KpiRow({ kpis }: { kpis?: Kpi[] }) {
 
 /** Dải đầu trang dùng chung (Kết quả đánh giá, Bảng tổng hợp, danh sách / phiếu): tiêu đề + đợt + thao tác; chỉ số tách thành hàng thẻ bên dưới; màu theo giải */
 export function Hero({ eyebrow, title, meta, actions, kpis }: { eyebrow: string; title: string; meta?: React.ReactNode; actions?: React.ReactNode; kpis?: Kpi[] }) {
+  void eyebrow; // bỏ dòng ghi chú nhỏ trên tiêu đề (vd "Chấm điểm · Giải 3") — giữ prop để không đổi các trang gọi
   return (
     <>
       <section className="ov-hero rv-hero">
         <div className="min-w-0 flex-1">
-          <div className="ov-eyebrow">{eyebrow}</div>
           <h1 className="ov-title">{title}</h1>
           {meta && <div className="ov-meta">{meta}</div>}
           {actions && <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
