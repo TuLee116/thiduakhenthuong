@@ -102,7 +102,12 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
   const chosen = people.filter((r) => isOn(r.m)).sort((a, b) => gcmp(a.m.grade, b.m.grade) || a.m.position.localeCompare(b.m.position, "vi") || a.m.name.localeCompare(b.m.name, "vi"));
   const toggle = ({ u, m }: Row, on: boolean) => {
     setOpt((o) => ({ ...o, [m.userId]: on }));
-    enqueue(() => api("/api/khen-thuong/chon", { body: { periodId: u.periodId, unitType: u.type, unitId: u.id, userId: m.userId, on } }),
+    const body = { periodId: u.periodId, unitType: u.type, unitId: u.id, userId: m.userId, on };
+    // Bỏ người đã nhập số liệu phiếu đánh giá: hỏi xác nhận rồi xoá phiếu cùng số liệu
+    enqueue(() => api("/api/khen-thuong/chon", { body }).catch(async (e: ApiError) => {
+      if (!on && (e.details as { confirmWithdraw?: boolean } | undefined)?.confirmWithdraw && await uiConfirm(`${m.name}: ${e.message}`, { danger: true, ok: "Xoá phiếu và bỏ đề xuất" })) return api("/api/khen-thuong/chon", { body: { ...body, force: true } });
+      throw e;
+    }),
       () => setOpt((o) => { const n = { ...o }; delete n[m.userId]; return n; }));
   };
   const save = (id: string, body: { award?: string; priority?: number | null; awardOther?: string }) => {

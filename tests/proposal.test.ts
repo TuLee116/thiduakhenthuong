@@ -83,6 +83,24 @@ describe("Đại diện cụm đề xuất & đánh giá — 3 cấp", () => {
     await expectCode(withdrawBch(rep, sid), "VALIDATION");
   });
 
+  it("bỏ đề xuất: đã nhập số liệu → hỏi xác nhận rồi xoá; đã gửi BKS → phải Trả lại trước; bị trả lại → bỏ được", async () => {
+    const { f, rep, bks } = await setup();
+    await openPeriod(f.adminA, f.period.id);
+    let { id } = await proposeBch(rep, f.period.id, f.emp.id);
+    await saveBchSheet(rep, id, (await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id } })).version, fullInput());
+    const e = await withdrawBch(rep, id).catch((x) => x);
+    expect([e.code, e.details]).toEqual(["CONFLICT", { confirmWithdraw: true }]);
+    await withdrawBch(rep, id, true);
+    expect(await prisma.bchKpiSheet.count({ where: { id } })).toBe(0);
+    ({ id } = await proposeBch(rep, f.period.id, f.emp.id));
+    const v = (await saveBchSheet(rep, id, (await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id } })).version, fullInput())).version;
+    await submitBch(rep, id, v);
+    await expectCode(withdrawBch(rep, id, true), "VALIDATION"); // đã gửi BKS
+    await returnBch(bks, id, (await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id } })).version, "Bỏ khỏi danh sách");
+    await withdrawBch(rep, id, true); // BKS trả lại → về Cấp 1 → bỏ được
+    expect(await prisma.bchKpiSheet.count({ where: { id } })).toBe(0);
+  });
+
   it("đại diện / người duyệt tự thành tài khoản đánh giá; tắt đăng nhập → gỡ khỏi đại diện", async () => {
     const { f } = await setup();
     expect((await prisma.user.findUniqueOrThrow({ where: { id: f.tpA.id } })).evaluator).toBe(true);

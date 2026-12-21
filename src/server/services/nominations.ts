@@ -120,7 +120,7 @@ async function listFor(actor: Actor, periodId: string, unitType: "SITE" | "BLOCK
 }
 
 /** Cấp 1 chọn / bỏ chọn CBNV: chọn → tạo phiếu KPI (nếu chưa có) + dòng BTH; bỏ → xoá dòng và phiếu KPI (khi phiếu chưa nhập gì) */
-export async function toggleNomination(actor: Actor, b: { periodId: string; unitType: "SITE" | "BLOCK"; unitId: string; userId: string; on: boolean }) {
+export async function toggleNomination(actor: Actor, b: { periodId: string; unitType: "SITE" | "BLOCK"; unitId: string; userId: string; on: boolean; force?: boolean }) {
   const p = await prisma.period.findUnique({ where: { id: b.periodId } });
   if (!p) throw notFound();
   if (!openPeriod(p)) throw invalid("Đợt không mở để đề xuất");
@@ -170,7 +170,7 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
   if (sent) throw invalid("Người này nằm trong BTH người chấm kiêm nhiệm khác đã gửi BKS — không bỏ chọn được");
   if (m.item.sheetId) {
     const live = sheetType === "BCH" ? await prisma.bchKpiSheet.findUnique({ where: { id: m.item.sheetId } }) : await prisma.essaySheet.findUnique({ where: { id: m.item.sheetId } });
-    if (live) await (sheetType === "BCH" ? withdrawBch(actor, live.id) : withdrawEssay(actor, live.id)); // phiếu đã nhập / đã gửi → báo lỗi, không bỏ chọn
+    if (live) await (sheetType === "BCH" ? withdrawBch(actor, live.id, !!b.force) : withdrawEssay(actor, live.id, !!b.force)); // đã gửi BKS → báo lỗi; đã nhập số liệu → hỏi xác nhận (force)
   }
   // Bỏ dòng của mình + dòng BTH của người chấm kiêm nhiệm khác có phần phiếu KPI vừa bị xoá cùng
   const all = await prisma.nomination.findMany({ where: { userId: b.userId, list: { periodId: b.periodId } }, select: { id: true, sheetId: true } });

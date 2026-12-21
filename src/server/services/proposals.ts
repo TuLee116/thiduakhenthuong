@@ -10,7 +10,7 @@
 import { EvalStatus, PeriodStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
+import { AppError, conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import type { Actor } from "@/lib/auth";
 import { isSimPeriod, periodScope } from "@/lib/demo";
 import { createBchSheets, parseBchConfig, type BchPart } from "./bch-kpi";
@@ -165,14 +165,27 @@ export async function proposeBch(actor: Actor, periodId: string, userId: string)
 }
 
 /** Bỏ đề xuất: người đề xuất bỏ cả các phần kiêm nhiệm — chỉ khi mọi phần còn nháp, chưa nhập gì */
-export async function withdrawBch(actor: Actor, sheetId: string) {
+export async function withdrawBch(actor: Actor, sheetId: string, force = false) {
   const s = await prisma.bchKpiSheet.findUnique({ where: { id: sheetId } });
   if (!s) throw notFound();
   if (!isAssessor(actor, s)) throw forbidden();
   const all = await prisma.bchKpiSheet.findMany({ where: { periodId: s.periodId, userId: s.userId }, include: { entries: { select: { id: true } } } });
-  if (all.some((x) => x.status !== EvalStatus.DRAFT || x.entries.length)) throw invalid("Phiếu (hoặc phần kiêm nhiệm ở cụm khác) đã nhập số liệu hoặc đã gửi — không bỏ đề xuất được");
+  checkWithdraw(actor, all, force);
   await prisma.bchKpiSheet.deleteMany({ where: { id: { in: all.map((x) => x.id) } } });
-  await audit({ actorId: actor.id, action: "proposal.bch_withdrawn", entityType: "BchKpiSheet", entityId: sheetId, before: { userId: s.userId, parts: all.length } });
+  await audit({ actorId: actor.id, action: "proposal.bch_withdrawn", entityType: "BchKpiSheet", entityId: sheetId, before: { userId: s.userId, parts: all.length, hadData: all.some((x) => x.entries.length > 0) } });
+}
+
+/**
+ * Bỏ đề xuất khi phiếu còn ở Cấp 1 (Nháp / BKS trả lại). Đã nhập số liệu → hỏi xác nhận (force) rồi xoá cùng phiếu.
+ * Đã gửi BKS → phải nhờ BKS "Trả lại" trước. Phần kiêm nhiệm người chấm khác đã nhập → không xoá hộ.
+ */
+export function checkWithdraw(actor: Actor, all: { status: EvalStatus; assessorId: string; assessorIds: string[]; entries: { id: string }[] }[], force: boolean) {
+  if (all.some((x) => x.status !== EvalStatus.DRAFT && x.status !== EvalStatus.RETURNED))
+    throw invalid("Phiếu đánh giá đã gửi Ban Kiểm soát — chưa bỏ đề xuất được. Đề nghị BKS mở phiếu, bấm “Trả lại” để phiếu về Cấp 1, sau đó bỏ đề xuất.");
+  if (all.some((x) => x.entries.length > 0 && !isAssessor(actor, x)))
+    throw invalid("Phần kiêm nhiệm của người chấm khác đã nhập số liệu — không xoá hộ được. Liên hệ người chấm đó hoặc Ban Kiểm soát.");
+  if (!force && all.some((x) => x.entries.length > 0))
+    throw new AppError("CONFLICT", "Phiếu đánh giá của người này đã nhập số liệu. Bỏ đề xuất sẽ XOÁ phiếu cùng số liệu đã nhập. Tiếp tục?", { confirmWithdraw: true });
 }
 
 /** Loại CBNV người chấm được giao: công trường (cụm) → Cá nhân Công trình · văn phòng → Cá nhân Phòng/Ban */

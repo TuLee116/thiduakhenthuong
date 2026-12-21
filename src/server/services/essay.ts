@@ -6,6 +6,7 @@
  *  Phiếu cá nhân (USER): người được phân công chấm · Phiếu tập thể (BLOCK): chính Khối/Ban đó.
  *  Kiêm nhiệm (≥ 2 người chấm): MỖI NGƯỜI 1 PHIẾU RIÊNG, điểm chung = Σ trọng số × % điểm (essay-parts.ts).
  */
+import { checkWithdraw } from "./proposals";
 import { EvalStatus, PeriodStatus, type EssaySheet, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -316,14 +317,14 @@ export async function proposeEssay(actor: Actor, periodId: string, subjectType: 
   return { id: mine, parts: ids.length };
 }
 
-export async function withdrawEssay(actor: Actor, id: string) {
+export async function withdrawEssay(actor: Actor, id: string, force = false) {
   const s = await load(id);
   if (!isAssessor(actor, s)) throw forbidden();
-  // Kiêm nhiệm: bỏ đề xuất = bỏ mọi phiếu của người này (khi chưa ai điền)
+  // Kiêm nhiệm: bỏ đề xuất = bỏ mọi phiếu của người này (cùng quy tắc phiếu KPI cá nhân)
   const all = await prisma.essaySheet.findMany({ where: { periodId: s.periodId, subjectType: s.subjectType, subjectId: s.subjectId }, include: { entries: { select: { id: true } } } });
-  if (all.some((x) => x.status !== EvalStatus.DRAFT || x.entries.length)) throw invalid(all.length > 1 ? "Phiếu (hoặc phiếu của người chấm kiêm nhiệm khác) đã điền hoặc đã gửi — không bỏ đề xuất được" : "Phiếu đã điền hoặc đã gửi — không bỏ đề xuất được");
+  checkWithdraw(actor, all, force);
   await prisma.essaySheet.deleteMany({ where: { id: { in: all.map((x) => x.id) } } });
-  await audit({ actorId: actor.id, action: "proposal.essay_withdrawn", entityType: "EssaySheet", entityId: id, before: { parts: all.length } });
+  await audit({ actorId: actor.id, action: "proposal.essay_withdrawn", entityType: "EssaySheet", entityId: id, before: { parts: all.length, hadData: all.some((x) => x.entries.length > 0) } });
 }
 
 // ───────── Danh sách ─────────
