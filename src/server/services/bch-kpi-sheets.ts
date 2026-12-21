@@ -11,7 +11,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
-import { assertExcel, canAdmin, canExcel, type Actor } from "@/lib/auth";
+import { assertExcel, canAdmin, canExcel, type Actor, viewAdmin } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 import { awardBch, bchChanged, classifyBch, computeBch, mergeBchInputs, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
@@ -19,7 +19,7 @@ import { weightedScore } from "@/lib/work-parts";
 import { MERGED, gateAccess, groupOf, groupsBy, isMerged, partWeight, type Grp } from "@/lib/merge-parts";
 import { siteKpiResultsBySite } from "./site-kpi-sheets";
 import { viewScope } from "./access";
-import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, level1Only, levelLabel } from "@/lib/levels";
+import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, level1Only, levelLabel, stageView } from "@/lib/levels";
 
 export const BCH_STAGE = ["Cấp 1 – Đại diện đánh giá", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"] as const;
 /** Cấp 3 (Lãnh đạo) nhận sẵn số BKS, được chỉnh như BKS; kết quả chính thức = cột Lãnh đạo */
@@ -91,7 +91,7 @@ export function bchAccess(a: Actor, s: Pick<BchKpiSheet, "id" | "status" | "asse
   const f = flowAccess(a, s, { live, isSubject: a.id === s.userId });
   // Người được đánh giá xem phiếu khi đã chốt VÀ đợt đã công bố (cùng quy tắc với hồ sơ thường)
   const self = a.id === s.userId && s.status === EvalStatus.FINALIZED && s.period.status === PeriodStatus.PUBLISHED;
-  const view = f.involved || self || (canViewAllBch(a) && canSeePeriod(a, s.period));
+  const view = self || (canSeePeriod(a, s.period) && stageView(a, s, { l1: isAssessor(a, s), admin: viewAdmin(a), wide: canViewAllBch(a) }));
   // Kiêm nhiệm: Cấp 2/3 chỉ thao tác trên phiếu chính (đã gộp), khi đủ phiếu Cấp 1
   return gateAccess({ ...f, view, canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet") }, grp, s.id);
 }
@@ -284,7 +284,7 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
   });
   const groups = await groupsFor(sheets);
   // Kiêm nhiệm: người chấm thấy phần của mình; BKS / Lãnh đạo / người xem chỉ thấy 1 dòng = phiếu gộp (phiếu chính)
-  return sheets.filter((s) => { const g = groups.get(keyOf(s)); return !g || g.primaryId === s.id || isAssessor(actor, s); }).map((s) => {
+  return sheets.filter((s) => { const g = groups.get(keyOf(s)); return (!g || g.primaryId === s.id || isAssessor(actor, s)) && bchAccess(actor, s, g ?? null).view; }).map((s) => {
     const g = groups.get(keyOf(s)) ?? null;
     const acc = bchAccess(actor, s, g);
     const l1 = level1Only(actor, s, all && canSeePeriod(actor, s.period));

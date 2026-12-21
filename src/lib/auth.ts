@@ -108,3 +108,6 @@ export async function requireAdmin(need?: AdminModule | "any" | "owner") {
   if (!canAdmin(a, req)) throw forbidden("Bạn chưa được cấp quyền mục quản trị này. Liên hệ chủ hệ thống.");
   return a;
 }
+
+/** Quản trị đợt xét (chủ hệ thống / được giao mục Đợt xét): mở mọi phiếu để hỗ trợ — quản trị mục khác (Tài khoản, Tổ chức…) không */
+export const viewAdmin = (a: Actor) => canAdmin(a, "dot-xet");

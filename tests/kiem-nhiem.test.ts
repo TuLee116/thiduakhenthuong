@@ -85,7 +85,9 @@ describe("Kiêm nhiệm nhiều cụm — mỗi cụm 1 phần, đại diện c�
     let v = await getBchView(repA, sA.id);
     // Người chấm Cấp 1 không thấy mục kiêm nhiệm (phần, trọng số, người chấm khác) — tránh cảm tính
     expect([v.group, v.l1By]).toEqual([null, null]);
-    const vb = await getBchView(bks, sA.id);
+    // Cấp 1 chưa gửi → BKS chưa mở được phiếu (mỗi cấp thấy khi đến lượt); quản trị đợt xét mở được để hỗ trợ
+    await expectCode(getBchView(bks, sA.id), "FORBIDDEN");
+    const vb = await getBchView(f.adminA, sA.id);
     expect(vb.group).toMatchObject({ coverage: 100, weight: 70 });
     expect(vb.group!.parts.length).toBe(2);
 

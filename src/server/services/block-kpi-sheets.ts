@@ -9,10 +9,10 @@ import { EvalStatus, PeriodStatus, type BlockKpiSheet, type Prisma } from "@pris
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
-import { canAdmin, type Actor } from "@/lib/auth";
+import { canAdmin, type Actor, viewAdmin } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
-import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
+import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel, stageView } from "@/lib/levels";
 import { viewScope } from "./access";
 import { blockVoteCounts } from "./votes";
 import {
@@ -66,7 +66,8 @@ export function canViewAllBlockKpi(a: Actor) {
 
 export function blockAccess(a: Actor, s: Pick<BlockKpiSheet, "status" | "preparerId" | "checkerId" | "finalizerId"> & { period: { status: PeriodStatus; isDemo?: boolean; code?: string; paused?: boolean } }) {
   const involved = s.preparerId === a.id || holdsLevel(a, s.checkerId, 2) || holdsLevel(a, s.finalizerId, 3);
-  const view = involved || (canViewAllBlockKpi(a) && canSeePeriod(a, { isDemo: !!s.period.isDemo, code: s.period.code ?? "" }));
+  void involved;
+  const view = canSeePeriod(a, { isDemo: !!s.period.isDemo, code: s.period.code ?? "" }) && stageView(a, { status: s.status, reviewerId: s.checkerId, approverId: s.finalizerId }, { l1: s.preparerId === a.id, admin: viewAdmin(a), wide: canViewAllBlockKpi(a) });
   const stage = STAGE_OF[s.status] ?? null;
   const mine = stage === 0 ? s.preparerId === a.id : stage === 1 ? holdsLevel(a, s.checkerId, 2) : stage === 2 ? holdsLevel(a, s.finalizerId, 3) : false;
   const live = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused;
@@ -222,7 +223,7 @@ export async function listBlockSheets(actor: Actor, periodId?: string) {
   });
   const vpByPeriod = new Map<string, (number | null)[]>();
   for (const pid of new Set(sheets.map((x) => x.periodId))) vpByPeriod.set(pid, await periodVotePoints(pid));
-  return sheets.map((s) => {
+  return sheets.filter((s) => blockAccess(actor, s).view).map((s) => {
     const l = latestOf(actor, s, all && canSeePeriod(actor, s.period), vpByPeriod.get(s.periodId));
     const acc = blockAccess(actor, s);
     return {

@@ -39,8 +39,10 @@ describe("Đợt tạm dừng: sửa lại nội dung đánh giá (Bước 2)", 
     expect([code(blk), Number(blk.plan)]).toEqual(["PB7-V08", 1950]);
     await resumePeriod(f.adminA, f.period.id);
     const bks = await actorOf(f.viewer);
-    if (after[1]) expect((await getSheetView(bks, after[1].id)).id).toBe(after[1].id);
-    expect((await getBlockView(bks, blk.id)).id).toBe(blk.id);
+    // Phiếu Cấp 1 chưa gửi: BKS chưa mở được; quản trị đợt xét mở được
+    if (after[1]) { await expectCode(getSheetView(bks, after[1].id), "FORBIDDEN"); expect((await getSheetView(f.adminA, after[1].id)).id).toBe(after[1].id); }
+    await expectCode(getBlockView(bks, blk.id), "FORBIDDEN");
+    expect((await getBlockView(f.adminA, blk.id)).id).toBe(blk.id);
     expect(await prisma.auditLog.count({ where: { action: { in: ["period.site_kpi_saved", "period.block_kpi_saved"] }, entityId: f.period.id } })).toBe(4);
   });
 });

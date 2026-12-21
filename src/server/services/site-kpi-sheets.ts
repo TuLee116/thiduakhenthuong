@@ -1,5 +1,5 @@
 import { viewScope } from "./access";
-import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel } from "@/lib/levels";
+import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel, stageView } from "@/lib/levels";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 /**
  * Phiếu KPI tập thể Cụm công trình — nhập liệu và luồng xử lý:
@@ -11,7 +11,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
-import { canAdmin, canExcel, type Actor } from "@/lib/auth";
+import { canAdmin, canExcel, type Actor, viewAdmin } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import {
   changedCells, computeStage, emptySiteKpiInput, siteKpiConfigSchema, siteKpiInputSchema, summarize,
@@ -36,7 +36,8 @@ export function canViewAllSiteKpi(a: Actor) {
 
 export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparerId" | "checkerId" | "finalizerId"> & { period: { status: PeriodStatus; isDemo?: boolean; code?: string; paused?: boolean } }) {
   const involved = s.preparerId === a.id || holdsLevel(a, s.checkerId, 2) || holdsLevel(a, s.finalizerId, 3);
-  const view = involved || (canViewAllSiteKpi(a) && canSeePeriod(a, { isDemo: !!s.period.isDemo, code: s.period.code ?? "" }));
+  void involved;
+  const view = canSeePeriod(a, { isDemo: !!s.period.isDemo, code: s.period.code ?? "" }) && stageView(a, { status: s.status, reviewerId: s.checkerId, approverId: s.finalizerId }, { l1: s.preparerId === a.id, admin: viewAdmin(a), wide: canViewAllSiteKpi(a) });
   const stage = STAGE_OF[s.status] ?? null;
   const mine = stage === 0 ? s.preparerId === a.id : stage === 1 ? holdsLevel(a, s.checkerId, 2) : stage === 2 ? holdsLevel(a, s.finalizerId, 3) : false;
   const periodLive = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused; // tạm dừng: chặn mọi thao tác
@@ -246,7 +247,8 @@ export async function listSheets(actor: Actor, periodId?: string) {
     include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } },
     orderBy: [{ period: { startDate: "desc" } }, { createdAt: "asc" }],
   });
-  return sheets.map((s) => {
+  // Chỉ phiếu đã đến lượt mình xem (Cấp 2 từ khi Cấp 1 gửi, Cấp 3 từ khi BKS chuyển lên…)
+  return sheets.filter((s) => sheetAccess(actor, s).view).map((s) => {
     const cfg = parseCfg(s.config);
     const stage = STAGE_OF[s.status] ?? 2;
     const l1 = s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3);

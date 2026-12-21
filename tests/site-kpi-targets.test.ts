@@ -47,7 +47,8 @@ describe("Cấp 1 chỉ thấy phần mình chấm", () => {
     const v = await getSheetView(bch, s.id);
     expect(v.visibleStages).toEqual([0]);
     const bks = await actorOf(f.viewer);
-    expect((await getSheetView(bks, s.id)).visibleStages).toEqual([0, 1, 2]);
+    await expectCode(getSheetView(bks, s.id), "FORBIDDEN"); // Cấp 1 chưa gửi → BKS chưa mở được
+    expect((await getSheetView(f.adminA, s.id)).visibleStages).toEqual([0, 1, 2]);
   });
 });
 

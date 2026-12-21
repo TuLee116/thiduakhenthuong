@@ -72,3 +72,20 @@ export function flowAccess(a: A, s: { status: string; assessorId: string; assess
     canReturn: turn && (stage === 1 || stage === 2),
   };
 }
+
+/** Phiếu đã đến lượt Cấp 2 (BKS) xem: Cấp 1 đã gửi (kể cả BKS trả lại về Cấp 1) */
+const L2_SEE = new Set(["IN_REVIEW", "RETURNED", "PENDING_FINAL", "FINALIZED"]);
+/** Phiếu đã đến lượt Cấp 3 (Lãnh đạo) xem: BKS đã chuyển lên */
+const L3_SEE = new Set(["PENDING_FINAL", "FINALIZED"]);
+
+/**
+ * Ai mở được NỘI DUNG phiếu — mỗi cấp thấy khi đến lượt:
+ *  Cấp 1 (người chấm) luôn thấy · Cấp 2 từ khi Cấp 1 gửi · Cấp 3 từ khi BKS chuyển lên ·
+ *  quản trị đợt xét (chủ hệ thống / mục Đợt xét) thấy mọi phiếu để hỗ trợ · người xem rộng (HĐQT, Xem báo cáo…) chỉ thấy phiếu đã chốt.
+ */
+export function stageView(a: A, s: { status: string; reviewerId: string | null; approverId: string | null }, o: { l1: boolean; admin: boolean; wide: boolean }) {
+  if (o.l1 || o.admin) return true;
+  if (holdsLevel(a, s.reviewerId, 2) && L2_SEE.has(s.status)) return true;
+  if (holdsLevel(a, s.approverId, 3) && L3_SEE.has(s.status)) return true;
+  return o.wide && s.status === "FINALIZED";
+}

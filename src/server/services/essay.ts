@@ -12,10 +12,10 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
-import { assertAdmin, canAdmin, type Actor } from "@/lib/auth";
+import { assertAdmin, canAdmin, type Actor, viewAdmin } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { canSeePeriod, isSimPeriod, periodScope } from "@/lib/demo";
-import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, level1Only, levelLabel } from "@/lib/levels";
+import { BY_ROLE, assessorWhere, flowAccess, holdsLevel, isAssessor, isLevel2, isLevel3, level1Only, levelLabel, stageView } from "@/lib/levels";
 import { viewScope } from "./access";
 import { applyEssayTemplate, contentMode } from "./period-content";
 import { evaluatorsOf, isAssigned, sheetAssessors } from "./assignments";
@@ -128,7 +128,7 @@ export function essayAccess(a: Actor, s: Pick<EssaySheet, "id" | "status" | "ass
   const live = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused;
   const f = flowAccess(a, s, { live, isSubject: s.subjectType === "USER" && s.subjectId === a.id });
   // Kiêm nhiệm: Cấp 2/3 chỉ thao tác trên phiếu chính (đã gộp), khi đủ phiếu Cấp 1
-  return gateAccess({ ...f, view: f.involved || (canViewAll(a) && canSeePeriod(a, s.period)), canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet") }, grp, s.id);
+  return gateAccess({ ...f, view: canSeePeriod(a, s.period) && stageView(a, s, { l1: isAssessor(a, s), admin: viewAdmin(a), wide: canViewAll(a) }), canReopen: s.status === EvalStatus.FINALIZED && live && canAdmin(a, "dot-xet") }, grp, s.id);
 }
 
 export async function getEssayView(actor: Actor, id: string, opts: { part?: boolean } = {}) {
@@ -337,7 +337,7 @@ export async function listEssaySheets(actor: Actor, periodId?: string) {
   });
   const groups = await groupsFor(sheets);
   // Kiêm nhiệm: người chấm thấy phiếu của mình; BKS / Lãnh đạo / người xem chỉ thấy 1 dòng = phiếu gộp
-  return sheets.filter((s) => { const g = groups.get(keyOf(s)); return !g || g.primaryId === s.id || isAssessor(actor, s); }).map((s) => {
+  return sheets.filter((s) => { const g = groups.get(keyOf(s)); return (!g || g.primaryId === s.id || isAssessor(actor, s)) && essayAccess(actor, s, g ?? null).view; }).map((s) => {
     const g = groups.get(keyOf(s)) ?? null;
     const acc = essayAccess(actor, s, g);
     const cfg = cfgOf(s);

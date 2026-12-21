@@ -198,8 +198,8 @@ describe("Vai trò HĐQT (cao nhất)", () => {
     expect(board.seesAllResults).toBe(true);
     expect(await viewScope(board)).toEqual({ all: true });
     const { id } = await proposeEssay(await actorOf(f.tpA), f.period.id, "USER", f.emp.id);
-    const v = await getEssayView(board, id);
-    expect(v.access).toMatchObject({ view: true, edit: false });
+    // HĐQT chỉ mở phiếu đã chốt — phiếu Cấp 1 đang chấm thì chưa
+    await expectCode(getEssayView(board, id), "FORBIDDEN");
     await expectCode(proposeEssay(board, f.period.id, "USER", f.empVP.id), "FORBIDDEN"); // không phải đại diện
   });
 });
