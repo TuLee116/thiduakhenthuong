@@ -20,7 +20,8 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
       const r = await api<{ mustChangePassword: boolean; needMfa: boolean }>("/api/auth/login", { body: { code, password } });
       // Từ trang chủ → Tổng quan; liên kết cụ thể (vd hết phiên giữa chừng) → quay lại đúng trang
       const dest = loginDestination(next);
-      window.location.href = r.mustChangePassword ? `/doi-mat-khau?next=${encodeURIComponent(dest)}` : dest;
+      // Quản trị: xác thực MFA ngay sau khi đăng nhập (mã 6 số hoặc mã dự phòng)
+      window.location.href = r.mustChangePassword ? `/doi-mat-khau?next=${encodeURIComponent(dest)}` : r.needMfa ? `/xac-thuc-mfa?next=${encodeURIComponent(dest)}` : dest;
     } catch (e) {
       setErr(e as Error);
       setBusy(false);

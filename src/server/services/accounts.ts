@@ -428,21 +428,56 @@ export async function mfaSetup(actor: Actor) {
   return { secret, uri: authenticator.keyuri(user.code, "Thi dua khen thuong", secret) };
 }
 
-export async function mfaVerify(actor: Actor, otp: string, ip: string | null) {
+const BACKUP_N = 10;
+const normBackup = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
+const hashBackup = (x: string) => createHash("sha256").update(`mfa-backup:${normBackup(x)}`).digest("hex");
+/** 10 mã dự phòng dạng XXXX-XXXX (không có 0/O/1/I dễ nhầm) — trả về dạng rõ DUY NHẤT 1 lần */
+function newBackupCodes() {
+  const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from({ length: BACKUP_N }, () => { const b = randomBytes(8); const c = Array.from(b, (x) => A[x % A.length]).join(""); return `${c.slice(0, 4)}-${c.slice(4)}`; });
+}
+
+/**
+ * Xác thực MFA: mã 6 số từ ứng dụng xác thực, HOẶC 1 mã dự phòng (passcode, dùng 1 lần).
+ * Lần đầu kích hoạt MFA → tạo 10 mã dự phòng, trả về để hiển thị 1 lần.
+ */
+export async function mfaVerify(actor: Actor, otp: string, ip: string | null): Promise<{ backupCodes?: string[]; backupLeft: number; usedBackup: boolean }> {
   if (!actor.roles.has(Role.ADMIN)) throw forbidden();
   const key = `mfa:${actor.id}`;
   await checkThrottle(key, 5);
   const user = await prisma.user.findUniqueOrThrow({ where: { id: actor.id } });
-  if (!user.mfaSecret || !authenticator.check(otp.replace(/\s/g, ""), user.mfaSecret)) {
-    await hitThrottle(key, WINDOW_MIN);
-    throw invalid("Mã xác thực không đúng");
+  const code = otp.trim();
+  const isTotp = /^\d{6}$/.test(code.replace(/\s/g, ""));
+  let hashes = user.mfaBackupHashes;
+  let usedBackup = false;
+  if (isTotp) {
+    if (!user.mfaSecret || !authenticator.check(code.replace(/\s/g, ""), user.mfaSecret)) { await hitThrottle(key, WINDOW_MIN); throw invalid("Mã xác thực không đúng"); }
+  } else {
+    const h = hashBackup(code);
+    if (!user.mfaEnabled || !hashes.includes(h)) { await hitThrottle(key, WINDOW_MIN); throw invalid("Mã dự phòng không đúng hoặc đã dùng"); }
+    hashes = hashes.filter((x) => x !== h);
+    usedBackup = true;
   }
   await clearThrottle(key);
+  const first = !user.mfaEnabled;
+  const fresh = first ? newBackupCodes() : null;
+  if (fresh) hashes = fresh.map(hashBackup);
   await prisma.$transaction([
-    prisma.user.update({ where: { id: actor.id }, data: { mfaEnabled: true } }),
+    prisma.user.update({ where: { id: actor.id }, data: { mfaEnabled: true, mfaBackupHashes: hashes } }),
     prisma.session.update({ where: { id: actor.sessionId }, data: { mfaVerified: true } }),
   ]);
-  await audit({ actorId: actor.id, action: user.mfaEnabled ? "auth.mfa_verified" : "auth.mfa_enabled", entityType: "User", entityId: actor.id, ip });
+  await audit({ actorId: actor.id, action: first ? "auth.mfa_enabled" : usedBackup ? "auth.mfa_backup_used" : "auth.mfa_verified", entityType: "User", entityId: actor.id, ip, after: usedBackup ? { backupLeft: hashes.length } : undefined });
+  return { ...(fresh ? { backupCodes: fresh } : {}), backupLeft: hashes.length, usedBackup };
+}
+
+/** Tạo lại 10 mã dự phòng (mã cũ hết hiệu lực) — chỉ khi phiên đã xác thực MFA */
+export async function mfaRegenBackup(actor: Actor, ip: string | null) {
+  if (!actor.roles.has(Role.ADMIN)) throw forbidden();
+  if (!actor.mfaVerified) throw new AppError("MFA_REQUIRED", "Xác thực MFA trước khi tạo mã dự phòng");
+  const codes = newBackupCodes();
+  await prisma.user.update({ where: { id: actor.id }, data: { mfaBackupHashes: codes.map(hashBackup) } });
+  await audit({ actorId: actor.id, action: "auth.mfa_backup_regenerated", entityType: "User", entityId: actor.id, ip });
+  return { backupCodes: codes };
 }
 
 // ───────── Quên mật khẩu: gửi liên kết đặt lại qua email ─────────

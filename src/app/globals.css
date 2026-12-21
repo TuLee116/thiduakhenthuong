@@ -1604,3 +1604,9 @@ table.tbl tbody tr:hover td.tc-d1, table.tbl tbody tr:hover td.tc-d2, table.tbl 
 .rb-chip i { font-style: normal; }
 .rb-chip:hover { border-color: color-mix(in srgb, var(--aw, #3b82f6) 50%, transparent); }
 .rb-chip--on { border-color: var(--aw, #3b82f6); box-shadow: 0 0 0 3px color-mix(in srgb, var(--aw, #3b82f6) 16%, transparent); background: color-mix(in srgb, var(--aw, #3b82f6) 6%, var(--shell-panel)); }
+
+/* Mã dự phòng MFA */
+.mfa-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.mfa-codes code { display: block; text-align: center; padding: 7px 0; border-radius: 8px; font-size: 15px; letter-spacing: .08em; background: var(--shell-hover); border: 1px solid var(--shell-line); }
+.rv-seg button { padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--shell-muted); white-space: nowrap; }
+.rv-seg button.on { background: var(--shell-panel); color: var(--shell-ink); box-shadow: 0 1px 2px rgb(15 23 42 / .08); }

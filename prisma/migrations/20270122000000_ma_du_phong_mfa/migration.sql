@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "mfaBackupHashes" TEXT[] DEFAULT ARRAY[]::TEXT[];

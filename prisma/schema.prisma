@@ -180,6 +180,8 @@ model User {
   lockedUntil         DateTime?
   mfaSecret           String?
   mfaEnabled          Boolean   @default(false)
+  /// Mã dự phòng MFA (băm sha256, mỗi mã dùng 1 lần) — dùng khi không có ứng dụng xác thực
+  mfaBackupHashes     String[]  @default([])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
