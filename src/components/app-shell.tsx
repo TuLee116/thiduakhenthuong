@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { LogoutButton } from "@/components/client";
 import { ThemeSwitch } from "@/components/theme-switch";
 
@@ -21,6 +21,7 @@ const ICON = {
   report: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8",
   admin: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
   award: "M12 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.2 12.9 7 22l5-3 5 3-1.2-9.1",
+  refresh: "M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6",
   bell: "M10.27 21a2 2 0 0 0 3.46 0M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
   sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41",
@@ -66,7 +67,7 @@ function useOutside<T extends HTMLElement = HTMLDivElement>(open: boolean, close
 }
 
 /** Khung ứng dụng 3 phần: menu dọc trái · thanh trên · nội dung giữa */
-export function AppShell({ groups, user, logo, tasks, credit, notices, children, help = true }: {
+export function AppShell({ groups, user, logo, tasks: tasks0, credit, notices, children, help = true }: {
   help?: boolean;
   groups: NavGroup[]; user: { name: string; id: string; roles: string }; logo: string | null; tasks: Task[]; credit: React.ReactNode; notices?: React.ReactNode; children: React.ReactNode;
 }) {
@@ -79,6 +80,20 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children,
   const sideRef = useOutside<HTMLElement>(side === "hold", () => setSide("rail"), '[aria-controls="app-sidebar"]');
   const desk = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
   const [bell, setBell] = useState(false);
+  // Chuông thông báo: tự hỏi máy chủ mỗi 20 giây (khi tab đang mở) và ngay khi quay lại tab — không tải lại trang
+  const [tasks, setTasks] = useState<Task[]>(tasks0);
+  useEffect(() => setTasks(tasks0), [tasks0]);
+  const pullTasks = useRef(async () => {
+    try { const r = await fetch("/api/me/tasks", { cache: "no-store", credentials: "same-origin" }); if (r.ok) setTasks(await r.json()); } catch { /* mạng chập chờn: thử lại lần sau */ }
+  });
+  useEffect(() => {
+    const tick = () => { if (document.visibilityState === "visible") void pullTasks.current(); };
+    const t = setInterval(tick, 20_000);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); window.removeEventListener("focus", tick); };
+  }, []);
+  const [refreshing, startRefresh] = useTransition();
   const [acct, setAcct] = useState(false);
   const [q, setQ] = useState("");
   const [qOpen, setQOpen] = useState(false);
@@ -247,6 +262,10 @@ export function AppShell({ groups, user, logo, tasks, credit, notices, children,
               </div>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2">
+              <button type="button" className={`shell-icon-btn ${refreshing ? "shell-spin" : ""}`} aria-label="Làm mới dữ liệu" title="Làm mới dữ liệu (số liệu, việc chờ)" disabled={refreshing}
+                onClick={() => { void pullTasks.current(); startRefresh(() => router.refresh()); }}>
+                <Icon name="refresh" />
+              </button>
               <div ref={bellRef} className="relative">
                 <button type="button" className="shell-icon-btn relative" aria-label={`Thông báo: ${tasks.length} việc chờ`} aria-expanded={bell} onClick={() => setBell((v) => !v)}>
                   <Icon name="bell" />
