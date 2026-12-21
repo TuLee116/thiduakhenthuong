@@ -1595,3 +1595,12 @@ table.tbl tbody tr:hover td.tc-d1, table.tbl tbody tr:hover td.tc-d2, table.tbl 
 /* Thẻ giải: hình trang trí (vòng tròn góc phải) không chặn bấm nút ✎ sửa giải */
 .aw::before, .aw::after { pointer-events: none; }
 .aw > * { position: relative; z-index: 1; }
+
+/* Duyệt BTH: chọn danh sách theo người đánh giá Cấp 1 / Khối */
+.rb-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.rb-chip { display: grid; gap: 3px; text-align: left; padding: 8px 12px; min-width: 12rem; border-radius: 12px; border: 1px solid var(--shell-line); background: var(--shell-panel); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.rb-chip b { font-size: 14px; color: var(--shell-ink); }
+.rb-chip span { font-size: 12px; color: var(--shell-muted); }
+.rb-chip i { font-style: normal; }
+.rb-chip:hover { border-color: color-mix(in srgb, var(--aw, #3b82f6) 50%, transparent); }
+.rb-chip--on { border-color: var(--aw, #3b82f6); box-shadow: 0 0 0 3px color-mix(in srgb, var(--aw, #3b82f6) 16%, transparent); background: color-mix(in srgb, var(--aw, #3b82f6) 6%, var(--shell-panel)); }

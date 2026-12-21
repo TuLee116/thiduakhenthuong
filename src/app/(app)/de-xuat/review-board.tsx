@@ -19,7 +19,38 @@ export function ReviewBoard({ lists, site, canReview, awards }: { lists: ReviewL
   if (!lists.length) return null;
   const groups = new Map<string, ReviewList[]>();
   for (const l of lists) { const k = `${l.period}\u0000${site ? l.proposer : l.unit}`; groups.set(k, [...(groups.get(k) ?? []), l]); }
-  return <>{[...groups.entries()].map(([k, ls]) => <GroupCard key={k} ls={ls} site={site} canReview={canReview} awards={awards} />)}</>;
+  const entries = [...groups.entries()];
+  if (entries.length === 1) return <GroupCard ls={entries[0][1]} site={site} canReview={canReview} awards={awards} />;
+  return <PickBoard entries={entries} site={site} canReview={canReview} awards={awards} />;
+}
+
+/** Nhiều BTH: chọn theo người đánh giá Cấp 1 (công trình) / Ban (văn phòng) → hiện bảng của mục đã chọn */
+function PickBoard({ entries, site, canReview, awards }: { entries: [string, ReviewList[]][]; site: boolean; canReview: boolean; awards: AwardOpt[] }) {
+  const stOf = (ls: ReviewList[]) => (ls.some((l) => l.status === "SUBMITTED") ? "SUBMITTED" : ls.some((l) => l.status === "RETURNED") ? "RETURNED" : "DRAFT");
+  const first = entries.find(([, ls]) => stOf(ls) === "SUBMITTED")?.[0] ?? entries[0][0];
+  const [cur, setCur] = useState(first);
+  const sel = entries.find(([k]) => k === cur) ?? entries[0];
+  const who = site ? "Cấp 1" : "Khối / Ban";
+  return (
+    <>
+      <section className="crit-card">
+        <div className="crit-head !mb-2"><div className="min-w-0"><h2 className="crit-title">Danh sách đề xuất khen thưởng theo {site ? "người đánh giá Cấp 1" : "Khối / Ban"}</h2>
+          <span className="crit-sub">{entries.length} danh sách · {entries.reduce((a, [, ls]) => a + ls.reduce((b, l) => b + l.items.length, 0), 0)} người · chọn {who} để xem bảng</span></div></div>
+        <div className="rb-pick">
+          {entries.map(([k, ls]) => {
+            const st = stOf(ls), n = ls.reduce((a, l) => a + l.items.length, 0);
+            return (
+              <button key={k} type="button" className={`rb-chip ${k === sel[0] ? "rb-chip--on" : ""}`} onClick={() => setCur(k)} aria-pressed={k === sel[0]}>
+                <b>{site ? ls[0].proposer : ls[0].unit}</b>
+                <span>{n} người · <i className={`badge ${(ST[st] ?? ST.DRAFT)[1]}`}>{(ST[st] ?? ST.DRAFT)[0]}</i></span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <GroupCard key={sel[0]} ls={sel[1]} site={site} canReview={canReview} awards={awards} />
+    </>
+  );
 }
 
 const ST: Record<string, [string, string]> = { DRAFT: ["Đang lập · Cấp 1 chưa gửi", "bg-slate-100 text-slate-700"], SUBMITTED: ["Đã gửi · chờ duyệt", "bg-blue-100 text-blue-800"], RETURNED: ["Đã trả lại", "bg-amber-100 text-amber-800"] };
