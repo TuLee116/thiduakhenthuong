@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(3) } as React.CSSProperties}>
       <Hero eyebrow="Chấm điểm · Giải 3" title="Cá nhân Công trình"
-        actions={<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link>}
+        actions={<><Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link>{weights && <BchWeights data={weights} />}</>}
         kpis={[
           { v: rows.length, l: "phiếu" },
           { v: rows.filter((r) => r.myTurn).length, l: "phiếu đến lượt bạn", warn: rows.some((r) => r.myTurn) },
@@ -51,7 +51,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
       {units.length > 0 && <NominationBoard units={units} awards={awards} />}
       {canEditAwards(a) && <AwardEditor awards={awards} usage={await awardUsage()} />}
       <LimitPanel periods={limits} site={true} awards={awards} />
-      {weights && <BchWeights data={weights} />}
       {review.length > 0 && <ReviewBoard lists={review} site={true} canReview={isLevel2(a) || isLevel3(a)} awards={awards} />}
       {(others.length > 0 || !!sp.q || !!sp.turn) && <form className="crit-card flex flex-wrap items-center gap-2" method="get">
         <input name="q" defaultValue={sp.q ?? ""} className="input max-w-72" placeholder="Tìm tên, mã, chức danh, cụm…" />
