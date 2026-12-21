@@ -1,4 +1,5 @@
 "use client";
+import { NominationSample } from "./sample";
 import { uiConfirm } from "@/components/dialog";
 /** PHIẾU ĐỀ XUẤT KHEN THƯỞNG CÁ NHÂN (mẫu "Phiếu đề xuất khen thưởng") — điền trên hệ thống, chuyển người ngay trong phiếu */
 import { useEffect, useState } from "react";
@@ -75,7 +76,7 @@ export default function NominationForm({ view, awards }: { view: View; awards: A
       {ro && <p className="text-sm text-[var(--shell-muted)]">{view.listStatus === "SUBMITTED" ? "BTH đã gửi BKS — phiếu chỉ xem." : "Phiếu chỉ xem."}</p>}
 
       <section className="card space-y-3">
-        <h2>I. Người được đề xuất</h2>
+        <h2 className="smp-h">I. Người được đề xuất<NominationSample /></h2>
         <div className="nom-grid">
           <span>Họ và tên</span><b>{view.person.name}</b>
           <span>Chức danh</span><b>{view.person.position}</b>

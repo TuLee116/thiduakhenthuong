@@ -1528,7 +1528,7 @@ table.tbl .kpi-in, table.tbl td input.input { text-align: center; }
 .smp-btn { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none;
   color: var(--c-teal); background: color-mix(in srgb, var(--c-teal) 9%, transparent); border: 1px solid color-mix(in srgb, var(--c-teal) 30%, transparent); align-self: center; }
 .smp-btn:hover { background: color-mix(in srgb, var(--c-teal) 16%, transparent); }
-.smp-dlg { font-weight: 400; font-size: 14px; text-transform: none; letter-spacing: normal; line-height: 1.45; overflow: auto; width: min(1100px, 94vw); max-height: 88vh; padding: 20px 22px; border-radius: 16px; border: 1px solid var(--shell-line); background: var(--shell-card, #fff); color: var(--shell-ink); box-shadow: 0 24px 60px rgb(15 23 42 / .25); }
+.smp-dlg { position: fixed; inset: 0; margin: auto; height: fit-content; font-weight: 400; font-size: 14px; text-transform: none; letter-spacing: normal; line-height: 1.45; overflow: auto; width: min(1100px, 94vw); max-height: 88vh; padding: 20px 22px; border-radius: 16px; border: 1px solid var(--shell-line); background: var(--shell-card, #fff); color: var(--shell-ink); box-shadow: 0 24px 60px rgb(15 23 42 / .25); }
 .smp-dlg::backdrop { background: rgb(15 23 42 / .45); backdrop-filter: blur(2px); }
 .smp-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 8px; }
 .smp-head h3 { font-size: 17px; font-weight: 800; }

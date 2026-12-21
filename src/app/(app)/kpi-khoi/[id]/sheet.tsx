@@ -1,4 +1,5 @@
 "use client";
+import { BlockSample } from "./sample";
 import { XfInfo, XfSwatch } from "@/components/xf-info";
 import { uiConfirm, uiPrompt } from "@/components/dialog";
 import { useLocalDraft } from "@/components/local-draft";
@@ -165,7 +166,7 @@ export default function BlockSheet({ view }: { view: View }) {
       ]} note={<>Thông tin cố định (kế hoạch năm do quản trị / BKS thiết lập theo đợt). Ô <XfSwatch /> tô vàng là ô cần đánh giá.</>} />
 
       <section className="card space-y-3">
-        <h2 className="xf-h">B. BẢNG CHẤM ĐIỂM</h2>
+        <h2 className="xf-h smp-h">B. BẢNG CHẤM ĐIỂM<BlockSample cfg={full} unit={unit} plan={view.plan} /></h2>
         <div className="tbl-wrap">
           <table className="tbl kpi-tbl tbl-fixed text-sm" style={{ minWidth: `${43 + ks.length * 25}rem` }}>
             <colgroup><col style={{ width: "3rem" }} /><col style={{ width: "22rem" }} /><col style={{ width: "5.5rem" }} /><col style={{ width: "8rem" }} /><col style={{ width: "4.5rem" }} />

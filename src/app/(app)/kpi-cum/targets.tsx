@@ -7,6 +7,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
+import { TargetsSample } from "./targets-sample";
 
 const NUMS = [
   ["contractCount", "Số CT", "A.4"], ["contractValue", "Giá trị HĐ", "A.5"], ["plan", "KH cam kết", "1.1"],
@@ -80,6 +81,7 @@ export function TargetPanel({ periodId, periodName, rows }: { periodId: string; 
         <span>Nhập số, dấu phẩy là thập phân: <code>343,12</code> = 343,12 tỷ = 343.120.000.000 đ</span>
         <span>Phạt nhỏ: <code>0,63</code> = 630 triệu đồng</span>
         <span>Ô vàng trống = chưa có số liệu</span>
+        <TargetsSample />
       </div>
       <div className="tbl-wrap mt-2"><table className="xl xl-tg">
         <colgroup><col style={{ width: "2.2rem" }} /><col style={{ width: "15rem" }} />{NUMS.map(([k]) => <col key={k} style={{ width: k === "contractCount" ? "4.5rem" : "6.6rem" }} />)}<col style={{ width: "4rem" }} /><col style={{ width: "8.5rem" }} /><col style={{ width: "13rem" }} /></colgroup>

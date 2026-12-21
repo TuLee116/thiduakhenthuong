@@ -2,6 +2,7 @@
 import { uiConfirm, uiPrompt } from "@/components/dialog";
 import { useLocalDraft } from "@/components/local-draft";
 import { CellGuide } from "@/components/cell-guide";
+import { EssaySample } from "./sample";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Hero, accentOf } from "../../bao-cao/visual";
@@ -102,7 +103,7 @@ export default function EssayForm({ view, nominationId = null }: { view: View; n
 
       {cfg.sections.map((sec, si) => (
         <section key={si} className="card space-y-3">
-          <h2 className="!mb-0">{si + 1}. {sec.title}</h2>
+          <h2 className="!mb-0 smp-h">{si + 1}. {sec.title}<EssaySample sec={sec} no={si + 1} /></h2>
           {sec.questions.map((q) => (
             <div key={q.id} className="space-y-1.5 border-t border-[var(--shell-line)] pt-3 first:border-0 first:pt-0">
               <div className="text-sm font-semibold">{q.id}. {q.text}{q.type !== "TEXT" && <span className="ml-1 font-normal text-slate-500">(tối đa {q.max} điểm)</span>}{view.changed.includes(q.id) && <span className="badge ml-2 bg-amber-100 text-amber-800">BKS điều chỉnh</span>}{view.changed3.includes(q.id) && <span className="badge ml-2 bg-emerald-100 text-emerald-800">Lãnh đạo điều chỉnh</span>}</div>

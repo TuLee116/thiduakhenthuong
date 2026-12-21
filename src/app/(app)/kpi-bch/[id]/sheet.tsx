@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { CellGuide } from "@/components/cell-guide";
+import { BchSample } from "./sample";
 import { computeBch, type BchConfig, type BchCriterion, type BchDkkc, type BchInput, type BchResult, type BchTitle, type BchValue } from "@/server/kpi/bch-kpi";
 
 type Cfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc" | "formula"> & { title: BchTitle };
@@ -253,7 +254,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
       ]} note={<>Thông tin cố định từ hồ sơ CBNV và mẫu KPI. Ô <XfSwatch /> tô vàng là ô cần đánh giá{t.projects ? " (số dự án: định mức các tiêu chí đếm lỗi = định mức 1 dự án × số dự án)" : ""}.</>} />
 
       <section className="card space-y-2">
-        <h2 className="xf-h">B. BẢNG CHẤM ĐIỂM</h2>
+        <h2 className="xf-h smp-h">B. BẢNG CHẤM ĐIỂM<BchSample cfg={cfg} title={t} /></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl">
           <thead>
             <tr><th rowSpan={2} className="w-10">STT</th><th rowSpan={2}>Tiêu chí đánh giá</th>{!mobile && <><th rowSpan={2} className="w-14">ĐVT</th><th rowSpan={2} className="w-24 text-right">Định mức / Mục tiêu</th><th rowSpan={2} className="w-16 text-right">Trọng số (%)</th></>}
