@@ -45,21 +45,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         <div className="tbl-wrap">
           <table className="tbl tbl-fixed text-sm" style={{ minWidth: "68rem" }}>
             <Cols w={["6%", "20%", "7%", "7%", "7%", "8%", "8%", "9%", "14%", "14%"]} />
-            <thead><tr><th>Hạng</th><th>Khối</th>{(s.parts ?? []).map((p) => <th key={p.no} className="text-right">TC {p.no} (/{p.weight})</th>)}<th className="text-right">Trọng số N/A</th><th className="text-right">Tổng điểm</th><th>Khống chế</th><th>Kết quả xét thi đua</th><th>Trạng thái</th></tr></thead>
+            <thead><tr><th>Hạng</th><th>Khối</th>{(s.parts ?? []).map((p) => <th key={p.no} className={`text-right tc-h tc-h${Math.min(p.no, 3)}`}>TC {p.no} (/{p.weight})</th>)}<th className="text-right tc-h tc-h0">Tổng điểm</th><th>Khống chế</th><th>Kết quả xét thi đua</th><th>Trạng thái</th></tr></thead>
             <tbody>
               {s.rows.map((r) => (
                 <tr key={r.id}>
                   <td><Rank n={r.rank || null} /></td>
                   <td><Link href={`/kpi-khoi/${r.id}`}>{r.snapshot.name}</Link><div className="text-xs text-slate-500">{r.snapshot.code}</div></td>
-                  {(s.parts ?? []).map((p) => <td key={p.no} className="text-right tabular-nums">{f(r.parts?.[p.no])}</td>)}
-                  <td className="text-right">{r.naWeight ?? "—"}</td>
+                  {(s.parts ?? []).map((p) => <td key={p.no} className={`text-right tabular-nums tc-d${Math.min(p.no, 3)}`}>{f(r.parts?.[p.no])}</td>)}
                   <td className="text-right font-bold tabular-nums">{f(r.total, 1)}</td>
                   <td className={r.violations.length ? "font-semibold text-red-700" : ""}>{r.total === null || !s.hasDkkc ? "—" : r.violations.length ? `Có (${r.violations.join(", ")})` : "Không"}</td>
                   <td className={r.eligible ? "text-emerald-700" : r.pending ? "text-amber-700" : "text-red-700"}>{r.result ?? "—"}</td>
                   <td><StatusBadge s={r.status} /></td>
                 </tr>
               ))}
-              {!s.rows.length && <tr><td colSpan={10} className="py-4 text-center text-slate-500">Không có phiếu phù hợp.</td></tr>}
+              {!s.rows.length && <tr><td colSpan={9} className="py-4 text-center text-slate-500">Không có phiếu phù hợp.</td></tr>}
             </tbody>
           </table>
         </div>

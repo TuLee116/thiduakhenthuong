@@ -12,6 +12,8 @@ import { listCustomAwards } from "@/server/services/custom-awards";
 import { canAdmin } from "@/lib/auth";
 import { AwardEditor } from "./award-editor";
 import { MUC } from "../bao-cao/muc";
+import { bchWeightTable } from "@/server/services/bch-kpi";
+import { BchWeights } from "../kpi-bch/weights";
 
 /**
  * Tổng quan (trang gốc):
@@ -30,6 +32,7 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   // Giải thưởng bổ sung của đợt (quản trị mục Đợt xét thêm bằng dấu +)
   const extra = r && pid && r.all ? await listCustomAwards(pid) : []; // Giải khác: chỉ người xem toàn bộ (Cấp 1 không thấy)
   const admin = canAdmin(a, "dot-xet");
+  const weights = allow.includes("ct") ? await bchWeightTable() : null;
   const href = (slug: string) => `/bao-cao/${slug}?periodId=${pid}`;
   const sums = r ? MUC.filter((m) => allow.includes(m.key)).map((m) => ({ m, s: m.summary(r), has: m.has(r), cs: m.criteria(r) })) : [];
   const all = sumProgress(sums.map((x) => x.s.p));
@@ -80,15 +83,19 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
                       </div>
                     )}
                   </Link>
-                  <Link href={href(m.slug)} className="aw-crit no-underline" title="Xem kết quả (có số liệu từng tiêu chí)">
+                  <div className="aw-crit-wrap">
+                  <Link href={href(m.slug)} className={`aw-crit no-underline ${m.key === "ct" && weights ? "aw-crit--wt" : ""}`} title="Xem kết quả (có số liệu từng tiêu chí)">
                     <div className="aw-crit-head"><span>Tiêu chí chấm</span><span aria-hidden>→</span></div>
                     {cs.length ? (
                       <>
                         <ol>{cs.map((x) => <li key={x.id} className="aw-li"><b>{x.code}</b><CritLabel text={x.label} /><em className="aw-pt" title="Điểm tối đa của tiêu chí">{x.max !== null ? <>{fmt(x.max, 1)}<small>đ</small></> : x.maxNote ? <>{x.maxNote}<small>đ</small></> : "—"}</em></li>)}</ol>
-                        <CritSplit cs={cs} />
+                        {!(m.key === "ct" && weights) && <CritSplit cs={cs} />}
                       </>
                     ) : <p className="crit-none !m-0">{has ? "Mẫu phiếu không có tiêu chí chấm theo điểm." : "Đợt này chưa có phiếu."}</p>}
                   </Link>
+                  {/* Giải Cá nhân Công trình: thẻ Trọng số 4 nhóm tiêu chí (bấm → bảng giữa màn hình) */}
+                  {m.key === "ct" && weights && <div className="aw-wt-slot"><BchWeights data={weights} card /></div>}
+                  </div>
                 </div>
               );
             })}

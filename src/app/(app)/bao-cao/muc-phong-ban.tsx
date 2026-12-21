@@ -19,13 +19,13 @@ function BlockTable({ b, rows, short = false }: { b: Block; rows: Block["rows"];
   return (
     <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: `${(short ? 46 : 58) + parts.length * 9}rem` }}>
       <Cols w={["4rem", "16rem", ...parts.map(() => "9rem"), "8.5rem", "13rem", ...(short ? [] : ["12rem"])]} />
-      <thead><tr><th>Hạng</th><th>Khối</th>{parts.map((p) => <th key={p.no} className="text-right" title={p.name}>Tiêu chí {String(p.no).padStart(2, "0")}<span className="th-sub">{p.name.replace(/^Tiêu chí \d+ – /, "")} (/{p.weight})</span></th>)}<th className="text-right">Tổng điểm<span className="th-sub">/100</span></th><th>Kết quả</th>{!short && <th>Trạng thái</th>}</tr></thead>
+      <thead><tr><th>Hạng</th><th>Khối</th>{parts.map((p) => <th key={p.no} className={`text-right tc-h tc-h${Math.min(p.no, 3)}`} title={p.name}>Tiêu chí {String(p.no).padStart(2, "0")}<span className="th-sub">{p.name.replace(/^Tiêu chí \d+ – /, "")} (/{p.weight})</span></th>)}<th className="text-right tc-h tc-h0">Tổng điểm<span className="th-sub">/100</span></th><th>Kết quả</th>{!short && <th>Trạng thái</th>}</tr></thead>
       <tbody>
         {rows.map((x) => (
           <tr key={x.id}>
             <td><Rank n={x.rank || null} /></td>
             <td><Link href={`/kpi-khoi/${x.id}`} className="row-link">{x.snapshot.name}</Link><div className="text-xs text-[var(--shell-muted)]">{x.snapshot.code}</div></td>
-            {parts.map((p) => <td key={p.no} className="text-right font-semibold"><N v={x.parts?.[p.no]} /></td>)}
+            {parts.map((p) => <td key={p.no} className={`text-right font-semibold tc-d${Math.min(p.no, 3)}`}><N v={x.parts?.[p.no]} /></td>)}
             <td><Score v={x.pending ? null : x.total} d={1} /></td><td><Result x={x} /></td>{!short && <td><StatusBadge s={x.status} /></td>}
           </tr>
         ))}
