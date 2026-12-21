@@ -13,7 +13,14 @@ export function FreshInput({ value, placeholder, onFocus, onBlur, onChange, ...r
       value={edit ?? cur}
       placeholder={edit === "" && cur ? cur : placeholder}
       onFocus={(e) => { setEdit(""); onFocus?.(e); }}
-      onChange={(e) => { setEdit(e.target.value); onChange?.(e); }}
+      onChange={(e) => {
+        // Ô số (inputMode decimal/numeric): chỉ nhận chữ số, dấu , . - và khoảng trắng — gõ chữ bị bỏ qua
+        if (rest.inputMode === "decimal" || rest.inputMode === "numeric") {
+          const clean = e.target.value.replace(/[^\d.,\-\s]/g, "");
+          if (clean !== e.target.value) e.target.value = clean;
+        }
+        setEdit(e.target.value); onChange?.(e);
+      }}
       onBlur={(e) => { setEdit(null); onBlur?.(e); }} />
   );
 }

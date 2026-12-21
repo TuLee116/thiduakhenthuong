@@ -106,6 +106,8 @@ export function scoreBchB5(c: BchCriterion, v: BchValue, sub?: number | null, pr
     case "KH": return !isNum(plan) || plan <= 0 ? 0 : xround(v / plan < 0.7 ? 0 : F * Math.min(1, v / plan), 2);
     case "DTCP": case "TN": {
       if (!isNum(E) || c.zeroAt === undefined) return 0;
+      // DT–CP thực tế/TĐ2 = 0% nghĩa là chưa có số liệu, không phải "đạt" → 0 điểm
+      if (c.method === "DTCP" && v <= 0) return 0;
       return xround(v <= E ? F : Math.max(0, (F * (c.zeroAt - v)) / (c.zeroAt - E)), 2);
     }
   }
