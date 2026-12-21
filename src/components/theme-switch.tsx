@@ -2,18 +2,17 @@
 import { useEffect, useState } from "react";
 
 /**
- * Giao diện Sáng / Tối. Lần đầu (chưa chọn) tự theo giao diện của máy: máy tối → mở ra tối, và đổi theo khi máy đổi.
+ * Giao diện Sáng / Tối. Mặc định luôn SÁNG (không theo giao diện máy).
  * Người dùng bấm Sáng hoặc Tối → ghi nhớ lựa chọn đó. Script đầu trang (app/layout.tsx) áp dụng trước khi vẽ để không nháy sai theme.
  */
 export type Theme = "light" | "dark";
 export const THEME_KEY = "tdkt-theme";
 
-const media = () => window.matchMedia("(prefers-color-scheme: dark)");
 function saved(): Theme | null {
   try { const m = localStorage.getItem(THEME_KEY); if (m === "light" || m === "dark") return m; } catch { /* bỏ qua */ }
   return null; // chưa chọn → theo máy
 }
-const resolve = (): Theme => saved() ?? (media().matches ? "dark" : "light");
+const resolve = (): Theme => saved() ?? "light"; // mặc định luôn sáng — chỉ tối khi người dùng tự chuyển
 function apply(t: Theme) {
   if (t === "dark") document.documentElement.dataset.theme = "dark"; else delete document.documentElement.dataset.theme;
 }
@@ -28,11 +27,6 @@ export function ThemeSwitch({ size = "md", inert = false, compact = false }: { s
   const [theme, setTheme] = useState<Theme>("light");
   useEffect(() => {
     setTheme(resolve());
-    // Chưa chọn: máy đổi sáng/tối → đổi theo ngay
-    const m = media();
-    const onChange = () => { if (!saved()) { const t = resolve(); apply(t); setTheme(t); } };
-    m.addEventListener("change", onChange);
-    return () => m.removeEventListener("change", onChange);
   }, []);
   const choose = (t: Theme) => {
     try { localStorage.setItem(THEME_KEY, t); } catch { /* bỏ qua */ }

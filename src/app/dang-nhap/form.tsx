@@ -57,7 +57,6 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
               value={code}
               onChange={(e) => setCode(e.target.value)}
               required
-              autoFocus
             />
             {!code.includes("@") && <span className="auth-suffix">@{domain}</span>}
           </div>

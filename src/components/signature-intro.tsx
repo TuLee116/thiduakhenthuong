@@ -3,11 +3,12 @@
  * TMN · The Signature V5 — hiệu ứng mở đầu trước màn hình đăng nhập (chuyển từ file TMN_The_Signature_V5.html):
  * vẽ khung kim cương đỏ → monogram hiện ra → chữ TÂN MINH NHÂN mở theo vệt đỏ / xanh → lấp lánh →
  * logo thu nhỏ bay về đúng vị trí logo trên khung đăng nhập, lớp mở đầu mờ dần.
- * Phát 1 lần mỗi phiên trình duyệt; bấm / Esc / "Bỏ qua" để vào ngay; tắt khi người dùng chọn giảm chuyển động.
+ * Chạy mỗi lần mở / tải lại trang đăng nhập (nhanh hơn file gốc); bấm / Esc / "Bỏ qua" để vào ngay; tắt khi người dùng chọn giảm chuyển động.
  */
 import { useEffect, useRef, useState } from "react";
 
-const KEY = "tmn-signature-played";
+/** Tốc độ: 1,6 = nhanh hơn file gốc 1,6 lần (~2,5 giây) */
+const SPEED = 1.6;
 const DURATION = 3980;
 const MARK_RATIO = 586 / 2048;
 const WORD_START = 598 / 2048;
@@ -32,10 +33,8 @@ export function SignatureIntro({ target = ".auth-logo" }: { target?: string }) {
   const prog = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    let played = false;
-    try { played = sessionStorage.getItem(KEY) === "1"; } catch { /* trình duyệt chặn lưu trữ: vẫn phát */ }
-    if (played || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    try { sessionStorage.setItem(KEY, "1"); } catch { /* bỏ qua */ }
+    // Mỗi lần mở / tải lại (F5) trang đăng nhập đều chạy; máy đặt "giảm chuyển động" thì bỏ qua
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { (document.querySelector("#code") as HTMLInputElement | null)?.focus(); return; }
     setShow(true);
   }, []);
 
@@ -84,7 +83,7 @@ export function SignatureIntro({ target = ".auth-logo" }: { target?: string }) {
     };
     const tick = (now: number) => {
       if (start === undefined) start = now;
-      const t = Math.min(DURATION, now - start);
+      const t = Math.min(DURATION, (now - start) * SPEED);
       render(t);
       if (t >= DURATION) { finish(); return; }
       raf = requestAnimationFrame(tick);
@@ -101,7 +100,6 @@ export function SignatureIntro({ target = ".auth-logo" }: { target?: string }) {
   return (
     <div ref={root} className="sg-intro" role="presentation" aria-label="Tân Minh Nhân">
       <div className="sg-grid" /><div className="sg-halo" />
-      <div className="sg-corners"><span><span className="sg-accent">◆</span>TÂN MINH NHÂN</span><span>THI ĐUA – KHEN THƯỞNG</span></div>
       <div ref={stage} className="sg-stage">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img ref={word} className="sg-word" src="/brand/tmn-word.png" alt="Tân Minh Nhân Corporation" />
@@ -115,8 +113,7 @@ export function SignatureIntro({ target = ".auth-logo" }: { target?: string }) {
         </div>
         <div ref={glint} className="sg-glint" />
       </div>
-      <div ref={caption} className="sg-caption">TÂN MINH NHÂN CORPORATION</div>
-      <div className="sg-foot"><span><i />CRAFTED WITH PURPOSE</span><span>THE ART OF FIRST IMPRESSION</span></div>
+      <div ref={caption} className="sg-caption" />
       <button type="button" className="sg-skip" onClick={(e) => { e.stopPropagation(); root.current?.click(); }}>Bỏ qua ›</button>
       <div className="sg-track" aria-hidden><b ref={prog} /></div>
     </div>
