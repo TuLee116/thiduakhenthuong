@@ -509,3 +509,19 @@ export async function resetPasswordWithToken(token: string, next: string, ip: st
   await prisma.loginThrottle.deleteMany({ where: { key: { in: [`acc:${r.user.email ?? ""}`, `acc:${r.user.code}`] } } });
   await audit({ actorId: r.userId, action: "auth.password_reset", entityType: "User", entityId: r.userId, ip });
 }
+
+/** Đang bị khoá đăng nhập (sai mật khẩu quá số lần) — theo ID đã gõ (acc:…) hoặc theo mạng (ip:…) */
+export async function listLoginLocks(admin: Actor) {
+  assertAdmin(admin);
+  const now = new Date();
+  const rows = await prisma.loginThrottle.findMany({ where: { resetAt: { gt: now }, count: { gte: 3 } }, orderBy: { resetAt: "desc" }, take: 200 });
+  return rows.map((r) => ({ key: r.key, kind: r.key.startsWith("ip:") ? "Mạng (IP)" : "Tài khoản", who: r.key.replace(/^(acc|ip|reset|setup|req):/, ""), count: r.count, minutes: Math.ceil((r.resetAt.getTime() - now.getTime()) / 60000) }));
+}
+
+/** Mở khoá đăng nhập ngay (1 khoá hoặc tất cả) — không đổi mật khẩu */
+export async function clearLoginLocks(admin: Actor, key: string | null) {
+  assertAdmin(admin);
+  const r = key ? await prisma.loginThrottle.deleteMany({ where: { key } }) : await prisma.loginThrottle.deleteMany({});
+  await audit({ actorId: admin.id, action: "account.login_unlocked", entityType: "LoginThrottle", entityId: null, after: { key: key ?? "ALL", count: r.count } });
+  return { cleared: r.count };
+}

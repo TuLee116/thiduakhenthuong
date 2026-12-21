@@ -13,6 +13,7 @@ import { BulkBar, BulkProvider, PageCheck, RowCheck } from "./bulk";
 import AccountActions from "./actions";
 import WorkEditor from "./work-editor";
 import NewAccount from "./new-account";
+import { LoginLocks } from "./login-locks";
 import { ProfileEditor, ProfileOptions } from "./profile-editor";
 
 type SP = Record<string, string | undefined>;
@@ -55,6 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1>Tài khoản</h1>
         <div className="flex gap-2">
+          <LoginLocks />
           <NewAccount
             domain={env.companyDomain}
             positions={positions.map((x) => ({ id: x.id, label: x.name, group: x.defaultGrade ? `Cấp ${x.defaultGrade.code}` : "Khác", parent: x.defaultGradeId ?? undefined, roles: x.defaultRoles }))}
