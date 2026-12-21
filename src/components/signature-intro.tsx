@@ -3,7 +3,7 @@
  * TMN · The Signature V5 — hiệu ứng mở đầu trước màn hình đăng nhập (chuyển từ file TMN_The_Signature_V5.html):
  * vẽ khung kim cương đỏ → monogram hiện ra → chữ TÂN MINH NHÂN mở theo vệt đỏ / xanh → lấp lánh →
  * logo thu nhỏ bay về đúng vị trí logo trên khung đăng nhập, lớp mở đầu mờ dần.
- * Chạy mỗi lần mở / tải lại trang đăng nhập (nhanh hơn file gốc); bấm / Esc / "Bỏ qua" để vào ngay; tắt khi người dùng chọn giảm chuyển động.
+ * Chạy mỗi lần mở / tải lại trang đăng nhập (nhanh hơn file gốc); bấm chuột / Esc để vào ngay; tắt khi người dùng chọn giảm chuyển động.
  */
 import { useEffect, useRef, useState } from "react";
 
@@ -33,7 +33,6 @@ export function SignatureIntro({ target = ".auth-logo" }: { target?: string }) {
   const blue = useRef<HTMLSpanElement>(null);
   const glint = useRef<HTMLDivElement>(null);
   const caption = useRef<HTMLDivElement>(null);
-  const prog = useRef<HTMLElement>(null);
 
   useEffect(() => {
     // Mỗi lần mở / tải lại (F5) trang đăng nhập đều chạy; máy đặt "giảm chuyển động" thì bỏ qua
@@ -82,7 +81,6 @@ export function SignatureIntro({ target = ".auth-logo" }: { target?: string }) {
         root.current!.style.opacity = String(1 - smooth((t - 3520) / 410));
         caption.current!.style.opacity = String((1 - p) * 0.68);
       } else st.style.transform = "translate(-50%,-50%) translate3d(0,-9px,0) scale(1)";
-      prog.current!.style.width = `${clamp(t / DURATION) * 100}%`;
     };
     const tick = (now: number) => {
       if (start === undefined) start = now;
@@ -119,8 +117,6 @@ export function SignatureIntro({ target = ".auth-logo" }: { target?: string }) {
         <div ref={glint} className="sg-glint" />
       </div>
       <div ref={caption} className="sg-caption" />
-      <button type="button" className="sg-skip" onClick={(e) => { e.stopPropagation(); root.current?.click(); }}>Bỏ qua ›</button>
-      <div className="sg-track" aria-hidden><b ref={prog} /></div>
     </div>
   );
 }
