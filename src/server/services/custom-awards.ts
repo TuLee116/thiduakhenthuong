@@ -8,16 +8,17 @@ import type { Actor } from "@/lib/auth";
 export const customAwardSchema = z.object({
   name: z.string().trim().min(1, "Nhập tên giải thưởng").max(150),
   kind: z.enum(["TAP_THE", "CA_NHAN"]),
+  description: z.string().trim().max(1000, "Mô tả tối đa 1000 ký tự").optional().default(""),
   criteria: z.array(z.object({ code: z.string().trim().max(20).optional().default(""), name: z.string().trim().min(1, "Nhập tên tiêu chí").max(300), max: z.number().min(0).max(1000).nullable().optional() })).max(30),
 });
 export type CustomAwardInput = z.infer<typeof customAwardSchema>;
-export type CustomAward = { id: string; name: string; kind: "TAP_THE" | "CA_NHAN"; criteria: { code: string; name: string; max: number | null }[] };
+export type CustomAward = { id: string; name: string; kind: "TAP_THE" | "CA_NHAN"; description: string; criteria: { code: string; name: string; max: number | null }[] };
 
-const norm = (d: CustomAwardInput) => ({ ...d, criteria: d.criteria.map((c, i) => ({ code: c.code || `TC ${String(i + 1).padStart(2, "0")}`, name: c.name, max: c.max ?? null })) });
+const norm = (d: CustomAwardInput) => ({ ...d, description: d.description || null, criteria: d.criteria.map((c, i) => ({ code: c.code || `TC ${String(i + 1).padStart(2, "0")}`, name: c.name, max: c.max ?? null })) });
 
 export async function listCustomAwards(periodId: string): Promise<CustomAward[]> {
   const rows = await prisma.customAward.findMany({ where: { periodId }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
-  return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind as CustomAward["kind"], criteria: (r.criteria ?? []) as CustomAward["criteria"] }));
+  return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind as CustomAward["kind"], description: r.description ?? "", criteria: (r.criteria ?? []) as CustomAward["criteria"] }));
 }
 
 export async function saveCustomAward(actor: Actor, periodId: string, id: string | null, input: unknown) {

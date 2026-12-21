@@ -44,7 +44,6 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
       {/* Dải tổng quan đợt */}
       <section className="ov-hero">
         <div className="min-w-0 flex-1">
-          <div className="ov-eyebrow">Tổng quan đợt xét</div>
           <h1 className="ov-title">{r?.period.name ?? "Chưa có đợt xét"}</h1>
           {r && <p className="ov-meta"><span className={`badge ${PERIOD_STATUS[r.period.status].cls}`}>{PERIOD_STATUS[r.period.status].label}</span><span>Phạm vi: <b>{scope}</b></span></p>}
           {periods.length > 1 && pid && <div className="mt-3"><PeriodPicker periods={periods} value={pid} action="/tong-quan" /></div>}
@@ -105,7 +104,7 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
                 <div key={x.id} className="aw-col" style={{ "--aw": accentOf(no) } as React.CSSProperties}>
                   <div className="aw">
                     <div className="aw-top"><span className="aw-name">{x.name}</span>{admin && <span className="ml-auto"><AwardEditor periodId={pid!} award={x} mode="edit" /></span>}</div>
-                    <div className="aw-empty">Chưa có phiếu chấm — bổ sung sau</div>
+                    {x.description ? <p className="aw-desc" title={x.description}>{x.description}</p> : <div className="aw-empty">{admin ? "Chưa có mô tả — bấm ✎ để bổ sung" : "Chưa có mô tả"}</div>}
                   </div>
                   <div className="aw-crit">
                     <div className="aw-crit-head"><span>Tiêu chí chấm</span></div>

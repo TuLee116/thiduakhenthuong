@@ -854,6 +854,8 @@ a.aw:hover .aw-arrow { transform: translateX(3px); color: var(--aw); }
 .aw-n b { font-size: 22px; font-weight: 800; color: var(--shell-ink); margin-right: 2px; font-variant-numeric: tabular-nums; }
 .aw-sub { font-size: 12px; color: var(--shell-muted); line-height: 1.35; }
 .aw-empty { font-size: 13px; color: var(--shell-muted); }
+/* Mô tả giải bổ sung trên thẻ (Tổng quan) */
+.aw-desc { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--shell-ink, inherit); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .aw-prog { margin-top: auto; }
 .aw-bar { height: 6px; border-radius: 999px; background: var(--shell-line); overflow: hidden; }
 .aw-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--aw); }

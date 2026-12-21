@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 
 type Crit = { code: string; name: string; max: number | null };
-export type Award = { id: string; name: string; kind: "TAP_THE" | "CA_NHAN"; criteria: Crit[] };
+export type Award = { id: string; name: string; kind: "TAP_THE" | "CA_NHAN"; description?: string; criteria: Crit[] };
 const blank = (): Crit => ({ code: "", name: "", max: null });
 
 export function AwardEditor({ periodId, award, mode }: { periodId: string; award?: Award; mode: "add" | "edit" }) {
@@ -15,14 +15,15 @@ export function AwardEditor({ periodId, award, mode }: { periodId: string; award
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(award?.name ?? "");
   const [kind, setKind] = useState<Award["kind"]>(award?.kind ?? "CA_NHAN");
+  const [desc, setDesc] = useState(award?.description ?? "");
   const [crit, setCrit] = useState<Crit[]>(award?.criteria.length ? award.criteria : [blank(), blank(), blank()]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError | Error | null>(null);
-  const reset = () => { setName(award?.name ?? ""); setKind(award?.kind ?? "CA_NHAN"); setCrit(award?.criteria.length ? award.criteria : [blank(), blank(), blank()]); setErr(null); };
+  const reset = () => { setName(award?.name ?? ""); setDesc(award?.description ?? ""); setKind(award?.kind ?? "CA_NHAN"); setCrit(award?.criteria.length ? award.criteria : [blank(), blank(), blank()]); setErr(null); };
   const save = async () => {
     setBusy(true); setErr(null);
     try {
-      await api(`/api/admin/periods/${periodId}/giai`, { body: { awardId: award?.id ?? null, award: { name, kind, criteria: crit.filter((c) => c.name.trim()) } } });
+      await api(`/api/admin/periods/${periodId}/giai`, { body: { awardId: award?.id ?? null, award: { name, kind, description: desc, criteria: crit.filter((c) => c.name.trim()) } } });
       setOpen(false); router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };
@@ -44,6 +45,11 @@ export function AwardEditor({ periodId, award, mode }: { periodId: string; award
               <label className="block"><span className="label">Tên giải thưởng</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ví dụ: Giải Sáng kiến – Cải tiến" /></label>
               <div><span className="label">Loại</span><div className="flex h-[38px] items-center gap-3">{([["CA_NHAN", "Cá nhân"], ["TAP_THE", "Tập thể"]] as const).map(([k, l]) => <label key={k} className="flex items-center gap-1.5 text-sm"><input type="radio" checked={kind === k} onChange={() => setKind(k)} />{l}</label>)}</div></div>
             </div>
+            <label className="block">
+              <span className="label">Mô tả giải <small className="font-normal text-[var(--shell-muted)]">(đối tượng, điều kiện, cơ cấu giải…)</small></span>
+              <textarea className="input min-h-[84px] resize-y" maxLength={1000} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Ví dụ: Dành cho cá nhân có sáng kiến được áp dụng tại công trình, làm lợi từ 50 triệu đồng trở lên trong năm." />
+              <span className="mt-0.5 block text-right text-[11px] text-[var(--shell-muted)]">{desc.length}/1000</span>
+            </label>
             <div>
               <span className="label">Tiêu chí chấm</span>
               <div className="space-y-2">

@@ -793,6 +793,8 @@ model CustomAward {
   name      String
   /// TAP_THE | CA_NHAN
   kind      String   @default("CA_NHAN")
+  /// Mô tả giải (đối tượng, điều kiện, cơ cấu…) — hiện trên thẻ giải ở Tổng quan
+  description String?
   /// [{ code, name, max }] — max (điểm tối đa) có thể để trống
   criteria  Json     @default("[]")
   order     Int      @default(0)
