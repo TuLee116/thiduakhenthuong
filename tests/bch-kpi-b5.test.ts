@@ -79,3 +79,16 @@ describe("B5 – DT–CP: ≤ 100% đủ điểm, > 100% trừ điểm", () => {
     expect(scoreBchB5(c, 1.1)).toBe(0);
   });
 });
+
+describe("B5 – ghi chú: ví dụ theo đúng tiêu chí", () => {
+  it("DT–CP 10 điểm: 103% → 7; LOI định mức theo số dự án", async () => {
+    const { b5Hint } = await import("@/server/kpi/bch-kpi");
+    const all = BCH_KPI_B5.titles.flatMap((t) => t.criteria);
+    const d = all.find((x) => x.method === "DTCP" && x.weight === 10)!;
+    expect(b5Hint(d, null)).toContain("Điểm tối đa 10: đến 100% → 10; 103% → 7; 105% → 5; từ 110% → 0 điểm.");
+    expect(b5Hint(d, null)).not.toContain("tối đa 15");
+    const l = all.find((x) => x.method === "LOI" && x.normPerProject === 2 && x.weight === 10)!;
+    expect(b5Hint(l, 3)).toContain("Định mức 6 lần (2 lần/dự án × 3 dự án), điểm tối đa 10");
+    for (const c of all) expect(b5Hint(c, 2)).toMatch(/Ví dụ:/);
+  });
+});

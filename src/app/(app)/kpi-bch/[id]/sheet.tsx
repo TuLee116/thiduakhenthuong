@@ -11,7 +11,7 @@ import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { CellGuide } from "@/components/cell-guide";
 import { BchSample } from "./sample";
-import { computeBch, type BchConfig, type BchCriterion, type BchDkkc, type BchInput, type BchResult, type BchTitle, type BchValue } from "@/server/kpi/bch-kpi";
+import { b5Hint, computeBch, type BchConfig, type BchCriterion, type BchDkkc, type BchInput, type BchResult, type BchTitle, type BchValue } from "@/server/kpi/bch-kpi";
 
 type Cfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc" | "formula"> & { title: BchTitle };
 type Input = BchInput & { bksNotes?: Record<string, string> };
@@ -88,6 +88,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
   const projects = cols[0].input?.projects ?? draft?.projects ?? null;
 
   const b5 = cfg.formula === "B5";
+  const hintOf = (c: BchCriterion) => (b5 ? b5Hint(c, projects) : c.hint);
   const setPlan = (no: number, v: number | null) => setDraft((d) => (d ? { ...d, plans: { ...(d.plans ?? {}), [no]: v } } : d));
   const setVal = (no: number, v: BchValue) => setDraft((d) => (d ? { ...d, values: { ...d.values, [no]: v } } : d));
   const setNote = (no: number, v: string, bks = false) => setDraft((d) => {
@@ -273,11 +274,11 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
                   <Fragment key={c.no}>
                     <tr>
                       <td className="tabular-nums">{c.no}</td>
-                      <td><CellGuide guide={c.hint} title={`${c.no}. ${c.name}`}>{c.name}{c.hint && <span className="kpi-hint" aria-hidden> ⓘ</span>}</CellGuide>{mobile && <div className="text-xs text-slate-500">{c.unit} · định mức {showNorm(c, projects)} · {c.weight}%</div>}</td>
+                      <td><CellGuide guide={hintOf(c)} title={`${c.no}. ${c.name}`}>{c.name}{hintOf(c) && <span className="kpi-hint" aria-hidden> ⓘ</span>}</CellGuide>{mobile && <div className="text-xs text-slate-500">{c.unit} · định mức {showNorm(c, projects)} · {c.weight}%</div>}</td>
                       {!mobile && <><td className="kpi-meta text-xs">{c.unit}</td><td className="kpi-meta text-right">{c.method === "KH" ? planCell(c) : showNorm(c, projects)}</td><td className="kpi-meta text-right">{c.weight}</td></>}
                       {ks.map((k) => (
                         <Fragment key={k}>
-                          <td className={`text-right ${sc(k, true)}`}><CellGuide guide={k === 2 ? `${c.hint ?? ""}\n— Lãnh đạo: ${GUIDE_L3}` : k === 1 ? `${c.hint ?? ""}\n— BKS: ${GUIDE_BKS}` : view.l1By?.[String(c.no)] ? `Cấp 1 từng người chấm (số gộp = bình quân theo trọng số):\n${view.l1By[String(c.no)]}\n\n${c.hint ?? ""}` : c.hint} title={`${c.no}. ${c.name}`}>{cell(k, c)}</CellGuide></td>
+                          <td className={`text-right ${sc(k, true)}`}><CellGuide guide={k === 2 ? `${hintOf(c) ?? ""}\n— Lãnh đạo: ${GUIDE_L3}` : k === 1 ? `${hintOf(c) ?? ""}\n— BKS: ${GUIDE_BKS}` : view.l1By?.[String(c.no)] ? `Cấp 1 từng người chấm (số gộp = bình quân theo trọng số):\n${view.l1By[String(c.no)]}\n\n${hintOf(c) ?? ""}` : hintOf(c)} title={`${c.no}. ${c.name}`}>{cell(k, c)}</CellGuide></td>
                           <td className={`text-right tabular-nums ${sc(k)}`}>{score(res(k)?.items[String(c.no)], c.weight)}</td>
                           <td className={nc(k)}><CellGuide guide={k === 0 ? (b5 ? GUIDE_NOTE_B5 : GUIDE_NOTE_L1) : k === 2 ? GUIDE_L3 : GUIDE_BKS} title={k === 0 ? "Diễn giải / Mô tả" : k === 2 ? "Căn cứ điều chỉnh của Lãnh đạo" : "Căn cứ điều chỉnh của BKS"}>{noteCell(k, c)}</CellGuide></td>
                         </Fragment>

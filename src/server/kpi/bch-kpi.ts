@@ -260,3 +260,52 @@ export function mergeBchInputs(title: BchTitle, parts: { name: string; weight: n
   if (title.projects) by.projects = parts.map((p) => `${p.name} (${p.weight}%): ${p.input?.projects ?? "—"}`).join("\n");
   return { input: { values, notes, subs, projects, ...(Object.keys(plans).length ? { plans } : {}) } as BchInput, by };
 }
+
+const vn = (x: number, d = 2) => x.toLocaleString("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: d });
+const pct = (x: number) => `${vn(x * 100, 2)}%`;
+const pts = (x: number | "NA") => (x === "NA" ? "N/A" : vn(x, 2));
+
+/**
+ * B5 — ghi chú tiêu chí với VÍ DỤ tính theo đúng tiêu chí đó (điểm tối đa, định mức, mốc 0 điểm của chính dòng này),
+ * thay ví dụ chung của sheet 1.1 (luôn “điểm tối đa 15”). Số trong ví dụ lấy từ chính hàm tính điểm → luôn khớp.
+ */
+export function b5Hint(c: BchCriterion, projects?: number | null): string | undefined {
+  if (!c.hint) return c.hint;
+  const base = c.hint.replace(/\s*Ví dụ:[\s\S]*$/, "").trim();
+  const F = c.weight;
+  const s = (v: BchValue, plan?: number | null) => pts(scoreBchB5(c, v, 0, projects ?? 1, plan));
+  const npp = c.normPerProject;
+  const E = npp !== undefined ? npp * (isNum(projects) && projects > 0 ? projects : 1) : isNum(c.norm) ? c.norm : null;
+  const perProj = npp !== undefined ? ` (${vn(npp)} lần/dự án × ${isNum(projects) && projects > 0 ? `${projects} dự án` : "1 dự án"})` : "";
+  let ex = "";
+  switch (c.method) {
+    case "LOI": {
+      if (!isNum(E) || E <= 0) break;
+      const xs = [...new Set([0, 1, Math.max(1, Math.round(E))])].filter((x) => x <= E);
+      ex = `Định mức ${vn(E)} lần${perProj}, điểm tối đa ${vn(F)}: ${xs.map((x) => `${vn(x)} lần → ${s(x)}`).join("; ")}; từ ${vn(Math.floor(E) + 1)} lần → 0 điểm.`;
+      break;
+    }
+    case "NT": ex = `Điểm tối đa ${vn(F)}: 0 vụ → ${s(0)} điểm; 1 vụ → ${s(1)} điểm.`; break;
+    case "TTP": {
+      if (!isNum(E) || E <= 0) break;
+      const mid = Math.max(0.7, Math.round(E * 0.9 * 100) / 100);
+      ex = `Mục tiêu ${pct(E)}, điểm tối đa ${vn(F)}: thực tế ${pct(E)} → ${s(E)}; ${pct(mid)} → ${s(mid)}; 65% → ${s(0.65)} điểm.`;
+      break;
+    }
+    case "KH": ex = `Kế hoạch 1.000 tỷ, điểm tối đa ${vn(F)}: thực hiện 850 tỷ (85%) → ${s(850, 1000)}; 650 tỷ (65%) → ${s(650, 1000)}; từ 1.000 tỷ → ${s(1000, 1000)} điểm.`; break;
+    case "DTCP": {
+      if (!isNum(E) || c.zeroAt === undefined) break;
+      const a = E + 0.03, b = E + 0.05;
+      ex = `Điểm tối đa ${vn(F)}: đến ${pct(E)} → ${s(E)}; ${pct(a)} → ${s(a)}; ${pct(b)} → ${s(b)}; từ ${pct(c.zeroAt)} → 0 điểm.`;
+      break;
+    }
+    case "TN": {
+      if (!isNum(E) || c.zeroAt === undefined) break;
+      const m = (E + c.zeroAt) / 2;
+      ex = `Mục tiêu ${pct(E)}, điểm tối đa ${vn(F)}: đến ${pct(E)} → ${s(E)}; ${pct(m)} → ${s(m)}; từ ${pct(c.zeroAt)} → 0 điểm.`;
+      break;
+    }
+    case "DAT": ex = `Điểm tối đa ${vn(F)}: Đạt → ${s("Đạt")} điểm; Không đạt → 0 điểm.`; break;
+  }
+  return ex ? `${base} Ví dụ: ${ex}` : c.hint;
+}
