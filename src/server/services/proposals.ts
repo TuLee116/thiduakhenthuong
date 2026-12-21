@@ -188,7 +188,7 @@ export function checkWithdraw(actor: Actor, all: { status: EvalStatus; assessorI
     throw new AppError("CONFLICT", "Phiếu đánh giá của người này đã nhập số liệu. Bỏ đề xuất sẽ XOÁ phiếu cùng số liệu đã nhập. Tiếp tục?", { confirmWithdraw: true });
 }
 
-/** Loại CBNV người chấm được giao: công trường (cụm) → Cá nhân Công trình · văn phòng → Cá nhân Phòng/Ban */
+/** Loại CBNV người chấm được giao: công trường (cụm) → Cá nhân Công trình · văn phòng → Cá nhân Khối Phòng/Ban */
 export async function repKinds(actor: Actor) {
   const [reps, ids] = await Promise.all([prisma.unitRep.findMany({ where: { userId: actor.id }, select: { unit: true } }), assignedUserIds(actor.id)]);
   const us = await prisma.user.findMany({ where: { id: { in: ids } }, select: { siteId: true, location: { select: { type: true } }, _count: { select: { projects: true } } } });

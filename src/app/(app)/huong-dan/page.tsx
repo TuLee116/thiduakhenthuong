@@ -61,7 +61,7 @@ export default async function Page() {
       {rep && (
         <Sec id="cap-1" title="Cấp 1 – Đại diện đơn vị">
           <ol className="list-decimal space-y-1.5 pl-5">
-            <li>Vào <Link href="/kpi-bch">Cá nhân Công trình</Link> hoặc <Link href="/phieu-tu-luan">Cá nhân Phòng/Ban</Link> → <b>Danh sách cá nhân được đề xuất khen thưởng</b> (BTH) của đơn vị:
+            <li>Vào <Link href="/kpi-bch">Cá nhân Công trình</Link> hoặc <Link href="/phieu-tu-luan">Cá nhân Khối Phòng/Ban</Link> → <b>Danh sách cá nhân được đề xuất khen thưởng</b> (BTH) của đơn vị:
               <ul className="mt-1 list-[circle] space-y-1 pl-5">
                 <li>Tick chọn CBNV được đề xuất (chỉ người được chọn mới có phiếu và được thống kê).</li>
                 <li>Chọn <b>Nội dung khen thưởng</b> và <b>Ưu tiên 1 / Ưu tiên 2</b>; điền <b>Phiếu đề xuất</b> (mục I–VI) và chấm <b>Phiếu KPI</b> (Công trình: KPI chức danh · Văn phòng: phiếu tự luận) — chuyển người ngay trong phiếu.</li>
@@ -100,7 +100,7 @@ export default async function Page() {
       <Sec id="bao-cao" title="Tổng quan & kết quả đánh giá">
         <ul className="list-disc space-y-1.5 pl-5">
           <li><Link href="/tong-quan">Tổng quan</Link>: 5 box giải (bấm vào để xem kết quả đánh giá của giải) và bảng tiêu chí chấm của từng giải.</li>
-          <li><Link href="/bao-cao">Kết quả đánh giá</Link>: 4 giải — 1. Giải Tập thể Công trình · 2. Giải Tập thể Phòng/Ban · 3. Giải Cá nhân Công trình · 4. Giải Cá nhân Phòng/Ban. Mỗi mục có tóm tắt (số liệu, biểu đồ) và bảng kết quả chi tiết: điểm các tiêu chí chính, tổng điểm, xếp loại, xếp hạng; lọc theo trạng thái và tên; <b>Xuất Excel</b> (quản trị).</li>
+          <li><Link href="/bao-cao">Kết quả đánh giá</Link>: 4 giải — 1. Giải Tập thể Công trình · 2. Giải Tập thể Khối Phòng/Ban · 3. Giải Cá nhân Công trình · 4. Giải Cá nhân Khối Phòng/Ban. Mỗi mục có tóm tắt (số liệu, biểu đồ) và bảng kết quả chi tiết: điểm các tiêu chí chính, tổng điểm, xếp loại, xếp hạng; lọc theo trạng thái và tên; <b>Xuất Excel</b> (quản trị).</li>
           <li>{viewer ? "Bạn xem được toàn bộ các khu vực." : "Đại diện chỉ thấy số liệu đơn vị được giao. Thứ hạng vẫn tính trên toàn công ty."}</li>
         </ul>
       </Sec>

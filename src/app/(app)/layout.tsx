@@ -72,9 +72,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       title: "Chấm điểm",
       items: [
         ...(kpiCum ? [{ href: "/kpi-cum", label: "Tập thể Công trình", icon: "site" as const, badge: tasks.kpi }] : []),
-        ...(kpiKhoi ? [{ href: "/kpi-khoi", label: "Tập thể Phòng/Ban", icon: "office" as const, badge: tasks.block }] : []),
+        ...(kpiKhoi ? [{ href: "/kpi-khoi", label: "Tập thể Khối Phòng/Ban", icon: "office" as const, badge: tasks.block }] : []),
         ...(kpiBch || repKind.site ? [{ href: "/kpi-bch", label: "Cá nhân Công trình", icon: "self" as const, badge: tasks.bch }] : []),
-        ...(essay || repKind.block ? [{ href: "/phieu-tu-luan", label: "Cá nhân Phòng/Ban", icon: "briefcase" as const, badge: tasks.essay }] : []),
+        ...(essay || repKind.block ? [{ href: "/phieu-tu-luan", label: "Cá nhân Khối Phòng/Ban", icon: "briefcase" as const, badge: tasks.essay }] : []),
       ],
     },
     ...(adminNav.length ? [{ title: "Quản trị", items: adminGroups }] : []),

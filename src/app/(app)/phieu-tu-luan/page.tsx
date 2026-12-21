@@ -35,7 +35,7 @@ export default async function Page() {
   const others = rows.filter((r) => !inBoard.has(r.id));
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(4) } as React.CSSProperties}>
-      <Hero eyebrow="Chấm điểm · Giải 4 (và tự luận tập thể)" title="Cá nhân Phòng/Ban"
+      <Hero eyebrow="Chấm điểm · Giải 4 (và tự luận tập thể)" title="Cá nhân Khối Phòng/Ban"
         actions={(canEditAwards(a) || limits.length > 0) ? <>{canEditAwards(a) && <HeroDialog label="★ Danh hiệu đề xuất"><AwardEditor awards={awards} usage={usage} defaultOpen /></HeroDialog>}{limits.length > 0 && <HeroDialog label="⚖ Giới hạn đề xuất"><LimitPanel periods={limits} site={false} awards={awards} defaultOpen /></HeroDialog>}</> : undefined}
         kpis={[
           { v: rows.filter((r) => r.subjectType !== "BLOCK").length, l: "phiếu cá nhân", sub: `${rows.filter((r) => r.subjectType === "BLOCK").length} phiếu tập thể` },

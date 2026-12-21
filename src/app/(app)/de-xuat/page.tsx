@@ -5,7 +5,7 @@ import { repKinds } from "@/server/services/proposals";
 
 export const dynamic = "force-dynamic";
 
-/** Trang cũ "Đề xuất CBNV" → BTH đề xuất khen thưởng ở Cá nhân Công trình / Cá nhân Phòng/Ban */
+/** Trang cũ "Đề xuất CBNV" → BTH đề xuất khen thưởng ở Cá nhân Công trình / Cá nhân Khối Phòng/Ban */
 export default async function Page() {
   const a = await guard(requireActor());
   const k = await repKinds(a);

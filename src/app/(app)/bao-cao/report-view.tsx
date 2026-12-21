@@ -16,7 +16,7 @@ import { BchWeights } from "../kpi-bch/weights";
 
 export type SP = { periodId?: string; status?: string; q?: string; muc?: string; sx?: string };
 
-/** Kết quả đánh giá theo phạm vi xem — 4 giải (Tập thể Công trình · Tập thể Phòng/Ban · Cá nhân Công trình · Cá nhân Phòng/Ban): tóm tắt + bảng chi tiết */
+/** Kết quả đánh giá theo phạm vi xem — 4 giải (Tập thể Công trình · Tập thể Khối Phòng/Ban · Cá nhân Công trình · Cá nhân Khối Phòng/Ban): tóm tắt + bảng chi tiết */
 export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
   const a = await guard(requireActor());
   if (!(await canSeeOverview(a))) redirect("/huong-dan");

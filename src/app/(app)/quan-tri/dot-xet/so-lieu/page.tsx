@@ -68,7 +68,7 @@ export default async function Page() {
 
             {lims.length > 0 && <LimitPanel periods={lims.filter((x) => x.unitType === "SITE")} site={true} awards={awards} />}
             {lims.length > 0 && <LimitPanel periods={lims.filter((x) => x.unitType === "BLOCK")} site={false} awards={awards} />}
-            {!lims.length && p.status !== "DRAFT" && <div className="card text-sm"><b>Giới hạn đề xuất khen thưởng</b> — Ban Kiểm soát (Cấp 2) đặt ở trang Cá nhân Công trình / Cá nhân Phòng/Ban.</div>}
+            {!lims.length && p.status !== "DRAFT" && <div className="card text-sm"><b>Giới hạn đề xuất khen thưởng</b> — Ban Kiểm soát (Cấp 2) đặt ở trang Cá nhân Công trình / Cá nhân Khối Phòng/Ban.</div>}
           </section>
         );
       }))}

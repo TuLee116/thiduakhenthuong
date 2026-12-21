@@ -68,7 +68,7 @@ export async function usageOf(periodId: string, unitType: UnitType, db: Db = pri
   return { sets, totalSets: total, unit: (unitId: string) => count(sets.get(unitId) ?? newSets()), total: count(total) };
 }
 
-const scopeName = (t: UnitType) => (t === "SITE" ? "Công trình" : "Phòng/Ban");
+const scopeName = (t: UnitType) => (t === "SITE" ? "Công trình" : "Khối Phòng/Ban");
 
 /**
  * Kiểm tra còn suất khi thêm người userId (award) vào đơn vị — ném lỗi nếu vượt trần.

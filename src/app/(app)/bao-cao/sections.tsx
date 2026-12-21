@@ -1,6 +1,6 @@
 /**
  * Khung 4 mục của Tổng quan & Báo cáo (mỗi mục 1 file riêng):
- *  1. Giải Tập thể Công trình · 2. Giải Tập thể Phòng/Ban · 3. Giải Cá nhân Công trình · 4. Giải Cá nhân Phòng/Ban
+ *  1. Giải Tập thể Công trình · 2. Giải Tập thể Khối Phòng/Ban · 3. Giải Cá nhân Công trình · 4. Giải Cá nhân Khối Phòng/Ban
  */
 import Link from "next/link";
 import type { PeriodReport } from "@/server/services/reports";

@@ -59,7 +59,7 @@ export default async function Page() {
         <p className="muted text-sm">Bước 3 của thiết lập — mẫu đánh giá cho 4 giải. Mẫu <b>★ Mặc định</b> được chọn sẵn khi tạo đợt mới; sửa mẫu tạo phiên bản mới, phiếu đã lập giữ bản cũ.</p>
       </div>
       <nav className="hqc-nav">
-        {[[1, "Tập thể Công trình"], [2, "Tập thể Phòng/Ban"], [3, "Cá nhân Công trình"], [4, "Cá nhân Phòng/Ban"]].map(([n, l]) => <a key={n} href={`#giai-${n}`} style={{ "--aw": accentOf(n as number) } as React.CSSProperties}><b>{n}</b>{l}</a>)}
+        {[[1, "Tập thể Công trình"], [2, "Tập thể Khối Phòng/Ban"], [3, "Cá nhân Công trình"], [4, "Cá nhân Khối Phòng/Ban"]].map(([n, l]) => <a key={n} href={`#giai-${n}`} style={{ "--aw": accentOf(n as number) } as React.CSSProperties}><b>{n}</b>{l}</a>)}
         <a href="#so-lieu"><b>⚑</b>Số liệu đầu kỳ (target)</a>
       </nav>
 
@@ -68,7 +68,7 @@ export default async function Page() {
         <ul className="hqc-list">{site.map((t) => <Row key={t.id} t={t} info={siteInfo(t)} actions={<Link className="btn btn-sm btn-primary no-underline" href={`/quan-tri/tieu-chi/mau-kpi/sua?kind=site&id=${t.id}`}>✎ Sửa</Link>} />)}</ul>
       </Card>
 
-      <Card no={2} title="Giải Tập thể Phòng/Ban — KPI Khối văn phòng" sub="Tiêu chí 01 theo kế hoạch năm · Tiêu chí 02 bình chọn phòng ban · Tiêu chí 03 theo Khối; phiếu tự luận tập thể (nếu dùng)"
+      <Card no={2} title="Giải Tập thể Khối Phòng/Ban — KPI Khối văn phòng" sub="Tiêu chí 01 theo kế hoạch năm · Tiêu chí 02 bình chọn phòng ban · Tiêu chí 03 theo Khối; phiếu tự luận tập thể (nếu dùng)"
         head={<Link className="btn btn-sm no-underline" href="/quan-tri/tieu-chi/mau-kpi">Danh sách mẫu · đặt mặc định</Link>}>
         <ul className="hqc-list">{block.map((t) => <Row key={t.id} t={t} info={blockInfo(t)} actions={<Link className="btn btn-sm btn-primary no-underline" href={`/quan-tri/tieu-chi/mau-kpi/sua?kind=block&id=${t.id}`}>✎ Sửa</Link>} />)}</ul>
         <div className="hqc-sub"><span>Phiếu tự luận tập thể phòng ban</span><Link className="btn btn-sm no-underline" href="/quan-tri/tieu-chi/tu-luan/moi?kind=UNIT">+ Mẫu tập thể</Link></div>
@@ -121,7 +121,7 @@ export default async function Page() {
         </ul>
       </Card>
 
-      <Card no={4} title="Giải Cá nhân Phòng/Ban — phiếu tự luận cá nhân văn phòng" sub="Đại diện Khối/Ban đề xuất người và điền phiếu; quy trình 3 cấp"
+      <Card no={4} title="Giải Cá nhân Khối Phòng/Ban — phiếu tự luận cá nhân văn phòng" sub="Đại diện Khối/Ban đề xuất người và điền phiếu; quy trình 3 cấp"
         head={<Link className="btn btn-sm no-underline" href="/quan-tri/tieu-chi/tu-luan/moi?kind=INDIVIDUAL">+ Mẫu cá nhân</Link>}>
         {indiv.length ? <ul className="hqc-list">{indiv.map((e) => <Essay key={e.id} e={e} />)}</ul> : <p className="text-sm text-[var(--shell-muted)]">Chưa có mẫu — bấm “+ Mẫu cá nhân” (có sẵn nội dung gợi ý để sửa).</p>}
       </Card>

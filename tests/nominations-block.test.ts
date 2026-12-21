@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { nominationBoard, saveNomination, submitNominationList, toggleNomination } from "@/server/services/nominations";
 import { actorOf, buildFixture } from "./helpers";
 
-describe("Đề xuất khen thưởng Cá nhân Phòng/Ban: chỉ phiếu đề xuất, không có phiếu KPI / tự luận", () => {
+describe("Đề xuất khen thưởng Cá nhân Khối Phòng/Ban: chỉ phiếu đề xuất, không có phiếu KPI / tự luận", () => {
   it("chọn CBNV văn phòng → không tạo phiếu chấm; điền phiếu đề xuất là gửi BKS được", async () => {
     const f = await buildFixture(); // đợt đang mở, có mẫu tự luận cá nhân
     const rep = await actorOf(f.tpB); // TPB chấm EMPB (văn phòng, Phòng QL – Khối TC)

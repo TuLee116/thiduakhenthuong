@@ -125,7 +125,7 @@ function Report({ r, pid, keep, order }: SecProps) {
 }
 
 export const PHONG_BAN: SecDef = {
-  key: "pb", no: 2, title: "Giải Tập thể Phòng/Ban", slug: "phong-ban", award: "Giải Tập thể Phòng/Ban", criteria,
+  key: "pb", no: 2, title: "Giải Tập thể Khối Phòng/Ban", slug: "phong-ban", award: "Giải Tập thể Khối Phòng/Ban", criteria,
   summary: (r) => ({ n: (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0), unit: "khối / phòng ban", p: r.block || r.essayUnit ? sumProgress([r.block?.progress, r.essayUnit?.progress]) : null, ...(r.block?.rows.length ? { avgNum: r.block.totals.average ?? null, avgLabel: "Tổng điểm bình quân", extra: { v: r.block.totals.eligible ?? 0, l: (r.block.labels?.pass ?? "Được xét thi đua").toLowerCase(), sub: r.block.threshold ? `ngưỡng ${r.block.threshold} điểm` : undefined } } : { avgNum: avg(r.essayUnit?.rows.map((x) => x.percent) ?? []), avgLabel: "Tỷ lệ bình quân (%)" }) }),
   has: (r) => !!r.block || !!r.essayUnit, count: (r) => (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0),
   Overview, Report,

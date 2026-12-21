@@ -105,7 +105,7 @@ async function adoptExisting(actor: Actor, b: Awaited<ReturnType<typeof proposal
   const todo: { periodId: string; unitType: "SITE" | "BLOCK"; unitId: string; userId: string; sheetType: string; sheetId: string }[] = [];
   for (const pp of b.periods) {
     for (const s of pp.sites) for (const m of s.members) if (m.sheet?.mine) todo.push({ periodId: pp.period.id, unitType: "SITE", unitId: s.site.id, userId: m.id, sheetType: "BCH", sheetId: m.sheet.id });
-    // Cá nhân Phòng/Ban không có phiếu KPI → không tự đưa phiếu tự luận cũ vào BTH
+    // Cá nhân Khối Phòng/Ban không có phiếu KPI → không tự đưa phiếu tự luận cũ vào BTH
   }
   if (!todo.length) return;
   const have = new Set((await prisma.nomination.findMany({ where: { sheetId: { in: todo.map((x) => x.sheetId) } }, select: { sheetId: true } })).map((x) => x.sheetId));
@@ -139,7 +139,7 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
     await ensureRoom(prisma, { ...where, award: "", people: true }); // vượt trần số người → chặn trước khi tạo phiếu KPI
     let sheetId: string | null = null;
     let fresh = true;
-    // Cá nhân Phòng/Ban: chỉ điền phiếu đề xuất — không tạo phiếu KPI / tự luận
+    // Cá nhân Khối Phòng/Ban: chỉ điền phiếu đề xuất — không tạo phiếu KPI / tự luận
     if (sheetType === "BCH") try {
       sheetId = (await proposeBch(actor, b.periodId, b.userId)).id;
     } catch (e) {
@@ -231,7 +231,7 @@ export async function submitNominationList(actor: Actor, listId: string) {
       ...(!i.award ? ["chọn danh hiệu đề xuất"] : []),
       ...(titles.find((t) => t.code === i.award)?.needsText && !i.awardOther?.trim() ? ["ghi rõ nội dung khen thưởng"] : []),
       ...(!f?.reason?.trim() ? ["phiếu đề xuất (mục II)"] : []),
-      // Cá nhân Phòng/Ban: chỉ cần phiếu đề xuất (không có phiếu KPI)
+      // Cá nhân Khối Phòng/Ban: chỉ cần phiếu đề xuất (không có phiếu KPI)
       ...(i.sheetType === "BCH" && (!i.sheetId || !SENT.has(st.get(i.sheetId) as EvalStatus)) ? ["phiếu KPI chưa gửi Cấp 2"] : []),
     ];
     if (why.length) miss.push(`${names.get(i.userId) ?? "—"}: ${why.join(", ")}`);
