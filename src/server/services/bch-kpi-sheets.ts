@@ -190,8 +190,10 @@ export async function saveBchSheet(actor: Actor, id: string, version: number, in
   for (const c of t.criteria) {
     const v = data.values[String(c.no)];
     if (v === "N/A" && !c.allowNa) throw invalid(`Tiêu chí ${c.no} không được nhập N/A`);
-    if ((v === "Đạt" || v === "Không đạt") && c.method !== "PASS") throw invalid(`Tiêu chí ${c.no} nhập số, không nhập Đạt/Không đạt`);
-    if (typeof v === "number" && c.method === "PASS") throw invalid(`Tiêu chí ${c.no} chọn Đạt / Không đạt`);
+    // Tiêu chí Đạt / Không đạt: mẫu B4 = "PASS", mẫu B5 = "DAT"
+    const pass = c.method === "PASS" || c.method === "DAT";
+    if ((v === "Đạt" || v === "Không đạt") && !pass) throw invalid(`Tiêu chí ${c.no} nhập số, không nhập Đạt/Không đạt`);
+    if (typeof v === "number" && pass) throw invalid(`Tiêu chí ${c.no} chọn Đạt / Không đạt`);
   }
   const dk = acc.editStage! >= 1 && dkkc !== undefined ? dkkcSchema.parse(dkkc) : null; // BKS / Lãnh đạo ghi nhận ĐKKC
   await prisma.$transaction(async (tx) => {

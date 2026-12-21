@@ -339,7 +339,7 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
           const values: Record<string, number | "Đạt" | "Không đạt" | "N/A" | null> = {}, notes: Record<string, string> = {};
           for (const c of t.criteria) {
             const k = String(c.no);
-            values[k] = c.method === "PASS" ? (rnd() < 0.9 ? "Đạt" : "Không đạt")
+            values[k] = c.method === "PASS" || c.method === "DAT" ? (rnd() < 0.9 ? "Đạt" : "Không đạt")
               : c.method === "RATIO" || c.method === "DOWN" ? Math.round((typeof c.norm === "number" ? c.norm : 1) * (0.85 + rnd() * 0.2) * 1000) / 1000
               : rnd() < 0.7 ? 0 : int(1, 2);
             if (rnd() < 0.9) notes[k] = "Theo báo cáo tháng (mô phỏng)";
