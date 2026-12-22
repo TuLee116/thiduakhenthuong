@@ -132,11 +132,10 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
       );
       const shown = v === null || v === "N/A" ? "" : isPct(c) ? String(Number(((v as number) * 100).toFixed(4))) : String(v);
       return (
-        <div className="flex items-center gap-1">
-          <FreshInput className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.no} – ${colName(k)}`} disabled={v === "N/A"}
-            value={shown} placeholder={v === "N/A" ? "N/A" : isPct(c) ? "%" : ""} onChange={(e) => { const n = toNum(e.target.value); setVal(c.no, n === null ? null : isPct(c) ? n / 100 : n); }} />
-          {isPct(c) && v !== "N/A" && <span className="text-xs text-slate-400">%</span>}
-          {c.allowNa && <label className="flex items-center gap-0.5 text-[11px] text-slate-500" title="Không áp dụng — ghi lý do ở Diễn giải"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.no, e.target.checked ? "N/A" : null)} />N/A</label>}
+        <div className="kpi-cellin">
+          <span className={`kpi-sfx ${isPct(c) && v !== "N/A" ? "kpi-sfx--pct" : ""}`}><FreshInput className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.no} – ${colName(k)}`} disabled={v === "N/A"}
+            value={shown} placeholder={v === "N/A" ? "N/A" : ""} onChange={(e) => { const n = toNum(e.target.value); setVal(c.no, n === null ? null : isPct(c) ? n / 100 : n); }} />{isPct(c) && v !== "N/A" && <i aria-hidden>%</i>}</span>
+          {c.allowNa && <label className="kpi-na" title="Không áp dụng — ghi lý do ở Diễn giải"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.no, e.target.checked ? "N/A" : null)} />N/A</label>}
         </div>
       );
     }

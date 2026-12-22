@@ -126,12 +126,11 @@ export default function SiteKpiSheet({ view }: { view: View }) {
     if (k === es && draft && opts.set) {
       const shown = v === null || v === "NA" ? "" : opts.pct ? String(Number((v * 100).toFixed(4))) : String(v);
       return (
-        <div className="flex items-center gap-1">
-          <FreshInput className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`${opts.label} – ${COLS[k]}`}
-            disabled={v === "NA"} value={shown} placeholder={v === "NA" ? "N/A" : opts.pct ? "%" : ""}
-            onChange={(e) => { const n = toNum(e.target.value); opts.set!(n === null ? null : opts.pct ? n / 100 : opts.int ? Math.round(n) : n); }} />
-          {opts.pct && v !== "NA" && <span className="text-xs text-slate-400">%</span>}
-          {opts.allowNa && <label className="flex items-center gap-0.5 text-[11px] text-slate-500" title="Không áp dụng"><input type="checkbox" checked={v === "NA"} onChange={(e) => opts.set!(e.target.checked ? "NA" : null)} />N/A</label>}
+        <div className="kpi-cellin">
+          <span className={`kpi-sfx ${opts.pct && v !== "NA" ? "kpi-sfx--pct" : ""}`}><FreshInput className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`${opts.label} – ${COLS[k]}`}
+            disabled={v === "NA"} value={shown} placeholder={v === "NA" ? "N/A" : ""}
+            onChange={(e) => { const n = toNum(e.target.value); opts.set!(n === null ? null : opts.pct ? n / 100 : opts.int ? Math.round(n) : n); }} />{opts.pct && v !== "NA" && <i aria-hidden>%</i>}</span>
+          {opts.allowNa && <label className="kpi-na" title="Không áp dụng"><input type="checkbox" checked={v === "NA"} onChange={(e) => opts.set!(e.target.checked ? "NA" : null)} />N/A</label>}
         </div>
       );
     }

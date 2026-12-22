@@ -100,9 +100,9 @@ export default function BlockSheet({ view }: { view: View }) {
     if (c.kht) {
       const r = v === "N/A" ? "N/A" : khtRatio(cols[k].input?.kht ?? null);
       return (
-        <div className="flex items-center justify-end gap-1">
+        <div className="kpi-cellin">
           <span className={ch ? "font-bold text-red-600" : "font-semibold"} title="Tự tính = dòng b ÷ dòng a">{showVal(c, r)}</span>
-          {k === es && draft && es >= 1 && <label className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] text-slate-500" title="Không có dự án để đếm — loại khỏi mẫu số"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.code, e.target.checked ? "N/A" : null)} />N/A</label>}
+          {k === es && draft && es >= 1 && <label className="kpi-na" title="Không có dự án để đếm — loại khỏi mẫu số"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.code, e.target.checked ? "N/A" : null)} />N/A</label>}
         </div>
       );
     }
@@ -111,11 +111,10 @@ export default function BlockSheet({ view }: { view: View }) {
     if (k === es && draft) {
       const shown = v === null || v === "N/A" ? "" : c.pct ? String(Number((v * 100).toFixed(4))) : String(v);
       return (
-        <div className="flex items-center justify-end gap-1">
-          <FreshInput className={`kpi-in min-w-0 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.code}`} disabled={v === "N/A"}
-            value={shown} placeholder={v === "N/A" ? "N/A" : c.pct ? "%" : ""} onChange={(e) => { const n = toNum(e.target.value); setVal(c.code, n === null ? null : c.pct ? n / 100 : n); }} />
-          {c.pct && v !== "N/A" && <span className="text-xs text-slate-400">%</span>}
-          {es >= 1 && <label className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] text-slate-500" title="Không có chứng từ để đếm — loại khỏi mẫu số"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.code, e.target.checked ? "N/A" : null)} />N/A</label>}
+        <div className="kpi-cellin">
+          <span className={`kpi-sfx ${c.pct && v !== "N/A" ? "kpi-sfx--pct" : ""}`}><FreshInput className={`kpi-in min-w-0 ${v === null ? "kpi-in--empty" : ""} ${ch ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.code}`} disabled={v === "N/A"}
+            value={shown} placeholder={v === "N/A" ? "N/A" : ""} onChange={(e) => { const n = toNum(e.target.value); setVal(c.code, n === null ? null : c.pct ? n / 100 : n); }} />{c.pct && v !== "N/A" && <i aria-hidden>%</i>}</span>
+          {es >= 1 && <label className="kpi-na" title="Không có chứng từ để đếm — loại khỏi mẫu số"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.code, e.target.checked ? "N/A" : null)} />N/A</label>}
         </div>
       );
     }
