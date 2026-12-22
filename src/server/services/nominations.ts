@@ -71,7 +71,7 @@ export async function nominationBoard(actor: Actor) {
     for (const bl of pp.blocks) for (const m of bl.members) if (m.sheet) sheetStatus.set(m.sheet.id, m.sheet.status as EvalStatus);
   }
   const lv = new Map<string, Awaited<ReturnType<typeof limitView>>>();
-  for (const pp of b.periods) for (const t of ["SITE", "BLOCK"] as const) lv.set(`${pp.period.id}:${t}`, await limitView(pp.period.id, t, t === "SITE" ? pp.sites.map((s) => s.site.id) : pp.blocks.map((x) => x.block.id)));
+  for (const pp of b.periods) for (const t of ["SITE", "BLOCK"] as const) lv.set(`${pp.period.id}:${t}`, await limitView(pp.period.id, t, t === "SITE" ? pp.sites.map((s) => s.site.id) : pp.blocks.map((x) => x.block.id), actor.id));
   const unit = (periodId: string, type: "SITE" | "BLOCK", id: string, name: string, members: { id: string; name: string; position: string; title?: string | null; selectable: boolean }[]) => {
     const l = lists.find((x) => x.periodId === periodId && x.unitType === type && x.unitId === id) ?? null;
     return {
@@ -135,7 +135,7 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
   if (b.on) {
     if (m.item) return { id: m.item.id, sheetId: m.item.sheetId };
     if (!m.selectable) throw invalid("Chức vụ của người này chưa gắn chức danh KPI — liên hệ quản trị");
-    const where = { periodId: b.periodId, unitType: b.unitType, unitId: b.unitId, unitName: u.name, userId: b.userId };
+    const where = { periodId: b.periodId, unitType: b.unitType, unitId: b.unitId, unitName: u.name, proposerId: actor.id, userId: b.userId };
     await ensureRoom(prisma, { ...where, award: "", people: true }); // vượt trần số người → chặn trước khi tạo phiếu KPI
     let sheetId: string | null = null;
     let fresh = true;
@@ -205,7 +205,7 @@ export async function saveNomination(actor: Actor, id: string, input: unknown) {
     const unitName = (ut === "SITE" ? await prisma.site.findUnique({ where: { id: it.list.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: it.list.unitId }, select: { name: true } }))?.name;
     await prisma.$transaction(async (tx) => {
       await lockLimits(tx, it.list.periodId, ut);
-      await ensureRoom(tx, { periodId: it.list.periodId, unitType: ut, unitId: it.list.unitId, unitName, userId: it.userId, award: d.award!, people: false, skipItemId: id });
+      await ensureRoom(tx, { periodId: it.list.periodId, unitType: ut, unitId: it.list.unitId, unitName, proposerId: it.list.proposerId, userId: it.userId, award: d.award!, people: false, skipItemId: id });
       await tx.nomination.update({ where: { id }, data });
     });
   } else await prisma.nomination.update({ where: { id }, data });
@@ -238,7 +238,7 @@ export async function submitNominationList(actor: Actor, listId: string) {
   }
   if (miss.length) throw invalid(`Chưa gửi được BTH — ${miss.join(" · ")}`);
   const unitName = (l.unitType === "SITE" ? await prisma.site.findUnique({ where: { id: l.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: l.unitId }, select: { name: true } }))?.name ?? "Đơn vị";
-  const over = await overLimits(l.periodId, l.unitType as "SITE" | "BLOCK", l.unitId, unitName);
+  const over = await overLimits(l.periodId, l.unitType as "SITE" | "BLOCK", l.unitId, unitName, l.proposerId);
   if (over.length) throw invalid(`Vượt giới hạn BKS đặt — bỏ bớt người / đổi nội dung khen thưởng: ${over.join(" · ")}`);
   await prisma.nominationList.update({ where: { id: listId }, data: { status: "SUBMITTED", submittedAt: new Date(), returnReason: null } });
   await audit({ actorId: actor.id, action: "nomination.submitted", entityType: "NominationList", entityId: listId, after: { items: l.items.length } });
@@ -282,9 +282,12 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
   const units = unitType === "SITE" ? await prisma.site.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } }) : await prisma.block.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } });
   const scores = await level1Scores(vis.flatMap((l) => l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!)));
   const lv = new Map<string, Awaited<ReturnType<typeof limitView>>>();
-  for (const pid of new Set(vis.map((l) => l.periodId))) lv.set(pid, await limitView(pid, unitType, vis.filter((l) => l.periodId === pid).map((l) => l.unitId)));
+  for (const k of new Set(vis.map((l) => `${l.periodId}|${l.proposerId}`))) {
+    const [pid, by] = k.split("|");
+    lv.set(k, await limitView(pid, unitType, vis.filter((l) => l.periodId === pid && l.proposerId === by).map((l) => l.unitId), by));
+  }
   return vis.map((l) => ({
-    id: l.id, limit: lv.get(l.periodId)?.get(l.unitId) ?? null, periodId: l.periodId, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt, period: l.period.name,
+    id: l.id, limit: lv.get(`${l.periodId}|${l.proposerId}`)?.get(l.unitId) ?? null, periodId: l.periodId, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt, period: l.period.name,
     unit: units.find((x) => x.id === l.unitId)?.name ?? "—", proposer: users.get(l.proposerId)?.fullName ?? "—",
     items: l.items.map((i) => {
       const u = users.get(i.userId);

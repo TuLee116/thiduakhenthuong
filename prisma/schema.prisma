@@ -807,6 +807,8 @@ model CustomAward {
 /// Giới hạn trần đề xuất khen thưởng do BKS (Cấp 2) đặt theo đợt + loại đơn vị.
 /// unitId: "" = mức chung cho MỖI đơn vị · "*" = tổng toàn đợt · id cụm/Khối-Ban = mức riêng đơn vị đó (thay mức chung).
 /// null = không giới hạn.
+/// Giới hạn đề xuất. unitId: "" = mức chung mỗi đơn vị · "*" = tổng toàn đợt · id đơn vị = mức riêng
+/// · "@" = mức chung mỗi Cấp 1 (người đề xuất) · "@<id người dùng>" = mức riêng của 1 Cấp 1
 model NominationLimit {
   id          String   @id @default(cuid())
   periodId    String
@@ -819,6 +821,8 @@ model NominationLimit {
   maxKhac     Int?
   /// Trần suất từng danh hiệu: { mã danh hiệu: số người tối đa } (thay maxXs / maxTot / maxKhac — giữ cột cũ để đối chiếu)
   awardCaps   Json     @default("{}")
+  /// Trần số người theo cấp bậc: { mã cấp bậc: số người tối đa } (thiếu mã = không giới hạn)
+  gradeCaps   Json     @default("{}")
   updatedById String?
   updatedAt   DateTime @updatedAt
 

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
 import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
 import { nominationBoard, nominationReviewBoard, saveNomination, toggleNomination } from "@/server/services/nominations";
-import { limitBoard, saveLimit } from "@/server/services/nomination-limits";
+import { limitBoard, overLimits, saveLimit } from "@/server/services/nomination-limits";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
 async function setup() {
@@ -61,5 +61,36 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
       const b = (await nominationReviewBoard(a, "SITE")).find((l) => l.unit === f.site.name)!;
       expect([b.status, b.items.length, b.limit?.unitUse.people]).toEqual(["DRAFT", 1, 1]);
     }
+  });
+
+  it("trần theo cấp bậc và theo từng Cấp 1 (mức chung mỗi Cấp 1, mức riêng thay mức chung); chặn khi gửi nếu BKS hạ trần", async () => {
+    const { f, rep, bks } = await setup();
+    const emp2 = await prisma.user.create({ data: { code: "EMP2", fullName: "EMP2", positionId: (await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id } })).positionId, gradeId: f.grade.id, departmentId: f.dA.id, locationId: f.mt.id, siteId: f.site.id, passwordHash: "x" } });
+    await prisma.evalAssign.create({ data: { evaluatorId: f.cht.id, userId: emp2.id } });
+    const key = (userId: string) => ({ periodId: f.period.id, unitType: "SITE" as const, unitId: f.site.id, userId });
+    const G = (unitId: string, grades: Record<string, number | null>, maxPeople: number | null = null) => ({ periodId: f.period.id, unitType: "SITE", unitId, maxPeople, awards: {}, grades });
+
+    await expectCode(saveLimit(bks, G(`@nope`, { B1: 1 })), "NOT_FOUND");
+    await saveLimit(bks, G("@", { B1: 1, KHONG_CO: 3 })); // mã cấp bậc không tồn tại → bỏ qua
+    expect((await prisma.nominationLimit.findFirstOrThrow({ where: { periodId: f.period.id, unitId: "@" } })).gradeCaps).toEqual({ B1: 1 });
+    await toggleNomination(rep, { ...key(f.emp.id), on: true });
+    const e = await toggleNomination(rep, { ...key(emp2.id), on: true }).catch((x) => x);
+    expect([e.code, /cấp bậc B1/.test(e.message), /Cấp 1/.test(e.message)]).toEqual(["VALIDATION", true, true]);
+
+    // Mức riêng cho Cấp 1 này: 2 người, không giới hạn cấp bậc → chọn được
+    await saveLimit(bks, G(`@${f.cht.id}`, {}, 2));
+    await toggleNomination(rep, { ...key(emp2.id), on: true });
+    const u = (await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.id === f.site.id)!;
+    expect(u.limit).toMatchObject({ me: { people: 2, grades: {} }, meUse: { people: 2, grades: { B1: 2 } } });
+    const lb = (await limitBoard(bks, "SITE")).find((p) => p.periodId === f.period.id)!;
+    expect([lb.pdef.grades, lb.proposers.find((x) => x.id === f.cht.id)?.own?.people, lb.proposers.find((x) => x.id === f.cht.id)?.use.people, lb.grades.map((g) => g.code)]).toEqual([{ B1: 1 }, 2, 2, ["B1"]]);
+
+    // Cấp bậc theo cụm: trần 1 người B1 / cụm → vượt (đã 2) → chặn Gửi BKS
+    await saveLimit(bks, G("", { B1: 1 }));
+    const over = await overLimits(f.period.id, "SITE", f.site.id, f.site.name, f.cht.id);
+    expect(over).toEqual([`${f.site.name}: cấp bậc B1 2/1`]);
+    // Bỏ mức riêng Cấp 1 (để trống hết) → xoá dòng
+    await saveLimit(bks, G(`@${f.cht.id}`, {}));
+    expect(await prisma.nominationLimit.count({ where: { unitId: `@${f.cht.id}` } })).toBe(0);
   });
 });

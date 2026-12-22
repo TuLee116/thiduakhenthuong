@@ -1093,6 +1093,7 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 .lim-full { background: #fef3c7; color: #92400e; }
 .lim-over, .xl td.lim-over { background: #fee2e2; color: #b91c1c; }
 .lim-card > summary { list-style: none; }
+.xl tr.lim-sec td { background: color-mix(in srgb, var(--aw, #2563eb) 7%, var(--shell-panel)); color: var(--aw, #2563eb); font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; text-align: left; padding: 6px 10px; }
 .lim-card > summary::-webkit-details-marker { display: none; }
 .xl.xl-fixed { table-layout: fixed; }
 .xl.xl-fixed td { overflow-wrap: break-word; }
@@ -1660,3 +1661,4 @@ table.tbl tbody tr:hover td.tc-d1, table.tbl tbody tr:hover td.tc-d2, table.tbl 
 .kpi-tbl td .kpi-sfx--pct > .kpi-in, .kpi-sfx--pct > .kpi-in { padding-right: 20px; }
 .kpi-na { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; line-height: 1; color: var(--shell-muted); white-space: nowrap; cursor: pointer; }
 .kpi-na input { width: 12px; height: 12px; margin: 0; }
+.lim-card .xl td.text-left:not([colspan]), .lim-card .xl th.text-left { min-width: 15rem; }

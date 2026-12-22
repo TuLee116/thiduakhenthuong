@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
-import { LimitBar, NO_CAPS, hasRoom, type LimitView } from "./limits";
+import { LimitBar, NO_CAPS, hasRoom, hasRoomFor, type LimitView } from "./limits";
 import { gradeCmp } from "./review-board";
 import { awardChoices, awardLabel, awardNeedsText, type AwardOpt } from "./awards";
 
@@ -188,11 +188,12 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                       {open && (
                         <ul className="nb-list">
                           {rest.map((r) => {
-                            const dis = busy || !editable(r.u) || !r.m.selectable || !roomOf(r.u, awards);
+                            const full = !roomOf(r.u, awards) || !hasRoomFor(r.u.limit, r.m.grade);
+                            const dis = busy || !editable(r.u) || !r.m.selectable || full;
                             return (
                               <li key={r.m.userId}>
                                 <button type="button" disabled={dis} onClick={() => toggle(r, true)}
-                                  title={!r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : !editable(r.u) ? "Đã gửi BKS" : !roomOf(r.u, awards) ? "Đã đủ trần BKS đặt" : "Thêm vào danh sách đề xuất"}>
+                                  title={!r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : !editable(r.u) ? "Đã gửi BKS" : full ? (roomOf(r.u, awards) ? `Đã đủ trần cấp bậc ${r.m.grade} BKS đặt` : "Đã đủ trần BKS đặt") : "Thêm vào danh sách đề xuất"}>
                                   <span className="nb-name">{r.m.name}</span>{multi && <span className="nb-unit-tag">{r.u.name}</span>}<span className="nb-add" aria-hidden>＋</span>
                                 </button>
                               </li>

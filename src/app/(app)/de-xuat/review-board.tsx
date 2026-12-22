@@ -88,7 +88,7 @@ function GroupCard({ ls, site, canReview, awards }: { ls: ReviewList[]; site: bo
         <span className={`badge ml-auto ${ST[st][1]}`}>{label}</span>
         {anyEdit && <button type="button" className="btn btn-sm" disabled={busy} onClick={ret}>Trả lại</button>}
       </header>
-      {lim && <LimitBar l={{ ...lim, unit: NO_CAPS }} unitName="" awards={awards} />}
+      {lim && <LimitBar l={{ ...lim, unit: NO_CAPS }} unitName="" awards={awards} meLabel="Cấp 1" />}
       {ls.filter((l) => l.status === "RETURNED" && l.returnReason).map((l) => <div key={l.id} className="warn text-sm">Đã trả lại{ls.length > 1 ? ` (${site ? l.unit : l.proposer})` : ""}: {l.returnReason}</div>)}
       <ErrorBox error={err} />
       <div className="tbl-wrap"><table className="xl xl-fixed text-sm" style={{ minWidth: `${w.reduce((t, x) => t + x, 0)}rem` }}>
