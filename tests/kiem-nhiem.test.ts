@@ -182,3 +182,17 @@ describe("Kiêm nhiệm nhiều cụm — mỗi cụm 1 phần, đại diện c�
     expect(await prisma.bchKpiSheet.count({ where: { userId: f.emp.id } })).toBe(0);
   });
 });
+
+describe("Kiêm nhiệm — người đề xuất bỏ đề xuất", () => {
+  it("phần của người chấm kiêm nhiệm đã nhập số liệu → hỏi xác nhận, đồng ý thì xoá toàn bộ phiếu", async () => {
+    const { f, repA, repB } = await setup();
+    await proposeBch(repA, f.period.id, f.emp.id);
+    const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId: f.period.id, userId: f.emp.id } });
+    const sA = sheets.find((x) => x.assessorId === f.cht.id)!, sBh = sheets.find((x) => x.assessorId === f.tpB.id)!;
+    await saveBchSheet(repB, sBh.id, await ver(sBh.id), input(2));
+    const e = await withdrawBch(repA, sA.id).catch((x) => x);
+    expect([e.code, e.details, /người chấm kiêm nhiệm/.test(e.message)]).toEqual(["CONFLICT", { confirmWithdraw: true }, true]);
+    await withdrawBch(repA, sA.id, true);
+    expect(await prisma.bchKpiSheet.count({ where: { userId: f.emp.id } })).toBe(0);
+  });
+});

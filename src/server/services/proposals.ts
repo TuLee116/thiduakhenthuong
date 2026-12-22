@@ -164,28 +164,40 @@ export async function proposeBch(actor: Actor, periodId: string, userId: string)
   return { id: (ids.find((x) => isAssessor(actor, x)) ?? ids[0]).id, parts: ids.length };
 }
 
-/** Bỏ đề xuất: người đề xuất bỏ cả các phần kiêm nhiệm — chỉ khi mọi phần còn nháp, chưa nhập gì */
+/** Bỏ đề xuất: người đề xuất bỏ cả các phần kiêm nhiệm — khi mọi phần còn ở Cấp 1; đã nhập số liệu thì hỏi xác nhận */
 export async function withdrawBch(actor: Actor, sheetId: string, force = false) {
   const s = await prisma.bchKpiSheet.findUnique({ where: { id: sheetId } });
   if (!s) throw notFound();
   if (!isAssessor(actor, s)) throw forbidden();
   const all = await prisma.bchKpiSheet.findMany({ where: { periodId: s.periodId, userId: s.userId }, include: { entries: { select: { id: true } } } });
+  if (all.some((x) => !isAssessor(actor, x))) await assertProposer(actor, s.periodId, s.userId); // kiêm nhiệm: chỉ người đề xuất bỏ được
   checkWithdraw(actor, all, force);
   await prisma.bchKpiSheet.deleteMany({ where: { id: { in: all.map((x) => x.id) } } });
   await audit({ actorId: actor.id, action: "proposal.bch_withdrawn", entityType: "BchKpiSheet", entityId: sheetId, before: { userId: s.userId, parts: all.length, hadData: all.some((x) => x.entries.length > 0) } });
 }
 
+/** Kiêm nhiệm: người đề xuất = người chọn đầu tiên trong BTH (dòng BTH sớm nhất); người chấm kiêm nhiệm khác không bỏ được */
+export async function assertProposer(actor: Actor, periodId: string, userId: string) {
+  const first = await prisma.nomination.findFirst({ where: { userId, list: { periodId } }, orderBy: { createdAt: "asc" }, select: { list: { select: { proposerId: true } } } });
+  if (!first || first.list.proposerId === actor.id) return;
+  const who = await prisma.user.findUnique({ where: { id: first.list.proposerId }, select: { fullName: true } });
+  throw forbidden(`Người này do ${who?.fullName ?? "người chấm khác"} đề xuất (kiêm nhiệm) — chỉ người đề xuất bỏ chọn được.`);
+}
+
 /**
  * Bỏ đề xuất khi phiếu còn ở Cấp 1 (Nháp / BKS trả lại). Đã nhập số liệu → hỏi xác nhận (force) rồi xoá cùng phiếu.
- * Đã gửi BKS → phải nhờ BKS "Trả lại" trước. Phần kiêm nhiệm người chấm khác đã nhập → không xoá hộ.
+ * Đã gửi BKS → phải nhờ BKS "Trả lại" trước. Phần kiêm nhiệm người chấm khác đã nhập → người đề xuất vẫn bỏ được (hỏi xác nhận).
  */
 export function checkWithdraw(actor: Actor, all: { status: EvalStatus; assessorId: string; assessorIds: string[]; entries: { id: string }[] }[], force: boolean) {
   if (all.some((x) => x.status !== EvalStatus.DRAFT && x.status !== EvalStatus.RETURNED))
     throw invalid("Phiếu đánh giá đã gửi Ban Kiểm soát — chưa bỏ đề xuất được. Đề nghị BKS mở phiếu, bấm “Trả lại” để phiếu về Cấp 1, sau đó bỏ đề xuất.");
-  if (all.some((x) => x.entries.length > 0 && !isAssessor(actor, x)))
-    throw invalid("Phần kiêm nhiệm của người chấm khác đã nhập số liệu — không xoá hộ được. Liên hệ người chấm đó hoặc Ban Kiểm soát.");
-  if (!force && all.some((x) => x.entries.length > 0))
-    throw new AppError("CONFLICT", "Phiếu đánh giá của người này đã nhập số liệu. Bỏ đề xuất sẽ XOÁ phiếu cùng số liệu đã nhập. Tiếp tục?", { confirmWithdraw: true });
+  // Người đề xuất bỏ được cả phần kiêm nhiệm người chấm khác đã nhập — hỏi xác nhận, nói rõ sẽ xoá cả phần đó
+  if (!force && all.some((x) => x.entries.length > 0)) {
+    const other = all.some((x) => x.entries.length > 0 && !isAssessor(actor, x));
+    throw new AppError("CONFLICT", other
+      ? "Phần kiêm nhiệm của người chấm khác đã nhập số liệu. Bỏ đề xuất sẽ XOÁ toàn bộ phiếu của người này (cả phần của người chấm kiêm nhiệm). Tiếp tục?"
+      : "Phiếu đánh giá của người này đã nhập số liệu. Bỏ đề xuất sẽ XOÁ phiếu cùng số liệu đã nhập. Tiếp tục?", { confirmWithdraw: true });
+  }
 }
 
 /** Loại CBNV người chấm được giao: công trường (cụm) → Cá nhân Công trình · văn phòng → Cá nhân Khối Phòng/Ban */

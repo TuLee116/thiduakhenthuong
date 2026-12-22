@@ -105,7 +105,7 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     expect(await prisma.nomination.count()).toBe(1); // không tạo trùng
   });
 
-  it("kiêm nhiệm: bỏ chọn khi mọi phần chưa nhập → xoá phiếu & dòng BTH của cả 2 người chấm; đã có người nhập → chặn", async () => {
+  it("kiêm nhiệm: bỏ chọn khi mọi phần chưa nhập → xoá phiếu & dòng BTH của cả 2 người chấm; đã có người nhập → người đề xuất xác nhận rồi xoá, người kiêm nhiệm khác không bỏ được", async () => {
     const f = await buildFixture({ open: false });
     const sB = await prisma.site.create({ data: { code: "CT-B", name: "Công trình B", locationId: f.mt.id } });
     const pA = await prisma.siteProject.create({ data: { code: "A-01", name: "Dự án A", siteId: f.site.id } });
@@ -133,8 +133,15 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     await nominationBoard(repB);
     const sb = (await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id } })).find((x) => x.assessorIds.includes(f.tpB.id))!;
     await saveBchSheet(repB, sb.id, sb.version, input);
-    await expectCode(toggleNomination(repA, { ...key, on: false }), "VALIDATION");
+    // B (kiêm nhiệm, không phải người đề xuất) → không bỏ được
+    const keyB = { ...key, unitId: (await nominationBoard(repB)).flatMap((x) => x.units).find((u) => u.members.some((m) => m.userId === f.emp.id && m.item))!.id };
+    await expectCode(toggleNomination(repB, { ...keyB, on: false, force: true }), "FORBIDDEN");
+    // A (người đề xuất) → hỏi xác nhận vì B đã nhập; đồng ý → xoá phiếu & dòng BTH của cả 2
+    const e = await toggleNomination(repA, { ...key, on: false }).catch((x) => x);
+    expect([e.code, e.details]).toEqual(["CONFLICT", { confirmWithdraw: true }]);
     expect(await prisma.nomination.count()).toBe(2);
+    await toggleNomination(repA, { ...key, on: false, force: true });
+    expect([await prisma.bchKpiSheet.count({ where: { userId: f.emp.id } }), await prisma.nomination.count()]).toEqual([0, 0]);
   });
 
   it("CBNV chỉ gắn công trình làm việc / nơi làm việc là Khu vực (chưa có cụm chính) → thuộc Cá nhân Công trình, không sang Phòng/Ban", async () => {
