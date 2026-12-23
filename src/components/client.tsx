@@ -35,6 +35,9 @@ export async function api<T = unknown>(url: string, opts: { method?: string; bod
     }
     throw new ApiError(data.error ?? `Lỗi ${res.status}`, data.code, data.details);
   }
+  // Báo cho khung ứng dụng biết mình vừa ghi số liệu (components/live)
+  const v = res.headers.get("x-tdkt-pulse");
+  if (v) window.dispatchEvent(new CustomEvent("tdkt-wrote", { detail: v }));
   return data as T;
 }
 

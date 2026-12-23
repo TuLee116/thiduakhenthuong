@@ -19,9 +19,9 @@ export type SP = { periodId?: string; status?: string; q?: string; muc?: string;
 /** Kết quả đánh giá theo phạm vi xem — 4 giải (Tập thể Công trình · Tập thể Khối Phòng/Ban · Cá nhân Công trình · Cá nhân Khối Phòng/Ban): tóm tắt + bảng chi tiết */
 export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
   const a = await guard(requireActor());
-  if (!(await canSeeOverview(a))) redirect("/huong-dan");
+  const [see, periods, muc] = await Promise.all([canSeeOverview(a), reportPeriods(a), mucFor(a)]);
+  if (!see) redirect("/huong-dan");
   const base = slug ? `/bao-cao/${slug}` : "/bao-cao";
-  const periods = await reportPeriods(a);
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
   if (!pid) return <><h1>Kết quả đánh giá</h1><div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div></>;
   const r = await guard(periodReport(a, pid));
@@ -30,7 +30,6 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
   const keep = (status: string, ...names: (string | null | undefined)[]) => (!sp.status || status === sp.status) && (!q || names.some((n) => (n ?? "").toLowerCase().includes(q)));
   const order = sp.sx === "list" ? "list" as const : "rank" as const;
   const scope = r.all ? "Toàn công ty" : "Phiếu bạn được giao chấm";
-  const muc = await mucFor(a);
   const allow = MUC.filter((m) => muc.includes(m.key));
   // Vào từ menu (/bao-cao/<mục>): đúng mục đó, kể cả khi đợt chưa có phiếu của mục
   const fixed = slug ? allow.find((m) => m.slug === slug) ?? null : null;

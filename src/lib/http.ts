@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { AppError } from "./errors";
 import { env } from "./env";
 import { logger } from "./logger";
+import { bumpPulse, isDataWrite } from "./pulse";
 import { apiLimit, clientIp, hit, IP_CEILING, lockInflight, sessionOf } from "./ratelimit";
 
 /** Chặn CSRF: yêu cầu thay đổi dữ liệu phải đến từ cùng origin */
@@ -59,8 +60,10 @@ export function route<P = Record<string, string>>(fn: (req: Request, params: P) 
         if (!unlock) return tooMany("Thao tác trước đang được xử lý — vui lòng chờ, không bấm lặp lại.", 2);
       }
       const out = await fn(req, (await ctx?.params) as P);
+      // Ghi xong → báo có số liệu mới cho các màn hình đang mở (lib/pulse)
+      const v = isDataWrite(path, req.method) ? bumpPulse() : null;
       if (out instanceof Response) return out;
-      return NextResponse.json(out ?? { ok: true });
+      return NextResponse.json(out ?? { ok: true }, v ? { headers: { "x-tdkt-pulse": v } } : undefined);
     } catch (e) {
       return errorResponse(e);
     } finally {

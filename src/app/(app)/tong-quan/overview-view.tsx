@@ -23,16 +23,15 @@ import { BchWeights } from "../kpi-bch/weights";
  */
 export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   const a = await guard(requireActor());
-  if (!(await canSeeOverview(a))) redirect(await fallbackHome(a));
-  const periods = await reportPeriods(a);
+  const [see, periods, allow] = await Promise.all([canSeeOverview(a), reportPeriods(a), mucFor(a)]);
+  if (!see) redirect(await fallbackHome(a));
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
   // Báo cáo, mục được xem, giải bổ sung, trọng số: tải song song
-  const [r, allow, extra0] = await Promise.all([pid ? periodReport(a, pid) : null, mucFor(a), pid ? listCustomAwards(pid) : []]);
+  const [r, extra0, weights] = await Promise.all([pid ? periodReport(a, pid) : null, pid ? listCustomAwards(pid) : [], allow.includes("ct") ? bchWeightTable() : null]);
   const scope = r?.all ? "Toàn công ty" : "Phiếu bạn được giao chấm";
   // Giải thưởng bổ sung của đợt (quản trị mục Đợt xét thêm bằng dấu +) — Giải khác: chỉ người xem toàn bộ (Cấp 1 không thấy)
   const extra = r?.all ? extra0 : [];
   const admin = canAdmin(a, "dot-xet");
-  const weights = allow.includes("ct") ? await bchWeightTable() : null;
   const href = (slug: string) => `/bao-cao/${slug}?periodId=${pid}`;
   const sums = r ? MUC.filter((m) => allow.includes(m.key)).map((m) => ({ m, s: m.summary(r), has: m.has(r), cs: m.criteria(r) })) : [];
   const all = sumProgress(sums.map((x) => x.s.p));

@@ -27,16 +27,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const a = await guard(requireActor());
   const sp = await searchParams;
   const all = canViewAllBch(a);
-  const sum = await canSeeOverview(a); // tổng hợp: toàn bộ hoặc đơn vị được giao
-  const rows = (await listBchSheets(a)).filter((r) => (!sp.turn || r.myTurn) && (!sp.q || `${r.snapshot.fullName} ${r.snapshot.position ?? ""} ${r.snapshot.title.name} ${r.snapshot.site?.name ?? ""}`.toLowerCase().includes(sp.q.toLowerCase())));
+  // Mọi số liệu của trang tải song song — chờ 1 lượt thay vì 8 lượt nối tiếp
+  const [sum, sheets, review, limits, awards, usage, weights, units] = await Promise.all([
+    canSeeOverview(a), // tổng hợp: toàn bộ hoặc đơn vị được giao
+    listBchSheets(a),
+    nominationReviewBoard(a, "SITE"),
+    limitBoard(a, "SITE"),
+    awardTitles(),
+    canEditAwards(a) ? awardUsage() : {},
+    bchWeightTable(),
+    isRepresentative(a).then(async (rep) => (rep ? boardUnits(await nominationBoard(a), "SITE") : [])),
+  ]);
+  const rows = sheets.filter((r) => (!sp.turn || r.myTurn) && (!sp.q || `${r.snapshot.fullName} ${r.snapshot.position ?? ""} ${r.snapshot.title.name} ${r.snapshot.site?.name ?? ""}`.toLowerCase().includes(sp.q.toLowerCase())));
   // Cấp 1: BTH đề xuất khen thưởng theo cụm (chọn CBNV → phiếu đề xuất + KPI); phiếu khác (duyệt / theo dõi) bên dưới
   // BKS / Lãnh đạo: BTH đã gửi của các đơn vị
-  const review = await nominationReviewBoard(a, "SITE");
-  const limits = await limitBoard(a, "SITE");
-  const awards = await awardTitles();
-  const usage = canEditAwards(a) ? await awardUsage() : {};
-  const weights = await bchWeightTable();
-  const units = (await isRepresentative(a)) ? boardUnits(await nominationBoard(a), "SITE") : [];
   const inBoard = new Set(units.flatMap((u) => u.members.flatMap((m) => (m.item?.sheetId ? [m.item.sheetId] : []))));
   const others = rows.filter((r) => !inBoard.has(r.id));
   const periods = [...new Map(others.map((r) => [r.period.id, r.period])).values()];

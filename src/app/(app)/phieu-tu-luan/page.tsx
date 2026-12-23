@@ -23,14 +23,17 @@ const STEP = ["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh
 /** Phiếu tự luận văn phòng (cá nhân & tập thể phòng ban) mà mình chấm / duyệt; BKS, HĐQT xem tất cả */
 export default async function Page() {
   const a = await guard(requireActor());
-  const rows = await listEssaySheets(a);
+  // Mọi số liệu của trang tải song song — chờ 1 lượt thay vì nối tiếp
+  const [rows, review, limits, awards, usage, units] = await Promise.all([
+    listEssaySheets(a),
+    nominationReviewBoard(a, "BLOCK"),
+    limitBoard(a, "BLOCK"),
+    awardTitles(),
+    canEditAwards(a) ? awardUsage() : {},
+    isRepresentative(a).then(async (rep) => (rep ? boardUnits(await nominationBoard(a), "BLOCK") : [])),
+  ]);
   // Cấp 1: BTH đề xuất khen thưởng theo Khối/Ban; phiếu khác (tập thể, duyệt / theo dõi) bên dưới
   // BKS / Lãnh đạo: BTH đã gửi của các đơn vị
-  const review = await nominationReviewBoard(a, "BLOCK");
-  const limits = await limitBoard(a, "BLOCK");
-  const awards = await awardTitles();
-  const usage = canEditAwards(a) ? await awardUsage() : {};
-  const units = (await isRepresentative(a)) ? boardUnits(await nominationBoard(a), "BLOCK") : [];
   const inBoard = new Set(units.flatMap((u) => u.members.flatMap((m) => (m.item?.sheetId ? [m.item.sheetId] : []))));
   const others = rows.filter((r) => !inBoard.has(r.id));
   return (

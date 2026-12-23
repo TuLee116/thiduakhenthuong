@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const site = p?.siteKpiTemplateId && p.status !== "DRAFT" ? await siteTargetBoard(a, p.id) : null;
   const tpl = p ? (await listBlockKpiTemplates()).find((t) => t.id === p.blockKpiTemplateId) : undefined;
   const plans = (p?.blockKpiPlans ?? {}) as Record<string, number>;
-  const lims = p ? [...(await limitBoard(a, "SITE")), ...(await limitBoard(a, "BLOCK"))].filter((x) => x.periodId === p.id) : [];
+  const lims = p ? (await Promise.all([limitBoard(a, "SITE"), limitBoard(a, "BLOCK")])).flat().filter((x) => x.periodId === p.id) : [];
   const testFill = !!p?.siteKpiTemplateId && p.status !== "DRAFT" && canAdmin(a, "dot-xet");
   // Giống khung Thông tin cụm: đủ các ô số (trừ DT hồ sơ), KH cam kết hoặc "không ký cam kết"
   const siteDone = site?.filter(({ target: t }) => !!t && (["contractCount", "contractValue", "actualSL", "penalty", "unresolved"] as const).every((k) => t[k] !== null) && (t.noCommit || t.plan !== null)).length ?? 0;

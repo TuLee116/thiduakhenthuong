@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { LogoutButton } from "@/components/client";
+import { useLive } from "@/components/live";
 import { ThemeSwitch } from "@/components/theme-switch";
 
 // Icon nét mảnh theo bộ lucide (ISC) — vẽ trực tiếp, không thêm thư viện
@@ -80,7 +81,7 @@ export function AppShell({ groups, user, logo, tasks: tasks0, credit, notices, c
   const sideRef = useOutside<HTMLElement>(side === "hold", () => setSide("rail"), '[aria-controls="app-sidebar"]');
   const desk = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
   const [bell, setBell] = useState(false);
-  // Chuông thông báo: tự hỏi máy chủ mỗi 20 giây (khi tab đang mở) và ngay khi quay lại tab — không tải lại trang
+  // Chuông thông báo: cập nhật ngay khi có số liệu mới (useLive), khi quay lại tab và dự phòng mỗi 60 giây — không tải lại trang
   const [tasks, setTasks] = useState<Task[]>(tasks0);
   useEffect(() => setTasks(tasks0), [tasks0]);
   const pullTasks = useRef(async () => {
@@ -88,11 +89,14 @@ export function AppShell({ groups, user, logo, tasks: tasks0, credit, notices, c
   });
   useEffect(() => {
     const tick = () => { if (document.visibilityState === "visible") void pullTasks.current(); };
-    const t = setInterval(tick, 20_000);
+    const t = setInterval(tick, 60_000);
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("focus", tick);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", tick); window.removeEventListener("focus", tick); };
   }, []);
+  // Tải sẵn trang + tự cập nhật số liệu
+  const warm = useLive(() => void pullTasks.current(), groups.flatMap((g) => g.items.map((i) => (i.children ? i.children[0].href : i.href))));
+  useEffect(() => { if (menu || side !== "rail") warm(); }, [menu, side, warm]);
   const [refreshing, startRefresh] = useTransition();
   const [acct, setAcct] = useState(false);
   const [q, setQ] = useState("");
@@ -150,7 +154,7 @@ export function AppShell({ groups, user, logo, tasks: tasks0, credit, notices, c
       onBlur={(e) => { if (desk() && !e.currentTarget.contains(e.relatedTarget as Node)) setSide((s) => (s === "peek" ? "rail" : s)); }}
       className={`shell-side fixed inset-y-0 left-0 z-40 flex h-dvh w-[272px] flex-col transition-[transform,width,box-shadow] duration-200 lg:translate-x-0 ${menu ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
       <div className="shell-brandbar flex h-[88px] shrink-0 items-center justify-between gap-2 px-4">
-        <Link href="/" aria-label="Thi đua – Khen thưởng · Trang chủ" className="shell-logo flex min-w-0 flex-1 items-center justify-center no-underline">
+        <Link href="/" prefetch={false} aria-label="Thi đua – Khen thưởng · Trang chủ" className="shell-logo flex min-w-0 flex-1 items-center justify-center no-underline">
           {logo
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={logo} alt="Tân Minh Nhân" referrerPolicy="no-referrer" className="h-14 w-auto max-w-full object-contain" />
@@ -182,7 +186,7 @@ export function AppShell({ groups, user, logo, tasks: tasks0, credit, notices, c
               const open = !!it.children && (subOpen[it.href] ?? active);
               const toggle = () => setSubOpen((m) => ({ ...m, [it.href]: !open }));
               const link = (
-                <Link href={it.children ? it.children[0].href : it.href} aria-current={active && !it.children ? "page" : undefined} className={`shell-link ${active ? "shell-link--on" : ""} ${it.children ? "pr-10" : ""}`}
+                <Link prefetch={false} href={it.children ? it.children[0].href : it.href} aria-current={active && !it.children ? "page" : undefined} className={`shell-link ${active ? "shell-link--on" : ""} ${it.children ? "pr-10" : ""}`}
                   onClick={(e) => { if (!it.children) return; if (active) { e.preventDefault(); toggle(); } else setSubOpen((m) => ({ ...m, [it.href]: true })); }}>
                   <Icon name={it.icon} /><span className="shell-label truncate">{it.label}</span>
                   {!!it.badge && <span className="shell-badge ml-auto tabular-nums" aria-label={`${it.badge} việc chờ`}>{it.badge}</span>}
@@ -204,7 +208,7 @@ export function AppShell({ groups, user, logo, tasks: tasks0, credit, notices, c
                     <div className="mb-1 ml-[1.35rem] mt-0.5 space-y-0.5 border-l border-[var(--shell-line)] pl-3">
                       {it.children.map((c) => {
                         const a = on(c.href, c.href === it.href);
-                        return <Link key={c.href} href={c.href} aria-current={a ? "page" : undefined} className={`shell-sub ${a ? "shell-sub--on" : ""}`}>{c.label}</Link>;
+                        return <Link key={c.href} prefetch={false} href={c.href} aria-current={a ? "page" : undefined} className={`shell-sub ${a ? "shell-sub--on" : ""}`}>{c.label}</Link>;
                       })}
                     </div>
                   )}
@@ -215,7 +219,7 @@ export function AppShell({ groups, user, logo, tasks: tasks0, credit, notices, c
         ))}
       </nav>
       <div className="shell-help shrink-0 border-t border-[var(--shell-line)] px-5 py-2.5 text-[11.5px] leading-snug">
-        {help && <Link href="/huong-dan" className="shell-help-link">Hướng dẫn sử dụng</Link>}
+        {help && <Link href="/huong-dan" prefetch={false} className="shell-help-link">Hướng dẫn sử dụng</Link>}
         <div className="mt-0.5">Cấp quyền / cấp lại mật khẩu: liên hệ Ban Kiểm soát</div>
       </div>
     </aside>

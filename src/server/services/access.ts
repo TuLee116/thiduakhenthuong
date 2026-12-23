@@ -4,16 +4,18 @@
  *  - Người chấm cá nhân (Cấp 1): CHỈ CBNV được phân công cho mình (assigned = số người).
  *  - Đại diện đơn vị: phiếu tập thể của cụm công trình / Khối-Ban được giao (KPI cụm, tập thể phòng ban).
  */
+import { cache } from "react";
 import { prisma } from "@/lib/db";
 import type { Actor } from "@/lib/auth";
 
 export type ViewScope = { all: true } | { all: false; siteIds: string[]; blockIds: string[]; assigned: number };
 
-export async function viewScope(actor: Pick<Actor, "id" | "seesAllResults">): Promise<ViewScope> {
+/** Đọc 1 lần cho mỗi lượt tải trang (khung menu, trang và báo cáo cùng dùng) */
+export const viewScope = cache(async (actor: Pick<Actor, "id" | "seesAllResults">): Promise<ViewScope> => {
   if (actor.seesAllResults) return { all: true };
   const [reps, assigned] = await Promise.all([prisma.unitRep.findMany({ where: { userId: actor.id } }), prisma.evalAssign.count({ where: { evaluatorId: actor.id } })]);
   return { all: false, siteIds: reps.filter((r) => r.unit === "SITE").map((r) => r.unitId), blockIds: reps.filter((r) => r.unit === "BLOCK").map((r) => r.unitId), assigned };
-}
+});
 
 /** Được xem Tổng quan / Báo cáo: người xem toàn bộ, đại diện có ít nhất 1 đơn vị, hoặc người chấm có CBNV được phân công */
 export async function canSeeOverview(actor: Pick<Actor, "id" | "seesAllResults">) {

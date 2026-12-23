@@ -13,10 +13,9 @@ const STEP = ["BCH tự đánh giá", "BKS kiểm tra", "BLĐ chốt"];
 
 export default async function Page() {
   const a = await guard(requireActor());
-  const rows = await listSheets(a);
+  const [rows, sum] = await Promise.all([listSheets(a), canSeeOverview(a)]); // sum – tổng hợp: toàn bộ hoặc đơn vị được giao
   const periods = [...new Map(rows.map((r) => [r.period.id, r.period])).values()];
   const all = canViewAllSiteKpi(a);
-  const sum = await canSeeOverview(a); // tổng hợp: toàn bộ hoặc đơn vị được giao
   // BKS: giao mục tiêu sản lượng cho từng cụm (đợt chưa công bố)
   const targets = await Promise.all(periods.filter((p) => p.status !== "PUBLISHED").map(async (p) => ({ p, rows: await siteTargetBoard(a, p.id) })));
   return (
