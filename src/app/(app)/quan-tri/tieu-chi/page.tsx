@@ -61,7 +61,7 @@ export default async function Page() {
       </div>
       <nav className="hqc-nav">
         {[[1, "Tập thể Công trình"], [2, "Tập thể Khối Phòng/Ban"], [3, "Cá nhân Công trình"], [4, "Cá nhân Khối Phòng/Ban"]].map(([n, l]) => <a key={n} href={`#giai-${n}`} style={{ "--aw": accentOf(n as number) } as React.CSSProperties}><b>{n}</b>{l}</a>)}
-        <a href="#so-lieu"><b>⚑</b>Số liệu đầu kỳ (target)</a>
+        <a href="#so-lieu"><b>⚑</b>Thiết lập đợt</a>
       </nav>
 
       <Card no={1} title="Giải Tập thể Công trình — KPI cụm công trình" sub="TC1 sản lượng · TC2 biên bản phạt · TC3 An toàn – Chất lượng – Tiến độ – Hiệu quả; thang điểm, hệ số K"
@@ -128,9 +128,9 @@ export default async function Page() {
       </Card>
 
       <section id="so-lieu" className="hqc-card hqc-card--target">
-        <div className="hqc-h"><span className="hqc-no">⚑</span><div className="min-w-0 flex-1"><h2 className="!mb-0">Số liệu đầu kỳ (target) theo đợt</h2>
-          <div className="text-xs text-[var(--shell-muted)]">Ban Kiểm soát cố định cho từng đợt: Thông tin cụm công trình (số công trình, giá trị HĐ, kế hoạch / sản lượng, biên bản phạt, giải trình), kế hoạch năm của Khối, giới hạn đề xuất khen thưởng</div></div>
-          <Link className="btn btn-sm btn-primary no-underline" href="/quan-tri/dot-xet/so-lieu">Nhập số liệu đầu kỳ →</Link></div>
+        <div className="hqc-h"><span className="hqc-no">⚑</span><div className="min-w-0 flex-1"><h2 className="!mb-0">Thiết lập đợt</h2>
+          <div className="text-xs text-[var(--shell-muted)]">Target cụm · kế hoạch Khối · danh hiệu · giới hạn đề xuất — BKS cố định cho từng đợt</div></div>
+          <Link className="btn btn-sm btn-primary no-underline" href="/quan-tri/dot-xet/so-lieu">Mở thiết lập →</Link></div>
       </section>
     </>
   );

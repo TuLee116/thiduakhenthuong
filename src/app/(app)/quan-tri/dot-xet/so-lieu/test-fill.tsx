@@ -40,11 +40,11 @@ export function TestFillPanel({ periodId, last }: { periodId: string; last: { ba
   });
 
   return (
-    <details className="crit-card lim-card">
+    <details className="crit-card lim-card" open>
       <summary className="crit-head !mb-0 cursor-pointer">
         <div className="min-w-0 flex-1">
-          <h2 className="crit-title">Dữ liệu thử KPI cụm (file giả định) · Đánh giá lại từ đầu</h2>
-          <span className="crit-sub">Tải file “KPI_15_cum_CT_BCH_V…_du_lieu_gia_dinh.xlsx” → tự điền Thông tin cụm và cả 3 cột (Cấp 1 · BKS · Lãnh đạo) cho từng cụm theo mã cụm, rồi chốt — không cần đăng nhập từng tài khoản</span>
+          <h2 className="crit-title">Dữ liệu thử KPI cụm</h2>
+          <span className="crit-sub">Tải file giả định → tự điền và chốt cả 3 cột theo mã cụm · hoặc đánh giá lại từ đầu</span>
         </div>
         {last && <span className="badge bg-amber-100 text-amber-800">Đang có dữ liệu thử · {last.sheets} phiếu</span>}
       </summary>

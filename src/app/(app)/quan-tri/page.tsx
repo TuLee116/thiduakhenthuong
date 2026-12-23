@@ -52,7 +52,7 @@ async function setupSteps(): Promise<{ steps: Step[]; period: { id: string; name
       lines: [`Cụm: ${defSite?.name ?? "chưa có mặc định"}`, `Cá nhân CT: ${defBch?.name ?? "chưa có mặc định"}${unmapped ? ` · ${unmapped} chức danh chưa gắn chức vụ` : ""}`, `Khối: ${defBlock?.name ?? "chưa có mặc định"} · ${essays} mẫu tự luận`] },
     { no: 4, title: "Đợt xét", desc: "Tạo đợt, chọn mẫu, kiểm tra và mở đợt", href: period ? `/quan-tri/dot-xet/${period.id}` : "/quan-tri/dot-xet", cta: period ? "Mở đợt hiện tại" : "Tạo đợt xét",
       ok: !!period && period.status !== "DRAFT", lines: [period ? `${period.name} · ${PERIOD_STATUS[period.status].label}${period.paused ? " · tạm dừng" : ""}` : "Chưa có đợt đang chạy"] },
-    { no: 5, title: "Số liệu đầu kỳ & target", desc: "Thông tin cụm công trình (BKS), kế hoạch năm của Khối, giới hạn đề xuất", href: "/quan-tri/dot-xet/so-lieu", cta: "Nhập số liệu",
+    { no: 5, title: "Thiết lập đợt", desc: "Target cụm, kế hoạch Khối, danh hiệu, giới hạn đề xuất", href: "/quan-tri/dot-xet/so-lieu", cta: "Mở thiết lập",
       ok: !!period && period.status !== "DRAFT" && info.done === info.total && plans.done === plans.total,
       lines: [period ? `Thông tin cụm: ${info.done}/${info.total} cụm đủ số liệu` : "Cần đợt xét trước", !!plans.total && `Kế hoạch năm Khối: ${plans.done}/${plans.total}`] },
     { no: 6, title: "Bình chọn phòng ban", desc: "Danh sách người bình chọn, mở bình chọn", href: "/quan-tri/binh-chon", cta: "Mở Bình chọn",

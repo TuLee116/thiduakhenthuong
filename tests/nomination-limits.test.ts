@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
 import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
 import { nominationBoard, nominationReviewBoard, saveNomination, toggleNomination } from "@/server/services/nominations";
-import { limitBoard, overLimits, saveLimit, saveRanges } from "@/server/services/nomination-limits";
+import { limitBoard, overLimits, saveLimit, saveRules } from "@/server/services/nomination-limits";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
 async function setup() {
@@ -52,7 +52,8 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
     await saveLimit(bks, L(f.period.id, f.site.id, {}));
     expect(await prisma.nominationLimit.count({ where: { periodId: f.period.id, unitId: f.site.id } })).toBe(0);
     const lb = (await limitBoard(bks, "SITE")).find((p) => p.periodId === f.period.id)!;
-    expect([lb.editable, lb.def.people, lb.total.awards.KHAC, lb.totalUse.people]).toEqual([true, 0, 0, 1]);
+    // Trần cũ hiện thành quy tắc: mỗi cụm 0 người (cao nhất 1) · toàn đợt “Khác” 0 (đã dùng 0)
+    expect([lb.editable, lb.rules.map((r) => [r.scope, r.from, r.award, r.max, r.used, r.peak])]).toEqual([true, expect.arrayContaining([["", "", "", 0, null, 1], ["*", "", "KHAC", 0, 0, null]])]);
     expect((await limitBoard(lead, "SITE")).find((p) => p.periodId === f.period.id)!.editable).toBe(false);
     expect(await limitBoard(rep, "SITE")).toEqual([]);
 
@@ -83,7 +84,7 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
     const u = (await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.id === f.site.id)!;
     expect(u.limit).toMatchObject({ me: { people: 2, grades: {} }, meUse: { people: 2, grades: { B1: 2 } } });
     const lb = (await limitBoard(bks, "SITE")).find((p) => p.periodId === f.period.id)!;
-    expect([lb.pdef.grades, lb.proposers.find((x) => x.id === f.cht.id)?.own?.people, lb.proposers.find((x) => x.id === f.cht.id)?.use.people, lb.grades.map((g) => g.code)]).toEqual([{ B1: 1 }, 2, 2, ["B1"]]);
+    expect([lb.rules.map((r) => [r.scope, r.from, r.to, r.award, r.max, r.used]), lb.grades.map((g) => g.code)]).toEqual([expect.arrayContaining([["@", "B1", "B1", "", 1, null], [`@${f.cht.id}`, "", "", "", 2, 2]]), ["B1"]]);
 
     // Cấp bậc theo cụm: trần 1 người B1 / cụm → vượt (đã 2) → chặn Gửi BKS
     await saveLimit(bks, G("", { B1: 1 }));
@@ -94,7 +95,7 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
     expect(await prisma.nominationLimit.count({ where: { unitId: `@${f.cht.id}` } })).toBe(0);
   });
 
-  it("giới hạn dải cấp bậc × giải cho Cấp 1: mọi giải chặn khi chọn người, giải cụ thể chặn khi chọn giải; mức riêng chưa đặt dải dùng dải mức chung", async () => {
+  it("1 danh sách quy tắc (phạm vi · cấp bậc · giải · tối đa): mọi giải chặn khi chọn người, giải cụ thể chặn khi chọn giải; lưu thay toàn bộ, đổi trần cũ", async () => {
     const { f, rep, bks } = await setup();
     await prisma.grade.update({ where: { id: f.grade.id }, data: { level: 1 } });
     const g2 = await prisma.grade.create({ data: { code: "B2", name: "B2", level: 2 } });
@@ -107,17 +108,21 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
     };
     const e2 = await mk("E2", g2.id), e3 = await mk("E3", g3.id);
     const key = (userId: string) => ({ periodId: f.period.id, unitType: "SITE" as const, unitId: f.site.id, userId });
-    const R = (unitId: string, ranges: { from: string; to: string; award: string; max: number }[]) => ({ periodId: f.period.id, unitType: "SITE", unitId, ranges });
+    type R = { scope: string; from: string; to: string; award: string; max: number };
+    const S = (rules: R[]) => saveRules(bks, { periodId: f.period.id, unitType: "SITE", rules });
 
-    await expectCode(saveRanges(rep, R("@", [])), "FORBIDDEN");
-    await expectCode(saveRanges(bks, R("@", [{ from: "B1", to: "KHONG", award: "", max: 1 }])), "VALIDATION");
-    await expect(saveRanges(bks, R("", []))).rejects.toThrow();
+    await expectCode(saveRules(rep, { periodId: f.period.id, unitType: "SITE", rules: [] }), "FORBIDDEN");
+    await expectCode(S([{ scope: "@", from: "B1", to: "KHONG", award: "", max: 1 }]), "VALIDATION");
+    await expectCode(S([{ scope: "@nope", from: "", to: "", award: "", max: 1 }]), "NOT_FOUND");
+    // Trần cũ (mỗi cụm 9 người) bị thay khi lưu danh sách mới
+    await saveLimit(bks, { periodId: f.period.id, unitType: "SITE", unitId: "", maxPeople: 9, awards: {}, grades: {} });
     // Nhập ngược B2 → B1 vẫn hiểu là dải B1..B2
-    await saveRanges(bks, R("@", [{ from: "B2", to: "B1", award: "", max: 1 }, { from: "B1", to: "B3", award: "XS", max: 1 }]));
+    await S([{ scope: "@", from: "B2", to: "B1", award: "", max: 1 }, { scope: "@", from: "B1", to: "B3", award: "XS", max: 1 }, { scope: "*", from: "", to: "", award: "", max: 3 }]);
+    expect(await prisma.nominationLimit.count({ where: { periodId: f.period.id, unitId: "" } })).toBe(0);
 
     await toggleNomination(rep, { ...key(f.emp.id), on: true });
     const e = await toggleNomination(rep, { ...key(e2.id), on: true }).catch((x) => x);
-    expect([e.code, /B2 → B1/.test(e.message)]).toEqual(["VALIDATION", true]);
+    expect([e.code, /cấp bậc B2 → B1/.test(e.message)]).toEqual(["VALIDATION", true]);
     expect(await prisma.bchKpiSheet.count({ where: { periodId: f.period.id, userId: e2.id } })).toBe(0);
     await toggleNomination(rep, { ...key(e3.id), on: true }); // B3 ngoài dải mọi giải
 
@@ -128,19 +133,17 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
     await saveNomination(rep, idOf(e3.id), { award: "TOT" });
     await saveNomination(rep, idOf(f.emp.id), { award: "XS" }); // đổi lại chính mình: không tự chặn
 
-    // Mức riêng (chỉ số người) → dải vẫn theo mức chung; Bước 1 thấy dải + số đã dùng
-    await saveLimit(bks, { periodId: f.period.id, unitType: "SITE", unitId: `@${f.cht.id}`, maxPeople: 5, awards: {}, grades: {} });
     const u = (await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.id === f.site.id)!;
-    expect([u.limit?.me.people, u.limit?.me.ranges.map((r) => [r.grades, r.award, r.max]), u.limit?.meUse.ranges]).toEqual([5, [[["B1", "B2"], "", 1], [["B1", "B2", "B3"], "XS", 1]], [1, 1]]);
+    expect([u.limit?.me.ranges.map((r) => [r.grades, r.award, r.max]), u.limit?.meUse.ranges, u.limit?.total.ranges.map((r) => r.grades), u.limit?.totalUse.ranges]).toEqual([[[["B1", "B2"], "", 1], [["B1", "B2", "B3"], "XS", 1]], [1, 1], [null], [2]]);
 
-    // Dải riêng thay dải chung; BKS hạ trần → chặn Gửi BKS
-    await saveRanges(bks, R(`@${f.cht.id}`, [{ from: "B1", to: "B1", award: "XS", max: 0 }]));
+    // Toàn đợt mọi cấp bậc 2 người → đủ; mức riêng Cấp 1 thay mức chung; BKS hạ → chặn Gửi BKS
+    await S([{ scope: "*", from: "", to: "", award: "", max: 2 }, { scope: `@${f.cht.id}`, from: "B1", to: "B1", award: "XS", max: 0 }, { scope: "@", from: "B1", to: "B3", award: "", max: 0 }]);
     expect(await overLimits(f.period.id, "SITE", f.site.id, f.site.name, f.cht.id)).toEqual(["BTH của bạn (Cấp 1): cấp bậc B1 “Hoàn thành xuất sắc nhiệm vụ” 1/0"]);
+    await expectCode(toggleNomination(rep, { ...key(e2.id), on: true }), "VALIDATION"); // toàn đợt đã 2/2
     const lb = (await limitBoard(bks, "SITE")).find((p) => p.periodId === f.period.id)!;
-    expect([lb.pdef.ranges.length, lb.proposers.find((x) => x.id === f.cht.id)?.use.ranges]).toEqual([2, [1]]);
-    // Xoá dải riêng: dòng vẫn còn (còn trần số người); xoá luôn số người → xoá dòng
-    await saveRanges(bks, R(`@${f.cht.id}`, []));
-    await saveLimit(bks, { periodId: f.period.id, unitType: "SITE", unitId: `@${f.cht.id}`, maxPeople: null, awards: {}, grades: {} });
-    expect(await prisma.nominationLimit.count({ where: { unitId: `@${f.cht.id}` } })).toBe(0);
+    expect(lb.rules.map((r) => [r.scope, r.used, r.peak])).toEqual(expect.arrayContaining([["*", 2, null], [`@${f.cht.id}`, 1, null], ["@", null, 0]]));
+    // Lưu danh sách rỗng → xoá hết
+    await S([]);
+    expect(await prisma.nominationLimit.count({ where: { periodId: f.period.id } })).toBe(0);
   });
 });

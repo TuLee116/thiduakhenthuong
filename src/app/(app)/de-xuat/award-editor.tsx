@@ -61,7 +61,7 @@ export function AwardEditor({ awards, usage, defaultOpen }: { awards: AwardOpt[]
       <summary className="crit-head !mb-0 cursor-pointer">
         <div className="min-w-0 flex-1">
           <h2 className="crit-title">Danh hiệu đề xuất khen thưởng</h2>
-          <span className="crit-sub">Danh sách “Nội dung khen thưởng” Cấp 1 chọn trên BTH · đang dùng: {base.filter((a) => a.active).map((a) => a.short).join(" · ") || "chưa có"}</span>
+          <span className="crit-sub">{base.filter((a) => a.active).length} danh hiệu đang dùng · Cấp 1 chọn trên BTH</span>
         </div>
         <span className="text-xs font-semibold text-[var(--shell-muted)]">Bấm để sửa ▾</span>
       </summary>

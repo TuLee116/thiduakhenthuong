@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
-import { LimitBar, NO_CAPS, RangeQuota, hasRoom, hasRoomFor, rangeFullAward, rangeFullFor, rangeName, type LimitView, type Pick } from "./limits";
+import { LimitBar, NO_CAPS, RangeQuota, fullAward, fullFor, ruleText, type LimitView, type Pick } from "./limits";
 import { gradeCmp } from "./review-board";
 import { awardChoices, awardLabel, awardNeedsText, awardOf, tenureOk, TENURE_HINT, type AwardOpt } from "./awards";
 
@@ -45,7 +45,6 @@ export function NominationBoard({ units, awards }: { units: BoardUnit[]; awards:
 
 type Row = { u: BoardUnit; m: Member };
 const editable = (u: BoardUnit) => { const st = u.list?.status ?? "DRAFT"; return u.open && (st === "DRAFT" || st === "RETURNED"); };
-const roomOf = (u: BoardUnit, awards: AwardOpt[]) => hasRoom(u.limit, "people") && awards.some((a) => a.active && hasRoom(u.limit, a.code));
 
 function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: string | null; awards: AwardOpt[] }) {
   const router = useRouter();
@@ -136,7 +135,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
   ];
   const lim = units.find((u) => u.limit)?.limit ?? null;
   const picks: Pick[] = chosen.map((r) => ({ userId: r.m.userId, grade: r.m.grade, award: (r.m.item ? edits[r.m.item.id]?.award ?? r.m.item.award : "") ?? "" }));
-  const fullUnits = units.filter((u) => editable(u) && !roomOf(u, awards)).map((u) => u.name);
+  const fullUnits = units.filter((u) => editable(u) && fullFor(u.limit, null, picks)?.r.grades === null).map((u) => u.name);
   const st = sentAll ? "SUBMITTED" : returned.length ? "RETURNED" : "DRAFT";
 
   return (
@@ -159,7 +158,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
           </li>
         ))}
       </ol>
-      {lim && <LimitBar l={{ ...lim, unit: NO_CAPS }} unitName="" awards={awards} ranges={cur !== 1} />}
+      {lim && cur !== 1 && <LimitBar l={multi ? { ...lim, unit: NO_CAPS } : lim} unitName={multi ? "" : units[0].name} awards={awards} />}
       {fullUnits.length > 0 && <div className="warn text-sm">Đã đủ trần BKS đặt: {fullUnits.join(", ")} — bỏ bớt người mới chọn thêm được.</div>}
       {returned.map((u) => <div key={u.id} className="warn text-sm">BKS / Lãnh đạo trả lại{multi ? ` (${u.name})` : ""}: {u.list!.returnReason}</div>)}
       <ErrorBox error={err} />
@@ -190,13 +189,13 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                       {open && (
                         <ul className="nb-list">
                           {rest.map((r) => {
-                            const rf = rangeFullFor(r.u.limit, r.m.grade, picks);
-                            const full = !roomOf(r.u, awards) || !hasRoomFor(r.u.limit, r.m.grade) || !!rf;
+                            const rf = fullFor(r.u.limit, r.m.grade, picks);
+                            const full = !!rf;
                             const dis = busy || !editable(r.u) || !r.m.selectable || full;
                             return (
                               <li key={r.m.userId}>
                                 <button type="button" disabled={dis} onClick={() => toggle(r, true)}
-                                  title={!r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : !editable(r.u) ? "Đã gửi BKS" : full ? (rf ? `Đã đủ giới hạn cấp bậc ${rangeName(rf)}: ${rf.max} người` : roomOf(r.u, awards) ? `Đã đủ trần cấp bậc ${r.m.grade} BKS đặt` : "Đã đủ trần BKS đặt") : "Thêm vào danh sách đề xuất"}>
+                                  title={!r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : !editable(r.u) ? "Đã gửi BKS" : rf ? `Đã đủ giới hạn BKS đặt: ${ruleText(rf.r, awards)} — tối đa ${rf.r.max} người` : "Thêm vào danh sách đề xuất"}>
                                   <span className="nb-name">{r.m.name}</span>{multi && <span className="nb-unit-tag">{r.u.name}</span>}<span className="nb-add" aria-hidden>＋</span>
                                 </button>
                               </li>
@@ -213,7 +212,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
             </div>
             <div className="nb-pane nb-pane--sel">
               <div className="nb-pane-h"><span className="nb-pane-t">Đã chọn đề xuất</span><span className="nb-pane-s">{syncing ? "Đang lưu…" : "Bấm × để bỏ"}</span><span className="nb-count">{chosen.length}</span></div>
-              <div className={`nb-pane-b ${lim?.me?.ranges?.length ? "nb-pane-b--rq" : ""}`}>
+              <div className={`nb-pane-b ${lim && [lim.me, lim.total, multi ? null : lim.unit].some((c) => c?.ranges?.length) ? "nb-pane-b--rq" : ""}`}>
                 <div className="nb-sel-main">
                 {chosen.length ? (
                   <ol className="nb-list nb-list--sel">
@@ -232,7 +231,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                   </ol>
                 ) : <div className="nb-empty">Chưa chọn ai — bấm tên ở khung bên trái.</div>}
                 </div>
-                <RangeQuota l={lim} picks={picks} awards={awards} />
+                <RangeQuota l={lim} picks={picks} awards={awards} unit={!multi} unitName={multi ? undefined : units[0].name} />
               </div>
             </div>
           </div>
@@ -270,7 +269,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                           <select className={`input !py-1 text-sm ${it.award ? "" : "nb-need"}`} value={it.award} disabled={busy} onChange={(e) => save(it.id, { award: e.target.value })} aria-label="Nội dung khen thưởng">
                             {!it.award && <option value="" disabled>— Chọn danh hiệu —</option>}
                             {awardChoices(awards, it.award).map((a) => {
-                              const full = a.code !== it.award && (!hasRoom(u.limit, a.code) || !!rangeFullAward(u.limit, m.grade, a.code, picks, m.userId));
+                              const full = a.code !== it.award && !!fullAward(u.limit, m.grade, a.code, picks, m.userId);
                               const no = !tenureOk(a, !!m.short); // điều kiện đủ / chưa đủ 6 tháng
                               return <option key={a.code} value={a.code} disabled={full || !a.active || no}>{a.name}{no && a.tenure && a.tenure !== "ALL" ? ` (${TENURE_HINT[a.tenure]})` : full ? " (hết suất)" : !a.active ? " (đã ẩn)" : ""}</option>;
                             })}

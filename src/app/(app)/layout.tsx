@@ -42,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const pick = (list: ({ href: string; label: string } | false)[]) => list.filter((x): x is { href: string; label: string } => !!x);
   const setupKids = pick([can("to-chuc") && { href: href("to-chuc").href, label: "1. Tổ chức & đại diện" }, can("tai-khoan") && { href: href("tai-khoan").href, label: "2. Tài khoản & phân công" },
     can("tieu-chi") && { href: href("tieu-chi").href, label: "3. Hệ quy chiếu (mẫu KPI)" }, can("nhap-excel") && { href: href("nhap-excel").href, label: "Nhập dữ liệu đánh giá" }]);
-  const runKids = pick([can("dot-xet") && { href: href("dot-xet").href, label: "4. Đợt xét" }, can("dot-xet") && { href: "/quan-tri/dot-xet/so-lieu", label: "5. Số liệu đầu kỳ & target" },
+  const runKids = pick([can("dot-xet") && { href: href("dot-xet").href, label: "4. Đợt xét" }, can("dot-xet") && { href: "/quan-tri/dot-xet/so-lieu", label: "5. Thiết lập đợt" },
     can("binh-chon") && { href: href("binh-chon").href, label: "6. Bình chọn phòng ban" }]);
   const sysKids = pick([can("giao-dien") && { href: href("giao-dien").href, label: "Giao diện" }, can("nhat-ky") && { href: href("nhat-ky").href, label: "Nhật ký" },
     a.isOwner && { href: OWNER_ONLY.href, label: OWNER_ONLY.label }, a.isOwner && { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }]);

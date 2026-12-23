@@ -1773,3 +1773,24 @@ table.tbl tbody tr:hover td.tc-d1, table.tbl tbody tr:hover td.tc-d2, table.tbl 
 .rg-box-h span { font-size: 11.5px; color: var(--shell-muted); }
 .rg-tbl { min-width: 40rem; }
 .rg-tbl select.input { width: 100%; min-width: 0; }
+
+/* Thiết lập đợt — chọn đợt + thanh tab */
+.st-period { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.st-chip { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--shell-line); font-size: 13px; color: var(--shell-muted); background: var(--shell-panel); }
+.st-chip.is-on { border-color: #2563eb; color: #1d4ed8; font-weight: 700; }
+.st-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 8px; }
+.st-tab { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--shell-line); background: var(--shell-panel); transition: border-color .15s, box-shadow .15s; }
+.st-tab:hover { border-color: #93c5fd; }
+.st-tab.is-on { border-color: #2563eb; box-shadow: 0 0 0 3px rgb(37 99 235 / .12); }
+.st-ic { flex: none; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-size: 15px; background: #eff6ff; color: #2563eb; }
+.st-tab.is-on .st-ic { background: #2563eb; color: #fff; }
+.st-t { display: block; font-size: 13.5px; font-weight: 800; color: var(--shell-ink); }
+.st-s { display: block; font-size: 11.5px; color: var(--shell-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-s.is-warn { color: #b45309; font-weight: 600; }
+/* Bảng quy tắc giới hạn đề xuất */
+.rl-tbl { min-width: 52rem; }
+.rl-tbl td { vertical-align: middle; }
+.rl-tbl select.input { width: 100%; min-width: 0; }
+.rl-grade { display: flex; align-items: center; gap: 6px; }
+.rl-grade select.input { flex: 1 1 0; }
+.rl-grade > span { flex: none; color: var(--shell-muted); }

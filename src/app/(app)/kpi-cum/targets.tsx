@@ -26,7 +26,7 @@ const formOf = (t: Target | null): Form => ({
   noCommit: !!t?.noCommit, explain: t?.explain ?? "", note: t?.note ?? "",
 });
 
-export function TargetPanel({ periodId, periodName, rows }: { periodId: string; periodName: string; rows: Row[] }) {
+export function TargetPanel({ periodId, periodName, rows, defaultOpen }: { periodId: string; periodName?: string; rows: Row[]; defaultOpen?: boolean }) {
   const router = useRouter();
   const init = useMemo(() => Object.fromEntries(rows.map((r) => [r.sheetId, formOf(r.target)])), [rows]);
   const [f, setF] = useState<Record<string, Form>>(init);
@@ -69,18 +69,16 @@ export function TargetPanel({ periodId, periodName, rows }: { periodId: string; 
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
   return (
-    <details className="crit-card lim-card" open={done < rows.length}>
+    <details className="crit-card lim-card" open={defaultOpen ?? done < rows.length}>
       <summary className="crit-head !mb-0 cursor-pointer">
         <div className="min-w-0">
-          <h2 className="crit-title">Thông tin cụm công trình (BKS thiết lập) · {periodName}</h2>
-          <span className="crit-sub">Như sheet “4. Thông tin cụm công trình” — phiếu cụm tự lấy và khoá các ô này; Cấp 1 chỉ nhập 2.6, Tiêu chí 03 và diễn giải · đã đủ {done}/{rows.length} cụm</span>
+          <h2 className="crit-title">Thông tin cụm công trình{periodName ? ` · ${periodName}` : ""}</h2>
+          <span className="crit-sub">Đủ số liệu {done}/{rows.length} cụm · phiếu cụm tự lấy, khoá các ô này · đơn vị tỷ đồng</span>
         </div>
       </summary>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--shell-line)] bg-[color-mix(in_srgb,#3b82f6_6%,transparent)] px-3 py-2 text-xs">
-        <span><b>Đơn vị tiền: tỷ đồng (VNĐ)</b> — như file mẫu</span>
-        <span>Nhập số, dấu phẩy là thập phân: <code>343,12</code> = 343,12 tỷ = 343.120.000.000 đ</span>
-        <span>Phạt nhỏ: <code>0,63</code> = 630 triệu đồng</span>
-        <span>Ô vàng trống = chưa có số liệu</span>
+        <span><b>Tỷ đồng</b> · dấu phẩy là thập phân: <code>343,12</code> = 343,12 tỷ · <code>0,63</code> = 630 triệu</span>
+        <span>Ô vàng trống = chưa có số liệu · giải trình 1.4 chỉ cần khi dưới 100%</span>
         <TargetsSample />
       </div>
       <div className="tbl-wrap mt-2"><table className="xl xl-tg">
@@ -113,14 +111,13 @@ export function TargetPanel({ periodId, periodName, rows }: { periodId: string; 
           })}
         </tbody>
       </table></div>
-      <p className="mt-2 text-xs text-[var(--shell-muted)]">Đơn vị tỷ đồng (gõ dấu phẩy cho số lẻ, vd 137,95). Ô để trống = chưa có số liệu, phiếu hiện “Chờ BKS nhập”. Giải trình 1.4 chỉ cần khi tỷ lệ thực hiện dưới 100%.</p>
       {warn.length > 0 && <div className="warn mt-2 text-xs">{warn.slice(0, 8).join(" · ")}{warn.length > 8 ? ` … (+${warn.length - 8})` : ""}</div>}
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
         <a className="btn btn-sm no-underline" href={`/api/kpi-cum/muc-tieu/excel?periodId=${periodId}`}>⬇ Xuất Excel</a>
         <label className={`btn btn-sm cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>⬆ Nhập từ Excel
           <input type="file" accept=".xlsx" className="sr-only" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void importFile(file); }} />
         </label>
-        <span className="mr-auto text-xs text-[var(--shell-muted)]">Xuất file → điền ô vàng (tỷ đồng) → nhập lại → kiểm tra → Lưu</span>
+        <span className="mr-auto text-xs text-[var(--shell-muted)]">Xuất → điền ô vàng → nhập lại → Lưu</span>
         <ErrorBox error={err} />
         {msg && <span className="text-sm text-emerald-700">{msg}</span>}
         <button type="button" className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Đang lưu…" : "Lưu thông tin cụm"}</button>
