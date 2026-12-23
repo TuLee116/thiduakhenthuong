@@ -12,7 +12,11 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["@node-rs/argon2", "exceljs", "nodemailer"],
-  experimental: { serverActions: { bodySizeLimit: "12mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "12mb" },
+    // Trang tải sẵn dùng lại tối đa 2 phút; trang mở bình thường (phiếu…) luôn lấy mới
+    staleTimes: { dynamic: 0, static: 120 },
+  },
   async headers() {
     // Ảnh nhận diện (logo, nền): trình duyệt dùng lại 1 ngày, sau đó tải ngầm bản mới — không hỏi lại máy chủ mỗi trang
     const assetCache = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];

@@ -61,8 +61,10 @@ const SENT = new Set<EvalStatus>([EvalStatus.IN_REVIEW, EvalStatus.PENDING_FINAL
 export async function nominationBoard(actor: Actor) {
   const b = await proposalBoard(actor);
   await adoptExisting(actor, b);
-  const lists = await prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: true } });
-  const users = await prisma.user.findMany({ where: { id: { in: [...new Set(b.periods.flatMap((pp) => [...pp.sites.flatMap((s) => s.members.map((m) => m.id)), ...pp.blocks.flatMap((x) => x.members.map((m) => m.id))]))] } }, select: { id: true, tenureShort: true, grade: { select: { code: true } } } });
+  const [lists, users] = await Promise.all([
+    prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: true } }),
+    prisma.user.findMany({ where: { id: { in: [...new Set(b.periods.flatMap((pp) => [...pp.sites.flatMap((s) => s.members.map((m) => m.id)), ...pp.blocks.flatMap((x) => x.members.map((m) => m.id))]))] } }, select: { id: true, tenureShort: true, grade: { select: { code: true } } } }),
+  ]);
   const grade = new Map(users.map((u) => [u.id, u.grade.code]));
   const short = new Set(users.filter((u) => u.tenureShort).map((u) => u.id)); // chưa đủ 6 tháng
   // Kiêm nhiệm: người đề xuất = dòng BTH sớm nhất của người đó trong đợt — chỉ người đề xuất gỡ được
