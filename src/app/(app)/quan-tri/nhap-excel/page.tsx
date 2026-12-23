@@ -3,6 +3,7 @@ import { uiConfirm, uiAlert } from "@/components/dialog";
 import { useState } from "react";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { ImportTabs } from "./tabs";
+import { FilePick, Panel, Stats, Status, Step, Steps } from "@/components/import-kit";
 
 type Row = { row: number; data: Record<string, string>; errors: string[]; action?: "create" | "update" | "same"; changes?: string[] };
 type Preview = { batchId: string; total: number; errorCount: number; summary: { create: number; update: number; same: number }; rows: Row[] };
@@ -16,8 +17,10 @@ export default function ImportPage() {
   const [err, setErr] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
+  const [fname, setFname] = useState<string | null>(null);
 
   async function preview(f: File) {
+    setFname(f.name);
     setErr(null); setP(null); setDone(null); setBusy(true);
     const form = new FormData();
     form.append("file", f);
@@ -36,26 +39,31 @@ export default function ImportPage() {
   return (
     <div className="space-y-4">
       <ImportTabs active="duoc" />
-      <div className="card space-y-2 text-sm">
-        <h2 className="!mb-0">① Danh sách người ĐƯỢC đánh giá</h2>
-        <p>Đổ tên CBNV cần chấm điểm vào — <b>không liên quan đến đăng nhập</b> (để trống cột ID đăng nhập). Chức vụ gắn với chức danh KPI để chấm. Ai chấm ai: ghi <b>“NĐG: Người A, Người B”</b> ở cột Ghi chú rồi sang <b>②</b> bấm <b>Lấy phân công từ ghi chú NĐG</b> (ghi chú chưa tự tạo phân công).</p>
-        <p className="text-slate-600"><b>Nhận ra người đã có:</b> theo email nếu có; không có email → theo <b>Mã CBNV</b>, không có mã → theo <b>Họ và tên</b>. Có → <b>cập nhật</b>; chưa có → <b>thêm mới</b>. Người không có trong file không bị ảnh hưởng. Hai người trùng tên: ghi thêm Mã CBNV để phân biệt.</p>
-        <div className="flex flex-wrap gap-2">
-          <a className="btn btn-sm no-underline" href="/api/admin/import/template">⬇ File mẫu trống (khai lần đầu)</a>
-          <a className="btn btn-sm btn-primary no-underline" href="/api/admin/import/template?ds=1">⬇ Danh sách hiện có (để cập nhật)</a>
-        </div>
-        <p className="text-slate-600">Cột bắt buộc: <b>Họ và tên · Chức vụ · Phòng ban</b>; thêm: Cấp bậc · Nơi làm việc · Công trình kiêm nhiệm · Ghi chú (ID đăng nhập, Vai trò: để trống). Ghi <b>tên</b> (hoặc mã) đúng danh mục — file kèm sẵn các trang danh mục. Cập nhật hàng loạt: lọc / kéo thả trong Excel (vd đổi cả Ban chỉ huy sang Cụm mới) rồi nhập lại.</p>
-        <p className="text-slate-600"><b>Tự động:</b> Cấp bậc bỏ trống = cấp mặc định của chức vụ; Nơi làm việc bỏ trống = Văn phòng; Vai trò mặc định của chức vụ (khai ở <a href="/quan-tri/to-chuc">Tổ chức → Chức vụ</a>) luôn được cộng thêm; Vai trò bỏ trống khi cập nhật = giữ nguyên, ghi <b>CBNV</b> = gỡ hết.</p>
-        <p>Tải file lên để <b>xem trước</b> (chưa ghi gì), kiểm tra cột <b>Thao tác</b> rồi bấm <b>Ghi dữ liệu</b>.</p>
-        <input type="file" accept=".xlsx" disabled={busy} onChange={(e) => e.target.files?.[0] && preview(e.target.files[0])} />
-        {busy && <p className="muted">Đang xử lý…</p>}
-      </div>
+      <Panel title="CBNV được đánh giá" lead="Danh sách CBNV cần chấm điểm. Người đã có được cập nhật, người chưa có được thêm mới; người không có trong file giữ nguyên."
+        help={<ul>
+          <li><b>Cột bắt buộc:</b> Họ và tên · Chức vụ · Phòng ban. Cột thêm: Cấp bậc · Nơi làm việc · Công trình kiêm nhiệm · Ghi chú. Ghi đúng tên (hoặc mã) theo danh mục kèm trong file.</li>
+          <li><b>Nhận ra người đã có:</b> theo email → Mã CBNV → Họ và tên. Hai người trùng tên: ghi thêm Mã CBNV.</li>
+          <li><b>Để trống:</b> Cấp bậc = cấp mặc định của chức vụ · Nơi làm việc = Văn phòng · Vai trò khi cập nhật = giữ nguyên (ghi <b>CBNV</b> = gỡ hết). Vai trò mặc định của chức vụ luôn được cộng thêm (<a href="/quan-tri/to-chuc">Tổ chức → Chức vụ</a>).</li>
+          <li><b>Ai chấm ai:</b> nhập ở bước <b>2 · Phân công chấm</b> (file có cột “Người đánh giá”), hoặc ghi “NĐG: Người A, Người B” ở cột Ghi chú.</li>
+          <li>Không liên quan đăng nhập: để trống cột ID đăng nhập. Tài khoản đăng nhập cấp ở <a href="/quan-tri/tai-khoan">Quản trị → Tài khoản</a>.</li>
+        </ul>}>
+        <Steps>
+          <Step n={1} title="Tải file" hint="Lần đầu: file mẫu trống. Cập nhật: tải danh sách hiện có, sửa trong Excel.">
+            <a className="btn btn-sm no-underline" href="/api/admin/import/template">⬇ File mẫu trống</a>
+            <a className="btn btn-sm no-underline" href="/api/admin/import/template?ds=1">⬇ Danh sách hiện có</a>
+          </Step>
+          <Step n={2} title="Chọn file đã điền" hint="Hệ thống chỉ xem trước — chưa ghi gì.">
+            <FilePick onFile={preview} disabled={busy} name={fname} />
+            {busy && <span className="muted">Đang đọc file…</span>}
+          </Step>
+          <Step n={3} title="Kiểm tra và ghi" hint="Xem cột Thao tác bên dưới, không còn lỗi thì bấm Ghi dữ liệu." done={!!done} />
+        </Steps>
+      </Panel>
       <ErrorBox error={err} />
       {p && (
         <div className="space-y-2">
-          <div className={p.errorCount ? "err" : "ok"}>
-            {p.total} dòng · {p.summary.create} tạo mới · {p.summary.update} cập nhật · {p.summary.same} không đổi · {p.errorCount ? `${p.errorCount} dòng lỗi — sửa file và tải lại` : "không có lỗi, sẵn sàng ghi"}
-          </div>
+          <Status tone={p.errorCount ? "bad" : "ok"}>{p.errorCount ? `✕ ${p.errorCount} dòng lỗi — sửa file rồi chọn lại` : "✓ Không có lỗi — sẵn sàng ghi"}</Status>
+          <Stats items={[{ l: "Dòng trong file", v: p.total }, { l: "Thêm mới", v: p.summary.create, tone: p.summary.create ? "ok" : undefined }, { l: "Cập nhật", v: p.summary.update, tone: p.summary.update ? "info" : undefined }, { l: "Không đổi", v: p.summary.same }, { l: "Dòng lỗi", v: p.errorCount, tone: p.errorCount ? "bad" : undefined }]} />
           <div className="flex gap-2">
             <div className="flex flex-wrap gap-1">
               {([["all", `Tất cả (${p.total})`], ["update", `Cập nhật (${p.summary.update})`], ["create", `Thêm mới (${p.summary.create})`], ["same", `Không đổi (${p.summary.same})`], ["err", `Lỗi (${p.errorCount})`]] as [Filter, string][]).map(([k, l]) => (
@@ -81,7 +89,7 @@ export default function ImportPage() {
       )}
       {done && (
         <div className="card space-y-2">
-          <div className="ok">Đã thêm {done.created} người · cập nhật {done.updated} người · {done.unchanged} không đổi.</div>
+          <Status tone="ok">✓ Đã ghi: thêm {done.created} · cập nhật {done.updated} · không đổi {done.unchanged}</Status>
         </div>
       )}
     </div>

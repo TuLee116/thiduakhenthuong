@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import type { SiteImportPreview } from "@/server/services/site-import";
+import { FilePick, Stats, Status, Step, Steps } from "@/components/import-kit";
 
 const ACT = { create: ["Thêm mới", "bg-emerald-100 text-emerald-800"], update: ["Cập nhật", "bg-sky-100 text-sky-800"], same: ["Không đổi", "bg-slate-100 text-slate-600"] } as const;
 
@@ -44,17 +45,39 @@ export default function SiteImport() {
   }
 
   return (
-    <details className="card text-sm" open={!!p || !!done || !!err || undefined}>
-      <summary className="cursor-pointer font-semibold">⬆ Nhập Cụm công trình & Công trình từ file Excel</summary>
-      <div className="mt-2 space-y-2">
-        <p className="text-slate-600">Dùng sheet <b>“Thông tin cụm công trình”</b> — file danh mục (có cột MÃ CT) hoặc <b>file KPI cụm</b> (KPI_xx_cum_CT_BCH_V…, sheet 4). Khu vực I…IV / A1…A4 = <b>KV1…KV4</b>; cụm khớp theo <b>Mã cụm</b>, không có thì theo tên; danh sách công trình của cụm trong file <b>thay thế</b> danh sách cũ. File KPI không có mã công trình: công trình khớp theo <b>tên</b> để giữ mã cũ và người đang làm việc, công trình mới được đặt mã tự động.</p>
-        <input type="file" accept=".xlsx" disabled={busy} onChange={(e) => e.target.files?.[0] && preview(e.target.files[0], { codes: [], drop: false })} />
-        {busy && <p className="muted">Đang xử lý…</p>}
+    <details className="ik-panel ik-coll text-sm" open={!!p || !!done || !!err || undefined}>
+      <summary className="ik-head cursor-pointer">
+        <div className="min-w-0">
+          <h2 className="ik-title">⬆ Nhập Cụm công trình & Công trình từ Excel</h2>
+          <p className="ik-lead">Danh sách công trình của mỗi cụm trong file thay thế danh sách cũ. Đọc được file danh mục hoặc file KPI cụm (sheet 4).</p>
+        </div>
+      </summary>
+      <div className="mt-3 space-y-3">
+        <Steps>
+          <Step n={1} title="Chọn file" hint="Sheet “Thông tin cụm công trình”. Hệ thống chỉ xem trước — chưa ghi gì.">
+            <FilePick onFile={(f) => preview(f, { codes: [], drop: false })} disabled={busy} name={file?.name ?? null} />
+            {busy && <span className="muted">Đang đọc file…</span>}
+          </Step>
+          <Step n={2} title="Chọn cụm ngừng dùng (nếu gộp / tách cụm)" hint="Chỉ hiện khi có cụm đang dùng không còn trong file." />
+          <Step n={3} title="Kiểm tra và ghi" hint="Không còn lỗi thì bấm Ghi vào Tổ chức." done={!!done} />
+        </Steps>
+        <details className="ik-help">
+          <summary>Hướng dẫn chi tiết</summary>
+          <div className="ik-help-body"><ul>
+            <li>Khu vực I…IV / A1…A4 = <b>KV1…KV4</b> (cần có sẵn ở thẻ Văn phòng / Khu vực).</li>
+            <li>Cụm khớp theo <b>Mã cụm</b>, không có thì theo tên (đổi mã theo file).</li>
+            <li>File KPI cụm không có mã công trình: công trình khớp theo <b>tên</b> để giữ mã cũ và người đang làm việc; công trình mới được đặt mã tự động.</li>
+            <li>Cụm ngừng dùng: công trình chuyển sang cụm mới cùng người làm việc; người chỉ gắn cụm chuyển sang cụm nhận phần lớn công trình; phiếu KPI cụm còn trống bị xoá, đại diện cụm bị bỏ.</li>
+          </ul></div>
+        </details>
         <ErrorBox error={err} />
-        {done && <div className="ok">{done}</div>}
+        {done && <Status tone="ok">✓ {done}</Status>}
         {p && (
           <div className="space-y-2">
-            <div className={p.errors.length ? "err" : "ok"}>{p.totals.areas} khu vực · {p.totals.clusters} cụm · {p.totals.projects} công trình · {p.errors.length ? `${p.errors.length} lỗi — sửa file rồi tải lại` : "không có lỗi"}</div>
+            <Status tone={p.errors.length ? "bad" : "ok"}>{p.errors.length ? `✕ ${p.errors.length} lỗi — xử lý rồi chọn lại` : "✓ Không có lỗi — sẵn sàng ghi"}</Status>
+            {(() => { const cs = p.areas.flatMap((a) => a.clusters); const n = (k: string) => cs.filter((c) => c.action === k).length; return (
+              <Stats items={[{ l: "Khu vực", v: p.totals.areas }, { l: "Cụm công trình", v: p.totals.clusters, sub: `${n("create")} mới · ${n("update")} cập nhật · ${n("same")} không đổi` }, { l: "Công trình", v: p.totals.projects }, { l: "Cụm ngừng dùng", v: p.retired.filter((x) => x.selected).length, tone: p.retired.some((x) => x.selected) ? "warn" : undefined }]} />
+            ); })()}
             {p.retired.length > 0 && (
               <div className="warn space-y-1.5">
                 <div className="font-semibold">{p.retired.length} cụm đang dùng không có trong file — chọn cụm ngừng dùng (gộp / tách cụm):</div>
@@ -76,11 +99,16 @@ export default function SiteImport() {
                     <span>Xoá cả phiếu KPI cụm ĐÃ CÓ SỐ LIỆU của các cụm ngừng dùng (không khôi phục được). Nếu là dữ liệu thử, nên dùng “Xóa dữ liệu thử” ở Quản trị → Đợt xét → Số liệu trước.</span>
                   </label>
                 )}
-                <div className="text-xs">Công trình của cụm ngừng dùng chuyển sang cụm mới theo file, người làm việc đi theo công trình; người chỉ gắn cụm (chưa gắn công trình) chuyển sang cụm nhận phần lớn công trình; phiếu KPI cụm còn trống bị xoá, đại diện cụm bị bỏ. Cụm không chọn: giữ nguyên.</div>
+                
               </div>
             )}
-            {p.errors.map((e) => <div key={e} className="err !py-1">{e}</div>)}
-            {p.warnings.map((w) => <div key={w} className="warn !py-1">{w}</div>)}
+            {p.errors.length > 0 && <div className="err"><b>Lỗi (phải xử lý):</b><ul className="mt-1 list-disc pl-5">{p.errors.map((e) => <li key={e}>{e}</li>)}</ul></div>}
+            {p.warnings.length > 0 && (
+              <details className="warn" open={p.warnings.length <= 6}>
+                <summary className="cursor-pointer font-semibold">Cảnh báo ({p.warnings.length}) <span className="font-normal">— không chặn ghi</span></summary>
+                <ul className="mt-1 list-disc pl-5">{p.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
+              </details>
+            )}
             <div className="tbl-wrap max-h-[60vh] overflow-auto">
               <table className="tbl text-sm">
                 <thead><tr><th>Mã cụm</th><th>Cụm công trình / Công trình</th><th>Mã CT</th><th>Thao tác</th></tr></thead>
