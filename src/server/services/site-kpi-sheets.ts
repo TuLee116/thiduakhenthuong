@@ -60,13 +60,16 @@ const parseCfg = (c: Prisma.JsonValue) => siteKpiConfigSchema.parse(c) as SiteKp
  * THÔNG TIN CỤM CÔNG TRÌNH do BKS thiết lập (như sheet "4. Thông tin cụm công trình" của file V20):
  * số công trình (A.4), giá trị HĐ (A.5), kế hoạch SL cam kết / không ký (1.1), SL hoàn thành (1.2 = 2.1),
  * doanh thu theo SL hồ sơ (IV.5), tổng phạt (2.2), phạt chưa khắc phục (2.3), đánh giá giải trình (1.4), nhận xét.
- * Có giá trị thì phiếu cụm tự lấy và khoá ô; Cấp 1 chỉ nhập 2.6, Tiêu chí 03 và diễn giải.
+ * Cột BKS / Lãnh đạo: có giá trị thì tự lấy và khoá ô. Cột Cấp 1: TỰ NHẬP số Tiêu chí 01–02 (1.1, 1.2, 2.2, 2.3, không ký cam kết)
+ * — không thấy target, để Cấp 2–3 kiểm tra Cấp 1 có nắm số liệu không; các mục còn lại (A.4, A.5, 1.4, IV.5) vẫn lấy theo target.
  */
 export const SITE_INFO_NUM = ["contractCount", "contractValue", "plan", "actualSL", "docValue", "penalty", "unresolved"] as const;
 type InfoNum = (typeof SITE_INFO_NUM)[number];
 export type SiteTarget = { [K in InfoNum]: number | null } & { noCommit: boolean; explain: string | null; note: string | null };
 /** Mục do BKS nhập (V18/V20) — Cấp 1 không nhập, không tính là "còn thiếu" ở cột Cấp 1 */
-export const BKS_OWNED_CODES = ["A.4", "A.5", "1.1", "1.2", "1.4", "2.2", "2.3"];
+export const BKS_OWNED_CODES = ["A.4", "A.5", "1.4"];
+/** Số Tiêu chí 01–02 Cấp 1 tự nhập (không lấy target ở cột Cấp 1) */
+export const L1_OWN_NUM = ["plan", "actualSL", "penalty", "unresolved"] as const;
 const EMPTY_TARGET: SiteTarget = { contractCount: null, contractValue: null, plan: null, actualSL: null, docValue: null, penalty: null, unresolved: null, noCommit: false, explain: null, note: null };
 export const targetOf = (s: { target: Prisma.JsonValue | null }): SiteTarget | null => {
   const t = s.target as Partial<SiteTarget> | null;
@@ -75,23 +78,27 @@ export const targetOf = (s: { target: Prisma.JsonValue | null }): SiteTarget | n
   for (const k of SITE_INFO_NUM) out[k] = typeof t[k] === "number" ? (t[k] as number) : null;
   return out.noCommit || out.explain || out.note || SITE_INFO_NUM.some((k) => out[k] !== null) ? out : null;
 };
-/** Đè số BKS thiết lập lên số liệu phiếu; clearOwn = cột Cấp 1 đang lập (V18/V20): bỏ mọi số Cấp 1 tự nhập ở các mục BKS */
-export const withTarget = (s: { target: Prisma.JsonValue | null }, input: SiteKpiInput, clearOwn = false): SiteKpiInput => {
+/**
+ * Đè số BKS thiết lập lên số liệu phiếu. l1 = cột Cấp 1: KHÔNG đè số Tiêu chí 01–02 Cấp 1 tự nhập (L1_OWN_NUM, không ký cam kết).
+ * clearOwn = cột Cấp 1 đang lập (V18/V20): bỏ số Cấp 1 tự nhập ở các mục chỉ BKS (A.4, A.5, IV.5, 1.4).
+ */
+export const withTarget = (s: { target: Prisma.JsonValue | null }, input: SiteKpiInput, clearOwn = false, l1 = false): SiteKpiInput => {
   const t = targetOf(s);
-  const base: SiteKpiInput = clearOwn ? { ...input, contractCount: null, contractValue: null, plan: null, actualSL: null, docValue: null, penalty: null, unresolved: null, noCommit: undefined, explain: null } : input;
+  const base: SiteKpiInput = clearOwn ? { ...input, contractCount: null, contractValue: null, docValue: null, explain: null } : input;
   if (!t) return base;
   const out: SiteKpiInput = { ...base };
-  for (const k of SITE_INFO_NUM) if (t[k] !== null) (out as Record<string, unknown>)[k] = t[k];
-  if (t.noCommit) { out.plan = null; out.noCommit = true; }
+  for (const k of SITE_INFO_NUM) if (t[k] !== null && !(l1 && (L1_OWN_NUM as readonly string[]).includes(k))) (out as Record<string, unknown>)[k] = t[k];
+  if (t.noCommit && !l1) { out.plan = null; out.noCommit = true; }
   if (t.explain) out.explain = t.explain as SiteKpiInput["explain"];
   return out;
 };
 /** Cột Cấp 1 còn đang lập của phiếu V18/V20: số liệu các mục BKS chỉ lấy từ Thông tin cụm */
+const v18Of = (s: { config: Prisma.JsonValue }) => !!(s.config as { v18?: unknown })?.v18;
 const clearOwnOf = (s: { config: Prisma.JsonValue; status: EvalStatus }, stage: number) =>
-  stage === 0 && (s.status === EvalStatus.DRAFT || s.status === EvalStatus.RETURNED) && !!(s.config as { v18?: unknown })?.v18;
+  stage === 0 && (s.status === EvalStatus.DRAFT || s.status === EvalStatus.RETURNED) && v18Of(s);
 const entryOf = (s: Loaded, stage: number): SiteKpiInput | null => {
   const e = s.entries.find((x) => x.stage === stage);
-  return e ? withTarget(s, siteKpiInputSchema.parse(e.input), clearOwnOf(s, stage)) : null;
+  return e ? withTarget(s, siteKpiInputSchema.parse(e.input), clearOwnOf(s, stage), stage === 0 && v18Of(s)) : null;
 };
 
 /** Dữ liệu màn hình phiếu: 3 cột nhập + kết quả tính từng cột + ô điều chỉnh */
@@ -123,7 +130,8 @@ export async function getSheetView(actor: Actor, id: string) {
     peer,
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 2, returnReason: s.returnReason,
     period: s.period, snapshot: s.snapshot as { code: string; name: string; location: string; template: { code: string; name: string } },
-    config: cfg, stages, changes, access: acc, visibleStages, target: targetOf(s),
+    // Cấp 1 không thấy target (tự nhập số Tiêu chí 01–02); Cấp 2–3 thấy để đối chiếu
+    config: cfg, stages, changes, access: acc, visibleStages, target: l1 ? null : targetOf(s),
     people: { preparer: who(s.preparerId), checker: s.checkerId === BY_ROLE ? levelLabel(2) : who(s.checkerId), finalizer: s.finalizerId === BY_ROLE ? levelLabel(3) : who(s.finalizerId) },
   };
 }
@@ -133,7 +141,7 @@ export async function saveSheet(actor: Actor, id: string, version: number, input
   const s = await load(id);
   const acc = sheetAccess(actor, s);
   if (!acc.edit || acc.editStage === null) throw forbidden("Phiếu không ở bước của bạn hoặc đợt đã đóng");
-  const data = withTarget(s, siteKpiInputSchema.parse(input), clearOwnOf(s, acc.editStage));
+  const data = withTarget(s, siteKpiInputSchema.parse(input), clearOwnOf(s, acc.editStage), acc.editStage === 0 && v18Of(s));
   const cfg = parseCfg(s.config);
   for (const c of cfg.criteria) if (data.values[c.code] === "NA" && !c.allowNa) throw invalid(`Tiêu chí ${c.code} không được nhập N/A`);
   await prisma.$transaction(async (tx) => {
