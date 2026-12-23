@@ -12,6 +12,7 @@ import { CellGuide } from "@/components/cell-guide";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { BLOCK_GROUPS, computeBlock, khtRatio, normLabel, voteRatio, type BlockCriterion, type BlockKpiConfig, type BlockKpiInput, type BlockResult, type BlockUnit, type BlockValue } from "@/server/kpi/block-kpi";
+import { Help } from "@/components/page-intro";
 
 type Cfg = Pick<BlockKpiConfig, "params" | "labels" | "parts"> & { unit: BlockUnit };
 type View = {
@@ -155,8 +156,9 @@ export default function BlockSheet({ view }: { view: View }) {
         })}
       </div>
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">Bị trả lại: {view.returnReason}</div>}
-      {es === 0 && <div className="ok">Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> (tử số, mẫu số, số chứng từ). Tỷ lệ nhập dạng %, ví dụ 92. Để trống: 0 điểm. Khối không tự ghi N/A. {bc ? `Tiêu chí ${String(bc.part).padStart((cfg.params.version ?? 3) >= 8 ? 2 : 1, "0")} (bình chọn) do BKS nhập số phiếu` : null}.</div>}
-      {es === 1 && <div className="ok">BKS đối chiếu chứng từ gốc: số của Khối đã điền sẵn, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Nhập <b>số phiếu bình chọn</b>{unit.dkkc.length > 0 ? <> và <b>điều kiện khống chế</b></> : null} bên dưới.</div>}
+      {es === 0 && <div className="ok sheet-guide"><span>Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> cho từng tiêu chí.</span>
+        <Help label="Quy tắc chấm" items={[<>Diễn giải ghi tử số, mẫu số, số chứng từ. Tỷ lệ nhập dạng %, ví dụ 92.</>, <>Để trống: 0 điểm. Khối không tự ghi N/A.</>, ...(bc ? [<>Tiêu chí {String(bc.part).padStart((cfg.params.version ?? 3) >= 8 ? 2 : 1, "0")} (bình chọn) do BKS nhập số phiếu.</>] : [])]} /></div>}
+      {es === 1 && <div className="ok">BKS đối chiếu: số của Khối đã điền sẵn — chỉ sửa ô có căn cứ (ô sửa chữ đỏ), nhập <b>số phiếu bình chọn</b>{unit.dkkc.length > 0 ? <> và <b>điều kiện khống chế</b></> : null} bên dưới.</div>}
       {es === 2 && <div className="ok">Ban lãnh đạo: số của {view.skipBks ? "Ban" : "BKS"} đã điền sẵn, gõ đè nếu điều chỉnh (ghi căn cứ). Điểm cột Ban lãnh đạo là <b>điểm chính thức</b>.</div>}
 
       <XfInfo title="A. THÔNG TIN KHỐI" cells={[

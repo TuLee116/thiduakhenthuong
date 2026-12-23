@@ -2,6 +2,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import DeleteCriteria from "./delete-criteria";
 import { accentOf } from "../../bao-cao/visual";
+import { PageIntro } from "@/components/page-intro";
 
 export const dynamic = "force-dynamic";
 
@@ -55,8 +56,8 @@ export default async function Page() {
   return (
     <>
       <div>
-        <h1 className="!mb-0">Hệ quy chiếu</h1>
-        <p className="muted text-sm">Bước 3 của thiết lập — mẫu đánh giá cho 4 giải. Mẫu <b>★ Mặc định</b> được chọn sẵn khi tạo đợt mới; sửa mẫu tạo phiên bản mới, phiếu đã lập giữ bản cũ.</p>
+        <PageIntro title="Hệ quy chiếu" lead="Mẫu đánh giá cho 4 giải. Mẫu ★ Mặc định được chọn sẵn khi tạo đợt mới."
+          help={[<>Sửa mẫu tạo phiên bản mới — phiếu đã lập giữ bản cũ, điểm đã chấm không đổi.</>]} />
       </div>
       <nav className="hqc-nav">
         {[[1, "Tập thể Công trình"], [2, "Tập thể Khối Phòng/Ban"], [3, "Cá nhân Công trình"], [4, "Cá nhân Khối Phòng/Ban"]].map(([n, l]) => <a key={n} href={`#giai-${n}`} style={{ "--aw": accentOf(n as number) } as React.CSSProperties}><b>{n}</b>{l}</a>)}

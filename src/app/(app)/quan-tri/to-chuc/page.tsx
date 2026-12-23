@@ -3,6 +3,7 @@ import { sortByGrade } from "@/lib/text";
 import { prisma } from "@/lib/db";
 import OrgForm from "./form";
 import SiteImport from "./site-import";
+import { Help, PageIntro } from "@/components/page-intro";
 
 export default async function Page() {
   const [blocks, depts, locs, sites, positions, grades, counts] = await Promise.all([
@@ -64,8 +65,12 @@ export default async function Page() {
 
   return (
     <>
-      <h1 className="!mb-1">Cơ cấu tổ chức</h1>
-      <p className="muted text-sm">Mỗi CBNV có 2 thông tin độc lập: <b>Đơn vị</b> (Khối/Ban → Phòng ban) và <b>Nơi làm việc</b> (Văn phòng, hoặc Khu vực → Cụm công trình). Người ở Văn phòng vào Đánh giá Văn phòng; người ở Khu vực/Cụm vào Đánh giá Công trình. Đơn vị mô phỏng <b>[MP]</b> không hiện ở đây — xoá tại <a href="/quan-tri/mo-phong">Mô phỏng đợt xét</a>.</p>
+      <PageIntro title="Cơ cấu tổ chức" lead="Khối / Ban, phòng ban, khu vực, cụm công trình và chức vụ — nền cho phân quyền và đánh giá."
+        help={[
+          <>Mỗi CBNV có 2 thông tin độc lập: <b>Đơn vị</b> (Khối/Ban → Phòng ban) và <b>Nơi làm việc</b> (Văn phòng, hoặc Khu vực → Cụm công trình).</>,
+          <>Văn phòng → Đánh giá Văn phòng · Khu vực / Cụm → Đánh giá Công trình.</>,
+          <>Đơn vị mô phỏng <b>[MP]</b> không hiện ở đây — xoá tại <a href="/quan-tri/mo-phong">Mô phỏng đợt xét</a>.</>,
+        ]} />
 
       {(warns.length > 0 || unused.length > 0) && (
         <section className="card space-y-1.5 text-sm">
@@ -120,7 +125,10 @@ export default async function Page() {
       <SiteImport />
 
       <h2 className="!mb-0 pt-2">Chỉnh sửa danh mục</h2>
-      <p className="muted -mt-1 text-xs">Người không thuộc phòng ban nào (HĐQT, Ban Kiểm soát, Giám đốc Khối) chọn đơn vị “Trực thuộc &lt;Khối/Ban&gt;” — có sẵn khi tạo Khối/Ban. Xoá = xoá sạch (chỉ giữ Nhật ký + bản sao trong kho GitHub riêng); mục còn người đang thuộc thì chuyển người đi trước.</p>
+      <Help items={[
+        <>Người không thuộc phòng ban nào (HĐQT, Ban Kiểm soát, Giám đốc Khối): chọn đơn vị “Trực thuộc &lt;Khối/Ban&gt;” — có sẵn khi tạo Khối/Ban.</>,
+        <>Xoá = xoá sạch (chỉ giữ Nhật ký và bản sao lưu). Mục còn người đang thuộc: chuyển người đi trước.</>,
+      ]} />
       <OrgForm data={data} people={people.map((u) => ({ id: u.id, name: u.fullName, sub: `${u.email ? `${u.email.split("@")[0]} · ` : ""}${u.titleText || u.position.name}`, evaluator: u.evaluator }))} />
     </>
   );

@@ -15,6 +15,7 @@ import WorkEditor from "./work-editor";
 import NewAccount from "./new-account";
 import { LoginLocks } from "./login-locks";
 import { ProfileEditor, ProfileOptions } from "./profile-editor";
+import { Help } from "@/components/page-intro";
 
 type SP = Record<string, string | undefined>;
 const statusCls: Record<AccountStatus, string> = {
@@ -69,7 +70,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
           <Link href="/quan-tri/nhap-excel" className="btn">Nhập từ Excel</Link>
         </div>
       </div>
-      <p className="muted">Mật khẩu chỉ lưu dạng băm Argon2id — không ai (kể cả quản trị) xem hoặc xuất được. <b>Tài khoản mới: lần đầu đăng nhập chỉ nhập ID, để trống mật khẩu, rồi tự đặt mật khẩu</b> (không cần mã tạm). Mã tạm chỉ dùng khi CBNV <b>quên mật khẩu</b>: “Cấp mã tạm (quên MK)” (mọi phiên của người đó bị thu hồi).</p>
+      <Help items={[
+        <><b>Tài khoản mới:</b> lần đầu đăng nhập chỉ nhập ID, để trống mật khẩu, rồi tự đặt mật khẩu.</>,
+        <><b>Quên mật khẩu:</b> bấm “Cấp mã tạm (quên MK)” — mọi phiên đăng nhập của người đó bị thu hồi.</>,
+        <>Mật khẩu chỉ lưu dạng băm — không ai, kể cả quản trị, xem hoặc xuất được.</>,
+      ]} />
       <div className="flex flex-wrap gap-1 border-b border-[var(--shell-line)]">
         {([["eval", "Tài khoản đánh giá", nEval], ["cbnv", "CBNV được đánh giá", nCbnv]] as const).map(([k, label, n]) => (
           <Link key={k} href={`/quan-tri/tai-khoan?${qs({ tab: k === "cbnv" ? "cbnv" : "", evaluator: "", page: "" })}`} className={`-mb-px rounded-t-lg border px-4 py-2 text-sm font-semibold no-underline ${tab === k ? "border-[var(--shell-line)] border-b-transparent bg-[var(--card-bg,white)] text-slate-900 dark:text-white" : "border-transparent text-slate-500 hover:text-slate-800"}`}>

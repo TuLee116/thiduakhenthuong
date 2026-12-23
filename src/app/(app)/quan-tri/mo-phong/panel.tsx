@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { PasswordInput } from "@/components/password-input";
+import { Help } from "@/components/page-intro";
 
 type Status = {
   state: "idle" | "running" | "done" | "error" | "cleaning"; step: string; pct: number; startedAt?: string; finishedAt?: string; error?: string;
@@ -79,7 +80,7 @@ export default function SimulationPanel({ initial, domain }: { initial: Status; 
               </label>
             ))}
           </div>
-          <p className="muted text-xs">Mật khẩu tối thiểu 8 ký tự, có chữ thường, chữ hoa, số, ký tự đặc biệt. Đăng nhập tài khoản mô phỏng bằng ID dạng <code>mp.bks01</code> (email <code>mp.bks01@{domain}</code>); CBNV mô phỏng chỉ là danh sách, không đăng nhập. ~1.000 người chạy khoảng vài phút, có thể rời trang và quay lại xem.</p>
+          <Help items={[<>Mật khẩu tối thiểu 8 ký tự: chữ thường, chữ hoa, số, ký tự đặc biệt.</>, <>Đăng nhập tài khoản mô phỏng bằng ID dạng <code>mp.bks01</code> (email <code>mp.bks01@{domain}</code>); CBNV mô phỏng chỉ là danh sách, không đăng nhập.</>, <>~1.000 người chạy khoảng vài phút — có thể rời trang và quay lại xem.</>]} />
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary" disabled={busy || !pw} onClick={run}>{busy ? "Đang bắt đầu…" : "▶ Tạo & chạy mô phỏng"}</button>
             <button className="btn" disabled={busy} onClick={clean}>Xóa dữ liệu mô phỏng</button>

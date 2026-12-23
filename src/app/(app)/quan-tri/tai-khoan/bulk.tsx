@@ -4,6 +4,7 @@ import { createContext, useContext, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { downloadCsv } from "@/lib/csv";
+import { Help } from "@/components/page-intro";
 
 type Filter = { search?: string; departmentId?: string; status?: string; active?: string; login?: string };
 type Result = { action: "temp" | "lock" | "unlock" | "delete"; done: number; skipped: { fullName: string; why: string }[]; expires: string; credentials: { id: string; loginId: string; email: string | null; fullName: string; tempPassword: string }[] };
@@ -85,13 +86,13 @@ export function BulkBar({ total, filter }: { total: number; filter: Filter }) {
         <button className="btn btn-primary" disabled={busy || !n || !reason.trim()} onClick={run}>{busy ? "Đang xử lý…" : `Thực hiện (${n})`}</button>
         {b.sel.size > 0 && <button className="btn border-red-300 bg-red-50 text-red-700 hover:bg-red-100" disabled={busy} onClick={quickDelete}>🗑 Xoá {b.sel.size} tài khoản đã chọn</button>}
       </div>
-      <p className="text-xs text-slate-500">Xoá nhiều người: tích ô đầu dòng (hoặc ô tiêu đề để chọn cả trang) → bấm <b>“Xoá … tài khoản đã chọn”</b>. Xoá cả kết quả lọc: chọn thao tác “Xoá sạch” + “Toàn bộ kết quả lọc”.</p>
+
       {action === "temp" && (
         <label className="flex items-center gap-1 text-xs text-slate-600">
           <input type="checkbox" checked={includeChanged} onChange={(e) => setIncludeChanged(e.target.checked)} /> Cấp lại cả cho người đã tự đổi mật khẩu (mặc định bỏ qua)
         </label>
       )}
-      <p className="muted text-xs">Luôn bỏ qua tài khoản quản trị và chính bạn. Cấp mật khẩu tạm: mọi phiên của người đó bị thu hồi; danh sách mật khẩu chỉ hiện <b>một lần</b>.</p>
+      <Help label="Lưu ý thao tác hàng loạt" items={[<>Xoá nhiều người: tích ô đầu dòng (hoặc ô tiêu đề để chọn cả trang) → “Xoá … tài khoản đã chọn”. Xoá cả kết quả lọc: thao tác “Xoá sạch” + “Toàn bộ kết quả lọc”.</>, <>Luôn bỏ qua tài khoản quản trị và chính bạn.</>, <>Cấp mật khẩu tạm: mọi phiên của người đó bị thu hồi; danh sách mật khẩu chỉ hiện <b>một lần</b>.</>]} />
       <ErrorBox error={err} />
       {res && (
         <div className="space-y-2">

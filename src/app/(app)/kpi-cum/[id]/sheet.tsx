@@ -12,6 +12,7 @@ import { CellGuide } from "@/components/cell-guide";
 import { Cols, minWidthRem } from "@/components/cols";
 import { SampleGuide } from "./sample";
 import { changedCells, computeStage, emptySiteKpiInput, type NumOrNa, type SiteKpiConfig, type SiteKpiCriterion, type SiteKpiInput, type StageResult } from "@/server/kpi/site-kpi";
+import { Help } from "@/components/page-intro";
 
 type Stage = { stage: number; label: string; input: SiteKpiInput | null; result: StageResult | null };
 type View = {
@@ -251,7 +252,8 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{COLS[focus]}</b>. Mở trên máy tính để xem đủ 3 cột BCH – BKS – BLĐ.</p>}
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">Đã bị trả lại: {view.returnReason}</div>}
       {es !== null
-        ? <div className="ok">Bạn đang nhập cột <b>{COLS[es]}</b>{es > 0 && " — số liệu bên trước đã được điền sẵn, chỉ sửa ô cần điều chỉnh (ô khác bên trước hiện chữ đỏ)"}. Tỷ lệ nhập theo %, tiêu chí đếm số lần không phát sinh nhập 0.</div>
+        ? <div className="ok sheet-guide"><span>Bạn đang nhập cột <b>{COLS[es]}</b>{es > 0 && " — số bên trước đã điền sẵn, chỉ sửa ô cần điều chỉnh (chữ đỏ)"}.</span>
+          <Help label="Quy tắc nhập" items={[<>Tỷ lệ nhập theo %, ví dụ 92.</>, <>Tiêu chí đếm số lần: không phát sinh nhập 0.</>]} /></div>
         : view.status !== "FINALIZED" && <div className="muted text-sm">Phiếu đang ở bước {COLS[view.stage]} — bạn chỉ xem.</div>}
       {es !== null && view.excel && !v18 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">

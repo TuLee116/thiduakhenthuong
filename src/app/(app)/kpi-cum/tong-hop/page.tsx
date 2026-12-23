@@ -11,6 +11,7 @@ import { CardHead, Hero, accentOf } from "../../bao-cao/visual";
 import { periodSummary, siteKpiHistory } from "@/server/services/site-kpi-sheets";
 import { ClusterPicker } from "../cluster-picker";
 import { canPickClusterSites, clusterSiteOptions } from "@/server/services/cluster-kpi-sites";
+import { SumNote } from "@/components/page-intro";
 
 export const dynamic = "force-dynamic";
 
@@ -51,9 +52,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         ] : undefined} />
       {!s ? <div className="crit-card text-sm text-[var(--shell-muted)]">Chưa có đợt nào chấm KPI cụm.</div> : (
         <>
-          <p className="sum-note">
+          <SumNote label="Cách tính tổng điểm, xếp loại">
             Tổng điểm = {s.config.v18?.tc1Points ? `điểm TC1 (tối đa ${s.config.weights.tc1})` : `TC1 × ${s.config.weights.tc1}%`} + TC2 × {s.config.weights.tc2}% + TC3 × {s.config.weights.tc3}%. {s.official ? "Mọi phiếu đã được BLĐ chốt." : `Còn ${s.rows.length - done} phiếu chưa chốt — số liệu lấy cột mới nhất của từng phiếu, mục 4.1 (TC2) tính theo bình quân các cụm hiện có.`}
-          </p>
+          </SumNote>
 
           <section className="crit-card">
             <CardHead title={wide ? "Mục 1. Kết quả xếp loại và hạng xếp loại" : "Điểm cụm bạn chấm"} sub={wide ? "Điểm từng tiêu chí, điểm A, xếp loại, hạng" : "Theo số liệu bạn nhập (Cấp 1)"} />
@@ -93,8 +94,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
 
           {wide && <section className="crit-card space-y-2">
             <CardHead title="Mục 2. So sánh tỷ lệ phạt / sản lượng giữa các cụm (TC2)" />
-            {s.config.v18 ? <p className="sum-note">Mục 2.4 = điểm theo mốc tỷ lệ phạt chưa khắc phục / SL hoàn thành (tối đa {s.config.tc2.max41}); mục 2.5 = điểm theo tỷ lệ đã khắc phục (tối đa {s.config.tc2.max42}); không gởi giải trình đúng hạn × {Math.round(s.config.v18.lateFactor * 100)}%. Cụm không bị phạt: Tiêu chí 02 = 100.</p> :
-            <p className="sum-note">Điểm 4.1 = {s.config.tc2.max41} × (1 – tỷ lệ phạt ÷ ngưỡng), ngưỡng = {s.config.tc2.thresholdCoef} × bình quân các cụm{wide && <> = <b>{pct(s.threshold, 4)}</b> (bình quân {pct(s.avgPenaltyRate, 4)})</>}. Điểm 4.2 = {s.config.tc2.max42} × (1 – tỷ lệ chưa khắc phục được). Cụm không bị phạt: TC2 = 100.</p>}
+            {s.config.v18 ? <SumNote label="Cách tính Tiêu chí 02 (phạt)">Mục 2.4 = điểm theo mốc tỷ lệ phạt chưa khắc phục / SL hoàn thành (tối đa {s.config.tc2.max41}); mục 2.5 = điểm theo tỷ lệ đã khắc phục (tối đa {s.config.tc2.max42}); không gởi giải trình đúng hạn × {Math.round(s.config.v18.lateFactor * 100)}%. Cụm không bị phạt: Tiêu chí 02 = 100.</SumNote> :
+            <SumNote label="Cách tính Tiêu chí 02 (phạt)">Điểm 4.1 = {s.config.tc2.max41} × (1 – tỷ lệ phạt ÷ ngưỡng), ngưỡng = {s.config.tc2.thresholdCoef} × bình quân các cụm{wide && <> = <b>{pct(s.threshold, 4)}</b> (bình quân {pct(s.avgPenaltyRate, 4)})</>}. Điểm 4.2 = {s.config.tc2.max42} × (1 – tỷ lệ chưa khắc phục được). Cụm không bị phạt: TC2 = 100.</SumNote>}
             <div className="tbl-wrap">
               <table className="tbl kpi-tbl" style={{ minWidth: "92rem" }}>
                 <thead><tr><th>STT</th><th>Mã cụm</th><th className="text-right">{s.config.v18 ? "SL hoàn thành (tỷ)" : "SL hoàn thành lũy kế (tỷ)"}</th><th className="text-right">Tổng phạt ({s.config.v18?.penaltyUnit === "ty" ? "tỷ" : "triệu"})</th><th className="text-right">Chưa khắc phục ({s.config.v18?.penaltyUnit === "ty" ? "tỷ" : "triệu"})</th>

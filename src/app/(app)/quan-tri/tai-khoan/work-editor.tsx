@@ -54,7 +54,7 @@ export default function WorkEditor({ userId, name, work, sites }: { userId: stri
           <div className="card max-h-[90vh] w-full max-w-2xl space-y-3 overflow-auto">
             <div className="flex items-start justify-between gap-2">
               <div><h2 className="!mb-0">Công trình & kiêm nhiệm — {name}</h2>
-                <p className="text-xs text-slate-500">Chọn các công trình (có thể ở nhiều cụm). Mỗi cụm do <b>đại diện cụm đó</b> đánh giá phần của mình; điểm chung = Σ trọng số × điểm từng phần. Trọng số % thời gian làm việc — bỏ trống = chia đều, cung cấp sau được.</p></div>
+                <p className="text-xs text-slate-500">Chọn công trình (có thể nhiều cụm) · trọng số % thời gian, bỏ trống = chia đều.</p></div>
               <button type="button" className="btn btn-sm" onClick={() => setOpen(false)}>✕</button>
             </div>
             <input className="input" placeholder="Tìm mã / tên công trình, cụm…" value={q} onChange={(e) => setQ(e.target.value)} />

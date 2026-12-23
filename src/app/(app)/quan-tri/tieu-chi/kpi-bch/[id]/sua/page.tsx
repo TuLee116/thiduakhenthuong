@@ -5,6 +5,7 @@ import { requireActor } from "@/lib/auth";
 import { assertKpiEditor } from "@/server/services/kpi-access";
 import { bchConfigSchema } from "@/server/kpi/bch-kpi";
 import { BchEditor } from "./editor";
+import { Help } from "@/components/page-intro";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <div className="space-y-3">
       <div className="text-sm"><Link href="/quan-tri/tieu-chi/mau-kpi" className="no-underline">← Mẫu KPI</Link></div>
       <h1 className="!mb-0">Sửa mẫu: {tpl.name} <span className="font-mono text-sm text-slate-500">({tpl.code})</span></h1>
-      <p className="muted text-sm">Sửa nội dung, ĐVT, định mức / mục tiêu, trọng số, cách tính của từng chức danh; thêm / bỏ tiêu chí. Mỗi chức danh tổng trọng số phải bằng 100. Lưu tạo phiên bản mới — phiếu đã lập giữ bản cũ, điểm đã chấm không đổi.</p>
+      <p className="muted text-sm">Sửa tiêu chí từng chức danh — tổng trọng số mỗi chức danh = 100.</p>
+      <Help items={[<>Sửa được nội dung, ĐVT, định mức / mục tiêu, trọng số, cách tính; thêm / bỏ tiêu chí.</>, <>Lưu tạo phiên bản mới — phiếu đã lập giữ bản cũ, điểm đã chấm không đổi.</>]} />
       <BchEditor baseId={tpl.id} baseName={tpl.name} initial={cfg} />
     </div>
   );

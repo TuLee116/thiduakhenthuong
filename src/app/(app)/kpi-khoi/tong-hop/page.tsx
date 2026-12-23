@@ -8,6 +8,7 @@ import { PeriodPicker, Rank, StatusBadge } from "../../bao-cao/parts";
 import { CardHead, Hero, accentOf } from "../../bao-cao/visual";
 import { BLOCK_GROUPS } from "@/server/kpi/block-kpi";
 import { blockSummary } from "@/server/services/block-kpi-sheets";
+import { SumNote } from "@/components/page-intro";
 
 export const dynamic = "force-dynamic";
 const f = (v: number | null | undefined, d = 2) => (v === null || v === undefined ? "—" : v.toLocaleString("vi-VN", { maximumFractionDigits: d }));
@@ -38,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
           { v: `${s.totals.sheets ? Math.round((s.totals.finalized / s.totals.sheets) * 100) : 0}%`, ring: s.totals.sheets ? (s.totals.finalized / s.totals.sheets) * 100 : 0, l: `đã chốt ${s.totals.finalized}/${s.totals.sheets}` },
           { v: s.totals.eligible, l: (s.labels?.pass ?? "Được xét thi đua").toLowerCase(), sub: s.hasDkkc ? `Vi phạm khống chế: ${s.totals.dkkc}` : s.threshold ? `ngưỡng ${s.threshold} điểm` : undefined },
         ]} />
-      <p className="sum-note">Điểm lấy theo cột mới nhất ({s.labels?.lead ?? "Ban lãnh đạo"} là chính thức khi đã chốt). Được xét thi đua từ {s.threshold ?? "—"} điểm{s.hasDkkc ? `; vi phạm điều kiện khống chế: ${s.labels?.dkkc ?? "—"}` : ""}. Xếp hạng: bằng điểm cùng hạng; phiếu chưa nhập đủ (“Chưa đánh giá”) không xếp hạng.</p>
+      <SumNote>Điểm lấy theo cột mới nhất ({s.labels?.lead ?? "Ban lãnh đạo"} là chính thức khi đã chốt). Được xét thi đua từ {s.threshold ?? "—"} điểm{s.hasDkkc ? `; vi phạm điều kiện khống chế: ${s.labels?.dkkc ?? "—"}` : ""}. Xếp hạng: bằng điểm cùng hạng; phiếu chưa nhập đủ (“Chưa đánh giá”) không xếp hạng.</SumNote>
 
       <section className="crit-card">
         <CardHead title="Mục 1. Kết quả xét thi đua và xếp hạng" sub="Điểm từng tiêu chí, tổng điểm, kết quả" />

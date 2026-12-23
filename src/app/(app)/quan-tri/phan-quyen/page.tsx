@@ -3,6 +3,7 @@ import { adminPage } from "@/lib/page";
 import { listAdminGrants } from "@/server/services/admin-perms";
 import { ADMIN_MODULES } from "@/config/admin-modules";
 import GrantEditor from "./editor";
+import { PageIntro } from "@/components/page-intro";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,8 @@ export default async function Page() {
   return (
     <>
       <div>
-        <h1>Phân quyền quản trị</h1>
-        <p className="muted">Chỉ <b>chủ hệ thống</b> mở được trang này. Chủ hệ thống luôn có toàn quyền. Người khác chỉ thấy và mở được đúng các mục được tick (cả trang lẫn thao tác). Thay đổi áp dụng ở lần đăng nhập sau của người đó; mọi thay đổi được ghi nhật ký.</p>
+        <PageIntro title="Phân quyền quản trị" lead="Tick mục quản trị cho từng người — họ chỉ thấy và thao tác đúng các mục được tick."
+          help={[<>Chỉ chủ hệ thống mở được trang này và luôn có toàn quyền.</>, <>Thay đổi áp dụng ở lần đăng nhập sau của người đó; mọi thay đổi được ghi nhật ký.</>]} />
       </div>
       <GrantEditor rows={rows} modules={ADMIN_MODULES.map((m) => ({ key: m.key, label: m.label }))} />
     </>

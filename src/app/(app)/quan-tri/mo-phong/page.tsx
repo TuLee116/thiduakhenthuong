@@ -3,6 +3,7 @@ import { adminPage } from "@/lib/page";
 import { env } from "@/lib/env";
 import { simStatus } from "@/server/services/simulation";
 import SimulationPanel from "./panel";
+import { PageIntro } from "@/components/page-intro";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +14,7 @@ export default async function Page() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="!mb-1">Mô phỏng đợt xét</h1>
-        <p className="muted text-sm">Chạy thử trọn 1 đợt xét trên chính hệ thống này với dữ liệu mẫu, để xem kết quả hiển thị và dữ liệu liên kết thế nào. Chỉ chủ hệ thống.</p>
+        <PageIntro title="Mô phỏng đợt xét" lead="Chạy thử trọn 1 đợt xét với dữ liệu mẫu để xem kết quả hiển thị. Chỉ chủ hệ thống." />
       </div>
       <div className="card space-y-1.5 text-sm text-slate-700">
         <b>Dữ liệu mô phỏng được cách ly hoàn toàn:</b>

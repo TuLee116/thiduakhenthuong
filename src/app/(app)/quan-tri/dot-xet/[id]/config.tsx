@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { DateInput } from "@/components/date-input";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS, PERIOD_STATUS } from "@/lib/labels";
+import { Help } from "@/components/page-intro";
 
 type Opt = { id: string; label: string };
 type Person = { id: string; name: string; login: string };
@@ -160,7 +161,7 @@ export default function PeriodConfig(props: Props) {
               onClick={() => action("finalize", `CHỐT ĐỢT — quản trị chốt thay ${unfinished} phiếu chưa chốt?\n\n• Phiếu chốt theo số liệu của cấp gần nhất.\n• Đợt chuyển sang Đã đóng. Không hoàn tác được.`, "Lý do chốt đợt (bắt buộc, ghi nhật ký):")}>🔒 Chốt đợt{unfinished ? ` (${unfinished} chưa chốt)` : ""}</button>
             {p.status === "CLOSED" && <button type="button" className="btn btn-primary" disabled={busy || unfinished > 0} title={unfinished ? "Còn phiếu chưa chốt — dùng Chốt đợt hoặc chờ Lãnh đạo chốt" : undefined} onClick={() => action("publish", "Công bố kết quả?")}>📣 Công bố kết quả</button>}
           </div>
-          <p className="muted text-xs">Đóng đề xuất: các cấp vẫn chấm/duyệt/chốt · Tạm dừng: chặn mọi thao tác · Chốt đợt: quản trị chốt thay phần còn lại · Công bố: khi mọi phiếu đã chốt.</p>
+          <Help label="Các nút trạng thái" items={[<><b>Đóng đề xuất:</b> các cấp vẫn chấm / duyệt / chốt.</>, <><b>Tạm dừng:</b> chặn mọi thao tác.</>, <><b>Chốt đợt:</b> quản trị chốt thay phần còn lại.</>, <><b>Công bố:</b> khi mọi phiếu đã chốt.</>]} />
         </section>
       )}
 
@@ -200,7 +201,7 @@ export default function PeriodConfig(props: Props) {
           {live && p.paused && <div className="ok text-sm">Đợt đang tạm dừng — sửa được nội dung. Khi Lưu, phiếu <b>chưa chốt</b> chuyển sang mẫu / kế hoạch mới (giữ số liệu đã nhập); phiếu đã chốt giữ nguyên. Xong bấm <b>▶ Tiếp tục</b>.</div>}
           <div className="space-y-2 rounded-xl border border-[var(--shell-line)] p-3">
             <h3 className="!mb-0">Quy trình 3 cấp</h3>
-            <p className="text-xs text-slate-500"><b>Cấp 1</b> – đại diện cụm / Khối-Ban (chọn ở <Link href="/quan-tri/to-chuc">Tổ chức</Link>) đề xuất & chấm, chỉ trong đơn vị mình → <b>Cấp 2</b> – Ban Kiểm soát giữ nguyên / điều chỉnh, mọi khu vực → <b>Cấp 3</b> – Ban Lãnh đạo xác nhận & chốt (kết quả = cấp 2). Cấp 2, Cấp 3 theo <b>vai trò</b> tài khoản.</p>
+            <Help label="Quy trình 3 cấp" items={[<><b>Cấp 1</b> – đại diện cụm / Khối-Ban (chọn ở <Link href="/quan-tri/to-chuc">Tổ chức</Link>): đề xuất và chấm trong đơn vị mình.</>, <><b>Cấp 2</b> – Ban Kiểm soát: giữ nguyên / điều chỉnh, mọi khu vực.</>, <><b>Cấp 3</b> – Ban Lãnh đạo: xác nhận và chốt. Cấp 2, Cấp 3 theo <b>vai trò</b> tài khoản.</>]} />
             <div className="grid gap-3 sm:grid-cols-2">
               {([["Cấp 2 – Ban Kiểm soát", props.holders.level2], ["Cấp 3 – Ban Lãnh đạo", props.holders.level3]] as const).map(([t, list]) => (
                 <div key={t}>

@@ -9,6 +9,7 @@ import { periodScope } from "@/lib/demo";
 import { ClassLabel, PeriodPicker, Rank } from "../../bao-cao/parts";
 import { CardHead, Hero, accentOf } from "../../bao-cao/visual";
 import { bchSummary } from "@/server/services/bch-kpi-sheets";
+import { SumNote } from "@/components/page-intro";
 
 export const dynamic = "force-dynamic";
 const f2 = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v.toLocaleString("vi-VN", { maximumFractionDigits: 2 }));
@@ -51,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
             </select>
             <button className="btn btn-sm">Lọc</button>
           </form>
-          {!s.own && <p className="sum-note">Thứ tự trong từng chức danh: điểm A; bằng điểm thì xét lần lượt điểm A KPI cụm → điểm nhóm có trọng số lớn nhất → ít ô BKS điều chỉnh hơn → BLĐ quyết định. Phiếu chưa duyệt lấy cột mới nhất (tạm tính).</p>}
+          {!s.own && <SumNote>Thứ tự trong từng chức danh: điểm A; bằng điểm thì xét lần lượt điểm A KPI cụm → điểm nhóm có trọng số lớn nhất → ít ô BKS điều chỉnh hơn → BLĐ quyết định. Phiếu chưa duyệt lấy cột mới nhất (tạm tính).</SumNote>}
           {groups.map((g) => (
             <section key={g.no} className="crit-card">
               <CardHead title={<>{String(g.no).padStart(2, "0")}. {g.rows[0].snapshot.title.name}</>} sub={`${g.rows.length} người`} />

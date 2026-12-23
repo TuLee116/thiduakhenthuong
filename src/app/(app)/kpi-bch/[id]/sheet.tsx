@@ -12,6 +12,7 @@ import { EVAL_STATUS } from "@/lib/labels";
 import { CellGuide } from "@/components/cell-guide";
 import { BchSample } from "./sample";
 import { b5Hint, computeBch, type BchConfig, type BchCriterion, type BchDkkc, type BchInput, type BchResult, type BchTitle, type BchValue } from "@/server/kpi/bch-kpi";
+import { Help } from "@/components/page-intro";
 
 type Cfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc" | "formula"> & { title: BchTitle };
 type Input = BchInput & { bksNotes?: Record<string, string> };
@@ -218,9 +219,10 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
         ))}
       </div>
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">BKS trả lại: {view.returnReason}</div>}
-      {es === 0 && <div className="ok">Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> (số, ngày văn bản; 0 lỗi ghi “Không phát sinh”; N/A ghi lý do). Ô trống: 0 điểm · thiếu diễn giải: 50% điểm · N/A không ghi lý do: 0 điểm. Lỗi chỉ đếm khi có bằng chứng.</div>}
-      {es === 1 && <div className="ok">BKS đối chiếu nguồn số liệu: số liệu cấp 1 đã điền sẵn, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Ghi nhận <b>ĐKKC</b> ở khung bên dưới.{view.visibleStages.includes(2) ? " Sau đó gửi Lãnh đạo duyệt." : " Điểm cột BKS là điểm chính thức."}</div>}
-      {es === 2 && <div className="ok">Lãnh đạo duyệt: số liệu BKS đã điền sẵn ở cột Lãnh đạo, chỉ sửa ô có căn cứ (ghi căn cứ), ô sửa hiện chữ đỏ. Điểm cột Lãnh đạo là <b>điểm chính thức</b>.</div>}
+      {es === 0 && <div className="ok sheet-guide"><span>Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> cho từng tiêu chí.</span>
+        <Help label="Quy tắc chấm" items={[<>Diễn giải ghi số, ngày văn bản. 0 lỗi ghi “Không phát sinh”; N/A ghi lý do.</>, <>Ô trống: 0 điểm · thiếu diễn giải: 50% điểm · N/A không ghi lý do: 0 điểm.</>, <>Lỗi chỉ đếm khi có bằng chứng.</>]} /></div>}
+      {es === 1 && <div className="ok">BKS đối chiếu: số Cấp 1 đã điền sẵn — chỉ sửa ô có căn cứ (ô sửa chữ đỏ), ghi nhận <b>ĐKKC</b> bên dưới.{view.visibleStages.includes(2) ? " Sau đó gửi Lãnh đạo duyệt." : " Điểm cột BKS là điểm chính thức."}</div>}
+      {es === 2 && <div className="ok">Lãnh đạo duyệt: số BKS đã điền sẵn — chỉ sửa ô có căn cứ (ô sửa chữ đỏ). Điểm cột Lãnh đạo là <b>điểm chính thức</b>.</div>}
       {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{colName(focus)}</b>. Mở trên máy tính để xem đủ {view.visibleStages.length} cột.</p>}
       {es !== null && view.excel && (
         <div className="flex flex-wrap items-center gap-2 text-sm">

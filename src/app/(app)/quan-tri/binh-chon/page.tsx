@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { PERIOD_STATUS, fmtDate } from "@/lib/labels";
 import { VOTE_STATUS } from "@/server/services/votes";
 import { ActionButton } from "@/components/client";
+import { PageIntro } from "@/components/page-intro";
 
 export default async function Page() {
   const periods = await prisma.period.findMany({
@@ -12,8 +13,8 @@ export default async function Page() {
   return (
     <>
       <div>
-        <h1>Bình chọn phòng/ban/khối</h1>
-        <p className="muted">Mỗi đợt xét có tối đa một cuộc bình chọn của cấp BĐH – BTGĐ. Thang điểm, thể lệ, đơn vị và đối tượng bầu cấu hình trong từng cuộc. Quản trị chỉ thấy tiến độ tham gia, không thấy điểm.</p>
+        <PageIntro title="Bình chọn phòng/ban/khối" lead="Mỗi đợt xét tối đa 1 cuộc bình chọn của BĐH – BTGĐ. Quản trị chỉ thấy tiến độ, không thấy điểm."
+          help={[<>Thang điểm, thể lệ, đơn vị và đối tượng bầu cấu hình trong từng cuộc.</>]} />
       </div>
       <div className="tbl-wrap">
         <table className="tbl">
