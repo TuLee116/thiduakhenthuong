@@ -25,9 +25,11 @@ export const TOTAL = "*";
 export const PROPOSER = "@";
 const isProposerKey = (k: string) => k.startsWith(PROPOSER);
 /** Trần: số người + số người từng cấp bậc + số suất từng danh hiệu (thiếu mã = không giới hạn) */
-export type Caps = { people: number | null; awards: Record<string, number>; grades: Record<string, number> };
-export type Use = { people: number; awards: Record<string, number>; grades: Record<string, number> };
-const NONE: Caps = { people: null, awards: {}, grades: {} };
+/** Trần theo DẢI CẤP BẬC × GIẢI: chọn được tối đa max người cấp bậc from → to (theo thứ tự cấp bậc) cho giải award ("" = mọi giải — đếm khi chọn người) */
+export type RangeCap = { from: string; to: string; award: string; max: number; grades: string[] };
+export type Caps = { people: number | null; awards: Record<string, number>; grades: Record<string, number>; ranges: RangeCap[] };
+export type Use = { people: number; awards: Record<string, number>; grades: Record<string, number>; ranges?: number[] };
+const NONE: Caps = { people: null, awards: {}, grades: {}, ranges: [] };
 
 type Db = Prisma.TransactionClient | typeof prisma;
 const n = z.number().int().min(0).max(9999).nullable();
@@ -39,26 +41,60 @@ export const limitSchema = z.object({
   grades: z.record(z.string().max(20), n).optional().default({}),
 });
 
+export const rangeSchema = z.object({
+  periodId: z.string().min(1), unitType: z.enum(["SITE", "BLOCK"]), unitId: z.string().max(64).refine((k) => k.startsWith("@"), "Chỉ đặt cho Cấp 1"),
+  ranges: z.array(z.object({ from: z.string().min(1).max(20), to: z.string().min(1).max(20), award: z.string().max(10), max: z.number().int().min(0).max(9999) })).max(40),
+});
+type RawRange = { from: string; to: string; award: string; max: number };
+const rawRanges = (j: Prisma.JsonValue): RawRange[] => (Array.isArray(j) ? j : []).flatMap((x) => {
+  const r = x as Partial<RawRange> | null;
+  return r && typeof r.from === "string" && typeof r.to === "string" && typeof r.max === "number" ? [{ from: r.from, to: r.to, award: typeof r.award === "string" ? r.award : "", max: r.max }] : [];
+});
+/** Thứ tự cấp bậc (level ↑, mã ↑) — dải from → to gồm mọi cấp bậc ở giữa (đảo nếu nhập ngược) */
+async function gradeOrder(db: Db) {
+  return (await db.grade.findMany({ select: { code: true }, orderBy: [{ level: "asc" }, { code: "asc" }] })).map((g) => g.code);
+}
+const expand = (order: string[], r: RawRange): RangeCap => {
+  let a = order.indexOf(r.from), b = order.indexOf(r.to);
+  if (a < 0 || b < 0) return { ...r, grades: [] };
+  if (a > b) [a, b] = [b, a];
+  return { ...r, grades: order.slice(a, b + 1) };
+};
+
 const numMap = (j: Prisma.JsonValue) => Object.fromEntries(Object.entries((j && typeof j === "object" && !Array.isArray(j) ? j : {}) as Record<string, unknown>).filter(([, v]) => typeof v === "number")) as Record<string, number>;
-const capsOf = (r: { maxPeople: number | null; awardCaps: Prisma.JsonValue; gradeCaps: Prisma.JsonValue } | undefined): Caps =>
-  r ? { people: r.maxPeople, awards: numMap(r.awardCaps), grades: numMap(r.gradeCaps) } : NONE;
+type LimitRow = { maxPeople: number | null; awardCaps: Prisma.JsonValue; gradeCaps: Prisma.JsonValue; rangeCaps: Prisma.JsonValue };
+const capsOf = (r: LimitRow | undefined, order: string[] = []): Caps =>
+  r ? { people: r.maxPeople, awards: numMap(r.awardCaps), grades: numMap(r.gradeCaps), ranges: rawRanges(r.rangeCaps).map((x) => expand(order, x)) } : NONE;
 const capOf = (c: Caps, k: string) => (k in c.awards ? c.awards[k] : null);
 const gradeCapOf = (c: Caps, g: string) => (g && g in c.grades ? c.grades[g] : null);
 
 /** Giới hạn của đợt theo loại đơn vị: mức chung mỗi đơn vị, tổng toàn đợt, mức riêng từng đơn vị, mức mỗi Cấp 1 */
 export async function limitsOf(periodId: string, unitType: UnitType, db: Db = prisma) {
   const rows = await db.nominationLimit.findMany({ where: { periodId, unitType } });
-  const unit = new Map(rows.filter((r) => r.unitId !== DEFAULT_UNIT && r.unitId !== TOTAL && !isProposerKey(r.unitId)).map((r) => [r.unitId, capsOf(r)]));
-  const prop = new Map(rows.filter((r) => isProposerKey(r.unitId) && r.unitId !== PROPOSER).map((r) => [r.unitId.slice(1), capsOf(r)]));
-  const def = capsOf(rows.find((r) => r.unitId === DEFAULT_UNIT));
-  const pdef = capsOf(rows.find((r) => r.unitId === PROPOSER));
-  return { def, total: capsOf(rows.find((r) => r.unitId === TOTAL)), unit, of: (unitId: string) => unit.get(unitId) ?? def, pdef, prop, ofP: (proposerId: string) => prop.get(proposerId) ?? pdef };
+  const order = rows.some((r) => rawRanges(r.rangeCaps).length) ? await gradeOrder(db) : [];
+  const caps = (r: LimitRow | undefined) => capsOf(r, order);
+  const unit = new Map(rows.filter((r) => r.unitId !== DEFAULT_UNIT && r.unitId !== TOTAL && !isProposerKey(r.unitId)).map((r) => [r.unitId, caps(r)]));
+  const prop = new Map(rows.filter((r) => isProposerKey(r.unitId) && r.unitId !== PROPOSER).map((r) => [r.unitId.slice(1), caps(r)]));
+  const def = caps(rows.find((r) => r.unitId === DEFAULT_UNIT));
+  const pdef = caps(rows.find((r) => r.unitId === PROPOSER));
+  /** Mức riêng Cấp 1 thay mức chung; riêng dải cấp bậc × giải: mức riêng chưa đặt dải thì dùng dải của mức chung */
+  const ofP = (proposerId: string) => { const o = prop.get(proposerId); return !o ? pdef : o.ranges.length ? o : { ...o, ranges: pdef.ranges }; };
+  return { def, total: caps(rows.find((r) => r.unitId === TOTAL)), unit, of: (unitId: string) => unit.get(unitId) ?? def, pdef, prop, ofP };
 }
 
 type Sets = { people: Set<string>; awards: Map<string, Set<string>>; grades: Map<string, Set<string>> };
 const newSets = (): Sets => ({ people: new Set(), awards: new Map(), grades: new Map() });
 const sizes = (m: Map<string, Set<string>>) => Object.fromEntries([...m].map(([k, v]) => [k, v.size]));
 const count = (t: Sets): Use => ({ people: t.people.size, awards: sizes(t.awards), grades: sizes(t.grades) });
+/** Người đang tính vào dải: cấp bậc trong dải và (giải = mọi giải | đúng giải) */
+const inRange = (s: Sets | undefined, r: RangeCap) => {
+  const out = new Set<string>();
+  if (!s) return out;
+  const aw = r.award ? s.awards.get(r.award) : null;
+  for (const g of r.grades) for (const id of s.grades.get(g) ?? []) if (!r.award || aw?.has(id)) out.add(id);
+  return out;
+};
+const rangeUse = (s: Sets | undefined, rs: RangeCap[]) => rs.map((r) => inRange(s, r).size);
 const put = (m: Map<string, Set<string>>, k: string, id: string) => { const a = m.get(k) ?? new Set<string>(); a.add(id); m.set(k, a); };
 
 /** Mã cấp bậc hiện tại của CBNV */
@@ -86,6 +122,7 @@ export async function usageOf(periodId: string, unitType: UnitType, db: Db = pri
   return { sets, psets, totalSets: total, unit: (unitId: string) => count(sets.get(unitId) ?? newSets()), proposer: (id: string) => count(psets.get(id) ?? newSets()), total: count(total) };
 }
 
+export const rangeName = (r: { from: string; to: string }) => (r.from === r.to ? r.from : `${r.from} → ${r.to}`);
 const scopeName = (t: UnitType) => (t === "SITE" ? "Công trình" : "Khối Phòng/Ban");
 
 /**
@@ -106,6 +143,11 @@ export async function ensureRoom(db: Db, x: { periodId: string; unitType: UnitTy
     const gc = gradeCapOf(c, g);
     const gs = s?.grades.get(g);
     if (x.people && gc !== null && !gs?.has(x.userId) && (gs?.size ?? 0) + 1 > gc) throw invalid(`Đã đủ trần cấp bậc ${g} ${where}: tối đa ${gc} người`);
+    for (const r of c.ranges) {
+      if (!g || !r.grades.includes(g) || (r.award ? r.award !== x.award : !x.people)) continue;
+      const cur = inRange(s, r);
+      if (!cur.has(x.userId) && cur.size + 1 > r.max) throw invalid(`Đã đủ giới hạn ${where}: cấp bậc ${rangeName(r)}${r.award ? ` · “${awardName(await awardTitles(), r.award)}”` : ""} tối đa ${r.max} người`);
+    }
     if (!x.award) continue;
     const cap = capOf(c, x.award);
     const a = s?.awards.get(x.award);
@@ -122,7 +164,8 @@ export async function overLimits(periodId: string, unitType: UnitType, unitId: s
   const lim = await limitsOf(periodId, unitType);
   const use = await usageOf(periodId, unitType);
   const out: string[] = [];
-  for (const [c, u, where] of [[lim.of(unitId), use.unit(unitId), unitName], [lim.total, use.total, `toàn đợt (${scopeName(unitType)})`], [lim.ofP(proposerId), use.proposer(proposerId), "BTH của bạn (Cấp 1)"]] as const) {
+  for (const [c, u, s, where] of [[lim.of(unitId), use.unit(unitId), use.sets.get(unitId), unitName], [lim.total, use.total, use.totalSets, `toàn đợt (${scopeName(unitType)})`], [lim.ofP(proposerId), use.proposer(proposerId), use.psets.get(proposerId), "BTH của bạn (Cấp 1)"]] as const) {
+    for (const r of c.ranges) { const k = inRange(s, r).size; if (k > r.max) out.push(`${where}: cấp bậc ${rangeName(r)}${r.award ? ` “${awardName(await awardTitles(), r.award)}”` : ""} ${k}/${r.max}`); }
     if (c.people !== null && u.people > c.people) out.push(`${where}: ${u.people}/${c.people} người`);
     for (const [g, cap] of Object.entries(c.grades)) if ((u.grades[g] ?? 0) > cap) out.push(`${where}: cấp bậc ${g} ${u.grades[g]}/${cap}`);
     for (const [k, cap] of Object.entries(c.awards)) if ((u.awards[k] ?? 0) > cap) out.push(`${where}: “${awardName(await awardTitles(), k)}” ${u.awards[k]}/${cap}`);
@@ -151,10 +194,35 @@ export async function saveLimit(actor: Actor, input: unknown) {
   const gcodes = new Set((await prisma.grade.findMany({ select: { code: true } })).map((g) => g.code));
   const gradeCaps = Object.fromEntries(Object.entries(d.grades).filter((e): e is [string, number] => e[1] !== null && gcodes.has(e[0])));
   const data = { maxPeople: d.maxPeople, awardCaps, gradeCaps, updatedById: actor.id };
-  const empty = d.maxPeople === null && !Object.keys(awardCaps).length && !Object.keys(gradeCaps).length;
+  const empty = d.maxPeople === null && !Object.keys(awardCaps).length && !Object.keys(gradeCaps).length && !rawRanges(before?.rangeCaps ?? []).length;
   if (empty && own) { if (before) await prisma.nominationLimit.delete({ where: key }); }
   else await prisma.nominationLimit.upsert({ where: key, update: data, create: { periodId: d.periodId, unitType: d.unitType, unitId: d.unitId, ...data } });
   await audit({ actorId: actor.id, action: "nomination.limit", entityType: "Period", entityId: d.periodId, before: before ? capsOf(before) : null, after: { unitType: d.unitType, unitId: d.unitId, ...data } });
+  return { ok: true };
+}
+
+/** BKS đặt giới hạn DẢI CẤP BẬC × GIẢI cho Cấp 1 (mức chung "@" / mức riêng "@<id>") — chỉ thay danh sách dải, giữ các trần khác */
+export async function saveRanges(actor: Actor, input: unknown) {
+  if (!isLevel2(actor)) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) đặt giới hạn đề xuất");
+  const d = rangeSchema.parse(input);
+  const p = await prisma.period.findFirst({ where: { id: d.periodId, ...periodScope(actor) } });
+  if (!p) throw notFound("Không tìm thấy đợt");
+  if (p.status === PeriodStatus.PUBLISHED) throw invalid("Đợt đã công bố");
+  const own = d.unitId !== PROPOSER;
+  if (own && !(await prisma.user.count({ where: { id: d.unitId.slice(1) } }))) throw notFound("Không tìm thấy người đánh giá Cấp 1");
+  const gcodes = new Set(await gradeOrder(prisma));
+  const codes = new Set((await awardTitles()).map((t) => t.code));
+  for (const r of d.ranges) {
+    if (!gcodes.has(r.from) || !gcodes.has(r.to)) throw invalid(`Cấp bậc không có trong danh mục: ${!gcodes.has(r.from) ? r.from : r.to}`);
+    if (r.award && !codes.has(r.award)) throw invalid(`Không có giải mã ${r.award}`);
+  }
+  const ranges = d.ranges.map((r) => ({ from: r.from, to: r.to, award: r.award, max: r.max }));
+  const key = { periodId_unitType_unitId: { periodId: d.periodId, unitType: d.unitType, unitId: d.unitId } };
+  const before = await prisma.nominationLimit.findUnique({ where: key });
+  const rest = before && (before.maxPeople !== null || Object.keys(numMap(before.awardCaps)).length || Object.keys(numMap(before.gradeCaps)).length);
+  if (own && !ranges.length && !rest) { if (before) await prisma.nominationLimit.delete({ where: key }); }
+  else await prisma.nominationLimit.upsert({ where: key, update: { rangeCaps: ranges, updatedById: actor.id }, create: { periodId: d.periodId, unitType: d.unitType, unitId: d.unitId, rangeCaps: ranges, updatedById: actor.id } });
+  await audit({ actorId: actor.id, action: "nomination.limit.ranges", entityType: "Period", entityId: d.periodId, before: before ? rawRanges(before.rangeCaps) : null, after: { unitType: d.unitType, unitId: d.unitId, ranges } });
   return { ok: true };
 }
 
@@ -186,7 +254,7 @@ export async function limitBoard(actor: Actor, unitType: UnitType) {
       periodId: p.id, periodName: p.name, unitType, editable: isLevel2(actor) && p.status === PeriodStatus.OPEN, grades,
       def: lim.def, total: lim.total, totalUse: use.total, pdef: lim.pdef,
       units: units.map((u) => ({ id: u.id, name: u.name, own: lim.unit.get(u.id) ?? null, use: use.unit(u.id) })),
-      proposers: people.map((u) => ({ id: u.id, name: u.fullName, own: lim.prop.get(u.id) ?? null, use: use.proposer(u.id) })),
+      proposers: people.map((u) => ({ id: u.id, name: u.fullName, own: lim.prop.get(u.id) ?? null, use: { ...use.proposer(u.id), ranges: rangeUse(use.psets.get(u.id), lim.ofP(u.id).ranges) } })),
     });
   }
   return out;
@@ -197,7 +265,7 @@ export async function limitView(periodId: string, unitType: UnitType, unitIds: s
   const lim = await limitsOf(periodId, unitType);
   const use = await usageOf(periodId, unitType);
   const me = proposerId ? lim.ofP(proposerId) : NONE;
-  const meUse = proposerId ? use.proposer(proposerId) : count(newSets());
+  const meUse = proposerId ? { ...use.proposer(proposerId), ranges: rangeUse(use.psets.get(proposerId), me.ranges) } : count(newSets());
   return new Map(unitIds.map((id) => [id, { unit: lim.of(id), unitUse: use.unit(id), total: lim.total, totalUse: use.total, me, meUse }]));
 }
 export type LimitView = { unit: Caps; unitUse: Use; total: Caps; totalUse: Use; me: Caps; meUse: Use };

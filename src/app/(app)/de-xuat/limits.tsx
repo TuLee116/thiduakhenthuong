@@ -5,10 +5,50 @@ import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import type { AwardOpt } from "./awards";
 
-type Caps = { people: number | null; awards: Record<string, number>; grades?: Record<string, number> };
-type Use = { people: number; awards: Record<string, number>; grades?: Record<string, number> };
+/** Dải cấp bậc × giải: tối đa max người cấp bậc from → to (grades = các mã trong dải) cho giải award ("" = mọi giải) */
+export type RangeCap = { from: string; to: string; award: string; max: number; grades: string[] };
+type Caps = { people: number | null; awards: Record<string, number>; grades?: Record<string, number>; ranges?: RangeCap[] };
+type Use = { people: number; awards: Record<string, number>; grades?: Record<string, number>; ranges?: number[] };
 export type LimitView = { unit: Caps; unitUse: Use; total: Caps; totalUse: Use; me?: Caps; meUse?: Use };
-export const NO_CAPS: Caps = { people: null, awards: {}, grades: {} };
+export const NO_CAPS: Caps = { people: null, awards: {}, grades: {}, ranges: [] };
+export const rangeName = (r: { from: string; to: string }) => (r.from === r.to ? r.from : `${r.from} → ${r.to}`);
+
+/** Người đã chọn (để đếm dải phía giao diện — máy chủ vẫn kiểm tra lại) */
+export type Pick = { userId: string; grade: string | null; award: string };
+export const rangeUsed = (r: RangeCap, picks: Pick[], skip?: string) =>
+  picks.filter((x) => x.userId !== skip && !!x.grade && r.grades.includes(x.grade) && (!r.award || x.award === r.award)).length;
+/** Dải "mọi giải" đã đủ cho cấp bậc grade → không chọn thêm người */
+export const rangeFullFor = (l: LimitView | null, grade: string | null, picks: Pick[]) =>
+  !!grade && (l?.me?.ranges ?? []).find((r) => !r.award && r.grades.includes(grade) && rangeUsed(r, picks) >= r.max) || null;
+/** Dải của giải award đã đủ cho cấp bậc grade (không tính chính người đang đổi) */
+export const rangeFullAward = (l: LimitView | null, grade: string | null, award: string, picks: Pick[], self: string) =>
+  !!grade && (l?.me?.ranges ?? []).find((r) => r.award === award && r.grades.includes(grade) && rangeUsed(r, picks, self) >= r.max) || null;
+
+/** Khung "Giới hạn chọn của bạn" (Bước 1 — khung Đã chọn) */
+export function RangeQuota({ l, picks, awards }: { l: LimitView | null; picks: Pick[]; awards: AwardOpt[] }) {
+  const rs = l?.me?.ranges ?? [];
+  if (!rs.length) return null;
+  const aname = (k: string) => (k ? awards.find((a) => a.code === k)?.name ?? k : "Mọi giải");
+  return (
+    <aside className="rq" aria-label="Giới hạn chọn cá nhân do BKS đặt">
+      <div className="rq-h">Giới hạn chọn của bạn<span>BKS đặt</span></div>
+      <ul className="rq-list">
+        {rs.map((r, i) => {
+          const used = rangeUsed(r, picks);
+          const cls = used > r.max ? "is-over" : used === r.max ? "is-full" : "";
+          return (
+            <li key={i} className={cls}>
+              <div className="rq-k"><span className="rq-g">Cấp bậc {rangeName(r)}</span><span className="rq-a">{aname(r.award)}</span></div>
+              <div className="rq-v"><b>{used}</b>/{r.max}</div>
+              <div className="rq-bar" aria-hidden><i style={{ width: `${r.max ? Math.min(100, (used / r.max) * 100) : 100}%` }} /></div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="rq-note">“Mọi giải” đếm khi chọn người · giải cụ thể đếm khi chọn nội dung khen thưởng ở Bước 2.</p>
+    </aside>
+  );
+}
 type GradeOpt = { code: string; name: string };
 
 /** Cột trần: "people" · "g:<mã cấp bậc>" · mã từng danh hiệu (danh hiệu đã ẩn vẫn hiện nếu còn trần / còn người) */
@@ -32,10 +72,16 @@ export const hasRoom = (l: LimitView | null, k: string) => {
 /** Còn chỗ cho 1 người cấp bậc grade (số người + cấp bậc) */
 export const hasRoomFor = (l: LimitView | null, grade: string | null) => hasRoom(l, "people") && (!grade || hasRoom(l, G + grade));
 const any = (c: Caps | undefined) => !!c && (c.people !== null || Object.keys(c.awards).length > 0 || Object.keys(c.grades ?? {}).length > 0);
+const anyR = (c: Caps | undefined) => any(c) || !!c?.ranges?.length;
 
 /** Dải trần trên BTH: chỉ hiện mục có đặt trần; đủ = vàng, vượt = đỏ */
-export function LimitBar({ l, unitName, awards, meLabel = "BTH của bạn" }: { l: LimitView | null; unitName: string; awards: AwardOpt[]; meLabel?: string }) {
-  if (!l || (!any(l.unit) && !any(l.total) && !any(l.me))) return null;
+export function LimitBar({ l, unitName, awards, meLabel = "BTH của bạn", ranges = true }: { l: LimitView | null; unitName: string; awards: AwardOpt[]; meLabel?: string; ranges?: boolean }) {
+  const showMe = ranges ? anyR(l?.me) : any(l?.me);
+  if (!l || (!any(l.unit) && !any(l.total) && !showMe)) return null;
+  const rchips = (c: Caps, u: Use) => (ranges ? c.ranges ?? [] : []).map((r, i) => {
+    const used = u.ranges?.[i] ?? 0;
+    return <span key={`r${i}`} className={`lim-chip ${used > r.max ? "lim-over" : used === r.max ? "lim-full" : ""}`}>Cấp bậc {rangeName(r)} · {r.award ? awards.find((a) => a.code === r.award)?.short ?? r.award : "mọi giải"} <b>{used}/{r.max}</b></span>;
+  });
   const chips = (c: Caps, u: Use) => colsOf(awards, gradeKeys(c), c).filter(({ k }) => capOf(c, k) !== null).map(({ k, name }) => {
     const cap = capOf(c, k)!, used = usedOf(u, k);
     const cls = used > cap ? "lim-over" : used === cap ? "lim-full" : "";
@@ -46,7 +92,7 @@ export function LimitBar({ l, unitName, awards, meLabel = "BTH của bạn" }: {
       <span className="lim-t">Giới hạn BKS</span>
       {any(l.unit) && <span className="lim-g"><i>{unitName}</i>{chips(l.unit, l.unitUse)}</span>}
       {any(l.total) && <span className="lim-g"><i>Toàn đợt</i>{chips(l.total, l.totalUse)}</span>}
-      {any(l.me) && l.me && l.meUse && <span className="lim-g"><i>{meLabel}</i>{chips(l.me, l.meUse)}</span>}
+      {showMe && l.me && l.meUse && <span className="lim-g"><i>{meLabel}</i>{chips(l.me, l.meUse)}{rchips(l.me, l.meUse)}</span>}
     </div>
   );
 }
@@ -107,6 +153,7 @@ function PeriodLimits({ p, site, awards, defaultOpen }: { p: LimitPeriod; site: 
           {ownP.map((u, i) => <Row key={u.id} p={p} cols={cols} n={5 + own.length + i} unitId={`@${u.id}`} label={u.name} sub="Cấp 1 · mức riêng (thay mức chung)" caps={u.own ?? NO_CAPS} use={u.use} removable />)}
         </tbody>
       </table></div>
+      <RangeSection p={p} awards={awards} />
       {p.editable && (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           {freeG.length > 0 && (
@@ -181,5 +228,92 @@ function Row({ p, cols, n, unitId, label, sub, caps, use, strong, removable, use
       </tr>
       {(err || bad) && <tr><td /><td colSpan={cols.length + 2 + (p.editable ? 1 : 0)}>{bad ? <span className="text-xs text-red-700">Nhập số nguyên ≥ 0 (để trống = không giới hạn)</span> : <ErrorBox error={err} />}</td></tr>}
     </>
+  );
+}
+
+/** Giới hạn chọn cá nhân theo DẢI CẤP BẬC × GIẢI cho Cấp 1: mức chung + mức riêng từng Cấp 1 */
+function RangeSection({ p, awards }: { p: LimitPeriod; awards: AwardOpt[] }) {
+  const [extra, setExtra] = useState<string[]>([]);
+  const [add, setAdd] = useState("");
+  const own = p.proposers.filter((u) => u.own?.ranges?.length || extra.includes(u.id));
+  const free = p.proposers.filter((u) => !u.own?.ranges?.length && !extra.includes(u.id));
+  if (!p.editable && !p.pdef.ranges?.length && !own.length) return null;
+  return (
+    <div className="rg-sec">
+      <div className="rg-sec-h"><b>Giới hạn chọn cá nhân theo cấp bậc × giải — mỗi Cấp 1</b><span>Chọn được từ cấp bậc … đến cấp bậc … cho giải … tối đa bao nhiêu người · hiện ở Bước 1 của Cấp 1 · “Mọi giải” = đếm ngay khi chọn người</span></div>
+      <RangeEditor p={p} awards={awards} unitId="@" label="Mỗi Cấp 1 (mức chung)" ranges={p.pdef.ranges ?? []} />
+      {own.map((u) => <RangeEditor key={u.id} p={p} awards={awards} unitId={`@${u.id}`} label={u.name} sub="mức riêng — thay mức chung" ranges={u.own?.ranges ?? []} used={u.own?.ranges?.length ? u.use.ranges : undefined} />)}
+      {p.editable && free.length > 0 && (
+        <div className="mt-2 flex items-center gap-2 text-sm">
+          <select className="input !w-auto !py-1 text-sm" value={add} onChange={(e) => setAdd(e.target.value)} aria-label="Chọn Cấp 1 đặt dải riêng">
+            <option value="">— Dải riêng cho Cấp 1… —</option>
+            {free.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </select>
+          <button type="button" className="btn btn-sm" disabled={!add} onClick={() => { setExtra((x) => [...x, add]); setAdd(""); }}>+ Thêm</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type RRow = { from: string; to: string; award: string; max: string };
+function RangeEditor({ p, awards, unitId, label, sub, ranges, used }: { p: LimitPeriod; awards: AwardOpt[]; unitId: string; label: string; sub?: string; ranges: RangeCap[]; used?: number[] }) {
+  const router = useRouter();
+  const init: RRow[] = ranges.map((r) => ({ from: r.from, to: r.to, award: r.award, max: String(r.max) }));
+  const [rows, setRows] = useState<RRow[]>(init);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | Error | null>(null);
+  const dirty = JSON.stringify(rows) !== JSON.stringify(init);
+  const bad = rows.some((r) => !r.from || !r.to || !/^\d{1,4}$/.test(r.max.trim()));
+  const first = p.grades[0]?.code ?? "";
+  const set = (i: number, k: keyof RRow, v: string) => setRows((x) => x.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  const save = async () => {
+    setBusy(true); setErr(null);
+    try {
+      await api("/api/khen-thuong/gioi-han/dai", { body: { periodId: p.periodId, unitType: p.unitType, unitId, ranges: rows.map((r) => ({ from: r.from, to: r.to, award: r.award, max: Number(r.max) })) } });
+      router.refresh();
+    } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  };
+  const gsel = (v: string, on: (v: string) => void, aria: string) => (
+    <select className="input !py-1 text-sm" value={v} disabled={!p.editable} onChange={(e) => on(e.target.value)} aria-label={aria}>
+      {p.grades.map((g) => <option key={g.code} value={g.code}>{g.code} — {g.name}</option>)}
+    </select>
+  );
+  return (
+    <div className="rg-box">
+      <div className="rg-box-h"><b>{label}</b>{sub && <span>{sub}</span>}</div>
+      <div className="tbl-wrap"><table className="xl rg-tbl">
+        <thead><tr className="xl-h"><th>Từ cấp bậc</th><th>Đến cấp bậc</th><th>Giải thưởng</th><th className="w-24">Tối đa (người)</th>{used && <th className="w-20">Đã chọn</th>}{p.editable && <th className="w-10" />}</tr></thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const u = used && i < init.length && JSON.stringify(r) === JSON.stringify(init[i]) ? used[i] : null;
+            return (
+              <tr key={i}>
+                <td className="xl-in">{gsel(r.from, (v) => set(i, "from", v), "Từ cấp bậc")}</td>
+                <td className="xl-in">{gsel(r.to, (v) => set(i, "to", v), "Đến cấp bậc")}</td>
+                <td className="xl-in">
+                  <select className="input !py-1 text-sm" value={r.award} disabled={!p.editable} onChange={(e) => set(i, "award", e.target.value)} aria-label="Giải thưởng">
+                    <option value="">Mọi giải (đếm khi chọn người)</option>
+                    {awards.filter((a) => a.active || a.code === r.award).map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
+                  </select>
+                </td>
+                <td className="xl-in">{p.editable ? <input inputMode="numeric" value={r.max} onChange={(e) => set(i, "max", e.target.value)} aria-label="Tối đa" /> : r.max}</td>
+                {used && <td className={`tabular-nums ${u !== null && u > Number(r.max) ? "lim-over" : ""}`}>{u ?? "—"}</td>}
+                {p.editable && <td><button type="button" className="btn btn-sm" title="Xoá dòng" onClick={() => setRows((x) => x.filter((_, j) => j !== i))}>✕</button></td>}
+              </tr>
+            );
+          })}
+          {!rows.length && <tr><td colSpan={6} className="text-sm text-[var(--shell-muted)]">Chưa đặt — không giới hạn theo cấp bậc × giải.</td></tr>}
+        </tbody>
+      </table></div>
+      {p.editable && (
+        <div className="mt-2 flex items-center gap-2">
+          <button type="button" className="btn btn-sm" onClick={() => setRows((x) => [...x, { from: first, to: first, award: "", max: "1" }])}>+ Thêm dòng</button>
+          <button type="button" className="btn btn-sm btn-primary" disabled={busy || !dirty || bad} onClick={save}>{busy ? "Đang lưu…" : "Lưu"}</button>
+          {bad && <span className="text-xs text-red-700">Nhập số nguyên ≥ 0 ở cột Tối đa</span>}
+        </div>
+      )}
+      {err && <ErrorBox error={err} />}
+    </div>
   );
 }

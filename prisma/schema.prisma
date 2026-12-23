@@ -825,6 +825,8 @@ model NominationLimit {
   awardCaps   Json     @default("{}")
   /// Trần số người theo cấp bậc: { mã cấp bậc: số người tối đa } (thiếu mã = không giới hạn)
   gradeCaps   Json     @default("{}")
+  /// Trần theo dải cấp bậc × giải (Cấp 1): [{ from, to, award ("" = mọi giải), max }]
+  rangeCaps   Json     @default("[]")
   updatedById String?
   updatedAt   DateTime @updatedAt
 
