@@ -10,7 +10,8 @@
  *  - Công trình khớp công trình đã có theo TÊN (giữ mã cũ, người đang làm việc đi theo); chưa có → mã tự đặt <MÃ CỤM>-01…
  *  - Cụm khớp theo mã, không có thì theo tên (đổi mã theo file).
  *  - Tuỳ chọn "ngừng dùng cụm không có trong file" (gộp / tách cụm): công trình chuyển sang cụm mới cùng người làm việc;
- *    phiếu KPI cụm còn trống của cụm ngừng dùng bị xoá; đại diện cụm ngừng dùng bị bỏ. Chặn nếu còn người / phiếu có số liệu.
+ *    người chưa gắn công trình chuyển sang cụm nhận phần lớn công trình; phiếu KPI cụm còn trống bị xoá (có số liệu: chỉ xoá khi chọn
+ *    "xoá cả phiếu đã có số liệu"); đại diện cụm ngừng dùng bị bỏ. Chọn từng cụm để ngừng dùng.
  */
 import { syncSiteSnapshots } from "./site-snapshots";
 import ExcelJS from "exceljs";
@@ -27,9 +28,10 @@ type Project = { code: string; name: string; parts: string[]; row: number; /** m
 type Cluster = { code: string; name: string; declared: number | null; row: number; areaNo: number; areaName: string; projects: Project[] };
 export type SiteImportPreview = {
   layout: "ct" | "kpi";
-  /** Cụm đang dùng không có trong file — ngừng dùng khi chọn "retire" */
-  retired: { code: string; name: string; projects: number; people: number; sheets: number }[];
+  /** Cụm đang dùng không có trong file — ngừng dùng các cụm được chọn (selected) */
+  retired: { code: string; name: string; projects: number; people: number; sheets: number; dataSheets: number; /** cụm nhận phần lớn công trình — người chưa gắn công trình chuyển sang đây */ main: string | null; selected: boolean }[];
   retire: boolean;
+  dropData: boolean;
   areas: { no: number; name: string; locationId: string | null; locationName: string | null; clusters: (Omit<Cluster, "projects" | "areaNo" | "areaName"> & { projects: Project[]; action: "create" | "update" | "same"; changes: string[]; renameFrom?: string })[] }[];
   errors: string[];
   warnings: string[];
@@ -138,9 +140,12 @@ function resolveCodes(clusters: Cluster[], existing: { code: string; name: strin
   }
 }
 
-type Built = SiteImportPreview & { _clusters: Cluster[]; _rename: Map<string, string>; _retired: { id: string; code: string; emptySheets: string[] }[] };
+type Built = SiteImportPreview & { _clusters: Cluster[]; _rename: Map<string, string>; _retired: { id: string; code: string; dropSheets: string[]; main: string | null }[] };
+/** Ngừng dùng cụm không có trong file: "all" = mọi cụm · danh sách mã = chỉ các cụm đó · dropData = xoá cả phiếu KPI cụm đã có số liệu */
+export type RetireOpt = { codes: string[] | "all"; dropData?: boolean };
+const NO_RETIRE: RetireOpt = { codes: [] };
 
-async function build(buf: Buffer, retire: boolean): Promise<Built> {
+async function build(buf: Buffer, opt: RetireOpt): Promise<Built> {
   const { clusters, errors, warnings, layout } = await parse(buf);
   const locs = await prisma.location.findMany({ where: { isDemo: false, type: "CLUSTER" } });
   const live = await prisma.site.findMany({ where: { isDemo: false }, include: { location: true, projects: { orderBy: { order: "asc" } } } });
@@ -168,20 +173,27 @@ async function build(buf: Buffer, retire: boolean): Promise<Built> {
   for (const x of retiredSites) {
     const people = await prisma.user.findMany({ where: { siteId: x.id, active: true, deletedAt: null }, select: { id: true, fullName: true, projects: { select: { code: true } } } });
     const sheets = await prisma.siteKpiSheet.findMany({ where: { siteId: x.id, period: { status: { not: PeriodStatus.PUBLISHED } } }, select: { id: true, status: true, target: true, _count: { select: { entries: true } }, period: { select: { name: true } } } });
-    retired.push({ code: x.code, name: x.name, projects: x.projects.length, people: people.length, sheets: sheets.length });
-    if (!retire) continue;
+    const busy = sheets.filter((h) => h._count.entries > 0 || h.status !== "DRAFT");
+    // Cụm nhận phần lớn công trình của cụm này (bằng nhau → cụm đứng trước trong file)
+    const recv = new Map<string, number>();
+    x.projects.forEach((pr) => { const t = target.get(pr.code); if (t) recv.set(t, (recv.get(t) ?? 0) + 1); });
+    const main = [...recv].sort((a, b) => b[1] - a[1] || clusters.findIndex((c) => c.code === a[0]) - clusters.findIndex((c) => c.code === b[0]))[0]?.[0] ?? null;
+    const selected = opt.codes === "all" || opt.codes.includes(x.code);
+    retired.push({ code: x.code, name: x.name, projects: x.projects.length, people: people.length, sheets: sheets.length, dataSheets: busy.length, main, selected });
+    if (!selected) continue;
     // Công trình còn lại (không có trong file) mà còn người → chặn
     (await projectsInUse(prisma, x.id, [...allCodes])).forEach((b) => errors.push(`${x.code} (ngừng dùng): công trình ${b.code} ${b.name} không có trong file nhưng còn ${b.people} người đang làm việc — chuyển người trước`));
-    // Người thuộc cụm mà không có công trình nào trong file → không biết chuyển đi đâu
+    // Người chưa gắn công trình nào trong file → chuyển sang cụm nhận chính; cụm không có công trình nào trong file → không biết chuyển đi đâu
     const lost = people.filter((u) => !u.projects.some((p) => target.has(p.code)));
-    if (lost.length) errors.push(`${x.code} (ngừng dùng): ${lost.length} người chưa có công trình nào trong file — sửa nơi làm việc trước: ${lost.slice(0, 5).map((u) => u.fullName).join(", ")}${lost.length > 5 ? "…" : ""}`);
-    const busy = sheets.filter((h) => h._count.entries > 0 || h.status !== "DRAFT");
-    busy.forEach((h) => errors.push(`${x.code} (ngừng dùng): phiếu KPI cụm của ${h.period.name} đã có số liệu — xử lý / trả phiếu trước`));
+    if (lost.length && main) warnings.push(`${x.code} → ${main}: ${lost.length} người chưa gắn công trình chuyển sang cụm ${main} (cụm nhận phần lớn công trình) — sửa lại từng người nếu cần`);
+    else if (lost.length) errors.push(`${x.code} (ngừng dùng): không có công trình nào trong file, còn ${lost.length} người (${lost.slice(0, 3).map((u) => u.fullName).join(", ")}${lost.length > 3 ? "…" : ""}) — bỏ chọn cụm này hoặc chuyển người trước`);
+    if (busy.length && !opt.dropData) busy.forEach((h) => errors.push(`${x.code} (ngừng dùng): phiếu KPI cụm của ${h.period.name} đã có số liệu — dữ liệu thử thì “Xóa dữ liệu thử” (Quản trị → Đợt xét → Số liệu), hoặc chọn “Xoá cả phiếu đã có số liệu”`));
+    if (busy.length && opt.dropData) warnings.push(`${x.code} ${x.name}: XOÁ ${busy.length} phiếu KPI cụm ĐÃ CÓ SỐ LIỆU (không khôi phục được)`);
     const empty = sheets.filter((h) => !busy.includes(h));
     if (empty.length) warnings.push(`${x.code} ${x.name}: ngừng dùng — xoá ${empty.length} phiếu KPI cụm còn trống${empty.some((h) => h.target) ? " (có Thông tin cụm BKS đã nhập)" : ""}`);
     const reps = await prisma.unitRep.count({ where: { unit: "SITE", unitId: x.id } });
     if (reps) warnings.push(`${x.code} ${x.name}: bỏ ${reps} đại diện cụm — kiểm tra đại diện của cụm mới`);
-    _retired.push({ id: x.id, code: x.code, emptySheets: empty.map((h) => h.id) });
+    _retired.push({ id: x.id, code: x.code, dropSheets: [...empty, ...(opt.dropData ? busy : [])].map((h) => h.id), main });
   }
 
   const areaNos = [...new Set(clusters.map((c) => c.areaNo))];
@@ -210,18 +222,18 @@ async function build(buf: Buffer, retire: boolean): Promise<Built> {
       }),
     };
   });
-  return { layout, retired, retire, areas, errors, warnings, totals: { areas: areas.length, clusters: clusters.length, projects: clusters.reduce((s, c) => s + c.projects.length, 0) }, _clusters: clusters, _rename: rename, _retired };
+  return { layout, retired, retire: _retired.length > 0, dropData: !!opt.dropData, areas, errors, warnings, totals: { areas: areas.length, clusters: clusters.length, projects: clusters.reduce((s, c) => s + c.projects.length, 0) }, _clusters: clusters, _rename: rename, _retired };
 }
 
-export async function previewSiteImport(admin: Actor, buf: Buffer, retire = false): Promise<SiteImportPreview> {
+export async function previewSiteImport(admin: Actor, buf: Buffer, opt: RetireOpt = NO_RETIRE): Promise<SiteImportPreview> {
   assertAdmin(admin);
-  const p = await build(buf, retire);
-  return { layout: p.layout, retired: p.retired, retire: p.retire, areas: p.areas, errors: p.errors, warnings: p.warnings, totals: p.totals };
+  const p = await build(buf, opt);
+  return { layout: p.layout, retired: p.retired, retire: p.retire, dropData: p.dropData, areas: p.areas, errors: p.errors, warnings: p.warnings, totals: p.totals };
 }
 
-export async function commitSiteImport(admin: Actor, buf: Buffer, fileName: string, retire = false) {
+export async function commitSiteImport(admin: Actor, buf: Buffer, fileName: string, opt: RetireOpt = NO_RETIRE) {
   assertAdmin(admin);
-  const p = await build(buf, retire);
+  const p = await build(buf, opt);
   if (p.errors.length) throw invalid(`File còn ${p.errors.length} lỗi — xem trước để sửa: ${p.errors[0]}`);
   const loc = new Map(p.areas.map((a) => [a.no, a.locationId!]));
   const stats = { created: 0, updated: 0, same: 0, projects: p.totals.projects, retired: p._retired.length };
@@ -254,16 +266,18 @@ export async function commitSiteImport(admin: Actor, buf: Buffer, fileName: stri
     // 5. Người làm việc: cụm chính theo công trình (cụm cũ không còn công trình của người đó / ngừng dùng → cụm của công trình đầu tiên)
     const retiredIds = new Set(p._retired.map((x) => x.id));
     const users = await tx.user.findMany({ where: { OR: [{ id: { in: [...moved] } }, { siteId: { in: [...retiredIds] } }] }, select: { id: true, siteId: true, projects: { orderBy: { order: "asc" }, select: { siteId: true, site: { select: { locationId: true } } } } } });
+    const mainOf = new Map(p._retired.map((x) => [x.id, x.main ? sites.get(x.main) ?? null : null]));
     for (const u of users) {
       const own = u.projects.map((x) => x.siteId);
       if (u.siteId && own.includes(u.siteId) && !retiredIds.has(u.siteId)) continue;
       const first = u.projects.find((x) => !retiredIds.has(x.siteId));
-      if (first) await tx.user.update({ where: { id: u.id }, data: { siteId: first.siteId, locationId: first.site.locationId } });
+      const to = first ? { siteId: first.siteId, locationId: first.site.locationId } : u.siteId && mainOf.get(u.siteId) ? { siteId: mainOf.get(u.siteId)!.id, locationId: mainOf.get(u.siteId)!.locationId } : null;
+      if (to) await tx.user.update({ where: { id: u.id }, data: to });
     }
     for (const [, site] of sites) await tx.user.updateMany({ where: { siteId: site.id, locationId: { not: site.locationId } }, data: { locationId: site.locationId } });
     // 6. Ngừng dùng cụm không có trong file: xoá phiếu KPI cụm còn trống, bỏ đại diện, ngừng dùng
     for (const x of p._retired) {
-      if (x.emptySheets.length) await tx.siteKpiSheet.deleteMany({ where: { id: { in: x.emptySheets } } });
+      if (x.dropSheets.length) await tx.siteKpiSheet.deleteMany({ where: { id: { in: x.dropSheets } } });
       await tx.unitRep.deleteMany({ where: { unit: "SITE", unitId: x.id } });
       await tx.site.update({ where: { id: x.id }, data: { active: false } });
     }
@@ -271,6 +285,6 @@ export async function commitSiteImport(admin: Actor, buf: Buffer, fileName: stri
     await syncBchParts(tx, users.map((u) => u.id));
     await syncSiteSnapshots(tx, { siteIds: [...touched, ...[...sites.values()].map((x) => x.id)].filter((v, i, a) => a.indexOf(v) === i) });
   }, { timeout: 120_000 });
-  await audit({ actorId: admin.id, action: "org.sites_imported", entityType: "Site", entityId: null, after: { file: fileName, ...stats, clusters: p.totals.clusters, retiredCodes: p._retired.map((x) => x.code), renamed: Object.fromEntries(p._rename) } });
+  await audit({ actorId: admin.id, action: "org.sites_imported", entityType: "Site", entityId: null, after: { file: fileName, ...stats, clusters: p.totals.clusters, retiredCodes: p._retired.map((x) => x.code), droppedSheets: p._retired.flatMap((x) => x.dropSheets).length, dropData: p.dropData, renamed: Object.fromEntries(p._rename) } });
   return stats;
 }

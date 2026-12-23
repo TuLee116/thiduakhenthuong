@@ -97,6 +97,10 @@ describe("Nhập cụm từ file KPI cụm (gộp cụm, khớp công trình the
     // Người thuộc cụm B, làm 2 công trình của B (kiêm nhiệm) → sau gộp cùng cụm A
     await prisma.user.update({ where: { id: f.emp.id }, data: { siteId: b.id, locationId: kv1.id, projects: { set: [{ id: p2.id }, { id: p3.id }] } } });
     await prisma.unitRep.create({ data: { unit: "SITE", unitId: b.id, userId: f.cht.id } });
+    // Người chỉ gắn cụm B (chưa gắn công trình) → chuyển sang cụm nhận phần lớn công trình của B
+    await prisma.user.update({ where: { id: f.empB.id }, data: { siteId: b.id, locationId: kv1.id, projects: { set: [] } } });
+    // Phiếu KPI cụm B đã có số liệu (đã chốt)
+    const sheetB = await prisma.siteKpiSheet.create({ data: { periodId: f.period.id, siteId: b.id, config: {}, preparerId: f.cht.id, checkerId: f.viewer.id, finalizerId: f.gd.id, status: "FINALIZED" } });
     // Cụm cũ Q-OLD đổi mã theo file (khớp theo tên)
     const old = await prisma.site.create({ data: { code: "Q-OLD", name: "Cụm Thử C", locationId: kv1.id } });
     const rows = [
@@ -106,14 +110,22 @@ describe("Nhập cụm từ file KPI cụm (gộp cụm, khớp công trình the
       [2, "QA-C", "Cụm Thử C", 0],
       ["TỔNG CỘNG: 1 khu vực · 2 cụm công trình"],
     ];
-    const p = await previewSiteImport(f.adminA, await kpiFile(rows));
+    expect((await previewSiteImport(f.adminA, await kpiFile(rows))).retired[0]).toMatchObject({ code: "QA-B", selected: false });
+    const p = await previewSiteImport(f.adminA, await kpiFile(rows), { codes: "all" });
     expect(p.layout).toBe("kpi");
-    expect(p.errors).toEqual([]);
-    expect(p.retired.map((x) => [x.code, x.people])).toEqual([["QA-B", 1]]);
+    expect(p.retired.map((x) => [x.code, x.people])).toEqual([["QA-B", 2]]);
     expect(p.areas[0].clusters[0].projects.map((x) => [x.code, x.matched])).toEqual([["P1", "exact"], ["P2", "exact"], ["P3", "loose"], ["QA-A-01", "new"]]);
     expect(p.areas[0].clusters[1]).toMatchObject({ code: "QA-C", renameFrom: "Q-OLD", action: "update" });
 
-    const r = await commitSiteImport(f.adminA, await kpiFile(rows), "kpi.xlsx", true);
+    expect(p.retired[0]).toMatchObject({ main: "QA-A", dataSheets: 1 });
+    expect(p.errors.join()).toContain("phiếu KPI cụm của");
+    expect(p.warnings.join()).toContain("QA-B → QA-A: 1 người chưa gắn công trình");
+    const pd = await previewSiteImport(f.adminA, await kpiFile(rows), { codes: ["QA-B"], dropData: true });
+    expect([pd.errors, pd.dropData, pd.warnings.join().includes("ĐÃ CÓ SỐ LIỆU")]).toEqual([[], true, true]);
+    await expectCode(commitSiteImport(f.adminA, await kpiFile(rows), "kpi.xlsx", { codes: "all" }), "VALIDATION");
+    const r = await commitSiteImport(f.adminA, await kpiFile(rows), "kpi.xlsx", { codes: ["QA-B"], dropData: true });
+    expect(await prisma.siteKpiSheet.count({ where: { id: sheetB.id } })).toBe(0);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: f.empB.id } })).siteId).toBe(a.id);
     expect(r).toMatchObject({ retired: 1, projects: 4 });
     expect((await prisma.siteProject.findMany({ where: { siteId: a.id }, orderBy: { order: "asc" } })).map((x) => [x.code, x.name])).toEqual([["P1", "Công trình Một - 2025"], ["P2", "Công trình Hai"], ["P3", "Công trình Ba - 2026"], ["QA-A-01", "Công trình Bốn mới"]]);
     const emp = await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id }, include: { projects: true } });
@@ -122,7 +134,7 @@ describe("Nhập cụm từ file KPI cụm (gộp cụm, khớp công trình the
     expect(await prisma.unitRep.count({ where: { unitId: b.id } })).toBe(0);
     expect((await prisma.site.findUniqueOrThrow({ where: { id: old.id } })).code).toBe("QA-C");
     // Nhập lại: không đổi, không còn cụm để ngừng dùng
-    const again = await previewSiteImport(f.adminA, await kpiFile(rows), true);
+    const again = await previewSiteImport(f.adminA, await kpiFile(rows), { codes: "all" });
     expect([again.areas[0].clusters.map((c) => c.action), again.retired.length]).toEqual([["same", "same"], 0]);
   });
 
@@ -133,9 +145,9 @@ describe("Nhập cụm từ file KPI cụm (gộp cụm, khớp công trình the
     const b = await prisma.site.create({ data: { code: "QB-X", name: "Cụm bỏ", locationId: kv1.id } });
     await prisma.user.update({ where: { id: f.emp.id }, data: { siteId: b.id, projects: { set: [] } } });
     const buf = await kpiFile([["I", "KHU VỰC I"], [1, "QB-Y", "Cụm giữ", 1], ["1.1", null, "Công trình Y"]]);
-    expect((await previewSiteImport(f.adminA, buf, false)).errors).toEqual([]); // không ngừng dùng → không chặn
-    const p = await previewSiteImport(f.adminA, buf, true);
-    expect(p.errors.join()).toContain("QB-X (ngừng dùng): 1 người chưa có công trình nào trong file");
-    await expectCode(commitSiteImport(f.adminA, buf, "x.xlsx", true), "VALIDATION");
+    expect((await previewSiteImport(f.adminA, buf, { codes: [] })).errors).toEqual([]); // không ngừng dùng → không chặn
+    const p = await previewSiteImport(f.adminA, buf, { codes: ["QB-X"] });
+    expect(p.errors.join()).toContain("QB-X (ngừng dùng): không có công trình nào trong file, còn 1 người");
+    await expectCode(commitSiteImport(f.adminA, buf, "x.xlsx", { codes: ["QB-X"] }), "VALIDATION");
   });
 });
