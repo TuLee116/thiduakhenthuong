@@ -1,7 +1,7 @@
 /**
  * Excel "THÔNG TIN CỤM CÔNG TRÌNH" (BKS thiết lập) — như sheet 4 của file KPI cụm:
  * xuất bảng hiện có (ô vàng = ô nhập) · đọc lại file đã điền → trả số liệu để xem trước trên màn hình (bấm Lưu mới ghi).
- * Khớp dòng theo MÃ CỤM. Đơn vị tiền: tỷ đồng.
+ * Khớp dòng theo MÃ CỤM. Đơn vị tiền: tỷ đồng. Đọc được cả sheet "4. Thông tin cụm công trình" của file KPI cụm (chỉ dòng cụm).
  */
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/db";
@@ -25,6 +25,10 @@ const COLS = [
 const YELLOW = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2B3" } } as const;
 const NAVY = { type: "pattern", pattern: "solid", fgColor: { argb: "FF293F75" } } as const;
 const EXPLAIN = ["Phù hợp", "Không phù hợp", "Chưa có"];
+/** Cột sheet 4 của file KPI cụm (V21 / V22): E số CT · F giá trị HĐ · H SL cam kết · I SL hoàn thành · J SL hồ sơ · K tỷ lệ ("Không áp dụng" = không ký cam kết) · M tổng phạt · N phạt chưa khắc phục · Q giải trình · R nhận xét */
+const KPI_COLS: Record<string, number> = { code: 3, contractCount: 5, contractValue: 6, plan: 8, noCommit: 11, actualSL: 9, docValue: 10, penalty: 13, unresolved: 14, explain: 17, note: 18 };
+/** "Giải trình phù hợp" / "Chưa có giải trình" (file KPI) → Phù hợp / Chưa có */
+const explainOf = (s: string) => { const t = s.replace(/^giải trình\s+/i, "").replace(/\s+giải trình$/i, "").trim(); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
 
 export async function exportSiteTargets(actor: Actor, periodId: string) {
   if (!canSetSiteTargets(actor)) throw forbidden("Chỉ Ban Kiểm soát / quản trị đợt xuất bảng Thông tin cụm");
@@ -80,7 +84,10 @@ const numOf = (v: unknown): number | null | "bad" => {
   const n = Number(t);
   return Number.isFinite(n) && n >= 0 ? n : "bad";
 };
-const txt = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "object" && "richText" in (v as object) ? (v as { richText: { text: string }[] }).richText.map((x) => x.text).join("") : String(v)).trim();
+const txt = (v: unknown): string => {
+  if (v && typeof v === "object" && "result" in (v as object)) return txt((v as { result: unknown }).result); // ô công thức → kết quả lưu sẵn
+  return (v === null || v === undefined ? "" : typeof v === "object" && "richText" in (v as object) ? (v as { richText: { text: string }[] }).richText.map((x) => x.text).join("") : String(v)).trim();
+};
 
 /** Đọc file đã điền → số liệu theo từng phiếu cụm (chưa ghi) + cảnh báo */
 export async function readSiteTargets(actor: Actor, periodId: string, buf: Buffer) {
@@ -90,13 +97,17 @@ export async function readSiteTargets(actor: Actor, periodId: string, buf: Buffe
   try { await wb.xlsx.load(buf as unknown as ArrayBuffer); } catch { throw invalid("Không đọc được file Excel (.xlsx)"); }
   const ws = wb.worksheets.find((w) => w.name.toLowerCase().includes("thông tin")) ?? wb.worksheets[0];
   if (!ws) throw invalid("File không có sheet nào");
-  // Tìm dòng khoá kỹ thuật (do hệ thống xuất); không có thì lấy theo thứ tự cột mẫu
-  let keyRow = 0;
-  for (let r = 1; r <= Math.min(ws.rowCount, 15); r++) if (txt(ws.getRow(r).getCell(1).value) === "code" && txt(ws.getRow(r).getCell(3).value) === "contractCount") { keyRow = r; break; }
+  // Tìm dòng khoá kỹ thuật (do hệ thống xuất); file KPI cụm (sheet 4 của KPI_xx_cum_CT_BCH_V…: B = STT, C = MÃ CỤM); không thì theo thứ tự cột mẫu
+  let keyRow = 0, kpiRow = 0;
+  for (let r = 1; r <= Math.min(ws.rowCount, 15); r++) {
+    if (txt(ws.getRow(r).getCell(1).value) === "code" && txt(ws.getRow(r).getCell(3).value) === "contractCount") { keyRow = r; break; }
+    if (txt(ws.getRow(r).getCell(2).value).toUpperCase() === "STT" && txt(ws.getRow(r).getCell(3).value).toUpperCase() === "MÃ CỤM") { kpiRow = r; break; }
+  }
   const colOf: Record<string, number> = {};
   if (keyRow) ws.getRow(keyRow).eachCell((c, i) => { colOf[txt(c.value)] = i; });
+  else if (kpiRow) Object.assign(colOf, KPI_COLS);
   else COLS.forEach((c, i) => { colOf[c.key] = i + 1; });
-  const start = keyRow ? keyRow + 1 : 6;
+  const start = keyRow ? keyRow + 1 : kpiRow ? kpiRow + 2 : 6;
   const out: Record<string, Record<string, unknown>> = {};
   const warnings: string[] = [];
   let read = 0;
@@ -104,6 +115,7 @@ export async function readSiteTargets(actor: Actor, periodId: string, buf: Buffe
     const row = ws.getRow(r);
     const code = txt(row.getCell(colOf.code ?? 1).value);
     if (!code) continue;
+    if (kpiRow && !/^\d+$/.test(txt(row.getCell(2).value))) continue; // file KPI: chỉ dòng cụm (STT số), bỏ dòng khu vực / công trình
     const b = board.find((x) => x.code.toUpperCase() === code.toUpperCase());
     if (!b) { warnings.push(`Dòng ${r}: mã cụm “${code}” không có phiếu trong đợt`); continue; }
     if (b.locked) { warnings.push(`${code}: phiếu đã chốt — bỏ qua`); continue; }
@@ -113,8 +125,8 @@ export async function readSiteTargets(actor: Actor, periodId: string, buf: Buffe
       if (n === "bad") { warnings.push(`${code}: ô “${c.h.split("\n")[0]}” không phải số — bỏ trống`); rec[c.key] = null; } else rec[c.key] = c.key === "contractCount" && n !== null ? Math.round(n) : n;
     }
     const nc = txt(row.getCell(colOf.noCommit).value).toLowerCase();
-    rec.noCommit = ["có", "co", "x", "1", "true", "không ký"].includes(nc);
-    const ex = txt(row.getCell(colOf.explain).value);
+    rec.noCommit = ["có", "co", "x", "1", "true", "không ký"].includes(nc) || (!!kpiRow && nc === "không áp dụng");
+    const ex = explainOf(txt(row.getCell(colOf.explain).value));
     rec.explain = EXPLAIN.find((x) => x.toLowerCase() === ex.toLowerCase()) ?? null;
     if (ex && !rec.explain) warnings.push(`${code}: giải trình “${ex}” không hợp lệ (Phù hợp / Không phù hợp / Chưa có) — bỏ trống`);
     rec.note = txt(row.getCell(colOf.note).value).slice(0, 500) || null;
