@@ -2,7 +2,9 @@
 // Quy ước: mọi điểm lưu Decimal(8,2); mọi bản ghi nghiệp vụ có `version` để chống ghi đè.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  /// Lấy kèm bảng liên quan (include/select) trong 1 truy vấn JOIN thay vì nhiều truy vấn nhỏ — giảm số lượt hỏi CSDL mỗi trang
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

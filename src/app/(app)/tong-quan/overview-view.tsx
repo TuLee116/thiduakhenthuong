@@ -26,11 +26,11 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   if (!(await canSeeOverview(a))) redirect(await fallbackHome(a));
   const periods = await reportPeriods(a);
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
-  const r = pid ? await periodReport(a, pid) : null;
+  // Báo cáo, mục được xem, giải bổ sung, trọng số: tải song song
+  const [r, allow, extra0] = await Promise.all([pid ? periodReport(a, pid) : null, mucFor(a), pid ? listCustomAwards(pid) : []]);
   const scope = r?.all ? "Toàn công ty" : "Phiếu bạn được giao chấm";
-  const allow = await mucFor(a);
-  // Giải thưởng bổ sung của đợt (quản trị mục Đợt xét thêm bằng dấu +)
-  const extra = r && pid && r.all ? await listCustomAwards(pid) : []; // Giải khác: chỉ người xem toàn bộ (Cấp 1 không thấy)
+  // Giải thưởng bổ sung của đợt (quản trị mục Đợt xét thêm bằng dấu +) — Giải khác: chỉ người xem toàn bộ (Cấp 1 không thấy)
+  const extra = r?.all ? extra0 : [];
   const admin = canAdmin(a, "dot-xet");
   const weights = allow.includes("ct") ? await bchWeightTable() : null;
   const href = (slug: string) => `/bao-cao/${slug}?periodId=${pid}`;

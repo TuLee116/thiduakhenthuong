@@ -14,7 +14,13 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@node-rs/argon2", "exceljs", "nodemailer"],
   experimental: { serverActions: { bodySizeLimit: "12mb" } },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // Ảnh nhận diện (logo, nền): trình duyệt dùng lại 1 ngày, sau đó tải ngầm bản mới — không hỏi lại máy chủ mỗi trang
+    const assetCache = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/theme/:path*", headers: assetCache },
+      { source: "/brand/:path*", headers: assetCache },
+    ];
   },
 };
 

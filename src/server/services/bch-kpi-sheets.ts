@@ -332,8 +332,10 @@ export async function bchSummary(actor: Actor, periodId: string) {
   const per = await prisma.period.findUnique({ where: { id: periodId }, select: { isDemo: true, code: true } });
   if (!per) throw notFound("Đợt xét không tồn tại");
   assertSeePeriod(actor, per);
-  const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: [{ titleNo: "asc" }, { createdAt: "asc" }] });
-  const clusters = await siteKpiResultsBySite(periodId);
+  const [sheets, clusters] = await Promise.all([
+    prisma.bchKpiSheet.findMany({ where: { periodId }, include: { entries: true, period: { select: { id: true, name: true, status: true, paused: true, isDemo: true, code: true } } }, orderBy: [{ titleNo: "asc" }, { createdAt: "asc" }] }),
+    siteKpiResultsBySite(periodId),
+  ]);
   const names = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(sheets.map((x) => x.assessorId))] } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
   const partRows = sheets.map((s) => {
     const cluster = s.siteId ? clusters.get(s.siteId) ?? null : null;

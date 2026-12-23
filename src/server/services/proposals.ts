@@ -7,6 +7,7 @@
  *  - TẬP THỂ: đại diện Cụm (phiếu KPI cụm) / đại diện Khối-Ban (phiếu tập thể phòng ban) như cũ.
  *  - Cấp 2 = Ban Kiểm soát, Cấp 3 = Ban Lãnh đạo (theo vai trò).
  */
+import { cache } from "react";
 import { EvalStatus, PeriodStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -200,13 +201,17 @@ export function checkWithdraw(actor: Actor, all: { status: EvalStatus; assessorI
 }
 
 /** Loại CBNV người chấm được giao: công trường (cụm) → Cá nhân Công trình · văn phòng → Cá nhân Khối Phòng/Ban */
-export async function repKinds(actor: Actor) {
-  const [reps, ids] = await Promise.all([prisma.unitRep.findMany({ where: { userId: actor.id }, select: { unit: true } }), assignedUserIds(actor.id)]);
-  const us = await prisma.user.findMany({ where: { id: { in: ids } }, select: { siteId: true, location: { select: { type: true } }, _count: { select: { projects: true } } } });
+/** Đại diện / người đánh giá Cấp 1: có phải không, phụ trách Công trình và/hoặc Phòng/Ban — 1 lần tính / request */
+const repInfo = cache(async (userId: string) => {
+  const [reps, ids] = await Promise.all([prisma.unitRep.findMany({ where: { userId }, select: { unit: true } }), assignedUserIds(userId)]);
+  const us = ids.length ? await prisma.user.findMany({ where: { id: { in: ids } }, select: { siteId: true, location: { select: { type: true } }, _count: { select: { projects: true } } } }) : [];
   const site = (u: (typeof us)[number]) => !!u.siteId || u._count.projects > 0 || u.location.type === "CLUSTER"; // công trường: có cụm, công trình làm việc hoặc nơi làm việc là Khu vực/Cụm
-  return { site: reps.some((r) => r.unit === "SITE") || us.some(site), block: reps.some((r) => r.unit === "BLOCK") || us.some((u) => !site(u)) };
+  return { rep: reps.length > 0 || ids.length > 0, site: reps.some((r) => r.unit === "SITE") || us.some(site), block: reps.some((r) => r.unit === "BLOCK") || us.some((u) => !site(u)) };
+});
+export async function repKinds(actor: Actor) {
+  const { site, block } = await repInfo(actor.id);
+  return { site, block };
 }
-
 export async function isRepresentative(actor: Actor) {
-  return (await prisma.unitRep.count({ where: { userId: actor.id } })) > 0 || (await prisma.evalAssign.count({ where: { evaluatorId: actor.id } })) > 0;
+  return (await repInfo(actor.id)).rep;
 }

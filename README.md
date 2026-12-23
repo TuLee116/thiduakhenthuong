@@ -53,7 +53,7 @@ Chi tiết vận hành: [docs/HUONG_DAN_QUAN_TRI.md](docs/HUONG_DAN_QUAN_TRI.md)
 Yêu cầu: Node.js ≥ 20.18, PostgreSQL 16.
 
 ```bash
-cp .env.example .env    # sửa DATABASE_URL; đặt STORAGE_DRIVER=local, LOCAL_STORAGE_SECRET (≥32 ký tự), SEED_DEMO_PASSWORD
+cp .env.example .env    # sửa DATABASE_URL, SEED_DEMO_PASSWORD
 npm install
 npx prisma migrate deploy
 npm run db:seed          # dữ liệu minh họa (vài giây)
@@ -95,7 +95,6 @@ Xem đầy đủ trong [`.env.example`](.env.example). Quan trọng:
 | `APP_URL` | URL công khai (dùng kiểm tra Origin chống CSRF) |
 | `APP_ENV` | `staging` (hiện băng rôn “dữ liệu minh họa”) hoặc `production` |
 | `ADMIN_MFA_REQUIRED` | `true` khi vận hành thật — bắt buộc TOTP cho chức năng quản trị |
-| `STORAGE_DRIVER`, `S3_*` | Kho tệp riêng tư (giữ cho kiểm tra sức khoẻ; luồng minh chứng cũ đã gỡ) |
 | `ARCHIVE_GITHUB_REPO`, `ARCHIVE_GITHUB_TOKEN` | Kho GitHub **riêng tư** lưu bản sao dữ liệu khi quản trị xoá |
 | `MAIL_FROM` + `RESEND_API_KEY` | Gửi email đặt lại mật khẩu |
 | `SESSION_IDLE_HOURS`, `SESSION_MAX_HOURS`, `TEMP_PASSWORD_HOURS` | Phiên và hạn mật khẩu tạm |
@@ -109,9 +108,8 @@ Tạo **2 môi trường tách biệt** trong cùng project Railway: `staging` v
 
 1. **Dịch vụ web** từ repo GitHub (nhánh `main`; staging có thể dùng nhánh riêng). `railway.json` đã khai báo: build `npm run build`, chạy migration trước khi triển khai (`preDeployCommand`), start `npm run start`, health check `/api/health`.
 2. **PostgreSQL** (plugin Railway) → đặt `DATABASE_URL=${{Postgres.DATABASE_URL}}`.
-3. **Bucket** (S3-compatible, riêng tư) → điền `S3_*` từ thông tin bucket.
-4. Biến môi trường theo `.env.example`. Production: `APP_ENV=production`, `ADMIN_MFA_REQUIRED=true`.
-5. Chỉ **staging**: chạy dữ liệu mô phỏng một lần — `railway run --environment staging npm run db:seed` (đặt `SEED_DEMO_PASSWORD`). Seed tự từ chối chạy khi `APP_ENV=production`.
+3. Biến môi trường theo `.env.example`. Production: `APP_ENV=production`, `ADMIN_MFA_REQUIRED=true`.
+4. Chỉ **staging**: chạy dữ liệu mô phỏng một lần — `railway run --environment staging npm run db:seed` (đặt `SEED_DEMO_PASSWORD`). Seed tự từ chối chạy khi `APP_ENV=production`.
 
 Mở rộng tải: phiên lưu trong CSDL nên có thể tăng số bản chạy (Replicas) mà không cần sticky session. Kết quả đo: 3 bản chạy đạt p95 < 2 giây với 150 phiên đồng thời nhịp dày (xem docs/KIEM_THU.md).
 
@@ -126,11 +124,11 @@ Script từ chối chạy nếu đã có chủ quản trị; mật khẩu tạm 
 ## Sao lưu và khôi phục
 
 ```bash
-DATABASE_URL=... STORAGE_DRIVER=s3 S3_BUCKET=... S3_ENDPOINT=... AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... ./scripts/backup.sh backups
-TARGET_DATABASE_URL=<CSDL rỗng để thử> TARGET_S3_BUCKET=<bucket thử> ... ./scripts/restore.sh backups/<thời_điểm>
+DATABASE_URL=... ./scripts/backup.sh backups
+TARGET_DATABASE_URL=<CSDL rỗng để thử> ./scripts/restore.sh backups/<thời_điểm>
 ```
 
-`backup.sh` tạo `pg_dump` + bản sao kho minh chứng + `SHA256SUMS`; `restore.sh` kiểm tra toàn vẹn và **dừng nếu sai lệch**. Đã thử khôi phục toàn phần trên môi trường phát triển (docs/KIEM_THU.md). **Bắt buộc thử lại trên staging Railway trước đợt thật.**
+`backup.sh` tạo `pg_dump` + `SHA256SUMS`; `restore.sh` kiểm tra toàn vẹn và **dừng nếu sai lệch**. Đã thử khôi phục toàn phần trên môi trường phát triển (docs/KIEM_THU.md). **Bắt buộc thử lại trên staging Railway trước đợt thật.**
 
 ## Bảo mật đã áp dụng
 

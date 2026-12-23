@@ -9,7 +9,6 @@ export const env = {
   tempPasswordHours: Number(process.env.TEMP_PASSWORD_HOURS ?? 72),
   adminMfaRequired: flag(process.env.ADMIN_MFA_REQUIRED),
   evidenceMaxMb: Number(process.env.EVIDENCE_MAX_MB ?? 10),
-  evidenceUrlTtl: Number(process.env.EVIDENCE_URL_TTL_SECONDS ?? 60),
   isProd: process.env.NODE_ENV === "production",
   /** Đuôi email công ty mặc định: nhập "test" → test@<đuôi> */
   /** Gửi email (quên mật khẩu): ưu tiên API Resend (chạy được trên mọi gói Railway), không có thì SMTP */

@@ -292,13 +292,19 @@ export async function limitBoard(actor: Actor, unitType: UnitType) {
   return out;
 }
 
+/** Bộ tính trần + đã dùng của 1 đợt (1 lần đọc CSDL) — dùng cho nhiều đơn vị / nhiều Cấp 1 */
+export async function limitViewer(periodId: string, unitType: UnitType) {
+  const [lim, use] = await Promise.all([limitsOf(periodId, unitType), usageOf(periodId, unitType)]);
+  const totalUse = { ...use.total, ranges: rangeUse(use.totalSets, lim.total.ranges) };
+  return (unitId: string, proposerId?: string): LimitView => {
+    const me = proposerId ? lim.ofP(proposerId) : NONE;
+    const meUse = proposerId ? { ...use.proposer(proposerId), ranges: rangeUse(use.psets.get(proposerId), me.ranges) } : count(newSets());
+    return { unit: lim.of(unitId), unitUse: { ...use.unit(unitId), ranges: rangeUse(use.sets.get(unitId), lim.of(unitId).ranges) }, total: lim.total, totalUse, me, meUse };
+  };
+}
 /** Trần + đã dùng của từng đơn vị (+ tầng Cấp 1 của proposerId) — hiện trên BTH Cấp 1 / BKS */
 export async function limitView(periodId: string, unitType: UnitType, unitIds: string[], proposerId?: string) {
-  const lim = await limitsOf(periodId, unitType);
-  const use = await usageOf(periodId, unitType);
-  const me = proposerId ? lim.ofP(proposerId) : NONE;
-  const meUse = proposerId ? { ...use.proposer(proposerId), ranges: rangeUse(use.psets.get(proposerId), me.ranges) } : count(newSets());
-  const totalUse = { ...use.total, ranges: rangeUse(use.totalSets, lim.total.ranges) };
-  return new Map(unitIds.map((id) => [id, { unit: lim.of(id), unitUse: { ...use.unit(id), ranges: rangeUse(use.sets.get(id), lim.of(id).ranges) }, total: lim.total, totalUse, me, meUse }]));
+  const view = await limitViewer(periodId, unitType);
+  return new Map(unitIds.map((id) => [id, view(id, proposerId)]));
 }
 export type LimitView = { unit: Caps; unitUse: Use; total: Caps; totalUse: Use; me: Caps; meUse: Use };

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { EVAL_STATUS } from "@/lib/labels";
 
 type Progress = { DRAFT: number; RETURNED: number; IN_REVIEW: number; PENDING_FINAL: number; FINALIZED: number; total: number };
@@ -28,26 +27,6 @@ export function StageBar({ p }: { p: Progress }) {
     <div className="seg" role="img" aria-label={STEPS.map(([k]) => `${STEP_FULL[k]} ${p[k]}`).join(", ")}>
       {STEPS.map(([k, , c]) => (p[k] ? <span key={k} title={`${STEP_FULL[k]}: ${p[k]}`} style={{ width: `${(p[k] / p.total) * 100}%`, background: c }} /> : null))}
     </div>
-  );
-}
-
-/** Thẻ tiến độ 3 cấp của 1 loại phiếu: % đã chốt + thanh + số từng bước */
-export function ProgressCard({ title, p, href, empty }: { title: string; p: Progress; href?: string; empty?: string }) {
-  return (
-    <section className="card flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="!mb-0 leading-snug">{href && p.total ? <Link href={href} className="row-link">{title}</Link> : title}</h3>
-        {p.total > 0 && <div className="shrink-0 whitespace-nowrap text-right leading-tight"><div className="text-lg font-bold tabular-nums">{pct(p.FINALIZED, p.total)}%</div><div className="text-[11px] text-[var(--shell-muted)]">{p.FINALIZED}/{p.total} đã chốt</div></div>}
-      </div>
-      {p.total ? (
-        <>
-          <StageBar p={p} />
-          <ul className="stage-legend">
-            {STEPS.filter(([k]) => p[k] > 0).map(([k, , c]) => <li key={k}><i className="dot" style={{ background: c }} />{STEP_FULL[k]}<b>{p[k]}</b></li>)}
-          </ul>
-        </>
-      ) : <p className="text-sm text-[var(--shell-muted)]">{empty ?? "Chưa có phiếu."}</p>}
-    </section>
   );
 }
 
@@ -87,8 +66,6 @@ export function ClassBar({ classes }: { classes: { label: string; n: number }[] 
     </div>
   );
 }
-/** Giữ tên cũ cho chỗ khác còn dùng */
-export const ClassChips = ClassBar;
 
 export function ClassLabel({ label }: { label: string | null | undefined }) {
   if (!label) return <span className="text-[var(--shell-muted)]">—</span>;
@@ -122,18 +99,6 @@ export function StatusBadge({ s }: { s: keyof typeof EVAL_STATUS }) {
 }
 
 export const fmt = (v: number | null | undefined, d = 2) => (v === null || v === undefined ? "—" : v.toLocaleString("vi-VN", { maximumFractionDigits: d }));
-
-/** Ô số liệu tóm tắt */
-export function StatTile({ label, value, sub, href, tone }: { label: string; value: string | number; sub?: React.ReactNode; href?: string; tone?: "warn" | "ok" }) {
-  const body = (
-    <div className="stat-tile">
-      <span className="stat-label">{label}</span>
-      <span className={`stat-value ${tone === "warn" ? "!text-amber-600" : tone === "ok" ? "!text-emerald-600" : ""}`}>{value}</span>
-      {sub && <span className="stat-sub">{sub}</span>}
-    </div>
-  );
-  return <section className="card !p-0">{href ? <Link href={href} className="block no-underline">{body}</Link> : body}</section>;
-}
 
 /** Chọn đợt (form GET) */
 export function PeriodPicker({ periods, value, action }: { periods: { id: string; name: string; code: string }[]; value: string; action: string }) {

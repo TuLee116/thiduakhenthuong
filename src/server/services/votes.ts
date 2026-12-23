@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { isSimPeriod, SIM_PREFIX } from "@/lib/demo";
 import Decimal from "decimal.js";
 import { VoteMode, VoteStatus, VoteTargetType, type Prisma, type VoteCampaign } from "@prisma/client";
@@ -117,8 +118,6 @@ function pickConfig(c: VoteCampaign) {
 
 /** Chỉ TÀI KHOẢN ĐÁNH GIÁ (đăng nhập được) mới bình chọn — CBNV được đánh giá không có tài khoản không bao giờ là người bầu */
 export const ACTIVE_ACCOUNT = (demo: boolean): Prisma.UserWhereInput => ({ active: true, deletedAt: null, isDemo: demo });
-/** Cấu hình cũ (theo cấp bậc / chức vụ): chỉ tài khoản đánh giá */
-export const VOTER_ACCOUNT = (demo: boolean): Prisma.UserWhereInput => ({ ...ACTIVE_ACCOUNT(demo), evaluator: true });
 /** Danh sách chọn người bình chọn: Ban Điều hành (cấp bậc nhóm "Ban Điều hành") thuộc công trình — không bắt buộc tài khoản đánh giá */
 export const SITE_EXEC = (demo: boolean): Prisma.UserWhereInput => ({
   AND: [ACTIVE_ACCOUNT(demo), { grade: { name: { contains: "Ban Điều hành", mode: "insensitive" } } },
@@ -250,27 +249,27 @@ const isOwnUnit = (t: Pick<VoteTarget, "targetType" | "targetId">, u: { departme
   (t.targetType === VoteTargetType.DEPARTMENT && t.targetId === u.departmentId) || (t.targetType === VoteTargetType.BLOCK && t.targetId === u.department.blockId);
 
 /** Các cuộc bình chọn ĐANG MỞ mà người dùng đủ điều kiện, kèm trạng thái đã gửi */
-export async function myVotes(actor: Actor) {
-  const u = await voterProfile(actor.id);
+/** Mọi cuộc bình chọn có tên người dùng — 1 lần truy vấn / request (dùng chung cho chuông thông báo, menu, trang Bình chọn) */
+const myCampaigns = cache(async (actorId: string) => {
+  const u = await voterProfile(actorId);
   if (!u.active || u.deletedAt) return [];
-  const open = await prisma.voteCampaign.findMany({
-    where: { status: VoteStatus.OPEN, period: u.isDemo ? { isDemo: true, code: { startsWith: SIM_PREFIX } } : { NOT: { isDemo: true, code: { startsWith: SIM_PREFIX } } }, OR: [{ voterUserIds: { has: u.id } }, ...(u.evaluator ? [{ voterGradeIds: { has: u.gradeId } }, { voterPositionIds: { has: u.positionId } }] : [])] },
-    include: { period: { select: { name: true } }, ballots: { where: { voterId: actor.id }, select: { submittedAt: true } } },
-    orderBy: { openedAt: "desc" },
+  return prisma.voteCampaign.findMany({
+    where: { period: u.isDemo ? { isDemo: true, code: { startsWith: SIM_PREFIX } } : { NOT: { isDemo: true, code: { startsWith: SIM_PREFIX } } }, OR: [{ voterUserIds: { has: u.id } }, ...(u.evaluator ? [{ voterGradeIds: { has: u.gradeId } }, { voterPositionIds: { has: u.positionId } }] : [])] },
+    select: { id: true, name: true, status: true, openedAt: true, createdAt: true, period: { select: { name: true, status: true } }, ballots: { where: { voterId: actorId }, select: { submittedAt: true } } },
+    orderBy: { createdAt: "desc" },
   });
-  return open.map((c) => ({ id: c.id, name: c.name, period: c.period.name, submittedAt: c.ballots[0]?.submittedAt ?? null }));
+});
+
+/** Cuộc bình chọn đang mở có tên mình (mới mở trước) */
+export async function myVotes(actor: Actor) {
+  return (await myCampaigns(actor.id)).filter((c) => c.status === VoteStatus.OPEN)
+    .sort((a, b) => +(b.openedAt ?? 0) - +(a.openedAt ?? 0))
+    .map((c) => ({ id: c.id, name: c.name, period: c.period.name, submittedAt: c.ballots[0]?.submittedAt ?? null }));
 }
 
 /** Mọi cuộc bình chọn có tên mình (kể cả chưa mở / đã đóng) — trang Bình chọn báo đúng trạng thái */
 export async function myVoteList(actor: Actor) {
-  const u = await voterProfile(actor.id);
-  if (!u.active || u.deletedAt) return [];
-  const rows = await prisma.voteCampaign.findMany({
-    where: { period: u.isDemo ? { isDemo: true, code: { startsWith: SIM_PREFIX } } : { NOT: { isDemo: true, code: { startsWith: SIM_PREFIX } } }, OR: [{ voterUserIds: { has: u.id } }, ...(u.evaluator ? [{ voterGradeIds: { has: u.gradeId } }, { voterPositionIds: { has: u.positionId } }] : [])] },
-    include: { period: { select: { name: true, status: true } }, ballots: { where: { voterId: actor.id }, select: { submittedAt: true } } },
-    orderBy: { createdAt: "desc" },
-  });
-  return rows.filter((c) => c.period.status !== "PUBLISHED" || c.status !== VoteStatus.DRAFT)
+  return (await myCampaigns(actor.id)).filter((c) => c.period.status !== "PUBLISHED" || c.status !== VoteStatus.DRAFT)
     .map((c) => ({ id: c.id, name: c.name, period: c.period.name, status: c.status, submittedAt: c.ballots[0]?.submittedAt ?? null }));
 }
 

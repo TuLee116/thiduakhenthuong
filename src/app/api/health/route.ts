@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { storageHealthy } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +24,7 @@ async function check() {
       FROM "_prisma_migrations"`;
     if (!m || m.ok === 0 || m.bad > 0)
       return NextResponse.json({ status: "error", db: "ok", schema: "not_migrated" }, { status: 503 });
-    const storage = await storageHealthy();
-    return NextResponse.json({ status: "ok", db: "ok", storage: storage ? "configured" : "missing", ms: Date.now() - t });
+    return NextResponse.json({ status: "ok", db: "ok", ms: Date.now() - t });
   } catch (e) {
     // Bảng _prisma_migrations chưa có = CSDL trắng chưa tạo bảng
     const missing = e instanceof Error && /_prisma_migrations|does not exist/.test(e.message);

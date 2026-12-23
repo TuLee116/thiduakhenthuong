@@ -19,7 +19,6 @@ import { isLevel2 } from "@/lib/levels";
 const KEY = "nomination-awards";
 /** Điều kiện thời gian làm việc (tính đến cuối kỳ): ALL = mọi CBNV · FULL = chỉ CBNV đủ 6 tháng · NEW = chỉ CBNV chưa đủ 6 tháng */
 export type Tenure = "ALL" | "FULL" | "NEW";
-export const TENURE_LABEL: Record<Tenure, string> = { ALL: "Tất cả CBNV", FULL: "Đủ 6 tháng", NEW: "Chưa đủ 6 tháng" };
 export type AwardTitle = { code: string; name: string; short: string; needsText: boolean; active: boolean; tenure: Tenure };
 /** Danh hiệu cho được người này không (short = chưa đủ 6 tháng) */
 export const tenureOk = (t: Pick<AwardTitle, "tenure"> | undefined, short: boolean) => !t || t.tenure === "ALL" || (t.tenure === "FULL" ? !short : short);

@@ -30,8 +30,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!a) redirect("/dang-nhap");
   if (a.mustChangePassword) redirect("/doi-mat-khau");
   const logo = themeImage("logo");
-  const [essay, tasks, kpiCum, kpiBch, rep, overview, paused, kpiKhoi] = await Promise.all([hasEssayAccess(a), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a), canSeeOverview(a),
-    prisma.period.findFirst({ where: { paused: true, status: { in: ["OPEN", "CLOSED"] }, ...periodScope(a) }, select: { name: true } }), hasBlockKpiAccess(a)]);
+  // Mọi truy vấn của khung (menu, chuông, quyền) chạy song song — 1 lượt chờ CSDL thay vì nhiều lượt nối tiếp
+  const [essay, tasks, kpiCum, kpiBch, rep, overview, paused, kpiKhoi, muc, repKind, loginReqs] = await Promise.all([hasEssayAccess(a), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a), canSeeOverview(a),
+    prisma.period.findFirst({ where: { paused: true, status: { in: ["OPEN", "CLOSED"] }, ...periodScope(a) }, select: { name: true } }), hasBlockKpiAccess(a),
+    mucFor(a), repKinds(a), canHandleLoginRequests(a) ? pendingLoginRequests(a) : Promise.resolve(0)]);
   const adminNav = [
     ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
     ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }, { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }] : []),
@@ -52,8 +54,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ...(runKids.length ? [{ href: runKids[0].href, label: "Điều hành đợt", icon: "check" as const, children: runKids }] : []),
     ...(sysKids.length ? [{ href: sysKids[0].href, label: "Hệ thống", icon: "admin" as const, children: sysKids }] : []),
   ];
-  const muc = await mucFor(a);
-  const repKind = rep ? await repKinds(a) : { site: false, block: false };
   const groups: NavGroup[] = [
     {
       title: "Chính",
@@ -62,7 +62,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...(overview ? [{ href: "/tong-quan", label: "Tổng quan", icon: "home" as const }, { href: "/bao-cao", label: "Kết quả đánh giá", icon: "report" as const, children: MUC.filter((m) => muc.includes(m.key)).map((m) => ({ href: `/bao-cao/${m.slug}`, label: `${m.no}. ${m.title.replace(/^KQĐG /, "")}` })) }] : []),
         // Bình chọn phòng ban: luôn có trên menu (chưa có cuộc bình chọn cho mình thì trang báo trống)
         { href: "/binh-chon", label: "Bình chọn phòng ban", icon: "chart" as const, badge: tasks.votes },
-        ...(canHandleLoginRequests(a) ? [{ href: "/yeu-cau-dang-nhap", label: "Cấp lại đăng nhập", icon: "people" as const, badge: await pendingLoginRequests(a) }] : []),
+        ...(canHandleLoginRequests(a) ? [{ href: "/yeu-cau-dang-nhap", label: "Cấp lại đăng nhập", icon: "people" as const, badge: loginReqs }] : []),
         ...(canManageLeaders(a) ? [{ href: "/ban-lanh-dao", label: "Ban Lãnh đạo", icon: "people" as const }] : []),
         { href: "/huong-dan", label: "Hướng dẫn", icon: "help" },
       ],
@@ -73,8 +73,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       items: [
         ...(kpiCum ? [{ href: "/kpi-cum", label: "Tập thể Công trình", icon: "site" as const, badge: tasks.kpi }] : []),
         ...(kpiKhoi ? [{ href: "/kpi-khoi", label: "Tập thể Khối Phòng/Ban", icon: "office" as const, badge: tasks.block }] : []),
-        ...(kpiBch || repKind.site ? [{ href: "/kpi-bch", label: "Cá nhân Công trình", icon: "self" as const, badge: tasks.bch }] : []),
-        ...(essay || repKind.block ? [{ href: "/phieu-tu-luan", label: "Cá nhân Khối Phòng/Ban", icon: "briefcase" as const, badge: tasks.essay }] : []),
+        ...(kpiBch || (rep && repKind.site) ? [{ href: "/kpi-bch", label: "Cá nhân Công trình", icon: "self" as const, badge: tasks.bch }] : []),
+        ...(essay || (rep && repKind.block) ? [{ href: "/phieu-tu-luan", label: "Cá nhân Khối Phòng/Ban", icon: "briefcase" as const, badge: tasks.essay }] : []),
       ],
     },
     ...(adminNav.length ? [{ title: "Quản trị", items: adminGroups }] : []),

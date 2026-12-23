@@ -15,9 +15,9 @@ import type { Actor } from "@/lib/auth";
 import { isAssessor, isLevel2, isLevel3 } from "@/lib/levels";
 import { periodScope } from "@/lib/demo";
 import { proposalBoard, proposeBch, withdrawBch } from "./proposals";
-import { proposeEssay, withdrawEssay } from "./essay";
+import { withdrawEssay } from "./essay";
 import { level1Scores } from "./bch-kpi-sheets";
-import { ensureRoom, limitView, lockLimits, overLimits } from "./nomination-limits";
+import { ensureRoom, limitView, limitViewer, lockLimits, overLimits } from "./nomination-limits";
 import { awardTitles, tenureOk } from "./award-titles";
 
 export const REVIEW_NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"] as const;
@@ -78,7 +78,7 @@ export async function nominationBoard(actor: Actor) {
     for (const bl of pp.blocks) for (const m of bl.members) if (m.sheet) sheetStatus.set(m.sheet.id, m.sheet.status as EvalStatus);
   }
   const lv = new Map<string, Awaited<ReturnType<typeof limitView>>>();
-  for (const pp of b.periods) for (const t of ["SITE", "BLOCK"] as const) lv.set(`${pp.period.id}:${t}`, await limitView(pp.period.id, t, t === "SITE" ? pp.sites.map((s) => s.site.id) : pp.blocks.map((x) => x.block.id), actor.id));
+  await Promise.all(b.periods.flatMap((pp) => (["SITE", "BLOCK"] as const).map(async (t) => lv.set(`${pp.period.id}:${t}`, await limitView(pp.period.id, t, t === "SITE" ? pp.sites.map((s) => s.site.id) : pp.blocks.map((x) => x.block.id), actor.id)))));
   const unit = (periodId: string, type: "SITE" | "BLOCK", id: string, name: string, members: { id: string; name: string; position: string; title?: string | null; selectable: boolean }[]) => {
     const l = lists.find((x) => x.periodId === periodId && x.unitType === type && x.unitId === id) ?? null;
     return {
@@ -302,9 +302,11 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
   for (const l of [...lists].flatMap((x) => x.items.map((i) => ({ i, l: x }))).sort((a, b) => +a.i.createdAt - +b.i.createdAt)) { const k = `${l.l.periodId}:${l.i.userId}`; if (!firstBy.has(k)) firstBy.set(k, l.l.proposerId); }
   const pnames = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(firstBy.values())] } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
   const lv = new Map<string, Awaited<ReturnType<typeof limitView>>>();
-  for (const k of new Set(vis.map((l) => `${l.periodId}|${l.proposerId}`))) {
-    const [pid, by] = k.split("|");
-    lv.set(k, await limitView(pid, unitType, vis.filter((l) => l.periodId === pid && l.proposerId === by).map((l) => l.unitId), by));
+  // 1 lần đọc trần + đã dùng mỗi đợt, rồi tính cho từng Cấp 1 (không đọc lại CSDL theo từng người)
+  const viewers = new Map(await Promise.all([...new Set(vis.map((l) => l.periodId))].map(async (pid) => [pid, await limitViewer(pid, unitType)] as const)));
+  for (const l of vis) {
+    const k = `${l.periodId}|${l.proposerId}`;
+    lv.set(k, (lv.get(k) ?? new Map()).set(l.unitId, viewers.get(l.periodId)!(l.unitId, l.proposerId)));
   }
   return vis.map((l) => ({
     id: l.id, limit: lv.get(`${l.periodId}|${l.proposerId}`)?.get(l.unitId) ?? null, periodId: l.periodId, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt, period: l.period.name,
