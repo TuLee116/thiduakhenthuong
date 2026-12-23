@@ -8,7 +8,7 @@ import { api, ErrorBox, type ApiError } from "@/components/client";
 import { LimitBar, NO_CAPS, type LimitView } from "./limits";
 import { awardLabel, type AwardOpt } from "./awards";
 
-type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: { note: string | null; priority: number | null; reason: string | null } };
+type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; /** chưa đủ 6 tháng */ short?: boolean; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: { note: string | null; priority: number | null; reason: string | null } };
 export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; items: Item[] };
 const NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"];
 /** Cấp bậc so tự nhiên (2D < 3A < 3B < 4A < 5); chưa có xếp cuối */
@@ -130,7 +130,7 @@ function Row({ it, i, unit, site, edit, saveCol, awards }: { it: Item; i: number
   const kpiHref = it.sheetId ? `${it.sheetType === "BCH" ? "/kpi-bch" : "/phieu-tu-luan"}/${it.sheetId}` : null;
   return (
     <tr>
-      <td className="xl-n">{i + 4}</td><td className="text-center">{i + 1}</td><td className="font-semibold">{it.name}{it.proposedBy && <span className="nb-by font-normal">Kiêm nhiệm · do <b>{it.proposedBy}</b> đề xuất</span>}</td><td>{it.position}</td><td className="text-center font-semibold">{it.grade || "—"}</td><td className="text-xs">{unit}</td>
+      <td className="xl-n">{i + 4}</td><td className="text-center">{i + 1}</td><td className="font-semibold">{it.name}{it.short && <> <span className="nb-new font-semibold">Chưa đủ 6 tháng</span></>}{it.proposedBy && <span className="nb-by font-normal">Kiêm nhiệm · do <b>{it.proposedBy}</b> đề xuất</span>}</td><td>{it.position}</td><td className="text-center font-semibold">{it.grade || "—"}</td><td className="text-xs">{unit}</td>
       <td>{awardLabel(awards, it.award, it.awardOther)}</td>
       <td className="whitespace-nowrap text-center font-semibold">{it.priority ? `Ưu tiên ${it.priority}` : "—"}</td>
       {site && <td className="text-center font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td>}

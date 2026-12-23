@@ -223,3 +223,29 @@ describe("Phân công chấm cá nhân (cột Người đánh giá)", () => {
     expect(b.periods[0].blocks.every((x) => !x.unitSheet.enabled)).toBe(true); // không lập phiếu tập thể
   });
 });
+
+describe("Phân công: sheet CBNV chưa đủ 6 tháng", () => {
+  it("CBNV ở sheet “chưa đủ 6 tháng” vẫn được phân công và đánh dấu chưa đủ 6 tháng; sheet chính = đủ 6 tháng", async () => {
+    const f = await buildFixture();
+    await prisma.user.update({ where: { id: f.emp.id }, data: { tenureShort: true } }); // trước đây chưa đủ → nay đủ
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("CBNV");
+    ws.getRow(10).values = ["SĐ", "STT", "HỌ VÀ TÊN", "NGÀY SINH", "GIỚI TÍNH", "CHỨC VỤ", "CÔNG TRÌNH", "KHU VỰC", "TÊN CỤM CÔNG TRÌNH", "NGƯỜI ĐÁNH GIÁ"];
+    ws.getRow(11).values = [1, 1, "EMP", null, null, "Kỹ sư", null, null, null, "CHT"];
+    const sh = wb.addWorksheet("DS CHUA DU 6 THANG");
+    sh.getCell("A1").value = "DANH SÁCH CBNV CHƯA ĐỦ 6 THÁNG LÀM VIỆC";
+    sh.getRow(4).values = ["STT", "HỌ VÀ TÊN", "NGÀY SINH", "GIỚI TÍNH", "CHỨC VỤ", "CÔNG TRÌNH", "KHU VỰC", "TÊN CỤM CÔNG TRÌNH", "NGƯỜI ĐÁNH GIÁ"];
+    sh.getRow(5).values = [1, "EMPB", null, null, "Kỹ sư", null, null, null, "TPB"];
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const rows = await parseAssignmentFile(buf);
+    expect(rows.map((r) => [r.name, r.short])).toEqual([["EMP", false], ["EMPB", true]]);
+    const p = await previewAssignments(f.adminA, "ds.xlsx", buf);
+    expect([p.errors, p.subjects, p.tenure]).toEqual([[], 2, { full: 1, short: 1, changed: 2 }]);
+    await commitAssignments(f.adminA, p.batchId);
+    const us = await prisma.user.findMany({ where: { id: { in: [f.emp.id, f.empB.id, f.empVP.id] } }, select: { id: true, tenureShort: true } });
+    expect(Object.fromEntries(us.map((u) => [u.id, u.tenureShort]))).toEqual({ [f.emp.id]: false, [f.empB.id]: true, [f.empVP.id]: false });
+    expect(await prisma.evalAssign.count({ where: { userId: f.empB.id, evaluatorId: f.tpB.id } })).toBe(1);
+    // File không có sheet chưa đủ 6 tháng → giữ nguyên
+    expect((await previewAssignments(f.adminA, "ds.xlsx", await fileOf([["EMP", "CHT"]]))).tenure).toBeNull();
+  });
+});

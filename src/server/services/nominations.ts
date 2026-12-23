@@ -18,7 +18,7 @@ import { proposalBoard, proposeBch, withdrawBch } from "./proposals";
 import { proposeEssay, withdrawEssay } from "./essay";
 import { level1Scores } from "./bch-kpi-sheets";
 import { ensureRoom, limitView, lockLimits, overLimits } from "./nomination-limits";
-import { awardTitles } from "./award-titles";
+import { awardTitles, tenureOk } from "./award-titles";
 
 export const REVIEW_NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"] as const;
 export const CONDITIONS = [
@@ -62,8 +62,9 @@ export async function nominationBoard(actor: Actor) {
   const b = await proposalBoard(actor);
   await adoptExisting(actor, b);
   const lists = await prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: true } });
-  const users = await prisma.user.findMany({ where: { id: { in: [...new Set(b.periods.flatMap((pp) => [...pp.sites.flatMap((s) => s.members.map((m) => m.id)), ...pp.blocks.flatMap((x) => x.members.map((m) => m.id))]))] } }, select: { id: true, grade: { select: { code: true } } } });
+  const users = await prisma.user.findMany({ where: { id: { in: [...new Set(b.periods.flatMap((pp) => [...pp.sites.flatMap((s) => s.members.map((m) => m.id)), ...pp.blocks.flatMap((x) => x.members.map((m) => m.id))]))] } }, select: { id: true, tenureShort: true, grade: { select: { code: true } } } });
   const grade = new Map(users.map((u) => [u.id, u.grade.code]));
+  const short = new Set(users.filter((u) => u.tenureShort).map((u) => u.id)); // chưa đủ 6 tháng
   // Kiêm nhiệm: người đề xuất = dòng BTH sớm nhất của người đó trong đợt — chỉ người đề xuất gỡ được
   const mineIds = lists.flatMap((l) => l.items.map((i) => i.userId));
   const firsts = mineIds.length ? await prisma.nomination.findMany({ where: { userId: { in: mineIds }, list: { periodId: { in: lists.map((l) => l.periodId) } } }, orderBy: { createdAt: "asc" }, select: { userId: true, list: { select: { periodId: true, proposerId: true } } } }) : [];
@@ -86,7 +87,9 @@ export async function nominationBoard(actor: Actor) {
       members: members.map((m) => {
         const it = l?.items.find((i) => i.userId === m.id) ?? null;
         return {
-          userId: m.id, name: m.name, position: m.position, title: m.title ?? null, grade: grade.get(m.id) ?? null, selectable: m.selectable,
+          userId: m.id, name: m.name, position: m.position, title: m.title ?? null, grade: grade.get(m.id) ?? null, short: short.has(m.id),
+          // Chưa đủ 6 tháng: chỉ phiếu đề xuất (không cần phiếu KPI chức danh) → chọn được dù chức vụ chưa gắn chức danh KPI
+          selectable: m.selectable || short.has(m.id),
           item: it ? {
             // Cấp 1 không thấy ai đề xuất — chỉ biết dòng này do Cấp 1 khác đề xuất (không gỡ được)
             byOther: (() => { const by = firstBy.get(`${periodId}:${m.id}`); return !!by && by !== actor.id; })(),
@@ -147,8 +150,8 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
     await ensureRoom(prisma, { ...where, award: "", people: true }); // vượt trần số người → chặn trước khi tạo phiếu KPI
     let sheetId: string | null = null;
     let fresh = true;
-    // Cá nhân Khối Phòng/Ban: chỉ điền phiếu đề xuất — không tạo phiếu KPI / tự luận
-    if (sheetType === "BCH") try {
+    // Cá nhân Khối Phòng/Ban và CBNV chưa đủ 6 tháng: chỉ điền phiếu đề xuất — không tạo phiếu KPI / tự luận
+    if (sheetType === "BCH" && !m.short) try {
       sheetId = (await proposeBch(actor, b.periodId, b.userId)).id;
     } catch (e) {
       if (!(e instanceof AppError && e.code === "CONFLICT")) throw e; // đã có phiếu → dùng phiếu của mình
@@ -210,6 +213,8 @@ export async function saveNomination(actor: Actor, id: string, input: unknown) {
   if (d.award && d.award !== it.award) {
     const t = (await awardTitles()).find((x) => x.code === d.award);
     if (!t || !t.active) throw invalid("Danh hiệu không tồn tại hoặc đã ẩn");
+    const short = !!(await prisma.user.findUnique({ where: { id: it.userId }, select: { tenureShort: true } }))?.tenureShort;
+    if (!tenureOk(t, short)) throw invalid(`“${t.name}” ${t.tenure === "FULL" ? "chỉ dành cho CBNV đủ 6 tháng làm việc" : "chỉ dành cho CBNV chưa đủ 6 tháng làm việc"}`);
     const unitName = (ut === "SITE" ? await prisma.site.findUnique({ where: { id: it.list.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: it.list.unitId }, select: { name: true } }))?.name;
     await prisma.$transaction(async (tx) => {
       await lockLimits(tx, it.list.periodId, ut);
@@ -227,7 +232,9 @@ export async function submitNominationList(actor: Actor, listId: string) {
   if (l.proposerId !== actor.id) throw forbidden();
   if (!editable(l.status) || !openPeriod(l.period)) throw invalid("BTH đã gửi hoặc đợt không mở");
   if (!l.items.length) throw invalid("Chưa chọn CBNV nào để đề xuất");
-  const names = new Map((await prisma.user.findMany({ where: { id: { in: l.items.map((i) => i.userId) } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
+  const us = await prisma.user.findMany({ where: { id: { in: l.items.map((i) => i.userId) } }, select: { id: true, fullName: true, tenureShort: true } });
+  const names = new Map(us.map((u) => [u.id, u.fullName]));
+  const short = new Set(us.filter((u) => u.tenureShort).map((u) => u.id));
   const bch = await prisma.bchKpiSheet.findMany({ where: { id: { in: l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!) } }, select: { id: true, status: true } });
   const ess = await prisma.essaySheet.findMany({ where: { id: { in: l.items.filter((i) => i.sheetType === "ESSAY" && i.sheetId).map((i) => i.sheetId!) } }, select: { id: true, status: true } });
   const st = new Map([...bch, ...ess].map((x) => [x.id, x.status]));
@@ -238,9 +245,10 @@ export async function submitNominationList(actor: Actor, listId: string) {
     const why = [
       ...(!i.award ? ["chọn danh hiệu đề xuất"] : []),
       ...(titles.find((t) => t.code === i.award)?.needsText && !i.awardOther?.trim() ? ["ghi rõ nội dung khen thưởng"] : []),
+      ...(i.award && !tenureOk(titles.find((t) => t.code === i.award), short.has(i.userId)) ? [short.has(i.userId) ? "chưa đủ 6 tháng — chọn danh hiệu khác" : "danh hiệu chỉ dành cho CBNV chưa đủ 6 tháng"] : []),
       ...(!f?.reason?.trim() ? ["phiếu đề xuất (mục II)"] : []),
-      // Cá nhân Khối Phòng/Ban: chỉ cần phiếu đề xuất (không có phiếu KPI)
-      ...(i.sheetType === "BCH" && (!i.sheetId || !SENT.has(st.get(i.sheetId) as EvalStatus)) ? ["phiếu KPI chưa gửi Cấp 2"] : []),
+      // Cá nhân Khối Phòng/Ban, CBNV chưa đủ 6 tháng: chỉ cần phiếu đề xuất (không có phiếu KPI)
+      ...(i.sheetType === "BCH" && !short.has(i.userId) && (!i.sheetId || !SENT.has(st.get(i.sheetId) as EvalStatus)) ? ["phiếu KPI chưa gửi Cấp 2"] : []),
     ];
     if (why.length) miss.push(`${names.get(i.userId) ?? "—"}: ${why.join(", ")}`);
   }
@@ -286,7 +294,7 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
   const lists = await prisma.nominationList.findMany({ where: { unitType, period: periodScope(actor) }, include: { items: { orderBy: { createdAt: "asc" } }, period: { select: { id: true, name: true, isDemo: true } } }, orderBy: [{ submittedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }] });
   const vis = lists;
   const uids = vis.flatMap((l) => [l.proposerId, ...l.items.map((i) => i.userId)]);
-  const users = new Map((await prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, grade: { select: { code: true } } } })).map((u) => [u.id, u]));
+  const users = new Map((await prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, tenureShort: true, position: { select: { name: true } }, grade: { select: { code: true } } } })).map((u) => [u.id, u]));
   const units = unitType === "SITE" ? await prisma.site.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } }) : await prisma.block.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } });
   const scores = await level1Scores(vis.flatMap((l) => l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!)));
   // Kiêm nhiệm: người đề xuất = dòng BTH sớm nhất của người đó trong đợt (BKS / Lãnh đạo thấy; Cấp 1 không thấy)
@@ -304,7 +312,7 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
     items: l.items.map((i) => {
       const u = users.get(i.userId);
       const by = firstBy.get(`${l.periodId}:${i.userId}`);
-      return { proposedBy: by && by !== l.proposerId ? pnames.get(by) ?? "—" : null, id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code || "", award: i.award, awardOther: i.awardOther, priority: i.priority, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } };
+      return { proposedBy: by && by !== l.proposerId ? pnames.get(by) ?? "—" : null, short: !!u?.tenureShort, id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code || "", award: i.award, awardOther: i.awardOther, priority: i.priority, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } };
     }),
   }));
 }
@@ -314,7 +322,7 @@ export async function getNomination(actor: Actor, id: string) {
   const it = await loadItem(id);
   const mine = it.list.proposerId === actor.id;
   if (!mine && !canReview(actor) && !actor.seesAllResults) throw forbidden("Bạn không có quyền xem phiếu đề xuất này");
-  const u = await prisma.user.findUniqueOrThrow({ where: { id: it.userId }, select: { fullName: true, titleText: true, position: { select: { name: true } }, grade: { select: { code: true } } } });
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: it.userId }, select: { fullName: true, titleText: true, tenureShort: true, position: { select: { name: true } }, grade: { select: { code: true } } } });
   const unit = it.list.unitType === "SITE" ? await prisma.site.findUnique({ where: { id: it.list.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: it.list.unitId }, select: { name: true } });
   const peers = await prisma.nomination.findMany({ where: { listId: it.listId }, orderBy: { createdAt: "asc" }, select: { id: true, userId: true } });
   const pn = new Map((await prisma.user.findMany({ where: { id: { in: peers.map((x) => x.userId) } }, select: { id: true, fullName: true, titleText: true, position: { select: { name: true } } } })).map((x) => [x.id, x]));
@@ -322,7 +330,7 @@ export async function getNomination(actor: Actor, id: string) {
   return {
     id: it.id, listId: it.listId, listStatus: it.list.status, returnReason: it.list.returnReason, period: { id: it.list.periodId, name: it.list.period.name },
     unitType: it.list.unitType, unit: unit?.name ?? "—",
-    person: { name: u.fullName, position: u.titleText || u.position.name, grade: u.grade.code },
+    person: { name: u.fullName, position: u.titleText || u.position.name, grade: u.grade.code, short: u.tenureShort },
     award: it.award, awardOther: it.awardOther, priority: it.priority, form: formSchema.parse(it.form ?? {}),
     sheetId: it.sheetId, sheetType: it.sheetType, kpi,
     review: { note: it.reviewNote, priority: it.reviewPriority, reason: it.reviewReason },

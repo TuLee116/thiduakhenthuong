@@ -4,6 +4,7 @@
  *  - Xóa danh hiệu đang có người được đề xuất: bắt buộc chọn danh hiệu khác để chuyển các đề xuất đó sang (ghi nhật ký).
  *  - Trần suất (BKS đặt) theo mã danh hiệu; xóa danh hiệu thì bỏ luôn trần của nó.
  *  - Ẩn = Cấp 1 không chọn mới được; người đang giữ danh hiệu đó vẫn giữ nguyên.
+ *  - Điều kiện thời gian làm việc từng danh hiệu: Tất cả / Đủ 6 tháng / Chưa đủ 6 tháng (mặc định Xuất sắc, Tốt = đủ 6 tháng).
  * Lưu ở SiteSetting key "nomination-awards" (dùng chung mọi đợt). Chưa lưu lần nào → danh sách khởi tạo 3 danh hiệu
  * (Xuất sắc / Tốt / Khác — các mã cũ XS / TOT / KHAC của dữ liệu đã có), sửa / xóa được như mọi danh hiệu khác.
  */
@@ -16,12 +17,19 @@ import { canAdmin, type Actor } from "@/lib/auth";
 import { isLevel2 } from "@/lib/levels";
 
 const KEY = "nomination-awards";
-export type AwardTitle = { code: string; name: string; short: string; needsText: boolean; active: boolean };
+/** Điều kiện thời gian làm việc (tính đến cuối kỳ): ALL = mọi CBNV · FULL = chỉ CBNV đủ 6 tháng · NEW = chỉ CBNV chưa đủ 6 tháng */
+export type Tenure = "ALL" | "FULL" | "NEW";
+export const TENURE_LABEL: Record<Tenure, string> = { ALL: "Tất cả CBNV", FULL: "Đủ 6 tháng", NEW: "Chưa đủ 6 tháng" };
+export type AwardTitle = { code: string; name: string; short: string; needsText: boolean; active: boolean; tenure: Tenure };
+/** Danh hiệu cho được người này không (short = chưa đủ 6 tháng) */
+export const tenureOk = (t: Pick<AwardTitle, "tenure"> | undefined, short: boolean) => !t || t.tenure === "ALL" || (t.tenure === "FULL" ? !short : short);
+/** Mặc định khi danh hiệu chưa đặt điều kiện: 2 giải chính (Xuất sắc / Tốt) chỉ CBNV đủ 6 tháng, còn lại mọi CBNV */
+const defTenure = (code: string): Tenure => (code === "XS" || code === "TOT" ? "FULL" : "ALL");
 
 const INITIAL: AwardTitle[] = [
-  { code: "XS", name: "Hoàn thành xuất sắc nhiệm vụ", short: "Xuất sắc", needsText: false, active: true },
-  { code: "TOT", name: "Hoàn thành tốt nhiệm vụ", short: "Tốt", needsText: false, active: true },
-  { code: "KHAC", name: "Khác", short: "Khác", needsText: true, active: true },
+  { code: "XS", name: "Hoàn thành xuất sắc nhiệm vụ", short: "Xuất sắc", needsText: false, active: true, tenure: "FULL" },
+  { code: "TOT", name: "Hoàn thành tốt nhiệm vụ", short: "Tốt", needsText: false, active: true, tenure: "FULL" },
+  { code: "KHAC", name: "Khác", short: "Khác", needsText: true, active: true, tenure: "ALL" },
 ];
 
 const itemSchema = z.object({
@@ -30,6 +38,7 @@ const itemSchema = z.object({
   short: z.string().trim().max(30).optional().default(""),
   needsText: z.boolean().optional().default(false),
   active: z.boolean().optional().default(true),
+  tenure: z.enum(["ALL", "FULL", "NEW"]).optional(),
 });
 export const awardTitlesSchema = z.object({
   items: z.array(itemSchema).min(1, "Cần ít nhất 1 danh hiệu").max(30),
@@ -45,7 +54,7 @@ function normalize(raw: unknown): AwardTitle[] | null {
   const p = z.array(itemSchema).safeParse(itemsOf(raw));
   if (!p.success) return null;
   const out: AwardTitle[] = [];
-  for (const x of p.data) if (x.code && !out.some((y) => y.code === x.code)) out.push({ code: x.code, name: x.name, short: x.short || x.name, needsText: x.needsText, active: x.active });
+  for (const x of p.data) if (x.code && !out.some((y) => y.code === x.code)) out.push({ code: x.code, name: x.name, short: x.short || x.name, needsText: x.needsText, active: x.active, tenure: x.tenure ?? defTenure(x.code) });
   return out.length ? out : null;
 }
 
@@ -83,7 +92,7 @@ export async function saveAwardTitles(actor: Actor, input: unknown) {
       if (!code) code = `D${++n}`;
       if (out.some((y) => y.code === code)) throw invalid(`Trùng mã danh hiệu “${code}”`);
       if (out.some((y) => y.name.toLowerCase() === x.name.toLowerCase())) throw invalid(`Trùng tên danh hiệu “${x.name}”`);
-      out.push({ code, name: x.name, short: x.short || x.name, needsText: x.needsText, active: x.active });
+      out.push({ code, name: x.name, short: x.short || x.name, needsText: x.needsText, active: x.active, tenure: x.tenure ?? defTenure(code) });
     }
     if (!out.some((x) => x.active)) throw invalid("Cần ít nhất 1 danh hiệu đang dùng");
 

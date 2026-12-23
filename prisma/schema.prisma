@@ -142,6 +142,8 @@ model User {
   email           String?       @unique
   /// Ghi chú của quản trị về tài khoản
   note            String?
+  /// CBNV chưa đủ 6 tháng làm việc (tính đến cuối kỳ) — theo file phân công chấm; chỉ được đề xuất danh hiệu dành cho "Chưa đủ 6 tháng" / "Tất cả"
+  tenureShort     Boolean       @default(false)
   positionId      String
   position        Position      @relation(fields: [positionId], references: [id])
   gradeId         String

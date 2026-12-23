@@ -1666,3 +1666,4 @@ table.tbl tbody tr:hover td.tc-d1, table.tbl tbody tr:hover td.tc-d2, table.tbl 
 /* BTH: người kiêm nhiệm do Cấp 1 khác đề xuất (BKS / Lãnh đạo thấy) */
 .nb-by { display: block; font-size: 11px; color: var(--c-teal, #0d9488); }
 .nb-del:disabled { cursor: not-allowed; opacity: .55; }
+.nb-new { display: inline-block; padding: 0 6px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 10.5px; font-weight: 700; line-height: 1.6; }

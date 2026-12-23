@@ -54,6 +54,12 @@ export function AssignUpload() {
               ? <>đọc từ sheet <b>“{p.weightSheet}”</b> (cột Phân bổ trọng số) — <b>{p.weighted}</b>/{p.multi} CBNV kiêm nhiệm dùng trọng số của file; phiếu KPI chức danh / tự luận chưa chốt cập nhật theo trọng số này, phiếu đã chốt giữ nguyên.</>
               : <>file không có sheet “Phân bổ trọng số” — hệ thống tự tính (theo cụm nếu khớp, không thì chia đều).</>}
           </div>
+          <div className="card text-sm">
+            <b>Thời gian làm việc:</b>{" "}
+            {p.tenure
+              ? <><b>{p.tenure.full}</b> CBNV đủ 6 tháng · <b>{p.tenure.short}</b> CBNV chưa đủ 6 tháng (sheet “chưa đủ 6 tháng”){p.tenure.changed ? <> · đổi <b>{p.tenure.changed}</b> người so với hiện tại</> : ""}. CBNV chưa đủ 6 tháng vẫn được phân công chấm nhưng chỉ được đề xuất danh hiệu dành cho “Chưa đủ 6 tháng” / “Tất cả CBNV”, không cần phiếu KPI.</>
+              : <>file không có sheet CBNV chưa đủ 6 tháng — giữ nguyên thời gian làm việc hiện có.</>}
+          </div>
           {p.errors.length > 0 && (
             <div className="card text-sm"><b>Lỗi (phải sửa):</b>
               <ul className="ml-5 list-disc">{p.errors.map((x, i) => <li key={i}>{x.row ? `Dòng ${x.row}: ` : ""}{x.message}</li>)}</ul>

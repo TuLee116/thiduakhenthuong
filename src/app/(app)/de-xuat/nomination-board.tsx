@@ -11,13 +11,13 @@ import { api, ErrorBox, type ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { LimitBar, NO_CAPS, hasRoom, hasRoomFor, type LimitView } from "./limits";
 import { gradeCmp } from "./review-board";
-import { awardChoices, awardLabel, awardNeedsText, type AwardOpt } from "./awards";
+import { awardChoices, awardLabel, awardNeedsText, awardOf, tenureOk, TENURE_HINT, type AwardOpt } from "./awards";
 
 export type BoardUnit = {
   type: "SITE" | "BLOCK"; id: string; name: string; limit: LimitView | null; periodId: string; periodName: string; open: boolean;
   list: { id: string; status: string; returnReason: string | null } | null;
   members: {
-    userId: string; name: string; position: string; title: string | null; grade: string | null; selectable: boolean;
+    userId: string; name: string; position: string; title: string | null; grade: string | null; selectable: boolean; /** chưa đủ 6 tháng */ short?: boolean;
     item: { /** kiêm nhiệm: do Cấp 1 khác đề xuất — chỉ người đó gỡ được (không hiện tên) */ byOther?: boolean; id: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; sheetStatus: string | null; kpi: number | null; formDone: boolean; review: { note: string | null; priority: number | null; reason: string | null } } | null;
   }[];
 };
@@ -32,7 +32,8 @@ const missing = (m: Member, awards: AwardOpt[]) => {
   if (!it.award) out.push("chọn danh hiệu");
   if (awardNeedsText(awards, it.award) && !it.awardOther?.trim()) out.push("ghi rõ nội dung khen thưởng");
   if (!it.formDone) out.push("phiếu đề xuất");
-  if (it.sheetType === "BCH" && !SENT(it.sheetStatus)) out.push("gửi phiếu KPI"); // Phòng/Ban: chỉ phiếu đề xuất
+  if (it.award && !tenureOk(awardOf(awards, it.award), !!m.short)) out.push("đổi danh hiệu (điều kiện 6 tháng)");
+  if (it.sheetType === "BCH" && !m.short && !SENT(it.sheetStatus)) out.push("gửi phiếu KPI"); // Phòng/Ban, chưa đủ 6 tháng: chỉ phiếu đề xuất
   return out;
 };
 
@@ -218,7 +219,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                       return (
                         <li key={r.m.userId} className={wait ? "nb-wait" : ""}>
                           <span className="nb-idx">{i + 1}</span>
-                          <span className="min-w-0 flex-1"><span className="nb-name">{r.m.name}</span><span className="nb-sub">{r.m.position}{r.m.grade ? ` · ${r.m.grade}` : ""}{multi ? ` · ${r.u.name}` : ""}</span></span>
+                          <span className="min-w-0 flex-1"><span className="nb-name">{r.m.name}</span><span className="nb-sub">{r.m.position}{r.m.grade ? ` · ${r.m.grade}` : ""}{multi ? ` · ${r.u.name}` : ""}{r.m.short && <> · <span className="nb-new">Chưa đủ 6 tháng</span></>}</span></span>
                           {editable(r.u) && (r.m.item?.byOther
                             ? <button type="button" className="nb-del" disabled title="Kiêm nhiệm — chỉ người đề xuất gỡ được khỏi BTH" aria-label={`Không gỡ được ${r.m.name}`}>🔒</button>
                             : <button type="button" className="nb-del" disabled={busy} title="Bỏ khỏi danh sách đề xuất" aria-label={`Bỏ ${r.m.name}`} onClick={() => toggle(r, false)}>×</button>)}
@@ -257,13 +258,17 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                 return (
                   <tr key={m.userId}>
                     <td className="text-[var(--shell-muted)]">{i + 1}</td>
-                    <td><div className="font-semibold">{m.name}</div><div className="text-xs text-[var(--shell-muted)]">{m.position}{m.grade ? ` · ${m.grade}` : ""}{multi ? ` · ${u.name}` : ""}</div></td>
+                    <td><div className="font-semibold">{m.name}</div><div className="text-xs text-[var(--shell-muted)]">{m.position}{m.grade ? ` · ${m.grade}` : ""}{multi ? ` · ${u.name}` : ""}</div>{m.short && <span className="nb-new">Chưa đủ 6 tháng</span>}</td>
                     <td>
                       {ed ? (
                         <div className="space-y-1">
                           <select className={`input !py-1 text-sm ${it.award ? "" : "nb-need"}`} value={it.award} disabled={busy} onChange={(e) => save(it.id, { award: e.target.value })} aria-label="Nội dung khen thưởng">
                             {!it.award && <option value="" disabled>— Chọn danh hiệu —</option>}
-                            {awardChoices(awards, it.award).map((a) => { const full = a.code !== it.award && !hasRoom(u.limit, a.code); return <option key={a.code} value={a.code} disabled={full || !a.active}>{a.name}{full ? " (hết suất)" : !a.active ? " (đã ẩn)" : ""}</option>; })}
+                            {awardChoices(awards, it.award).map((a) => {
+                              const full = a.code !== it.award && !hasRoom(u.limit, a.code);
+                              const no = !tenureOk(a, !!m.short); // điều kiện đủ / chưa đủ 6 tháng
+                              return <option key={a.code} value={a.code} disabled={full || !a.active || no}>{a.name}{no && a.tenure && a.tenure !== "ALL" ? ` (${TENURE_HINT[a.tenure]})` : full ? " (hết suất)" : !a.active ? " (đã ẩn)" : ""}</option>;
+                            })}
                           </select>
                           {awardNeedsText(awards, it.award) && <input className="input !py-1 text-sm" defaultValue={it.awardOther ?? ""} placeholder="Ghi rõ nội dung…" onBlur={(e) => e.target.value !== (it.awardOther ?? "") && save(it.id, { awardOther: e.target.value })} />}
                         </div>
@@ -285,7 +290,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                       {kpiHref(m) ? <>
                         <Link href={kpiHref(m)!} className={`btn btn-sm no-underline ${kpiTodo && ed ? "btn-primary" : ""}`}>{kpiTodo ? "Chấm KPI" : "Xem"}</Link>
                         {sb && <div className={`nb-state ${SENT(it.sheetStatus) ? "ok" : "todo"}`}>{SENT(it.sheetStatus) ? "✓ " : ""}{sb.label}</div>}
-                      </> : <span className="text-[var(--shell-muted)]">—</span>}
+                      </> : <span className="text-[var(--shell-muted)]">{m.short ? "Không cần (chưa đủ 6 tháng)" : "—"}</span>}
                     </td>}
                     <td className="text-xs">
                       {it.review.note ? <b className={it.review.note === "Đồng ý" ? "text-emerald-700" : it.review.note === "Không đồng ý" ? "text-red-700" : "text-amber-700"}>{it.review.note}</b> : <span className="text-[var(--shell-muted)]">—</span>}

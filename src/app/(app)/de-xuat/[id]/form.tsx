@@ -7,12 +7,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { Hero, accentOf } from "../../bao-cao/visual";
-import { awardChoices, awardNeedsText, type AwardOpt } from "../awards";
+import { awardChoices, awardNeedsText, tenureOk, TENURE_HINT, type AwardOpt } from "../awards";
 
 type Form = { seniority: string; reason: string; achievements: { content: string; result: string; evidence: string; note: string }[]; strengths: string; weaknesses: string; conditions: boolean[]; headComment: string };
 type View = {
   id: string; listStatus: string; returnReason: string | null; period: { id: string; name: string }; unitType: "SITE" | "BLOCK"; unit: string;
-  person: { name: string; position: string; grade: string }; award: string; awardOther: string | null; priority: number | null; form: Form;
+  person: { name: string; position: string; grade: string; /** chưa đủ 6 tháng */ short?: boolean }; award: string; awardOther: string | null; priority: number | null; form: Form;
   sheetId: string | null; sheetType: string; kpi: number | null; review: { note: string | null; priority: number | null; reason: string | null }; canEdit: boolean;
   peers: { id: string; name: string; position: string }[];
 };
@@ -84,7 +84,7 @@ export default function NominationForm({ view, awards }: { view: View; awards: A
           <span>Thâm niên</span><input className="input" value={f.seniority} readOnly={ro} placeholder="Ví dụ: 3 năm 6 tháng" onChange={(e) => set("seniority", e.target.value)} />
           <span>Nội dung khen thưởng đề xuất</span>
           <div className="flex flex-wrap items-center gap-3">
-            {awardChoices(awards, view.award).map((a) => <label key={a.code} className="flex items-center gap-1.5 text-sm"><input type="radio" name="award" checked={award === a.code} disabled={ro || (!a.active && award !== a.code)} onChange={() => setAward(a.code)} />{a.name}{!a.active ? " (đã ẩn)" : ""}</label>)}
+            {awardChoices(awards, view.award).map((a) => { const no = !tenureOk(a, !!view.person.short); return <label key={a.code} className={`flex items-center gap-1.5 text-sm ${no ? "opacity-50" : ""}`}><input type="radio" name="award" checked={award === a.code} disabled={ro || (!a.active && award !== a.code) || (no && award !== a.code)} onChange={() => setAward(a.code)} />{a.name}{no && a.tenure && a.tenure !== "ALL" ? ` (${TENURE_HINT[a.tenure]})` : !a.active ? " (đã ẩn)" : ""}</label>; })}
             {awardNeedsText(awards, award) && <input className="input max-w-80" value={awardOther} readOnly={ro} placeholder="Ghi rõ…" onChange={(e) => setAwardOther(e.target.value)} />}
           </div>
         </div>

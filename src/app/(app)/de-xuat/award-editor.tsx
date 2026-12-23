@@ -8,8 +8,10 @@ import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import type { AwardOpt } from "./awards";
 
-type Rowv = { key: string; code: string; name: string; short: string; needsText: boolean; active: boolean };
-const toRows = (a: AwardOpt[]): Rowv[] => a.map((x) => ({ key: x.code, code: x.code, name: x.name, short: x.short === x.name ? "" : x.short, needsText: x.needsText, active: x.active }));
+type Tenure = "ALL" | "FULL" | "NEW";
+type Rowv = { key: string; code: string; name: string; short: string; needsText: boolean; active: boolean; tenure: Tenure };
+const toRows = (a: AwardOpt[]): Rowv[] => a.map((x) => ({ key: x.code, code: x.code, name: x.name, short: x.short === x.name ? "" : x.short, needsText: x.needsText, active: x.active, tenure: x.tenure ?? "ALL" }));
+const TENURES: [Tenure, string][] = [["ALL", "Tất cả CBNV"], ["FULL", "Đủ 6 tháng"], ["NEW", "Chưa đủ 6 tháng"]];
 
 export function AwardEditor({ awards, usage, defaultOpen }: { awards: AwardOpt[]; usage: Record<string, number>; defaultOpen?: boolean }) {
   const router = useRouter();
@@ -24,7 +26,7 @@ export function AwardEditor({ awards, usage, defaultOpen }: { awards: AwardOpt[]
   const touch = () => { setMsg(null); setErr(null); };
   const set = (i: number, p: Partial<Rowv>) => { touch(); setRows((r) => r.map((x, k) => (k === i ? { ...x, ...p } : x))); };
   const move = (i: number, d: -1 | 1) => { touch(); setRows((r) => { const n = [...r]; const j = i + d; if (j < 0 || j >= n.length) return r; [n[i], n[j]] = [n[j], n[i]]; return n; }); };
-  const add = () => { touch(); setRows((r) => [...r, { key: `new-${Date.now()}`, code: "", name: "", short: "", needsText: false, active: true }]); };
+  const add = () => { touch(); setRows((r) => [...r, { key: `new-${Date.now()}`, code: "", name: "", short: "", needsText: false, active: true, tenure: "ALL" }]); };
   const del = (i: number) => {
     touch();
     const x = rows[i];
@@ -45,7 +47,7 @@ export function AwardEditor({ awards, usage, defaultOpen }: { awards: AwardOpt[]
     setBusy(true); setErr(null); setMsg(null);
     try {
       const saved = await api<AwardOpt[]>("/api/khen-thuong/danh-hieu", { method: "PUT", body: {
-        items: rows.map(({ code, name, short, needsText, active }) => ({ code, name, short, needsText, active })),
+        items: rows.map(({ code, name, short, needsText, active, tenure }) => ({ code, name, short, needsText, active, tenure })),
         moves: Object.fromEntries(needMove.map((x) => [x.code, x.to])),
       } });
       setBase(saved); setRows(toRows(saved)); setRemoved([]);
@@ -63,8 +65,8 @@ export function AwardEditor({ awards, usage, defaultOpen }: { awards: AwardOpt[]
         </div>
         <span className="text-xs font-semibold text-[var(--shell-muted)]">Bấm để sửa ▾</span>
       </summary>
-      <div className="tbl-wrap mt-3"><table className="xl" style={{ minWidth: "58rem" }}>
-        <thead><tr className="xl-h"><th className="xl-n">#</th><th className="text-left">Tên danh hiệu (hiện trên BTH, phiếu đề xuất)</th><th>Tên ngắn<span className="th-sub">thống kê, trần suất</span></th><th>Cần ghi rõ<span className="th-sub">nội dung</span></th><th>Đang dùng</th><th>Đã đề xuất</th><th>Thứ tự</th><th>Xóa</th></tr></thead>
+      <div className="tbl-wrap mt-3"><table className="xl" style={{ minWidth: "66rem" }}>
+        <thead><tr className="xl-h"><th className="xl-n">#</th><th className="text-left">Tên danh hiệu (hiện trên BTH, phiếu đề xuất)</th><th>Tên ngắn<span className="th-sub">thống kê, trần suất</span></th><th>Cần ghi rõ<span className="th-sub">nội dung</span></th><th>Đối tượng<span className="th-sub">thời gian làm việc</span></th><th>Đang dùng</th><th>Đã đề xuất</th><th>Thứ tự</th><th>Xóa</th></tr></thead>
         <tbody>{rows.map((x, i) => (
           <tr key={x.key} className={x.active ? "" : "aw-ed-off"}>
             <td className="xl-n">{i + 1}</td>
@@ -72,13 +74,14 @@ export function AwardEditor({ awards, usage, defaultOpen }: { awards: AwardOpt[]
               {!x.code && <div className="mt-0.5 text-[11px] font-semibold text-emerald-700">Mới — bấm “Lưu danh hiệu” để lưu</div>}</td>
             <td><input className="input !py-1 text-sm" value={x.short} maxLength={30} placeholder={x.name || "—"} onChange={(e) => set(i, { short: e.target.value })} aria-label="Tên ngắn" /></td>
             <td className="text-center"><input type="checkbox" checked={x.needsText} onChange={(e) => set(i, { needsText: e.target.checked })} aria-label="Cần ghi rõ nội dung" /></td>
+            <td><select className="input !py-1 text-sm" value={x.tenure} onChange={(e) => set(i, { tenure: e.target.value as Tenure })} aria-label="Đối tượng theo thời gian làm việc">{TENURES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
             <td className="text-center"><label className="inline-flex items-center gap-1.5 text-sm"><input type="checkbox" checked={x.active} onChange={(e) => set(i, { active: e.target.checked })} />{x.active ? "Dùng" : "Ẩn"}</label></td>
             <td className="text-center tabular-nums">{usage[x.code] ?? 0}</td>
             <td className="text-center whitespace-nowrap"><button type="button" className="btn btn-sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Lên">↑</button> <button type="button" className="btn btn-sm" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Xuống">↓</button></td>
             <td className="text-center"><button type="button" className="btn btn-sm" onClick={() => del(i)} title="Xóa danh hiệu" aria-label={`Xóa ${x.name}`}>✕</button></td>
           </tr>
         ))}
-        {!rows.length && <tr><td className="xl-n" /><td colSpan={7} className="text-center text-sm text-[var(--shell-muted)]">Chưa có danh hiệu — bấm “+ Thêm danh hiệu”.</td></tr>}
+        {!rows.length && <tr><td className="xl-n" /><td colSpan={8} className="text-center text-sm text-[var(--shell-muted)]">Chưa có danh hiệu — bấm “+ Thêm danh hiệu”.</td></tr>}
         </tbody>
       </table></div>
 
@@ -108,6 +111,7 @@ export function AwardEditor({ awards, usage, defaultOpen }: { awards: AwardOpt[]
       <ul className="mt-2 list-disc pl-5 text-xs text-[var(--shell-muted)]">
         <li>Mọi danh hiệu đều đổi tên, ẩn, xóa được. Ẩn: Cấp 1 không chọn mới được; người đã được đề xuất danh hiệu đó vẫn giữ nguyên.</li>
         <li>Xóa danh hiệu đang có người được đề xuất: chọn danh hiệu để chuyển các đề xuất đó sang. Trần suất của danh hiệu bị xóa cũng bỏ theo.</li>
+        <li>Đối tượng: <b>Đủ 6 tháng</b> = chỉ CBNV làm việc từ 6 tháng trở lên (tính đến cuối kỳ) được đề xuất · <b>Chưa đủ 6 tháng</b> = chỉ CBNV mới · <b>Tất cả CBNV</b> = cả hai. Thời gian làm việc theo file phân công chấm (sheet CBNV chưa đủ 6 tháng).</li>
         <li>Thứ tự ở đây là thứ tự trong ô chọn; khi Cấp 1 chọn người, hệ thống gán danh hiệu đầu tiên còn suất.</li>
       </ul>
       <div className="mt-3 flex flex-wrap items-center gap-2">
