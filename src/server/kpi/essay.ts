@@ -1,6 +1,6 @@
 /**
- * PHIẾU TỰ LUẬN (mẫu do quản trị tạo): các mục câu hỏi — trả lời tự luận và/hoặc chấm điểm.
- *  - TEXT: chỉ trả lời tự luận (bắt buộc) · SCORE: chỉ chấm điểm 0..max · TEXT_SCORE: tự luận + điểm.
+ * PHIẾU TỰ LUẬN (mẫu do quản trị tạo): các mục câu hỏi — trả lời tự luận và/hoặc đánh giá theo điểm.
+ *  - TEXT: chỉ trả lời tự luận (bắt buộc) · SCORE: chỉ đánh giá theo điểm 0..max · TEXT_SCORE: tự luận + điểm.
  *  - Tổng điểm = tổng điểm các câu có điểm; % = tổng / tổng điểm tối đa → xếp loại theo ngưỡng %.
  */
 import { z } from "zod";
@@ -14,7 +14,7 @@ const questionSchema = z.object({
   hint: z.string().trim().max(1000).optional(),
   type: z.enum(["TEXT", "SCORE", "TEXT_SCORE"]),
   max: z.number().positive().max(1000).optional(),
-}).refine((q) => q.type === "TEXT" || (q.max ?? 0) > 0, { message: "Câu có chấm điểm cần điểm tối đa > 0" });
+}).refine((q) => q.type === "TEXT" || (q.max ?? 0) > 0, { message: "Câu có đánh giá theo điểm cần điểm tối đa > 0" });
 
 export const essayConfigSchema = z.object({
   sections: z.array(z.object({ title: z.string().trim().min(1, "Nhập tên mục").max(300), questions: z.array(questionSchema).min(1, "Mỗi mục cần ít nhất 1 câu") })).min(1, "Cần ít nhất 1 mục"),

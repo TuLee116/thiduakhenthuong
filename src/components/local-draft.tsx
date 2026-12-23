@@ -26,7 +26,7 @@ function read<T>(key: string): Stored<T> | null {
   } catch { return null; }
 }
 
-/** Xoá mọi bản nháp chấm điểm trên máy (gọi khi đăng xuất) */
+/** Xoá mọi bản nháp đánh giá trên máy (gọi khi đăng xuất) */
 export function clearLocalDrafts() {
   try {
     const ks: string[] = [];

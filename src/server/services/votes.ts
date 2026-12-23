@@ -25,7 +25,7 @@ export const VOTE_STATUS: Record<VoteStatus, { label: string; cls: string }> = {
 export const voteConfigSchema = z.object({
   name: z.string().trim().min(3).max(200),
   rules: z.string().trim().max(5000).nullable().optional(),
-  /** SCORE: chấm điểm theo thang · GRADE: xếp loại Xuất sắc (2) / Tốt (1) / Không đánh giá (0) */
+  /** SCORE: đánh giá theo thang điểm · GRADE: xếp loại Xuất sắc (2) / Tốt (1) / Không đánh giá (0) */
   mode: z.nativeEnum(VoteMode).default(VoteMode.SCORE),
   scoreMin: z.number().min(0).max(100000),
   scoreMax: z.number().min(0).max(100000),

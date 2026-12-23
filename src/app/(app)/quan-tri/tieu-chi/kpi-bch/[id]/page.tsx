@@ -8,7 +8,7 @@ import { BindAll, TitleBinding } from "./binding";
 
 /**
  * Xem bộ tiêu chí KPI cá nhân theo chức danh (mẫu B4): đúng cột B–F của file Excel (STT · Tiêu chí · ĐVT · Định mức/Mục tiêu · Trọng số),
- * phần chấm điểm (Thực tế · Điểm · Diễn giải) để trống — nhập khi đánh giá thực tế trong phiếu của đợt.
+ * phần đánh giá (Thực tế · Điểm · Diễn giải) để trống — nhập khi đánh giá thực tế trong phiếu của đợt.
  */
 const GROUP_NAME: Record<string, string> = { I: "AN TOÀN", II: "CHẤT LƯỢNG", III: "TIẾN ĐỘ", IV: "HIỆU QUẢ" };
 const normText = (c: BchCriterion) => {

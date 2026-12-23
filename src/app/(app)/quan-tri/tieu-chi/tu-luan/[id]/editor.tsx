@@ -7,7 +7,7 @@ import { ESSAY_KIND, type EssayConfig } from "@/server/kpi/essay";
 
 type Kind = "INDIVIDUAL" | "UNIT";
 type Q = EssayConfig["sections"][number]["questions"][number];
-const TYPE: Record<Q["type"], string> = { TEXT: "Tự luận", SCORE: "Chấm điểm", TEXT_SCORE: "Tự luận + điểm" };
+const TYPE: Record<Q["type"], string> = { TEXT: "Tự luận", SCORE: "Đánh giá theo điểm", TEXT_SCORE: "Tự luận + điểm" };
 const blank = (kind: Kind): EssayConfig => ({
   sections: kind === "UNIT"
     ? [{ title: "Kết quả thực hiện nhiệm vụ của phòng ban", questions: [{ id: "1.1", text: "Kết quả thực hiện kế hoạch, nhiệm vụ được giao trong kỳ", type: "TEXT_SCORE", max: 40 }, { id: "1.2", text: "Phối hợp với các phòng ban / công trường", type: "TEXT_SCORE", max: 20 }] },
@@ -18,7 +18,7 @@ const blank = (kind: Kind): EssayConfig => ({
   fallback: "Cần cải thiện",
 });
 
-/** Soạn mẫu tự luận: mục → câu hỏi (tự luận / chấm điểm / cả hai), ngưỡng xếp loại theo % điểm */
+/** Soạn mẫu tự luận: mục → câu hỏi (tự luận / đánh giá theo điểm / cả hai), ngưỡng xếp loại theo % điểm */
 export default function EssayEditor({ id, locked, init, kind }: { id: string | null; locked: boolean; init: { code: string; name: string; kind: Kind; config: EssayConfig } | null; kind: Kind }) {
   const router = useRouter();
   const [code, setCode] = useState(init?.code ?? "");
@@ -86,7 +86,7 @@ export default function EssayEditor({ id, locked, init, kind }: { id: string | n
           {!ro && <button className="btn btn-sm" onClick={() => setCfg({ ...cfg, grading: [...cfg.grading, { label: "", min: 0 }] })}>+ Thêm mức</button>}
           <span>Dưới các mức:</span><input className="input max-w-56" disabled={ro} value={cfg.fallback} onChange={(e) => setCfg({ ...cfg, fallback: e.target.value })} />
         </div>
-        <p className="text-xs text-slate-500">Mẫu không có câu chấm điểm thì chỉ lưu nội dung tự luận, không xếp loại theo điểm.</p>
+        <p className="text-xs text-slate-500">Mẫu không có câu đánh giá theo điểm thì chỉ lưu nội dung tự luận, không xếp loại theo điểm.</p>
       </section>
       <ErrorBox error={err} />
       {!ro && <div className="shell-actionbar sticky bottom-3 z-20 flex justify-end"><button className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Đang lưu…" : "Lưu mẫu"}</button></div>}

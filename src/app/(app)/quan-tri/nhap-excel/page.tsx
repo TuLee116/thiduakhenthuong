@@ -39,7 +39,7 @@ export default function ImportPage() {
   return (
     <div className="space-y-4">
       <ImportTabs active="duoc" />
-      <Panel title="CBNV được đánh giá" lead="Danh sách CBNV cần chấm điểm. Người đã có được cập nhật, người chưa có được thêm mới; người không có trong file giữ nguyên."
+      <Panel title="CBNV được đánh giá" lead="Danh sách CBNV cần đánh giá. Người đã có được cập nhật, người chưa có được thêm mới; người không có trong file giữ nguyên."
         help={<ul>
           <li><b>Cột bắt buộc:</b> Họ và tên · Chức vụ · Phòng ban. Cột thêm: Cấp bậc · Nơi làm việc · Công trình kiêm nhiệm · Ghi chú. Ghi đúng tên (hoặc mã) theo danh mục kèm trong file.</li>
           <li><b>Nhận ra người đã có:</b> theo email → Mã CBNV → Họ và tên. Hai người trùng tên: ghi thêm Mã CBNV.</li>

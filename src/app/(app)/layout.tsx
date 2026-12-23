@@ -68,8 +68,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ],
     },
     {
-      // Chấm điểm: phiếu theo thứ tự giải (như Kết quả đánh giá); Cấp 1 chọn CBNV đề xuất khen thưởng ngay trong trang Cá nhân
-      title: "Chấm điểm",
+      // Đánh giá: phiếu theo thứ tự giải (như Kết quả đánh giá); Cấp 1 chọn CBNV đề xuất khen thưởng ngay trong trang Cá nhân
+      title: "Đánh giá",
       items: [
         ...(kpiCum ? [{ href: "/kpi-cum", label: "Tập thể Công trình", icon: "site" as const, badge: tasks.kpi }] : []),
         ...(kpiKhoi ? [{ href: "/kpi-khoi", label: "Tập thể Khối Phòng/Ban", icon: "office" as const, badge: tasks.block }] : []),

@@ -64,7 +64,7 @@ export function AwardEditor({ periodId, award, mode }: { periodId: string; award
               </div>
               {crit.length < 30 && <button type="button" className="btn btn-sm mt-2" onClick={() => setCrit([...crit, blank()])}>+ Thêm tiêu chí</button>}
             </div>
-            <p className="text-xs text-[var(--shell-muted)]">Giải bổ sung hiện ở Tổng quan cùng các giải chính. Chấm điểm theo tiêu chí của giải bổ sung sẽ được bổ sung sau.</p>
+            <p className="text-xs text-[var(--shell-muted)]">Giải bổ sung hiện ở Tổng quan cùng các giải chính. Đánh giá theo tiêu chí của giải bổ sung sẽ được bổ sung sau.</p>
             <ErrorBox error={err} />
             <div className="flex flex-wrap justify-end gap-2">
               {award && <button type="button" className="btn mr-auto text-red-700" disabled={busy} onClick={del}>Xoá giải</button>}

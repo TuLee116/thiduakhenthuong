@@ -43,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const mine = rows.filter((r) => r.myTurn).length;
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(3) } as React.CSSProperties}>
-      <Hero eyebrow="Chấm điểm · Giải 3" title="Cá nhân Công trình"
+      <Hero eyebrow="Đánh giá · Giải 3" title="Cá nhân Công trình"
         actions={<><Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link>{canEditAwards(a) && <HeroDialog label="★ Danh hiệu đề xuất"><AwardEditor awards={awards} usage={usage} defaultOpen /></HeroDialog>}{limits.length > 0 && <HeroDialog label="⚖ Giới hạn đề xuất"><LimitPanel periods={limits} site={true} awards={awards} defaultOpen /></HeroDialog>}{weights && <BchWeights data={weights} />}</>}
         kpis={[
           { v: rows.length, l: "phiếu" },

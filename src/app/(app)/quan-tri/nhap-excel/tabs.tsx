@@ -2,7 +2,7 @@ import Link from "next/link";
 
 /** Thanh chọn 2 loại dữ liệu nhập: ① người ĐƯỢC đánh giá · ② người ĐÁNH GIÁ (phân công chấm) */
 const TABS = [
-  { key: "duoc", n: "1", title: "CBNV được đánh giá", sub: "Danh sách CBNV cần chấm điểm", href: "/quan-tri/nhap-excel" },
+  { key: "duoc", n: "1", title: "CBNV được đánh giá", sub: "Danh sách CBNV cần đánh giá", href: "/quan-tri/nhap-excel" },
   { key: "danh-gia", n: "2", title: "Phân công chấm", sub: "Ai chấm ai · kiêm nhiệm · đủ / chưa đủ 6 tháng", href: "/quan-tri/nhap-excel/phan-cong" },
 ] as const;
 

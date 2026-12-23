@@ -87,7 +87,7 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
           <label className="block"><span className="label">Thể lệ (hiển thị cho người bình chọn)</span><textarea className="input min-h-28" value={f.rules} onChange={(e) => set({ rules: e.target.value })} placeholder="Tiêu chí chấm, ý nghĩa thang điểm, thời hạn…" /></label>
           <label className="block"><span className="label">Cách chấm</span>
             <select className="input" value={f.mode} onChange={(e) => set({ mode: e.target.value as "SCORE" | "GRADE" })}>
-              <option value="SCORE">Chấm điểm theo thang</option>
+              <option value="SCORE">Đánh giá theo thang điểm</option>
               <option value="GRADE">Xếp loại: Xuất sắc / Tốt / Không đánh giá (Tiêu chí 3 KPI Khối)</option>
             </select>
           </label>
