@@ -3,6 +3,7 @@ import { uiPrompt, uiAlert } from "@/components/dialog";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
+import { fmtW } from "@/lib/weight-fmt";
 
 type Site = { id: string; code: string; name: string; projects: { id: string; code: string; name: string }[] };
 type Work = { siteId: string | null; projects: { id: string; code: string; siteId: string; weight: number | null }[]; parts: { siteId: string; weight: number }[] };
@@ -46,7 +47,7 @@ export default function WorkEditor({ userId, name, work, sites }: { userId: stri
   return (
     <>
       {work.parts.length > 1 && (
-        <div className="text-xs text-indigo-700 dark:text-indigo-300">Kiêm nhiệm: {work.parts.map((x) => `${code(x.siteId)} ${x.weight}%`).join(" · ")}{work.projects.every((x) => x.weight === null) ? " (chia đều — chưa có trọng số)" : ""}</div>
+        <div className="text-xs text-indigo-700 dark:text-indigo-300">Kiêm nhiệm: {work.parts.map((x) => `${code(x.siteId)} ${fmtW(x.weight)}`).join(" · ")}{work.projects.every((x) => x.weight === null) ? " (chia đều — chưa có trọng số)" : ""}</div>
       )}
       <button type="button" className="text-xs underline decoration-dotted" onClick={start}>Công trình / kiêm nhiệm</button>
       {open && (

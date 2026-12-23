@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { computeEssay, type EssayConfig, type EssayInput } from "@/server/kpi/essay";
+import { exactW, fmtW } from "@/lib/weight-fmt";
 
 type View = {
   id: string; version: number; status: keyof typeof EVAL_STATUS; stage: number; returnReason: string | null; subjectType: "USER" | "BLOCK";
@@ -72,7 +73,7 @@ export default function EssayForm({ view, nominationId = null }: { view: View; n
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn text-sm">Bị trả lại: {view.returnReason}</div>}
       {view.group && (
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
-          <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : view.group.part ? <>Kiêm nhiệm — bản chấm Cấp 1 độc lập của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b> (chỉ xem)</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b>{view.group.weight}%</b></>}</div>
+          <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : view.group.part ? <>Kiêm nhiệm — bản chấm Cấp 1 độc lập của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b> (chỉ xem)</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b title={exactW(view.group.weight)}>{fmtW(view.group.weight)}</b></>}</div>
           <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             {view.group.merged ? "Cột Cấp 1 = điểm gộp (bình quân theo trọng số), nội dung ghép theo người chấm. BKS / Lãnh đạo duyệt 1 phiếu này cho cả nhóm."
               : view.group.ready ? <>Đã đủ phiếu Cấp 1 — BKS / Lãnh đạo duyệt trên <Link href={`/phieu-tu-luan/${view.group.primaryId}`}>phiếu gộp</Link>.</>
@@ -84,7 +85,7 @@ export default function EssayForm({ view, nominationId = null }: { view: View; n
             <tbody>
               {view.group.parts.map((x) => (
                 <tr key={x.id} className={x.current && !view.group!.merged ? "font-semibold" : ""}>
-                  <td>{x.assessor}</td><td className="text-right">{x.weight}%</td><td className="text-right">{x.percent === null ? "—" : `${x.percent}%`}</td>
+                  <td>{x.assessor}</td><td className="text-right" title={exactW(x.weight)}>{fmtW(x.weight)}</td><td className="text-right">{x.percent === null ? "—" : `${x.percent}%`}</td>
                   <td><span className={`badge ${EVAL_STATUS[x.status].cls}`}>{EVAL_STATUS[x.status].label}</span></td>
                   <td>{view.group!.ready
                     ? (x.canOpen && !(view.group!.part && x.current) ? <Link href={`/phieu-tu-luan/${x.id}?ban=cap1`} title="Bản chấm Cấp 1 độc lập của người này (chỉ xem)">Bản chấm</Link> : null)

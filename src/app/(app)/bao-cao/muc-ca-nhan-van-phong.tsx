@@ -6,9 +6,10 @@ import { Histogram } from "./charts";
 import { CritList, Panel } from "./visual";
 import { Empty, SecHead, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
+import { fmtW } from "@/lib/weight-fmt";
 
 const Kn = ({ parts, coverage }: { parts: { assessor: string; weight: number }[]; coverage: number }) =>
-  parts.length ? <div className="truncate text-xs text-indigo-700 dark:text-indigo-300" title={parts.map((y) => `${y.assessor} ${y.weight}%`).join(" · ")}>Kiêm nhiệm: {parts.map((y) => `${y.assessor} ${y.weight}%`).join(" · ")}{coverage < 99.9 ? " · thiếu phần" : ""}</div> : null;
+  parts.length ? <div className="truncate text-xs text-indigo-700 dark:text-indigo-300" title={parts.map((y) => `${y.assessor} ${fmtW(y.weight)}`).join(" · ")}>Kiêm nhiệm: {parts.map((y) => `${y.assessor} ${fmtW(y.weight)}`).join(" · ")}{coverage < 99.9 ? " · thiếu phần" : ""}</div> : null;
 const P = ({ v }: { v: number | null | undefined }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <b className="tabular-nums">{fmt(v)}</b>);
 const isGood = (c: string | null) => !!c && ["xuất sắc", "tốt"].includes(c.trim().toLowerCase());
 

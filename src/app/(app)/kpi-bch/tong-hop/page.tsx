@@ -10,6 +10,7 @@ import { ClassLabel, PeriodPicker, Rank } from "../../bao-cao/parts";
 import { CardHead, Hero, accentOf } from "../../bao-cao/visual";
 import { bchSummary } from "@/server/services/bch-kpi-sheets";
 import { SumNote } from "@/components/page-intro";
+import { fmtW } from "@/lib/weight-fmt";
 
 export const dynamic = "force-dynamic";
 const f2 = (v: number | null | undefined) => (v === null || v === undefined ? "—" : v.toLocaleString("vi-VN", { maximumFractionDigits: 2 }));
@@ -88,7 +89,7 @@ function PartsCell({ parts, coverage }: { parts: { id: string; assessor: string;
   return (
     <div className="text-xs">
       <div className="font-medium text-indigo-700">Kiêm nhiệm · {parts.length} người chấm</div>
-      {parts.map((x) => <div key={x.id}>{x.assessor} ({x.site?.code ?? "—"}) · {x.weight}% · A {f2(x.a)}</div>)}
+      {parts.map((x) => <div key={x.id}>{x.assessor} ({x.site?.code ?? "—"}) · {fmtW(x.weight)} · A {f2(x.a)}</div>)}
       {coverage < 99.9 && <div className="text-amber-700">Còn {Math.round((100 - coverage) * 100) / 100}% chưa đề xuất</div>}
     </div>
   );

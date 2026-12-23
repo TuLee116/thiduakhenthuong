@@ -6,10 +6,11 @@ import { Histogram } from "./charts";
 import { CritList, Panel } from "./visual";
 import { Empty, SecHead, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
+import { fmtW } from "@/lib/weight-fmt";
 
 const GROUPS = [["I", "An toàn"], ["II", "Chất lượng"], ["III", "Tiến độ"], ["IV", "Hiệu quả"]] as const;
 const Kn = ({ parts, coverage }: { parts: { assessor: string; weight: number }[]; coverage: number }) =>
-  parts.length ? <div className="truncate text-xs text-indigo-700 dark:text-indigo-300" title={parts.map((y) => `${y.assessor} ${y.weight}%`).join(" · ")}>Kiêm nhiệm: {parts.map((y) => `${y.assessor} ${y.weight}%`).join(" · ")}{coverage < 99.9 ? " · thiếu phần" : ""}</div> : null;
+  parts.length ? <div className="truncate text-xs text-indigo-700 dark:text-indigo-300" title={parts.map((y) => `${y.assessor} ${fmtW(y.weight)}`).join(" · ")}>Kiêm nhiệm: {parts.map((y) => `${y.assessor} ${fmtW(y.weight)}`).join(" · ")}{coverage < 99.9 ? " · thiếu phần" : ""}</div> : null;
 /** Điểm nhóm kèm điểm tối đa của nhóm (tối đa khác nhau theo chức danh) */
 const G = ({ v, max }: { v: number | null | undefined; max: number | undefined }) =>
   v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums"><b>{fmt(v)}</b>{max ? <small className="text-[var(--shell-muted)]">/{fmt(max, 1)}</small> : null}</span>;

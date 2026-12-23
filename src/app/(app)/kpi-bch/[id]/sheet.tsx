@@ -13,6 +13,7 @@ import { CellGuide } from "@/components/cell-guide";
 import { BchSample } from "./sample";
 import { b5Hint, computeBch, type BchConfig, type BchCriterion, type BchDkkc, type BchInput, type BchResult, type BchTitle, type BchValue } from "@/server/kpi/bch-kpi";
 import { Help } from "@/components/page-intro";
+import { exactW, fmtW } from "@/lib/weight-fmt";
 
 type Cfg = Pick<BchConfig, "grading" | "fallback" | "dkkcCap" | "dkkc" | "formula"> & { title: BchTitle };
 type Input = BchInput & { bksNotes?: Record<string, string> };
@@ -183,19 +184,19 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
         actions={<><Link href="/kpi-bch" className="btn btn-sm no-underline">← Danh sách</Link>{nominationId && <Link href={`/de-xuat/${nominationId}`} className="btn btn-sm no-underline">Phiếu đề xuất →</Link>}{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link></>} />
       {view.group && (
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
-          <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : view.group.part ? <>Kiêm nhiệm — bản chấm Cấp 1 độc lập của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b> (chỉ xem)</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b>{view.group.weight}%</b></>}</div>
+          <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : view.group.part ? <>Kiêm nhiệm — bản chấm Cấp 1 độc lập của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b> (chỉ xem)</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b title={exactW(view.group.weight)}>{fmtW(view.group.weight)}</b></>}</div>
           <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
             {view.group.merged ? "Cột Cấp 1 = số gộp (bình quân theo trọng số) — rê chuột vào ô Thực tế để xem từng người chấm bao nhiêu. BKS / Lãnh đạo duyệt 1 phiếu này cho cả nhóm."
               : view.group.ready ? <>Đã đủ phiếu Cấp 1 — BKS / Lãnh đạo duyệt trên <Link href={`/kpi-bch/${view.group.primaryId}`}>phiếu gộp</Link>.</>
               : "Mỗi người chấm điền & gửi phiếu Cấp 1 của mình. Khi đủ phiếu, hệ thống gộp thành 1 phiếu để BKS / Lãnh đạo duyệt."}
           </div>
           <table className="tbl mt-2 text-xs">
-            <thead><tr><th>Cụm</th><th className="text-right">Trọng số</th><th>Người chấm</th><th className="text-right">Tổng điểm cấp 1</th><th>Trạng thái</th><th /></tr></thead>
+            <thead><tr><th>Cụm</th><th className="text-right">Trọng số</th><th>Người chấm</th><th className="text-right">Điểm phần (thang 100)</th><th className="text-right">Quy đổi theo trọng số</th><th>Trạng thái</th><th /></tr></thead>
             <tbody>
               {view.group.parts.map((x) => (
                 <tr key={x.id} className={x.current && !view.group!.merged ? "font-semibold" : ""}>
-                  <td>{x.site ? `${x.site.code} – ${x.site.name}` : "—"}</td><td className="text-right">{x.weight}%</td><td>{x.assessor}</td>
-                  <td className="text-right">{fmt(x.a)}</td><td><span className={`badge ${EVAL_STATUS[x.status].cls}`}>{EVAL_STATUS[x.status].label}</span></td>
+                  <td>{x.site ? `${x.site.code} – ${x.site.name}` : "—"}</td><td className="text-right" title={exactW(x.weight)}>{fmtW(x.weight)}</td><td>{x.assessor}</td>
+                  <td className="text-right">{fmt(x.a)}</td><td className="text-right font-semibold">{x.a === null ? "—" : fmt(Math.round(x.a * x.weight) / 100)}</td><td><span className={`badge ${EVAL_STATUS[x.status].cls}`}>{EVAL_STATUS[x.status].label}</span></td>
                   <td>{view.group!.ready
                     ? (x.canOpen && !(view.group!.part && x.current) ? <Link href={`/kpi-bch/${x.id}?ban=cap1`} title="Bản chấm Cấp 1 độc lập của người này (chỉ xem)">Bản chấm</Link> : null)
                     : x.current ? "đang xem" : x.canOpen ? <Link href={`/kpi-bch/${x.id}`}>Mở</Link> : null}</td>
@@ -206,7 +207,9 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
           {view.group.hidden ? <div className="mt-2 text-[var(--shell-muted)]">Phần do người chấm khác đảm nhận không hiển thị với bạn.</div> : <div className="mt-2">
             {view.group.coverage < 99.9
               ? <span className="text-amber-700">Còn {Math.round((100 - view.group.coverage) * 100) / 100}% chưa có phiếu (người chấm chưa đề xuất) — chưa tính điểm chung.</span>
-              : <>Điểm chung (tạm tính theo số liệu mới nhất): <b>{fmt(view.group.a)}</b>{!onlyL1 && view.group.classification ? ` · ${view.group.classification}` : ""}</>}
+              : view.group.a === null
+                ? (() => { const done = view.group.parts.filter((x) => x.a !== null); const sum = Math.round(done.reduce((t, x) => t + x.a! * x.weight, 0)) / 100; return <>Điểm chung: <b>chưa đủ phần</b> — đã có {done.length}/{view.group.parts.length} phần, đóng góp <b>{fmt(sum)}</b> / {fmtW(done.reduce((t, x) => t + x.weight, 0))} trọng số.</>; })()
+                : <>Điểm chung (tạm tính theo số liệu mới nhất) = Σ trọng số × điểm phần: <b>{fmt(view.group.a)}</b>{!onlyL1 && view.group.classification ? ` · ${view.group.classification}` : ""}</>}
           </div>}
         </div>
       )}
@@ -220,7 +223,9 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
       </div>
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">BKS trả lại: {view.returnReason}</div>}
       {es === 0 && <div className="ok sheet-guide"><span>Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> cho từng tiêu chí.</span>
-        <Help label="Quy tắc chấm" items={[<>Diễn giải ghi số, ngày văn bản. 0 lỗi ghi “Không phát sinh”; N/A ghi lý do.</>, <>Ô trống: 0 điểm · thiếu diễn giải: 50% điểm · N/A không ghi lý do: 0 điểm.</>, <>Lỗi chỉ đếm khi có bằng chứng.</>]} /></div>}
+        <Help label="Quy tắc chấm" items={b5
+          ? [<>Ô Thực tế trống: 0 điểm. Điểm tính theo Thực tế — không phụ thuộc diễn giải.</>, <><b>Không áp dụng (N/A):</b> tiêu chí không tính, trọng số chia cho các tiêu chí còn lại (tổng vẫn thang 100).</>, <>Tiêu chí mất điểm hoặc Không áp dụng: <b>bắt buộc ghi diễn giải</b> (số, ngày văn bản; lý do) — hệ thống nhắc ở mục 3.2.</>, <>0 lỗi ghi “Không phát sinh”. Lỗi chỉ đếm khi có bằng chứng.</>]
+          : [<>Diễn giải ghi số, ngày văn bản. 0 lỗi ghi “Không phát sinh”; N/A ghi lý do.</>, <>Ô trống: 0 điểm · thiếu diễn giải: 50% điểm · N/A không ghi lý do: 0 điểm.</>, <>Lỗi chỉ đếm khi có bằng chứng.</>]} /></div>}
       {es === 1 && <div className="ok">BKS đối chiếu: số Cấp 1 đã điền sẵn — chỉ sửa ô có căn cứ (ô sửa chữ đỏ), ghi nhận <b>ĐKKC</b> bên dưới.{view.visibleStages.includes(2) ? " Sau đó gửi Lãnh đạo duyệt." : " Điểm cột BKS là điểm chính thức."}</div>}
       {es === 2 && <div className="ok">Lãnh đạo duyệt: số BKS đã điền sẵn — chỉ sửa ô có căn cứ (ô sửa chữ đỏ). Điểm cột Lãnh đạo là <b>điểm chính thức</b>.</div>}
       {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{colName(focus)}</b>. Mở trên máy tính để xem đủ {view.visibleStages.length} cột.</p>}
@@ -335,8 +340,11 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
             <tr><td>3.1 Dữ liệu đã nhập</td>{ks.map((k) => <td key={k} className="text-right text-sm">{res(k) ? (res(k)!.missing.length ? <span className="text-amber-700">Còn {res(k)!.missing.length} ô: {res(k)!.missing.join(", ")}</span> : "✓ Đã nhập đủ") : "—"}</td>)}</tr>
             <tr><td>{b5 ? "3.2 Tiêu chí mất điểm / Không áp dụng chưa ghi diễn giải" : "3.2 Tiêu chí thiếu diễn giải (50% điểm)"}</td>{ks.map((k) => <td key={k} className="text-right text-sm">{res(k) ? (res(k)!.noNote.length ? <span className="text-amber-700">{res(k)!.noNote.join(", ")}</span> : "Không có") : "—"}</td>)}</tr>
             {!b5 && <tr><td>3.3 Điều kiện khống chế</td>{ks.map((k) => <td key={k} className={`text-right text-sm ${res(k) && res(k)!.cap < 100 ? "font-semibold text-red-600" : ""}`}>{res(k) ? (res(k)!.cap < 100 ? `Vi phạm: tối đa ${res(k)!.cap}` : "Không vi phạm") : "—"}</td>)}</tr>}
-            <tr className="kpi-sum"><td className="font-semibold">{b5 ? "3.4 TỔNG ĐIỂM KPI CÁ NHÂN (thang 100)" : "3.4 ĐIỂM A (sau ĐKKC)"}</td>{ks.map((k) => <td key={k} className="text-right font-bold tabular-nums">{fmt(res(k)?.a)}</td>)}</tr>
+            <tr className="kpi-sum"><td className="font-semibold">{b5 ? (view.group && !view.group.merged && view.group.weight < 100 ? "3.4 TỔNG ĐIỂM PHẦN NÀY (thang 100)" : "3.4 TỔNG ĐIỂM KPI CÁ NHÂN (thang 100)") : "3.4 ĐIỂM A (sau ĐKKC)"}</td>{ks.map((k) => <td key={k} className="text-right font-bold tabular-nums">{fmt(res(k)?.a)}</td>)}</tr>
             {!onlyL1 && <>
+            {view.group && !view.group.merged && view.group.weight < 100 && (
+              <tr className="kpi-sum"><td className="font-semibold">↳ Quy đổi theo trọng số kiêm nhiệm ({fmtW(view.group.weight)}) — đóng góp vào điểm chung</td>{ks.map((k) => <td key={k} className="text-right font-bold tabular-nums">{res(k)?.a == null ? "—" : fmt(Math.round(res(k)!.a * view.group!.weight) / 100)}</td>)}</tr>
+            )}
             {!(b5 && !cfg.grading.length) && <tr><td>3.5 Xếp loại</td>{ks.map((k) => <td key={k} className="text-right font-semibold">{res(k)?.classification ?? "—"}</td>)}</tr>}
             <tr><td>3.6 Kết quả KPI cụm công trình</td><td colSpan={ks.length} className="text-right text-sm">{view.cluster?.none ? `${view.cluster.code} – ${view.cluster.name}: cụm không chấm KPI tập thể (chỉ đánh giá cá nhân) — không áp dụng điều kiện cụm` : view.cluster ? `${view.cluster.code} – ${view.cluster.name}: ${view.cluster.classification ?? "—"} (${fmt(view.cluster.a, 1)} điểm)${view.cluster.official ? "" : " — tạm tính, chưa chốt"}` : view.snapshot.site ? "Chưa có phiếu KPI cụm trong đợt" : "Không gắn cụm"}{t.clusterManager && !view.cluster?.none && !b5 ? " · cấp quản lý cụm: áp dụng điều kiện cụm" : ""}</td></tr>
             {!b5 && <tr><td>3.7 Lỗi KPI công trình (I.1, II.1, IV.3, IV.5)</td><td colSpan={ks.length} className="text-right">{dk.LT ? <b className="text-red-600">Có</b> : "Không"}</td></tr>}
