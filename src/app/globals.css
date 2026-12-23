@@ -159,7 +159,7 @@
 .shell-badge { min-width: 1.4rem; border-radius: 9999px; padding: .05rem .45rem; text-align: center; font-size: .72rem; font-weight: 700; background: var(--shell-badge-bg); color: var(--shell-badge-ink); }
 .shell-link--on .shell-badge { background: #fff; color: var(--shell-active-ink); }
 .shell-card-soft { background: var(--shell-hover); color: var(--shell-ink); }
-.shell-top { background: color-mix(in srgb, var(--shell-panel) 92%, transparent); border-bottom: 1px solid var(--shell-line); backdrop-filter: blur(10px); }
+.shell-top { background: var(--shell-panel); border-bottom: 1px solid var(--shell-line); } /* nền đặc — bỏ kính mờ (tốn sức máy khi cuộn) */
 .shell-search { background: var(--shell-bg); border: 1px solid var(--shell-line); color: var(--shell-muted); }
 .shell-search:focus-within { border-color: #2463eb; box-shadow: 0 0 0 3px color-mix(in srgb, #2463eb 14%, transparent); }
 .shell-search input { color: var(--shell-ink); }
@@ -1061,9 +1061,9 @@ a.aw-crit:hover { border-color: color-mix(in srgb, var(--aw) 45%, var(--shell-li
 
 /* Logo chìm (watermark) giữa vùng nội dung, kiểu artifact: mờ, không bắt chuột, không in */
 .shell-watermark { position: fixed; z-index: 0; left: 50%; top: 55%; width: min(72vw, 920px); height: auto; transform: translate(-50%, -50%);
-  opacity: .05; pointer-events: none; user-select: none; mix-blend-mode: multiply; }
+  opacity: .05; pointer-events: none; user-select: none; } /* không trộn màu — trộn màu bắt tính lại cả màn hình khi cuộn */
 @media (min-width: 1024px) { .shell-watermark { left: calc(50% + var(--wm-shift, 0px)); } }
-:root[data-theme="dark"] .shell-watermark { opacity: .06; mix-blend-mode: screen; filter: grayscale(1) invert(1); }
+:root[data-theme="dark"] .shell-watermark { opacity: .06; filter: grayscale(1) invert(1); }
 @media print { .shell-watermark { display: none; } }
 
 /* Logo chìm nằm SAU nội dung: thẻ/bảng (nền đặc) che logo, logo không đè lên chữ */
