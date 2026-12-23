@@ -29,6 +29,8 @@ type View = {
   /** Kiêm nhiệm nhiều cụm: các phần + điểm chung có trọng số */
   /** Phiếu gộp kiêm nhiệm: ai chấm bao nhiêu (theo số thứ tự tiêu chí) */
   l1By: Record<string, string> | null;
+  /** Cấp 1 kiêm nhiệm: tên người cùng chấm (chỉ tên) */
+  coAssessors?: string[];
   group: { hidden?: number; primaryId: string; ready: boolean; merged: boolean; waiting: boolean; part: boolean; parts: { id: string; current: boolean; site: { code: string; name: string } | null; weight: number; status: keyof typeof EVAL_STATUS; a: number | null; canOpen: boolean; assessor: string }[]; coverage: number; a: number | null; classification: string | null; weight: number } | null;
 };
 const COLS = ["NGƯỜI ĐÁNH GIÁ CẤP 1", "BKS DUYỆT", "LÃNH ĐẠO DUYỆT (chính thức)"];

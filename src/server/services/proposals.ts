@@ -180,8 +180,7 @@ export async function withdrawBch(actor: Actor, sheetId: string, force = false) 
 export async function assertProposer(actor: Actor, periodId: string, userId: string) {
   const first = await prisma.nomination.findFirst({ where: { userId, list: { periodId } }, orderBy: { createdAt: "asc" }, select: { list: { select: { proposerId: true } } } });
   if (!first || first.list.proposerId === actor.id) return;
-  const who = await prisma.user.findUnique({ where: { id: first.list.proposerId }, select: { fullName: true } });
-  throw forbidden(`Người này do ${who?.fullName ?? "người chấm khác"} đề xuất (kiêm nhiệm) — chỉ người đề xuất bỏ chọn được.`);
+  throw forbidden("Người này do Cấp 1 khác đề xuất (kiêm nhiệm) — chỉ người đề xuất bỏ chọn được."); // không nêu tên (Cấp 1 không thấy ai đề xuất)
 }
 
 /**

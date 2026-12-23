@@ -64,6 +64,12 @@ export async function nominationBoard(actor: Actor) {
   const lists = await prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: true } });
   const users = await prisma.user.findMany({ where: { id: { in: [...new Set(b.periods.flatMap((pp) => [...pp.sites.flatMap((s) => s.members.map((m) => m.id)), ...pp.blocks.flatMap((x) => x.members.map((m) => m.id))]))] } }, select: { id: true, grade: { select: { code: true } } } });
   const grade = new Map(users.map((u) => [u.id, u.grade.code]));
+  // Kiêm nhiệm: người đề xuất = dòng BTH sớm nhất của người đó trong đợt — chỉ người đề xuất gỡ được
+  const mineIds = lists.flatMap((l) => l.items.map((i) => i.userId));
+  const firsts = mineIds.length ? await prisma.nomination.findMany({ where: { userId: { in: mineIds }, list: { periodId: { in: lists.map((l) => l.periodId) } } }, orderBy: { createdAt: "asc" }, select: { userId: true, list: { select: { periodId: true, proposerId: true } } } }) : [];
+  const firstBy = new Map<string, string>();
+  for (const f of firsts) { const k = `${f.list.periodId}:${f.userId}`; if (!firstBy.has(k)) firstBy.set(k, f.list.proposerId); }
+
   const scores = await level1Scores(lists.flatMap((l) => l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!)));
   const sheetStatus = new Map<string, EvalStatus>();
   for (const pp of b.periods) {
@@ -82,6 +88,8 @@ export async function nominationBoard(actor: Actor) {
         return {
           userId: m.id, name: m.name, position: m.position, title: m.title ?? null, grade: grade.get(m.id) ?? null, selectable: m.selectable,
           item: it ? {
+            // Cấp 1 không thấy ai đề xuất — chỉ biết dòng này do Cấp 1 khác đề xuất (không gỡ được)
+            byOther: (() => { const by = firstBy.get(`${periodId}:${m.id}`); return !!by && by !== actor.id; })(),
             id: it.id, award: it.award, awardOther: it.awardOther, priority: it.priority, sheetId: it.sheetId, sheetType: it.sheetType,
             sheetStatus: it.sheetId ? sheetStatus.get(it.sheetId) ?? null : null, kpi: it.sheetType === "BCH" && it.sheetId ? scores.get(it.sheetId) ?? null : null,
             formDone: !!(it.form as NominationForm | null)?.reason?.trim(),
@@ -281,6 +289,10 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
   const users = new Map((await prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, grade: { select: { code: true } } } })).map((u) => [u.id, u]));
   const units = unitType === "SITE" ? await prisma.site.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } }) : await prisma.block.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } });
   const scores = await level1Scores(vis.flatMap((l) => l.items.filter((i) => i.sheetType === "BCH" && i.sheetId).map((i) => i.sheetId!)));
+  // Kiêm nhiệm: người đề xuất = dòng BTH sớm nhất của người đó trong đợt (BKS / Lãnh đạo thấy; Cấp 1 không thấy)
+  const firstBy = new Map<string, string>();
+  for (const l of [...lists].flatMap((x) => x.items.map((i) => ({ i, l: x }))).sort((a, b) => +a.i.createdAt - +b.i.createdAt)) { const k = `${l.l.periodId}:${l.i.userId}`; if (!firstBy.has(k)) firstBy.set(k, l.l.proposerId); }
+  const pnames = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(firstBy.values())] } }, select: { id: true, fullName: true } })).map((u) => [u.id, u.fullName]));
   const lv = new Map<string, Awaited<ReturnType<typeof limitView>>>();
   for (const k of new Set(vis.map((l) => `${l.periodId}|${l.proposerId}`))) {
     const [pid, by] = k.split("|");
@@ -291,7 +303,8 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
     unit: units.find((x) => x.id === l.unitId)?.name ?? "—", proposer: users.get(l.proposerId)?.fullName ?? "—",
     items: l.items.map((i) => {
       const u = users.get(i.userId);
-      return { id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code || "", award: i.award, awardOther: i.awardOther, priority: i.priority, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } };
+      const by = firstBy.get(`${l.periodId}:${i.userId}`);
+      return { proposedBy: by && by !== l.proposerId ? pnames.get(by) ?? "—" : null, id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code || "", award: i.award, awardOther: i.awardOther, priority: i.priority, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } };
     }),
   }));
 }

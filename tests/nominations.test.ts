@@ -125,6 +125,11 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     expect(await prisma.bchKpiSheet.count({ where: { userId: f.emp.id } })).toBe(2);
     const bItem = (await nominationBoard(repB)).flatMap((x) => x.units).flatMap((u) => u.members).find((m) => m.userId === f.emp.id)!.item; // phần của B tự vào BTH của B
     expect(bItem?.sheetType).toBe("BCH");
+    expect(bItem?.byOther).toBe(true); // B: do Cấp 1 khác đề xuất — không gỡ được (không hiện tên)
+    expect((await nominationBoard(repA)).flatMap((x) => x.units).flatMap((u) => u.members).find((m) => m.userId === f.emp.id)!.item?.byOther).toBe(false);
+    // BKS thấy ai đề xuất trên BTH của B
+    const rb = (await nominationReviewBoard(await actorOf(f.viewer), "SITE")).flatMap((l) => l.items.map((i) => ({ i, l })));
+    expect(rb.map((x) => [x.l.proposer, x.i.proposedBy]).sort()).toEqual([[f.cht.fullName, null], [f.tpB.fullName, f.cht.fullName]].sort());
     expect(await prisma.nomination.count()).toBe(2);
     await toggleNomination(repA, { ...key, on: false });
     expect([await prisma.bchKpiSheet.count({ where: { userId: f.emp.id } }), await prisma.nomination.count()]).toEqual([0, 0]);

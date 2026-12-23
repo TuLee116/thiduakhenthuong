@@ -18,7 +18,7 @@ export type BoardUnit = {
   list: { id: string; status: string; returnReason: string | null } | null;
   members: {
     userId: string; name: string; position: string; title: string | null; grade: string | null; selectable: boolean;
-    item: { id: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; sheetStatus: string | null; kpi: number | null; formDone: boolean; review: { note: string | null; priority: number | null; reason: string | null } } | null;
+    item: { /** kiêm nhiệm: do Cấp 1 khác đề xuất — chỉ người đó gỡ được (không hiện tên) */ byOther?: boolean; id: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; sheetStatus: string | null; kpi: number | null; formDone: boolean; review: { note: string | null; priority: number | null; reason: string | null } } | null;
   }[];
 };
 const LIST_ST: Record<string, [string, string]> = { DRAFT: ["Đang lập", "bg-slate-100 text-slate-700"], SUBMITTED: ["Đã gửi BKS", "bg-blue-100 text-blue-800"], RETURNED: ["Bị trả lại", "bg-amber-100 text-amber-800"] };
@@ -219,7 +219,9 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                         <li key={r.m.userId} className={wait ? "nb-wait" : ""}>
                           <span className="nb-idx">{i + 1}</span>
                           <span className="min-w-0 flex-1"><span className="nb-name">{r.m.name}</span><span className="nb-sub">{r.m.position}{r.m.grade ? ` · ${r.m.grade}` : ""}{multi ? ` · ${r.u.name}` : ""}</span></span>
-                          {editable(r.u) && <button type="button" className="nb-del" disabled={busy} title="Bỏ khỏi danh sách đề xuất" aria-label={`Bỏ ${r.m.name}`} onClick={() => toggle(r, false)}>×</button>}
+                          {editable(r.u) && (r.m.item?.byOther
+                            ? <button type="button" className="nb-del" disabled title="Kiêm nhiệm — chỉ người đề xuất gỡ được khỏi BTH" aria-label={`Không gỡ được ${r.m.name}`}>🔒</button>
+                            : <button type="button" className="nb-del" disabled={busy} title="Bỏ khỏi danh sách đề xuất" aria-label={`Bỏ ${r.m.name}`} onClick={() => toggle(r, false)}>×</button>)}
                         </li>
                       );
                     })}

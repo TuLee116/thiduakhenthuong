@@ -170,14 +170,18 @@ export async function getBchView(actor: Actor, id: string, opts: { part?: boolea
       primaryId: s.grp?.primaryId ?? s.id, ready: s.grp?.ready ?? false, merged, waiting: acc.waiting, part: partMode,
     };
   }
+  // Cấp 1 kiêm nhiệm: chỉ thấy TÊN người cùng chấm (để chủ động liên hệ) — không thấy phần, trọng số, điểm của họ
+  const coIds = viewerL1 && sibs.length > 1 ? [...new Set(sibs.flatMap((x) => [x.assessorId, ...x.assessorIds]))].filter((id) => id !== actor.id) : [];
+  const coAssessors = coIds.length ? (await prisma.user.findMany({ where: { id: { in: coIds } }, select: { fullName: true }, orderBy: { fullName: "asc" } })).map((u) => u.fullName) : [];
   return {
     // Kiêm nhiệm (các phần, trọng số, người chấm khác): chỉ BKS / Lãnh đạo thấy — Cấp 1 không thấy để tránh cảm tính
-    group: viewerL1 ? null : group, excel: canExcel(actor), l1By: viewerL1 ? null : l1By,
+    group: viewerL1 ? null : group, excel: canExcel(actor), l1By: viewerL1 ? null : l1By, coAssessors,
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 1, returnReason: s.returnReason, period: s.period,
     snapshot: s.snapshot as unknown as Snap, config: r.cfg, dkkc: r.dk, visibleStages,
     stages: [0, 1, 2].map((k) => (visibleStages.includes(k) ? { stage: k, label: merged && k === 0 ? "Cấp 1 – gộp các người chấm" : partMode && k === 0 ? "Cấp 1 – bản chấm độc lập" : BCH_STAGE[k], input: r.inputs[k], result: r.res[k] } : { stage: k, label: BCH_STAGE[k], input: null, result: null })),
     award: l1 ? null : r.award, changed: l1 ? [] : r.changed, changed3: l1 ? [] : r.changed3, cluster: l1 ? null : cluster, access: acc,
-    people: { assessor: merged && group ? group.parts.map((x) => x.assessor).join(" · ") : [...new Set([s.assessorId, ...s.assessorIds])].map((x) => who(x)).join(" · "), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
+    // Cấp 1 kiêm nhiệm: ô "Cấp 1" ghi họ tên các người cùng chấm (chỉ tên)
+    people: { assessor: merged && group ? group.parts.map((x) => x.assessor).join(" · ") : [[...new Set([s.assessorId, ...s.assessorIds])].map((x) => who(x)).join(" · "), ...coAssessors].join(" · "), reviewer: who(s.reviewerId, 2), approver: s.approverId !== null ? who(s.approverId, 3) : null },
   };
 }
 
