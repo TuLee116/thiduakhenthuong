@@ -10,7 +10,7 @@ import { awardLabel, type AwardOpt } from "./awards";
 
 type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; /** chưa đủ 6 tháng */ short?: boolean; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; /** xếp hạng Cấp 1 trong BTH */ rank?: number; sheetId: string | null; sheetType: string; kpi: number | null; review: Op; /** Cấp 3 – Lãnh đạo */ final?: Op };
 type Op = { note: string | null; priority: number | null; reason: string | null };
-type Lv = { l2: boolean; l3: boolean };
+type Lv = { l2: boolean; l3: boolean; /** BKS / quản trị đợt: chọn & xoá người khỏi BTH văn phòng */ purge?: boolean };
 export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; items: Item[] };
 const NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"];
 /** Cấp bậc so tự nhiên (2D < 3A < 3B < 4A < 5); chưa có xếp cuối */
@@ -96,9 +96,20 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
   const unitWord = site ? "Cụm công trình" : "Khối / phòng ban";
   const cols = 11 + (anyEdit ? 1 : 0);
   // Độ rộng cột (rem): số dòng · STT · Họ tên · Chức danh · Cấp bậc · Đơn vị · Nội dung · Ưu tiên · KPI / Xếp hạng · Phiếu · Cấp 2 BKS · Cấp 3 Lãnh đạo · [Lưu]
-  const w = [2.2, 2.6, 10.5, 8, 4.5, 8, 10.5, 6, 6, 7, 12.5, 12.5, ...(anyEdit ? [4.8] : [])];
+  const w = [2.2, lv.purge && !site ? 3.8 : 2.6, 10.5, 8, 4.5, 8, 10.5, 6, 6, site ? 9.5 : 7, 12.5, 12.5, ...(anyEdit ? [4.8] : [])]; // Công trình: 2 nút Đề xuất + KPI
   const letters = Array.from({ length: cols }, (_, i) => String.fromCharCode(65 + i));
   const lim = ls.find((l) => l.limit)?.limit ?? null;
+  const canPurge = !!lv.purge && !site;
+  const [pick, setPick] = useState<Set<string>>(new Set());
+  const purge = async () => {
+    const sel = rows.filter((r) => pick.has(r.it.id));
+    if (!sel.length) { setErr(new Error("Tích chọn ít nhất 1 người ở cột STT.")); return; }
+    if (!(await uiConfirm(`Xoá ${sel.length} người khỏi BTH (${sel.map((r) => r.it.name).join(", ")})? Xoá cả phiếu đề xuất, xếp hạng, ý kiến BKS / Lãnh đạo — Cấp 1 chọn lại từ đầu.`, { danger: true, ok: "Xoá đề xuất" }))) return;
+    const reason = await uiPrompt("Lý do xoá (lưu vào nhật ký):");
+    if (!reason?.trim()) return;
+    setBusy(true); setErr(null);
+    try { await api("/api/khen-thuong/xoa", { body: { ids: sel.map((r) => r.it.id), reason } }); setPick(new Set()); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+  };
   return (
     <section className="crit-card space-y-3">
       <header className="crit-head !mb-0 flex-wrap gap-2">
@@ -114,6 +125,13 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
       {lim && <LimitBar l={{ ...lim, unit: NO_CAPS }} unitName="" awards={awards} meLabel="Cấp 1" />}
       {ls.filter((l) => (l.status === "RETURNED" || l.status === "SUBMITTED") && l.returnReason).map((l) => <div key={l.id} className="warn text-sm">{l.status === "RETURNED" ? "Đã trả lại Cấp 1" : "Lãnh đạo trả lại BKS"}{ls.length > 1 ? ` (${site ? l.unit : l.proposer})` : ""}: {l.returnReason!.replace(/^Lãnh đạo trả lại: /, "")}</div>)}
       <ErrorBox error={err} />
+      {canPurge && rows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label className="flex items-center gap-1"><input type="checkbox" checked={pick.size === rows.length} onChange={(e) => setPick(e.target.checked ? new Set(rows.map((r) => r.it.id)) : new Set())} /> Chọn tất cả</label>
+          <button type="button" className="btn btn-sm btn-danger" disabled={busy || !pick.size} onClick={purge}>{busy ? "Đang xoá…" : `Xoá đề xuất đã chọn${pick.size ? ` (${pick.size})` : ""}`}</button>
+          <span className="text-xs text-[var(--shell-muted)]">Xoá để Cấp 1 đề xuất lại từ đầu · có lưu nhật ký</span>
+        </div>
+      )}
       <div className="tbl-wrap"><table className="xl xl-fixed text-sm" style={{ minWidth: `${w.reduce((t, x) => t + x, 0)}rem` }}>
         <colgroup>{w.map((x, i) => <col key={i} style={{ width: `${x}rem` }} />)}</colgroup>
         <thead>
@@ -127,7 +145,7 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
             {site ? <td>Điểm KPI<span className="th-sub">BCH đánh giá</span></td> : <td>Xếp hạng<span className="th-sub">Cấp 1</span></td>}
             <td>Phiếu</td><td>Cấp 2 · BKS<span className="th-sub">ý kiến · điều chỉnh ưu tiên</span></td><td>Cấp 3 · Lãnh đạo<span className="th-sub">ý kiến · điều chỉnh ưu tiên</span></td>{anyEdit && <td />}
           </tr>
-          {rows.map(({ it, l }, i) => <Row key={it.id} it={it} i={i} unit={site ? l.unit : l.proposer} site={site} edit={l.status === "SUBMITTED" && lv.l2 ? "review" : l.status === "PENDING_FINAL" && lv.l3 ? "final" : null} saveCol={anyEdit} awards={awards} />)}
+          {rows.map(({ it, l }, i) => <Row key={it.id} pick={canPurge ? { on: pick.has(it.id), set: (v: boolean) => setPick((p) => { const n = new Set(p); if (v) n.add(it.id); else n.delete(it.id); return n; }) } : undefined} it={it} i={i} unit={site ? l.unit : l.proposer} site={site} edit={l.status === "SUBMITTED" && lv.l2 ? "review" : l.status === "PENDING_FINAL" && lv.l3 ? "final" : null} saveCol={anyEdit} awards={awards} />)}
           {!rows.length && <tr><td className="xl-n">4</td><td colSpan={cols} className="py-3 text-center text-[var(--shell-muted)]">Cấp 1 chưa chọn CBNV nào.</td></tr>}
         </tbody>
       </table></div>
@@ -141,7 +159,7 @@ function OpView({ o }: { o?: Op | null }) {
   return <div className="text-xs leading-snug">{o.note && <b className={`text-sm ${NOTE_CLS(o.note)}`}>{o.note}</b>}{o.priority && <div>→ <b>Ưu tiên {o.priority}</b></div>}{o.reason && <div className="text-[var(--shell-muted)]">{o.reason}</div>}</div>;
 }
 
-function Row({ it, i, unit, site, edit, saveCol, awards }: { it: Item; i: number; unit: string; site: boolean; edit: "review" | "final" | null; saveCol: boolean; awards: AwardOpt[] }) {
+function Row({ it, i, unit, site, edit, saveCol, awards, pick }: { pick?: { on: boolean; set: (v: boolean) => void }; it: Item; i: number; unit: string; site: boolean; edit: "review" | "final" | null; saveCol: boolean; awards: AwardOpt[] }) {
   const router = useRouter();
   const cur: Op = (edit === "final" ? it.final : it.review) ?? { note: null, priority: null, reason: null };
   /** Mức so sánh: Cấp 2 so với Cấp 1; Cấp 3 so với ưu tiên sau BKS */
@@ -180,7 +198,7 @@ function Row({ it, i, unit, site, edit, saveCol, awards }: { it: Item; i: number
   );
   return (
     <tr>
-      <td className="xl-n">{i + 4}</td><td className="text-center">{i + 1}</td><td className="font-semibold">{it.name}{it.short && <> <span className="nb-new font-semibold">Chưa đủ 6 tháng</span></>}{it.proposedBy && <span className="nb-by font-normal">Kiêm nhiệm · do <b>{it.proposedBy}</b> đề xuất</span>}</td><td>{it.position}</td><td className="text-center font-semibold">{it.grade || "—"}</td><td className="text-xs">{unit}</td>
+      <td className="xl-n">{i + 4}</td><td className="text-center">{pick ? <label className="inline-flex items-center gap-1"><input type="checkbox" checked={pick.on} onChange={(e) => pick.set(e.target.checked)} aria-label={`Chọn ${it.name}`} />{i + 1}</label> : i + 1}</td><td className="font-semibold">{it.name}{it.short && <> <span className="nb-new font-semibold">Chưa đủ 6 tháng</span></>}{it.proposedBy && <span className="nb-by font-normal">Kiêm nhiệm · do <b>{it.proposedBy}</b> đề xuất</span>}</td><td>{it.position}</td><td className="text-center font-semibold">{it.grade || "—"}</td><td className="text-xs">{unit}</td>
       <td>{awardLabel(awards, it.award, it.awardOther)}</td>
       <td className="whitespace-nowrap text-center font-semibold">{it.priority ? `Ưu tiên ${it.priority}` : "—"}</td>
       {site ? <td className="text-center font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td> : <td className="text-center">{it.rank ? <span className={`rk rk-${it.rank}`}>{it.rank}</span> : "—"}</td>}

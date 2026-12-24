@@ -139,3 +139,30 @@ describe("Duyệt BTH 2 cấp: Cấp 2 BKS → Cấp 3 Lãnh đạo chốt", () 
     await expect(toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: false })).rejects.toThrow();
   });
 });
+
+describe("BKS xoá người khỏi BTH văn phòng để đề xuất lại", () => {
+  it("xoá hết → BTH bị xoá; xoá một phần → BTH về Đang lập; Cấp 1 không xoá được", async () => {
+    const N = await import("@/server/services/nominations");
+    const f = await buildFixture({ open: true });
+    const e2 = await prisma.user.create({ data: { code: "VPX", fullName: "VPX", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, locationId: f.vp.id, passwordHash: "x" } });
+    await prisma.evalAssign.create({ data: { evaluatorId: f.tpA.id, userId: e2.id } });
+    const tpa = await actorOf(f.tpA), bks = await actorOf(f.viewer), ld = await actorOf(f.gd);
+    const u = (await nominationBoard(tpa)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "BLOCK")!;
+    for (const id of [f.empVP.id, e2.id]) await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: id, on: true });
+    const items = await prisma.nomination.findMany({ orderBy: { createdAt: "asc" } });
+    for (const it of items) await saveNomination(tpa, it.id, { award: "XS", form: { reason: "x" } } as never);
+    const l = await prisma.nominationList.findFirstOrThrow();
+    await N.submitNominationList(tpa, l.id);
+    for (const it of items) await N.reviewNomination(bks, it.id, { note: "Đồng ý" });
+    await N.forwardNominationList(bks, l.id);
+    await N.finalizeNominationList(ld, l.id);
+    await expect(N.purgeNominations(tpa, [items[0].id], "x")).rejects.toThrow(/Ban Kiểm soát/);
+    await N.purgeNominations(bks, [items[0].id], "làm lại");
+    expect((await prisma.nominationList.findUniqueOrThrow({ where: { id: l.id } })).status).toBe("DRAFT");
+    await N.purgeNominations(bks, [items[1].id], "làm lại");
+    expect(await prisma.nominationList.count()).toBe(0);
+    // Cấp 1 chọn lại từ đầu được
+    await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: true });
+    expect(await prisma.nomination.count()).toBe(1);
+  });
+});

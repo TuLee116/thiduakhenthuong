@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { guard } from "@/lib/page";
-import { requireActor } from "@/lib/auth";
+import { canAdmin, requireActor } from "@/lib/auth";
 import { EVAL_STATUS } from "@/lib/labels";
 import { ClassLabel } from "../bao-cao/parts";
 import { CardHead, Hero, accentOf } from "../bao-cao/visual";
@@ -46,7 +46,7 @@ export default async function Page() {
           { v: `${rows.length ? Math.round((rows.filter((r) => r.official).length / rows.length) * 100) : 0}%`, ring: rows.length ? (rows.filter((r) => r.official).length / rows.length) * 100 : 0, l: `đã chốt ${rows.filter((r) => r.official).length}/${rows.length}` },
         ]} />
       {units.length > 0 && <NominationBoard units={units} awards={awards} />}
-      {review.length > 0 && <ReviewBoard lists={review} site={false} lv={{ l2: isLevel2(a), l3: isLevel3(a) }} awards={awards} />}
+      {review.length > 0 && <ReviewBoard lists={review} site={false} lv={{ l2: isLevel2(a), l3: isLevel3(a), purge: isLevel2(a) || canAdmin(a, "dot-xet") }} awards={awards} />}
       {(others.length > 0 || !units.length) && <section className="crit-card">
       <CardHead title={units.length ? "Phiếu khác (tập thể, duyệt / theo dõi)" : "Danh sách phiếu"} sub={`${others.length} phiếu`} />
       <div className="tbl-wrap">

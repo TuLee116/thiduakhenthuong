@@ -12,7 +12,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { AppError, forbidden, invalid, notFound } from "@/lib/errors";
-import type { Actor } from "@/lib/auth";
+import { canAdmin, type Actor } from "@/lib/auth";
 import { isAssessor, isLevel2, isLevel3 } from "@/lib/levels";
 import { periodScope } from "@/lib/demo";
 import { boardMember, proposalBoard, proposeBch, withdrawBch } from "./proposals";
@@ -330,6 +330,31 @@ export async function forwardNominationList(actor: Actor, listId: string) {
   await prisma.nominationList.update({ where: { id: listId }, data: { status: "PENDING_FINAL", forwardedAt: new Date(), returnReason: null } });
   await audit({ actorId: actor.id, action: "nomination.forwarded", entityType: "NominationList", entityId: listId, after: { items: l.items.length } });
   return { ok: true };
+}
+
+/**
+ * BKS (Cấp 2) / quản trị đợt xoá người đã chọn khỏi BTH (để Cấp 1 đề xuất lại): xoá dòng BTH + phiếu đề xuất + xếp hạng + ý kiến 2 cấp.
+ * BTH hết người → xoá luôn BTH; còn người → BTH về "Đang lập" để Cấp 1 gửi lại. Phiếu KPI công trình dùng "Xoá phiếu" ở trang Cá nhân Công trình.
+ */
+export async function purgeNominations(actor: Actor, ids: string[], reason: string) {
+  if (!isLevel2(actor) && !canAdmin(actor, "dot-xet")) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) hoặc quản trị đợt xoá đề xuất");
+  if (!reason.trim()) throw invalid("Cần nhập lý do xoá");
+  const items = await prisma.nomination.findMany({ where: { id: { in: ids }, list: { period: periodScope(actor) } }, include: { list: { include: { period: { select: { status: true } } } } } });
+  if (!items.length) throw notFound("Không còn đề xuất nào để xoá");
+  if (items.some((i) => i.list.period.status === PeriodStatus.PUBLISHED)) throw invalid("Đợt đã công bố — không xoá đề xuất được");
+  if (items.some((i) => i.sheetType === "BCH" && i.sheetId)) throw invalid("Có người kèm phiếu KPI công trình — xoá ở trang Cá nhân Công trình (Xoá phiếu đã chọn)");
+  const lists = [...new Set(items.map((i) => i.listId))];
+  await prisma.$transaction(async (tx) => {
+    await tx.nomination.deleteMany({ where: { id: { in: items.map((i) => i.id) } } });
+    for (const lid of lists) {
+      const left = await tx.nomination.count({ where: { listId: lid } });
+      if (!left) await tx.nominationList.delete({ where: { id: lid } });
+      else await tx.nominationList.update({ where: { id: lid }, data: { status: "DRAFT", returnReason: `BKS xoá ${items.filter((i) => i.listId === lid).length} người khỏi BTH: ${reason.trim()}`, forwardedAt: null, finalizedAt: null } });
+    }
+    for (const i of items) await audit({ actorId: actor.id, action: "nomination.purged", entityType: "Nomination", entityId: i.id, reason: reason.trim(),
+      before: { userId: i.userId, listId: i.listId, listStatus: i.list.status, award: i.award, priority: i.priority, rank: i.rank, form: i.form, review: { note: i.reviewNote, priority: i.reviewPriority }, final: { note: i.finalNote, priority: i.finalPriority } } }, tx);
+  });
+  return { items: items.length, lists: lists.length };
 }
 
 /** Cấp 3 – Lãnh đạo chốt BTH: người chưa có ý kiến Lãnh đạo = theo ý kiến BKS */
