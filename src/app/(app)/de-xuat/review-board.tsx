@@ -1,7 +1,7 @@
 "use client";
 import { uiPrompt } from "@/components/dialog";
 /** BKS / Lãnh đạo xem BTH dạng bảng tính (cả khi Cấp 1 đang lập) và duyệt BTH đã gửi đề xuất khen thưởng: Ghi chú (Đồng ý / Không đồng ý / Xem xét lại), điều chỉnh ưu tiên kèm lý do, trả lại kèm lý do */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
@@ -121,10 +121,13 @@ function Row({ it, i, unit, site, edit, saveCol, awards }: { it: Item; i: number
   const [err, setErr] = useState<string | null>(null);
   const dirty = note !== (it.review.note ?? "") || pr !== (it.review.priority ? String(it.review.priority) : "") || reason !== (it.review.reason ?? "");
   const changed = pr !== "" && Number(pr) !== it.priority;
+  const [ok, setOk] = useState(false);
+  // Sau khi lưu & tải lại: đồng bộ ô nhập theo dữ liệu đã lưu (tránh nút Lưu sáng mãi)
+  useEffect(() => { setNote(it.review.note ?? ""); setPr(it.review.priority ? String(it.review.priority) : ""); setReason(it.review.reason ?? ""); }, [it.review.note, it.review.priority, it.review.reason]);
   const save = async () => {
     if (changed && !reason.trim()) { setErr("Cần ghi lý do điều chỉnh ưu tiên"); return; }
     setBusy(true); setErr(null);
-    try { await api(`/api/khen-thuong/${it.id}/duyet`, { body: { note: note || null, priority: pr ? Number(pr) : null, reason: reason || null } }); router.refresh(); }
+    try { await api(`/api/khen-thuong/${it.id}/duyet`, { body: { note: note || null, priority: changed ? Number(pr) : null, reason: changed ? reason || null : null } }); setOk(true); setTimeout(() => setOk(false), 2500); router.refresh(); }
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const kpiHref = it.sheetId ? `${it.sheetType === "BCH" ? "/kpi-bch" : "/phieu-tu-luan"}/${it.sheetId}` : null;
@@ -146,14 +149,16 @@ function Row({ it, i, unit, site, edit, saveCol, awards }: { it: Item; i: number
         {edit ? (
           <div className="space-y-1">
             <select className="input !py-1 text-sm" value={pr} onChange={(e) => setPr(e.target.value)} aria-label="Điều chỉnh ưu tiên">
-              <option value="">Giữ như Cấp 1</option><option value="1">Ưu tiên 1</option><option value="2">Ưu tiên 2</option>
+              {/* Chọn trùng ưu tiên Cấp 1 = giữ nguyên → chỉ liệt kê mức khác với Cấp 1 */}
+              <option value="">{it.priority ? `Giữ như Cấp 1 (Ưu tiên ${it.priority})` : "Giữ như Cấp 1"}</option>
+              {[1, 2].filter((n) => n !== it.priority).map((n) => <option key={n} value={n}>Ưu tiên {n}</option>)}
             </select>
             {(changed || reason) && <input className="input !py-1 text-sm" value={reason} placeholder="Lý do điều chỉnh (bắt buộc khi đổi)…" onChange={(e) => setReason(e.target.value)} />}
             {err && <div className="text-xs text-red-700">{err}</div>}
           </div>
         ) : <span className="text-xs">{it.review.priority ? <b>Ưu tiên {it.review.priority}</b> : "—"}{it.review.reason && <div className="text-[var(--shell-muted)]">{it.review.reason}</div>}</span>}
       </td>
-      {saveCol && <td>{edit && <button type="button" className="btn btn-sm btn-primary" disabled={busy || !dirty} onClick={save}>Lưu</button>}</td>}
+      {saveCol && <td>{edit && (ok && !dirty ? <span className="text-xs font-semibold text-emerald-700">✓ Đã lưu</span> : <button type="button" className="btn btn-sm btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Đang lưu…" : "Lưu"}</button>)}</td>}
     </tr>
   );
 }
