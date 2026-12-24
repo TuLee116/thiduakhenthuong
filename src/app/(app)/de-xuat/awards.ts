@@ -12,4 +12,11 @@ export const awardLabel = (list: AwardOpt[], code: string, other?: string | null
 };
 export const awardNeedsText = (list: AwardOpt[], code: string) => !!awardOf(list, code)?.needsText;
 /** Lựa chọn trong ô chọn: danh hiệu đang dùng + danh hiệu hiện tại (kể cả đã ẩn, để không mất giá trị cũ) */
+/** Tên ngắn của danh hiệu (ô chọn giải, chip màu): tên ngắn đã đặt, không có thì rút gọn "Hoàn thành … nhiệm vụ" */
+export const shortAward = (a: Pick<AwardOpt, "name" | "short">) => {
+  const sh = a.short?.trim() ?? "";
+  if (sh && sh.toLowerCase() !== a.name.trim().toLowerCase() && sh.length <= 18) return sh;
+  const t = a.name.replace(/^hoàn thành\s+/i, "").replace(/\s+nhiệm vụ$/i, "").trim();
+  return t ? t[0].toUpperCase() + t.slice(1) : a.name;
+};
 export const awardChoices = (list: AwardOpt[], current: string) => list.filter((x) => x.active || x.code === current);

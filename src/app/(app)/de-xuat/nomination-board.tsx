@@ -11,7 +11,7 @@ import { api, ErrorBox, type ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { LimitBar, NO_CAPS, RangeQuota, fullAward, fullFor, ruleText, type LimitView, type Pick } from "./limits";
 import { gradeCmp } from "./review-board";
-import { awardChoices, awardLabel, awardNeedsText, awardOf, tenureOk, TENURE_HINT, type AwardOpt } from "./awards";
+import { awardChoices, awardLabel, awardNeedsText, awardOf, shortAward, tenureOk, TENURE_HINT, type AwardOpt } from "./awards";
 
 export type BoardUnit = {
   type: "SITE" | "BLOCK"; id: string; name: string; limit: LimitView | null; periodId: string; periodName: string; open: boolean;
@@ -183,6 +183,8 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
             <div className="min-w-0 flex-1"><b>Chọn người đề xuất</b><div className="crit-sub">Mở chức danh ở khung trái → bấm tên để đưa sang khung phải · {chosen.length}/{people.length} người</div></div>
             {people.length > 8 && <input className="input !w-56 !py-1 text-sm" placeholder={multi ? "Tìm tên, chức danh, cụm…" : "Tìm tên, chức danh…"} value={q} onChange={(e) => setQ(e.target.value)} />}
           </div>
+          {/* Giới hạn chọn (BKS đặt) — dải ngang trên 2 khung, kèm hướng dẫn đọc */}
+          <RangeQuota l={lim} picks={picks} awards={awards} unit={!multi} unitName={multi ? undefined : units[0].name} />
           <div className="nb-dual">
             <div className="nb-pane">
               <div className="nb-pane-h"><span className="nb-pane-ic" aria-hidden>☰</span><span className="nb-pane-t">Danh sách đề xuất</span><span className="nb-pane-s">Theo cấp bậc · chức danh — bấm tên để chọn</span><span className="nb-count">{people.length - chosen.length}</span></div>
@@ -224,7 +226,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
             </div>
             <div className="nb-pane nb-pane--sel">
               <div className="nb-pane-h"><span className="nb-pane-t">Đã chọn đề xuất</span><span className="nb-pane-s">{syncing ? "Đang lưu…" : "Bấm × để bỏ"}</span><span className="nb-count">{chosen.length}</span></div>
-              <div className={`nb-pane-b ${lim && [lim.me, lim.total, multi ? null : lim.unit].some((c) => c?.ranges?.length) ? "nb-pane-b--rq" : ""}`}>
+              <div className="nb-pane-b">
                 <div className="nb-sel-main">
                 {chosen.length ? (
                   <div className="nb-sel-groups">
@@ -240,15 +242,15 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                                 <span className="nb-idx">{no}</span>
                                 <span className="min-w-0 flex-1"><span className="nb-name">{r.m.name}</span><span className="nb-sub">{r.m.position}{r.m.grade ? ` · ${r.m.grade}` : ""}{multi ? ` · ${r.u.name}` : ""}{r.m.short && <> · <span className="nb-new">Chưa đủ 6 tháng</span></>}</span></span>
                                 {it && !wait && editable(r.u) ? (
-                                  <select className={`nb-aw ${award ? "" : "nb-aw--none"}`} style={{ "--ac": colorOf(award) } as React.CSSProperties} value={award} disabled={busy} onChange={(e) => save(it.id, { award: e.target.value })} aria-label={`Giải của ${r.m.name}`}>
+                                  <select title={award ? awards.find((a) => a.code === award)?.name : "Chưa chọn giải"} className={`nb-aw ${award ? "" : "nb-aw--none"}`} style={{ "--ac": colorOf(award) } as React.CSSProperties} value={award} disabled={busy} onChange={(e) => save(it.id, { award: e.target.value })} aria-label={`Giải của ${r.m.name}`}>
                                     {!award && <option value="" disabled>Chọn giải…</option>}
                                     {awardChoices(awards, award).map((a) => {
                                       const full = a.code !== award && !!fullAward(r.u.limit, r.m.grade, a.code, picks, r.m.userId);
                                       const no6 = !tenureOk(a, !!r.m.short);
-                                      return <option key={a.code} value={a.code} disabled={full || !a.active || no6}>{a.short || a.name}{no6 && a.tenure && a.tenure !== "ALL" ? ` (${TENURE_HINT[a.tenure]})` : full ? " (hết suất)" : ""}</option>;
+                                      return <option key={a.code} value={a.code} disabled={full || !a.active || no6}>{shortAward(a)}{no6 && a.tenure && a.tenure !== "ALL" ? ` (${TENURE_HINT[a.tenure]})` : full ? " (hết suất)" : ""}</option>;
                                     })}
                                   </select>
-                                ) : award ? <span className="nb-aw nb-aw--ro" style={{ "--ac": colorOf(award) } as React.CSSProperties}>{awards.find((a) => a.code === award)?.short ?? award}</span> : null}
+                                ) : award ? <span className="nb-aw nb-aw--ro" style={{ "--ac": colorOf(award) } as React.CSSProperties}>{(() => { const a = awards.find((x) => x.code === award); return a ? shortAward(a) : award; })()}</span> : null}
                                 {editable(r.u) && (r.m.item?.byOther
                                   ? <button type="button" className="nb-del" disabled title="Kiêm nhiệm — chỉ người đề xuất gỡ được khỏi BTH" aria-label={`Không gỡ được ${r.m.name}`}>🔒</button>
                                   : <button type="button" className="nb-del" disabled={busy} title="Bỏ khỏi danh sách đề xuất" aria-label={`Bỏ ${r.m.name}`} onClick={() => toggle(r, false)}>×</button>)}
@@ -261,7 +263,6 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                   </div>
                 ) : <div className="nb-empty">Chưa chọn ai — bấm tên ở khung bên trái.</div>}
                 </div>
-                <RangeQuota l={lim} picks={picks} awards={awards} unit={!multi} unitName={multi ? undefined : units[0].name} />
               </div>
             </div>
           </div>

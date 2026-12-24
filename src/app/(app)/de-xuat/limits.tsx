@@ -3,10 +3,10 @@
  * Giới hạn đề xuất (BKS đặt) — 1 DANH SÁCH QUY TẮC: phạm vi · cấp bậc từ → đến · giải · tối đa N người.
  * Dải "đã dùng / tối đa" trên BTH, khung "Giới hạn chọn của bạn" ở Bước 1, bảng BKS đặt quy tắc.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
-import type { AwardOpt } from "./awards";
+import { shortAward, type AwardOpt } from "./awards";
 
 /** grades null = mọi cấp bậc · award "" = mọi giải (đếm khi chọn người) */
 export type RangeCap = { from: string; to: string; award: string; max: number; grades: string[] | null };
@@ -34,30 +34,85 @@ export const fullFor = (l: LimitView | null, grade: string | null, picks: Pick[]
 export const fullAward = (l: LimitView | null, grade: string | null, award: string, picks: Pick[], self: string) =>
   tiersOf(l, picks, self).find((x) => x.r.award === award && covers(x.r, grade) && x.used >= x.r.max) ?? null;
 const TIER: Record<Tier["key"], string> = { me: "Của bạn", unit: "Đơn vị", total: "Toàn đợt" };
+const shortName = (awards: AwardOpt[], k: string) => { const a = awards.find((x) => x.code === k); return a ? shortAward(a) : k; };
 const aname = (awards: AwardOpt[], k: string, short = false) => (k ? (short ? awards.find((a) => a.code === k)?.short : awards.find((a) => a.code === k)?.name) ?? k : "Mọi giải");
 export const ruleText = (r: RangeCap, awards: AwardOpt[]) => `${rangeName(r)} · ${aname(awards, r.award, true)}`;
 
-/** Khung "Giới hạn chọn" (Bước 1 — khung Đã chọn) */
+/** Dải "Giới hạn chọn" (Bước 1 — trên 2 khung): mỗi quy tắc 1 thẻ, kèm hướng dẫn đọc */
 export function RangeQuota({ l, picks, awards, unit = true, unitName }: { l: LimitView | null; picks: Pick[]; awards: AwardOpt[]; unit?: boolean; unitName?: string }) {
   const ts = tiersOf(l, picks).filter((x) => unit || x.key !== "unit");
   if (!ts.length) return null;
+  const full = ts.filter((x) => x.used >= x.r.max).length;
   return (
-    <aside className="rq" aria-label="Giới hạn chọn cá nhân do BKS đặt">
-      <div className="rq-h">Giới hạn chọn<span>BKS đặt</span></div>
+    <section className="rq" aria-label="Giới hạn chọn cá nhân do BKS đặt">
+      <div className="rq-h">
+        <span className="rq-t">Giới hạn chọn <em>BKS đặt</em></span>
+        <span className="rq-help">Số người được chọn theo từng nhóm cấp bậc và giải · <i className="rq-k-ok">xanh</i> còn chỗ · <i className="rq-k-full">vàng</i> đã đủ · <i className="rq-k-over">đỏ</i> vượt</span>
+        <QuotaGuide />
+        {full > 0 && <span className="rq-flag">{full}/{ts.length} đã đủ</span>}
+      </div>
       <ul className="rq-list">
         {ts.map((x, i) => {
           const cls = x.used > x.r.max ? "is-over" : x.used === x.r.max ? "is-full" : "";
           return (
-            <li key={i} className={cls}>
-              <div className="rq-k"><span className="rq-g">{rangeName(x.r)}</span><span className="rq-a">{aname(awards, x.r.award)}{x.key !== "me" && ` · ${x.key === "unit" && unitName ? unitName : TIER[x.key]}`}</span></div>
+            <li key={i} className={cls} title={`${rangeName(x.r)} · ${aname(awards, x.r.award)}${x.key !== "me" ? ` · ${x.key === "unit" && unitName ? unitName : TIER[x.key]}` : ""}`}>
+              <div className="rq-k"><span className="rq-g">{rangeName(x.r)}</span><span className="rq-a">{x.r.award ? shortName(awards, x.r.award) : "Mọi giải"}{x.key !== "me" && ` · ${x.key === "unit" && unitName ? unitName : TIER[x.key]}`}</span></div>
               <div className="rq-v"><b>{x.used}</b>/{x.r.max}</div>
               <div className="rq-bar" aria-hidden><i style={{ width: `${x.r.max ? Math.min(100, (x.used / x.r.max) * 100) : 100}%` }} /></div>
             </li>
           );
         })}
       </ul>
-      <p className="rq-note">“Mọi giải” đếm khi chọn người · giải cụ thể đếm khi chọn nội dung khen thưởng (Bước 2).</p>
-    </aside>
+    </section>
+  );
+}
+
+/** Nút "Cách đọc" + hộp hướng dẫn trực quan (thẻ mẫu có chú thích, 3 trạng thái màu, các bước phân bổ) — cùng kiểu "Mẫu nhập" của phiếu KPI */
+function QuotaGuide() {
+  const ref = useRef<HTMLDialogElement>(null);
+  const card = (g: string, a: string, used: number, max: number, cls = "") => (
+    <li className={cls}><div className="rq-k"><span className="rq-g">{g}</span><span className="rq-a">{a}</span></div><div className="rq-v"><b>{used}</b>/{max}</div><div className="rq-bar" aria-hidden><i style={{ width: `${Math.min(100, (used / max) * 100)}%` }} /></div></li>
+  );
+  return (
+    <>
+      <button type="button" className="smp-btn" onClick={() => ref.current?.showModal()} title="Xem hướng dẫn đọc giới hạn chọn">
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z" /><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" /></svg>
+        Cách đọc
+      </button>
+      <dialog ref={ref} className="smp-dlg" onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
+        <div className="smp-head">
+          <div><div className="smp-eyebrow">Hướng dẫn · Cấp 1 – chọn người đề xuất</div><h3>Đọc “Giới hạn chọn” do BKS đặt</h3></div>
+          <button type="button" className="smp-x" onClick={() => ref.current?.close()} aria-label="Đóng">✕</button>
+        </div>
+        <p className="smp-warn">Ví dụ minh hoạ — số liệu <b>giả định</b>. Giới hạn thật do Ban Kiểm soát đặt cho đợt.</p>
+        <div className="rqg">
+          <div className="rqg-sample">
+            <ul className="rq-list rqg-one">{card("3A → 2C", "Hoàn thành tốt", 3, 5)}</ul>
+            <ol className="rqg-call">
+              <li><b>3A → 2C</b> — nhóm cấp bậc: mọi CBNV có cấp bậc từ 3A đến 2C (3A, 2D, 2C).</li>
+              <li><b>Hoàn thành tốt</b> — giải áp dụng. Ghi “Mọi giải” = tính mọi người được chọn, chưa cần chọn giải.</li>
+              <li><b>3/5</b> — đã chọn 3 người, tối đa 5 người. Thanh dưới = mức đã dùng.</li>
+            </ol>
+          </div>
+          <div className="rqg-states">
+            <div className="rqg-h">3 trạng thái</div>
+            <ul className="rq-list">
+              {card("5 → 3B", "Còn chỗ — chọn thêm được", 2, 4)}
+              {card("3A → 2C", "Đã đủ — không chọn thêm", 4, 4, "is-full")}
+              {card("5 → 3B", "Vượt — phải bỏ bớt / đổi giải", 11, 10, "is-over")}
+            </ul>
+          </div>
+        </div>
+        <div className="tbl-wrap"><table className="tbl smp-tbl">
+          <thead><tr><th className="w-14">Bước</th><th>Thao tác</th><th>Giới hạn thay đổi thế nào</th></tr></thead>
+          <tbody>
+            <tr><td className="font-mono text-xs">1</td><td>Mở chức danh ở khung <b>trái</b>, bấm tên để đưa sang khung phải</td><td className="smp-note">Thẻ “Mọi giải” của nhóm cấp bậc người đó tăng 1. Thẻ đã đủ → tên ở khung trái bị khoá.</td></tr>
+            <tr><td className="font-mono text-xs">2</td><td>Ở khung <b>phải</b>, chọn giải cho từng người (nhóm vàng “Chưa chọn giải” ở trên cùng)</td><td className="smp-note">Thẻ của giải đó tăng 1. Giải đã đủ hiện “(hết suất)”, không chọn được.</td></tr>
+            <tr><td className="font-mono text-xs">3</td><td>Còn người chưa có giải hoặc có thẻ đỏ</td><td className="smp-note">Đổi sang giải còn chỗ, hoặc bấm × bỏ người. Có thẻ đỏ thì chưa gửi BKS được.</td></tr>
+          </tbody>
+        </table></div>
+      </dialog>
+    </>
   );
 }
 
