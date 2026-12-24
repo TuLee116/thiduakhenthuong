@@ -1,6 +1,6 @@
 "use client";
 /**
- * Watermark họ tên · ID · thời gian xem, lặp nghiêng phủ kín — chỉ trên trang KẾT QUẢ và PHIẾU CHI TIẾT (và bản in/PDF).
+ * Watermark họ tên · thời gian xem (không ghi email / ID), lặp nghiêng phủ kín — chỉ CẤP 1 (không áp BKS / Lãnh đạo), trên trang KẾT QUẢ và PHIẾU CHI TIẾT (và bản in/PDF).
  * Mờ, không cản thao tác, không che số liệu; ảnh chụp màn hình / chụp bằng điện thoại vẫn đọc được người xem.
  * Kèm chân trang khi in: hệ thống · Ban Kiểm soát · ngày giờ in · thông tin nội bộ.
  */
@@ -18,7 +18,7 @@ const tile = (l1: string, l2: string, fill: string) =>
   )}")`;
 const stamp = (d: Date) => d.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
 
-export function NameWatermark({ name, id }: { name: string; id: string }) {
+export function NameWatermark({ name, show = true }: { name: string; show?: boolean }) {
   const path = usePathname();
   const [at, setAt] = useState("");
   const [printAt, setPrintAt] = useState("");
@@ -29,13 +29,13 @@ export function NameWatermark({ name, id }: { name: string; id: string }) {
     f(); window.addEventListener("beforeprint", f);
     return () => window.removeEventListener("beforeprint", f);
   }, []);
-  const on = WATCHED.test(path ?? "");
-  const l1 = `${name} · ${id}`, l2 = at ? `Xem lúc ${at}` : "";
+  const on = show && WATCHED.test(path ?? "");
+  const l1 = name, l2 = at ? `Xem lúc ${at}` : ""; // không ghi email / ID đăng nhập
   return (
     <>
       {on && <div aria-hidden className="name-wm" style={{ "--wm-l": tile(l1, l2, "rgba(15,23,42,0.10)"), "--wm-d": tile(l1, l2, "rgba(255,255,255,0.08)") } as React.CSSProperties} />}
       <div className="print-foot" aria-hidden>
-        <div>{NOTICE.print} · {printAt}{on ? ` · Người in: ${name} (${id})` : ""}</div>
+        <div>{NOTICE.print} · {printAt}{on ? ` · Người in: ${name}` : ""}</div>
         <div>{NOTICE.internal}</div>
       </div>
     </>

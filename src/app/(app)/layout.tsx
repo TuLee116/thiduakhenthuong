@@ -16,6 +16,8 @@ import { prisma } from "@/lib/db";
 import { periodScope } from "@/lib/demo";
 import { loginId } from "@/lib/email";
 import { NameWatermark } from "@/components/name-watermark";
+import { Role } from "@prisma/client";
+import { isLevel2, isLevel3 } from "@/lib/levels";
 import { ROLE_LABEL } from "@/lib/labels";
 import { AppShell, type NavGroup } from "@/components/app-shell";
 import { ADMIN_MODULES, OWNER_ONLY } from "@/config/admin-modules";
@@ -112,7 +114,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <AppShell groups={visibleGroups} help={work} logo={logo} tasks={tasks.items} credit={<Credit />} notices={notices}
       user={{ name: a.fullName, id: a.email ? loginId(a.email) : a.code, roles: roles.join(", ") }}>
       <RowLinkNav />
-      <NameWatermark name={a.fullName} id={a.email ? loginId(a.email) : a.code} />
+      {/* Watermark tên: chỉ Cấp 1 (đại diện / người đánh giá) — không áp cho BKS (Cấp 2) và Lãnh đạo (Cấp 3), kể cả khi kiêm Cấp 1 */}
+      <NameWatermark name={a.fullName} show={(rep || a.roles.has(Role.MANAGER)) && !isLevel2(a) && !isLevel3(a)} />
       {children}
     </AppShell>
   );
