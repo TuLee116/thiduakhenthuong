@@ -129,7 +129,7 @@
   box-shadow: 0 12px 24px -10px rgb(15 163 163 / 45%);
 }
 .auth-help { margin-top: 1.25rem; text-align: center; font-size: .78rem; line-height: 1.5; color: var(--c-muted); }
-.auth-credit { max-width: 27.5rem; text-align: center; font-size: .78rem; font-weight: 600; color: var(--c-muted); line-height: 1.5; }
+.auth-credit { max-width: min(44rem, calc(100vw - 2rem)); text-align: center; font-size: .78rem; font-weight: 600; color: var(--c-muted); line-height: 1.5; text-wrap: balance; }
 
 /* Khung xem trước trong Quản trị → Giao diện: thu nhỏ như màn hình 1280px */
 .ui-preview { zoom: .62; }
@@ -1794,3 +1794,14 @@ table.tbl tbody tr:hover td.tc-d1, table.tbl tbody tr:hover td.tc-d2, table.tbl 
 .rl-grade { display: flex; align-items: center; gap: 6px; }
 .rl-grade select.input { flex: 1 1 0; }
 .rl-grade > span { flex: none; color: var(--shell-muted); }
+
+/* Watermark tên người đăng nhập (chống phát tán ảnh chụp màn hình) — phủ kín, không bắt chuột, vẫn in ra */
+.name-wm { position: fixed; inset: 0; z-index: 90; pointer-events: none; user-select: none; background-image: var(--wm-l); background-repeat: repeat; }
+:root[data-theme="dark"] .name-wm { background-image: var(--wm-d); }
+@media print { .name-wm { position: fixed; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+/* Chân trang bản in / PDF — chỉ hiện khi in, lặp mọi trang */
+.print-foot { display: none; }
+@media print {
+  .print-foot { display: block; position: fixed; left: 0; right: 0; bottom: 0; padding: 4px 0; text-align: center; font-size: 9px; line-height: 1.35; color: #475569; background: #fff; border-top: 1px solid #cbd5e1; }
+  body { padding-bottom: 32px; }
+}

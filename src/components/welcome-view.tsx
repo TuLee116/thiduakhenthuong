@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { UiSettings } from "@/server/services/ui-settings";
 import { welcomeCopy, welcomeTargets } from "@/config/welcome";
 import { ThemeSwitch } from "@/components/theme-switch";
+import { NOTICE } from "@/config/notice";
 import { WelcomeFx } from "@/components/welcome-fx";
 
 export type WelcomeLogo = { key: "primary" | "secondary"; src: string; width: number; height: number; alt: string };
@@ -113,12 +114,11 @@ export function WelcomeView({
           </section>
         </main>
 
-        {(ui.credit.line1 || ui.credit.line2) && (
-          <footer className="tw-footer">
-            {ui.credit.line2 && <span>© {new Date().getFullYear()} {ui.credit.line2}</span>}
-            {ui.credit.line1 && <span>{ui.credit.line1}</span>}
-          </footer>
-        )}
+        <footer className="tw-footer">
+          <span>{NOTICE.copyright}</span>
+          <span>{NOTICE.builder}</span>
+          <span>{NOTICE.internal}</span>
+        </footer>
       </div>
     </div>
   );

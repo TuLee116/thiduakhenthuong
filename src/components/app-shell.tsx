@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { LogoutButton } from "@/components/client";
 import { useLive } from "@/components/live";
 import { ThemeSwitch } from "@/components/theme-switch";
+import { NOTICE } from "@/config/notice";
 
 // Icon nét mảnh theo bộ lucide (ISC) — vẽ trực tiếp, không thêm thư viện
 const ICON = {
@@ -220,7 +221,7 @@ export function AppShell({ groups, user, logo, tasks: tasks0, credit, notices, c
       </nav>
       <div className="shell-help shrink-0 border-t border-[var(--shell-line)] px-5 py-2.5 text-[11.5px] leading-snug">
         {help && <Link href="/huong-dan" prefetch={false} className="shell-help-link">Hướng dẫn sử dụng</Link>}
-        <div className="mt-0.5">Cấp quyền / cấp lại mật khẩu: liên hệ Ban Kiểm soát</div>
+        <div className="mt-0.5">{NOTICE.sidebar}</div>
       </div>
     </aside>
   );

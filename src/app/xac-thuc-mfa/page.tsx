@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
         </div>
         <MfaForm enabled={a.mfaEnabled} verified={a.mfaVerified} next={next} backupLeft={(await prisma.user.findUnique({ where: { id: a.id }, select: { mfaBackupHashes: true } }))?.mfaBackupHashes.length ?? 0} />
       </div>
-      <p className="auth-credit"><Credit /></p>
+      <p className="auth-credit"><Credit internal /></p>
     </main>
   );
 }

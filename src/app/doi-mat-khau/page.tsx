@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ n
         {a.mustChangePassword && <div className="warn">Vui lòng đặt mật khẩu của bạn trước khi sử dụng hệ thống.</div>}
         <ChangePasswordForm forced={a.mustChangePassword} nextUrl={nextUrl} />
       </div>
-      <p className="auth-credit"><Credit /></p>
+      <p className="auth-credit"><Credit internal /></p>
     </main>
   );
 }

@@ -25,7 +25,7 @@ export default function Page() {
           </details>
         )}
       </div>
-      <p className="auth-credit"><Credit /></p>
+      <p className="auth-credit"><Credit internal /></p>
     </main>
   );
 }

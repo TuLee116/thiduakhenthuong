@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           </div>
         )}
       </div>
-      <p className="auth-credit"><Credit /></p>
+      <p className="auth-credit"><Credit internal /></p>
     </main>
   );
 }

@@ -4,10 +4,11 @@ import { useState } from "react";
 import { api, ErrorBox, useHydrated } from "@/components/client";
 import { AuthTopbar } from "@/components/auth-topbar";
 import { PasswordInput } from "@/components/password-input";
+import { NOTICE } from "@/config/notice";
 import { loginDestination } from "@/lib/next-path";
 
 type Texts = { heading: string; subtitle: string; idLabel: string; help: string };
-export default function LoginForm({ domain, next, logo, texts, credit }: { domain: string; next: string; logo?: string | null; texts: Texts; credit: { line1: string; line2: string }; canReset?: boolean }) {
+export default function LoginForm({ domain, next, logo, texts }: { domain: string; next: string; logo?: string | null; texts: Texts; canReset?: boolean }) {
   const ready = useHydrated();
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
@@ -70,12 +71,11 @@ export default function LoginForm({ domain, next, logo, texts, credit }: { domai
         <p className="!mt-3 text-center"><a href="/quen-mat-khau" className="auth-forgot">Quên mật khẩu? <span>Gửi yêu cầu cấp lại</span></a></p>
         {texts.help && !/^Quên mật khẩu/i.test(texts.help.trim()) && <p className="auth-help">{texts.help}</p>}
       </form>
-      {(credit.line1 || credit.line2) && (
-        <p className="auth-credit">
-          {credit.line1 && <span className="block">{credit.line1}</span>}
-          {credit.line2 && <span className="block">{credit.line2}</span>}
-        </p>
-      )}
+      <p className="auth-credit">
+        <span className="block">{NOTICE.builder}</span>
+        <span className="block">{NOTICE.copyright}</span>
+        <span className="block font-semibold">{NOTICE.internal}</span>
+      </p>
     </main>
   );
 }

@@ -30,7 +30,7 @@ export default async function Page() {
           <SetupForm domain={s.domain} />
         )}
       </div>
-      <p className="auth-credit"><Credit /></p>
+      <p className="auth-credit"><Credit internal /></p>
     </main>
   );
 }

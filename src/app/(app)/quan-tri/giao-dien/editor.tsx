@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { WelcomeView, type WelcomeLogo } from "@/components/welcome-view";
 import type { UiSettings } from "@/server/services/ui-settings";
+import { NOTICE } from "@/config/notice";
 
 type Sec = keyof UiSettings;
 
@@ -65,7 +66,7 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
     catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
 
-  const w = ui.welcome, lg = ui.login, cr = ui.credit, L = ui.layout, hm = ui.home;
+  const w = ui.welcome, lg = ui.login, L = ui.layout, hm = ui.home;
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
       {/* Form */}
@@ -110,12 +111,6 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
           <Field label="Câu khẩu hiệu" value={hm.subtitle} max={200} area onChange={(v) => set("home", { subtitle: v })} hint="Để trống = ẩn" />
         </section>
 
-        <section className="card space-y-3">
-          <h2>Dòng ghi nhận</h2>
-          <p className="muted">Hiện ở Welcome, trang đăng nhập và cuối mọi trang. Để trống cả hai = ẩn.</p>
-          <Field label="Hàng 1" value={cr.line1} max={160} onChange={(v) => set("credit", { line1: v })} />
-          <Field label="Hàng 2" value={cr.line2} max={160} onChange={(v) => set("credit", { line2: v })} />
-        </section>
 
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-sm">
           <button className="btn btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Đang lưu…" : "Lưu"}</button>
@@ -156,7 +151,7 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
                   <div className="btn btn-primary w-full">Đăng nhập</div>
                   {lg.help && <p className="auth-help">{lg.help}</p>}
                 </div>
-                {(cr.line1 || cr.line2) && <p className="auth-credit">{cr.line1 && <span className="block">{cr.line1}</span>}{cr.line2 && <span className="block">{cr.line2}</span>}</p>}
+                <p className="auth-credit"><span className="block">{NOTICE.builder}</span><span className="block">{NOTICE.copyright}</span><span className="block font-semibold">{NOTICE.internal}</span></p>
               </div>
             )}
           </div>

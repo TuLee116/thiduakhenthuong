@@ -1,12 +1,12 @@
-import { getUiSettings } from "@/server/services/ui-settings";
+import { NOTICE } from "@/config/notice";
 
-/** Dòng ghi nhận 2 hàng — nội dung chỉnh tại Quản trị → Giao diện */
-export async function Credit() {
-  const { credit } = await getUiSettings();
+/** Ghi nhận cuối trang: trang trong (2 hàng) · màn hình đăng nhập thêm dòng "Thông tin nội bộ" */
+export function Credit({ internal = false }: { internal?: boolean }) {
   return (
     <>
-      {credit.line1 && <span className="block">{credit.line1}</span>}
-      {credit.line2 && <span className="block">{credit.line2}</span>}
+      <span className="block">{NOTICE.builder}</span>
+      <span className="block">{NOTICE.copyright}</span>
+      {internal && <span className="block font-semibold">{NOTICE.internal}</span>}
     </>
   );
 }

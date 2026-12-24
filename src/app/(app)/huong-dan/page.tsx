@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Role } from "@prisma/client";
 import { canAdmin, requireActor } from "@/lib/auth";
 import { guard } from "@/lib/page";
+import { NOTICE } from "@/config/notice";
 import { PASSWORD_MIN } from "@/lib/password";
 import { isLevel2, isLevel3 } from "@/lib/levels";
 import { isRepresentative } from "@/server/services/proposals";
@@ -117,6 +118,11 @@ export default async function Page() {
           </ol>
         </Sec>
       )}
+      <Sec id="gioi-thieu" title="Giới thiệu hệ thống">
+        <p>Hệ thống Thi đua – Khen thưởng do <b>Ban Kiểm soát</b> xây dựng, phát triển và quản trị, phục vụ công tác đánh giá toàn Công ty.</p>
+        <p>Chủ sở hữu: <b>Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân</b>.</p>
+        <p className="font-semibold">{NOTICE.internal}</p>
+      </Sec>
     </div>
   );
 }
