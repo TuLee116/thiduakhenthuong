@@ -1,3 +1,5 @@
+import { viewAdmin } from "@/lib/auth";
+import { fillBlockKpiSheets } from "@/server/services/block-kpi";
 import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { requireActor } from "@/lib/auth";
@@ -17,6 +19,8 @@ const pct = (v: number | null | undefined) => (v === null || v === undefined ? "
 /** Bảng tổng hợp KPI 7 Khối của đợt: kết quả xét thi đua, xếp hạng + tỷ lệ đạt theo nhóm (cột chính thức mới nhất) */
 export default async function Page({ searchParams }: { searchParams: Promise<{ periodId?: string }> }) {
   const a = await guard(requireActor());
+  // Quản trị đợt mở trang: tự thêm phiếu cho Khối có đại diện & khớp mã nhưng chưa có phiếu (vd Ban Kiểm soát có đại diện sau khi mở đợt)
+  if (viewAdmin(a)) await fillBlockKpiSheets(a.id);
   const sp = await searchParams;
   const periods = await prisma.period.findMany({ where: { blockKpiSheets: { some: {} }, ...periodScope(a) }, orderBy: { startDate: "desc" }, select: { id: true, name: true } });
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : periods[0]?.id;

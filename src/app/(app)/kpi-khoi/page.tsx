@@ -1,3 +1,5 @@
+import { viewAdmin } from "@/lib/auth";
+import { fillBlockKpiSheets } from "@/server/services/block-kpi";
 import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { requireActor } from "@/lib/auth";
@@ -11,6 +13,8 @@ const STEP = ["Khối tự đánh giá", "BKS đánh giá", "Ban lãnh đạo ch
 
 export default async function Page() {
   const a = await guard(requireActor());
+  // Quản trị đợt mở trang: tự thêm phiếu cho Khối có đại diện & khớp mã nhưng chưa có phiếu (vd Ban Kiểm soát có đại diện sau khi mở đợt)
+  if (viewAdmin(a)) await fillBlockKpiSheets(a.id);
   const rows = await listBlockSheets(a);
   const periods = [...new Map(rows.map((r) => [r.period.id, r.period])).values()];
   const all = canViewAllBlockKpi(a);
