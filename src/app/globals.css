@@ -1815,3 +1815,19 @@ table.tbl tbody tr:hover td.tc-d1, table.tbl tbody tr:hover td.tc-d2, table.tbl 
 .al-diff td:first-child { white-space: nowrap; color: var(--shell-muted); }
 .al-diff .al-old { background: #fef2f2; } .al-diff .al-new { background: #f0fdf4; }
 :root[data-theme="dark"] .al-diff .al-old { background: rgb(127 29 29 / 25%); } :root[data-theme="dark"] .al-diff .al-new { background: rgb(20 83 45 / 25%); }
+
+/* Khung Đã chọn: nhóm theo giải (màu riêng) — "Chưa chọn giải" tô vàng lên đầu */
+.nb-sel-groups { padding: 6px 0; }
+.nb-sg { margin: 0 8px 8px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--ac) 28%, var(--shell-line)); background: color-mix(in srgb, var(--ac) 4%, var(--shell-panel)); }
+.nb-sg--none { background: #fffbeb; border-color: #fcd34d; }
+.nb-sg-h { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid color-mix(in srgb, var(--ac) 18%, transparent); font-size: 12px; font-weight: 800; color: var(--ac); }
+.nb-sg-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--ac); flex: none; }
+.nb-sg-t { text-transform: uppercase; letter-spacing: .03em; }
+.nb-sg-n { padding: 0 8px; border-radius: 999px; background: var(--ac); color: #fff; font-size: 11.5px; line-height: 18px; }
+.nb-sg-hint { margin-left: auto; font-weight: 600; font-size: 11px; color: #92400e; }
+.nb-sg .nb-list--sel { padding: 4px 0; }
+.nb-aw { flex: none; width: 9.5rem; max-width: 9.5rem; padding: 3px 22px 3px 9px; border-radius: 999px; border: 1.5px solid var(--ac); background-color: color-mix(in srgb, var(--ac) 10%, #fff); color: var(--ac); font-size: 12px; font-weight: 700; cursor: pointer; }
+.nb-aw--none { border-style: dashed; border-color: #d97706; color: #92400e; background-color: #fff; }
+.nb-aw--ro { padding: 3px 10px; cursor: default; }
+:root[data-theme="dark"] .nb-sg--none { background: rgb(120 53 15 / 22%); }
+:root[data-theme="dark"] .nb-aw { background-color: color-mix(in srgb, var(--ac) 18%, #0f172a); }

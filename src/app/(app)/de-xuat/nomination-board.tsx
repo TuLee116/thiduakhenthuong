@@ -135,6 +135,18 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
   ];
   const lim = units.find((u) => u.limit)?.limit ?? null;
   const picks: Pick[] = chosen.map((r) => ({ userId: r.m.userId, grade: r.m.grade, award: (r.m.item ? edits[r.m.item.id]?.award ?? r.m.item.award : "") ?? "" }));
+  /** Khung Đã chọn: nhóm theo giải — "Chưa chọn giải" lên đầu (còn dôi dư, cần phân bổ), rồi từng giải theo danh mục; mỗi giải 1 màu */
+  const AW_COLORS = ["#7c3aed", "#2563eb", "#0d9488", "#db2777", "#0891b2", "#4f46e5", "#65a30d", "#be185d"]; // tránh vàng / cam (màu của "Chưa chọn giải")
+  const colorOf = (code: string) => { const i = awards.findIndex((a) => a.code === code); return i < 0 ? "#64748b" : AW_COLORS[i % AW_COLORS.length]; };
+  const awardNow = (r: Row) => (r.m.item ? edits[r.m.item.id]?.award ?? r.m.item.award : "") || "";
+  const selGroups = (() => {
+    const order = ["", ...awards.map((a) => a.code)];
+    const by = new Map<string, Row[]>();
+    for (const r of chosen) { const k = awardNow(r); by.set(k, [...(by.get(k) ?? []), r]); }
+    for (const k of by.keys()) if (!order.includes(k)) order.push(k);
+    let no = 0;
+    return order.filter((k) => by.get(k)?.length).map((k) => ({ code: k, name: k ? awards.find((a) => a.code === k)?.name ?? k : "Chưa chọn giải", color: k ? colorOf(k) : "#d97706", rows: by.get(k)!.map((r) => ({ r, no: ++no, award: k })) }));
+  })();
   const fullUnits = units.filter((u) => editable(u) && fullFor(u.limit, null, picks)?.r.grades === null).map((u) => u.name);
   const st = sentAll ? "SUBMITTED" : returned.length ? "RETURNED" : "DRAFT";
 
@@ -215,20 +227,38 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
               <div className={`nb-pane-b ${lim && [lim.me, lim.total, multi ? null : lim.unit].some((c) => c?.ranges?.length) ? "nb-pane-b--rq" : ""}`}>
                 <div className="nb-sel-main">
                 {chosen.length ? (
-                  <ol className="nb-list nb-list--sel">
-                    {chosen.map((r, i) => {
-                      const wait = r.m.userId in opt && opt[r.m.userId] !== !!r.m.item;
-                      return (
-                        <li key={r.m.userId} className={wait ? "nb-wait" : ""}>
-                          <span className="nb-idx">{i + 1}</span>
-                          <span className="min-w-0 flex-1"><span className="nb-name">{r.m.name}</span><span className="nb-sub">{r.m.position}{r.m.grade ? ` · ${r.m.grade}` : ""}{multi ? ` · ${r.u.name}` : ""}{r.m.short && <> · <span className="nb-new">Chưa đủ 6 tháng</span></>}</span></span>
-                          {editable(r.u) && (r.m.item?.byOther
-                            ? <button type="button" className="nb-del" disabled title="Kiêm nhiệm — chỉ người đề xuất gỡ được khỏi BTH" aria-label={`Không gỡ được ${r.m.name}`}>🔒</button>
-                            : <button type="button" className="nb-del" disabled={busy} title="Bỏ khỏi danh sách đề xuất" aria-label={`Bỏ ${r.m.name}`} onClick={() => toggle(r, false)}>×</button>)}
-                        </li>
-                      );
-                    })}
-                  </ol>
+                  <div className="nb-sel-groups">
+                    {selGroups.map((g) => (
+                      <div key={g.code || "_none"} className={`nb-sg ${g.code ? "" : "nb-sg--none"}`} style={{ "--ac": g.color } as React.CSSProperties}>
+                        <div className="nb-sg-h"><span className="nb-sg-dot" aria-hidden /><span className="nb-sg-t">{g.name}</span><span className="nb-sg-n">{g.rows.length}</span>{!g.code && <span className="nb-sg-hint">chọn giải ở ô bên phải tên</span>}</div>
+                        <ol className="nb-list nb-list--sel">
+                          {g.rows.map(({ r, no, award }) => {
+                            const wait = r.m.userId in opt && opt[r.m.userId] !== !!r.m.item;
+                            const it = r.m.item;
+                            return (
+                              <li key={r.m.userId} className={wait ? "nb-wait" : ""}>
+                                <span className="nb-idx">{no}</span>
+                                <span className="min-w-0 flex-1"><span className="nb-name">{r.m.name}</span><span className="nb-sub">{r.m.position}{r.m.grade ? ` · ${r.m.grade}` : ""}{multi ? ` · ${r.u.name}` : ""}{r.m.short && <> · <span className="nb-new">Chưa đủ 6 tháng</span></>}</span></span>
+                                {it && !wait && editable(r.u) ? (
+                                  <select className={`nb-aw ${award ? "" : "nb-aw--none"}`} style={{ "--ac": colorOf(award) } as React.CSSProperties} value={award} disabled={busy} onChange={(e) => save(it.id, { award: e.target.value })} aria-label={`Giải của ${r.m.name}`}>
+                                    {!award && <option value="" disabled>Chọn giải…</option>}
+                                    {awardChoices(awards, award).map((a) => {
+                                      const full = a.code !== award && !!fullAward(r.u.limit, r.m.grade, a.code, picks, r.m.userId);
+                                      const no6 = !tenureOk(a, !!r.m.short);
+                                      return <option key={a.code} value={a.code} disabled={full || !a.active || no6}>{a.short || a.name}{no6 && a.tenure && a.tenure !== "ALL" ? ` (${TENURE_HINT[a.tenure]})` : full ? " (hết suất)" : ""}</option>;
+                                    })}
+                                  </select>
+                                ) : award ? <span className="nb-aw nb-aw--ro" style={{ "--ac": colorOf(award) } as React.CSSProperties}>{awards.find((a) => a.code === award)?.short ?? award}</span> : null}
+                                {editable(r.u) && (r.m.item?.byOther
+                                  ? <button type="button" className="nb-del" disabled title="Kiêm nhiệm — chỉ người đề xuất gỡ được khỏi BTH" aria-label={`Không gỡ được ${r.m.name}`}>🔒</button>
+                                  : <button type="button" className="nb-del" disabled={busy} title="Bỏ khỏi danh sách đề xuất" aria-label={`Bỏ ${r.m.name}`} onClick={() => toggle(r, false)}>×</button>)}
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </div>
+                    ))}
+                  </div>
                 ) : <div className="nb-empty">Chưa chọn ai — bấm tên ở khung bên trái.</div>}
                 </div>
                 <RangeQuota l={lim} picks={picks} awards={awards} unit={!multi} unitName={multi ? undefined : units[0].name} />
