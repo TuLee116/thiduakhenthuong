@@ -118,9 +118,11 @@ function pickConfig(c: VoteCampaign) {
 
 /** Chỉ TÀI KHOẢN ĐÁNH GIÁ (đăng nhập được) mới bình chọn — CBNV được đánh giá không có tài khoản không bao giờ là người bầu */
 export const ACTIVE_ACCOUNT = (demo: boolean): Prisma.UserWhereInput => ({ active: true, deletedAt: null, isDemo: demo });
-/** Danh sách chọn người bình chọn: Ban Điều hành (cấp bậc nhóm "Ban Điều hành") thuộc công trình — không bắt buộc tài khoản đánh giá */
+/** Cấp bậc Ban Điều hành: mã 2A–2D (Ban GĐ điều hành, GĐ dự án, QLDA, Chỉ huy trưởng…) hoặc tên nhóm có "Ban Điều hành" */
+export const BDH_GRADE: Prisma.GradeWhereInput = { OR: [{ code: { in: ["2A", "2B", "2C", "2D"] } }, { name: { contains: "Ban Điều hành", mode: "insensitive" } }] };
+/** Danh sách chọn người bình chọn: Ban Điều hành thuộc công trình (gồm cả CBNV chưa đủ 6 tháng) — không bắt buộc tài khoản đánh giá */
 export const SITE_EXEC = (demo: boolean): Prisma.UserWhereInput => ({
-  AND: [ACTIVE_ACCOUNT(demo), { grade: { name: { contains: "Ban Điều hành", mode: "insensitive" } } },
+  AND: [ACTIVE_ACCOUNT(demo), { grade: BDH_GRADE },
     { OR: [{ siteId: { not: null } }, { projects: { some: {} } }, { location: { type: "CLUSTER" } }, { department: { name: { contains: "Ban chỉ huy", mode: "insensitive" } } }] }],
 });
 
