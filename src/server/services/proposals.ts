@@ -38,10 +38,8 @@ async function activePeriods(actor: Actor) {
 }
 
 export async function proposalBoard(actor: Actor) {
-  const units = await myRepUnits(actor);
-  const periods = await activePeriods(actor);
   // CBNV được phân công cho mình: công trường (có cụm) → nhóm theo cụm; văn phòng → nhóm theo Khối/Ban
-  const mineIds = await assignedUserIds(actor.id); // gồm cả chính mình nếu file phân công ghi tự chấm
+  const [units, periods, mineIds] = await Promise.all([myRepUnits(actor), activePeriods(actor), assignedUserIds(actor.id)]); // gồm cả chính mình nếu file phân công ghi tự chấm
   const assigned = await prisma.user.findMany({ where: { id: { in: mineIds }, active: true, deletedAt: null }, select: { id: true, isDemo: true, siteId: true, department: { select: { blockId: true } }, projects: { select: { siteId: true }, orderBy: { order: "asc" } }, location: { select: { type: true, sites: { select: { id: true }, orderBy: { code: "asc" }, take: 1 } } } } });
   // CBNV CÔNG TRƯỜNG: có cụm chính, hoặc công trình làm việc, hoặc nơi làm việc là Khu vực/Cụm.
   // Cụm hiển thị: cụm chính → cụm của công trình đầu tiên → cụm mình làm đại diện → cụm đầu tiên của khu vực
@@ -60,21 +58,23 @@ export async function proposalBoard(actor: Actor) {
     const tpl = p.bchKpiTemplateId ? await prisma.bchKpiTemplate.findUnique({ where: { id: p.bchKpiTemplateId } }) : null;
     const cfg = tpl ? parseBchConfig(tpl.config) : null;
     const titleName = (no: number | null) => (no ? cfg?.titles.find((t) => t.no === no)?.name ?? null : null);
-    const siteRows = [];
-    for (const s of p.bchKpiTemplateId || p.siteKpiTemplateId ? sitesAll : []) {
+    // Các cụm / Khối đọc song song (trước đây nối tiếp từng đơn vị)
+    const siteRows = (await Promise.all((p.bchKpiTemplateId || p.siteKpiTemplateId ? sitesAll : []).map(async (s) => {
       const ids = assigned.filter((u) => bySite(u) && homeSite(u) === s.id && u.isDemo === isSimPeriod(p)).map((u) => u.id);
-      if (!ids.length && !repSite.has(s.id)) continue;
+      if (!ids.length && !repSite.has(s.id)) return null;
       const members = await prisma.user.findMany({
         where: { id: { in: ids } },
         select: { id: true, fullName: true, code: true, email: true, titleText: true, siteId: true, projectWeights: true, position: { select: { name: true, bchTitleNo: true } }, projects: { select: { id: true, code: true, name: true, siteId: true, site: { select: { code: true } } }, orderBy: { order: "asc" } } },
         orderBy: [{ position: { bchTitleNo: "asc" } }, { fullName: "asc" }],
       });
-      const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId: p.id, userId: { in: members.map((m) => m.id) } }, select: { id: true, userId: true, siteId: true, weight: true, status: true, assessorId: true, assessorIds: true, entries: { select: { stage: true } } } });
       // Kiêm nhiệm: người chấm được phân công của từng CBNV (mỗi người 1 phiếu riêng)
-      const evMap = await evaluatorsOf(members.map((m) => m.id));
+      const [sheets, evMap, siteSheet] = await Promise.all([
+        prisma.bchKpiSheet.findMany({ where: { periodId: p.id, userId: { in: members.map((m) => m.id) } }, select: { id: true, userId: true, siteId: true, weight: true, status: true, assessorId: true, assessorIds: true, entries: { select: { stage: true } } } }),
+        evaluatorsOf(members.map((m) => m.id)),
+        repSite.has(s.id) ? prisma.siteKpiSheet.findFirst({ where: { periodId: p.id, siteId: s.id }, select: { id: true, status: true } }) : Promise.resolve(null),
+      ]);
       const evNames = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set([...evMap.values()].flat())] } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
-      const siteSheet = repSite.has(s.id) ? await prisma.siteKpiSheet.findFirst({ where: { periodId: p.id, siteId: s.id }, select: { id: true, status: true } }) : null;
-      siteRows.push({
+      return {
         site: { id: s.id, code: s.code, name: s.name, location: s.location.name }, siteSheet,
         members: members.map((m) => {
           const all = sheets.filter((x) => x.userId === m.id);
@@ -89,21 +89,22 @@ export async function proposalBoard(actor: Actor) {
             sheet: sh ? { id: sh.id, status: sh.status, mine: isAssessor(actor, sh), canWithdraw: isAssessor(actor, sh) && all.every((x) => x.status === EvalStatus.DRAFT && !x.entries.length) } : null,
           };
         }),
-      });
-    }
+      };
+    }))).filter((x) => x !== null);
     // Văn phòng: Khối/Ban — phiếu tập thể + phiếu tự luận cá nhân
-    const blockRows = [];
-    for (const b of blocksAll) {
+    const blockRows = (await Promise.all(blocksAll.map(async (b) => {
       const ids = assigned.filter((u) => !bySite(u) && u.department.blockId === b.id && u.isDemo === isSimPeriod(p)).map((u) => u.id);
-      if (!ids.length && !repBlock.has(b.id)) continue;
+      if (!ids.length && !repBlock.has(b.id)) return null;
       // Cá nhân văn phòng: chọn vào BTH + phiếu đề xuất (không phiếu tự luận / KPI) — không phụ thuộc mẫu tự luận cá nhân của đợt
-      const members = await prisma.user.findMany({
-        where: { id: { in: ids } },
-        select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, department: { select: { name: true, isDirect: true } } },
-        orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }],
-      });
-      const sheets = await prisma.essaySheet.findMany({ where: { periodId: p.id, OR: [{ subjectType: "USER", subjectId: { in: ids } }, { subjectType: "BLOCK", subjectId: b.id }] }, select: { id: true, subjectType: true, subjectId: true, status: true, weight: true, assessorId: true, assessorIds: true, entries: { select: { stage: true } } }, orderBy: { createdAt: "asc" } });
-      const evE = await evaluatorsOf(ids);
+      const [members, sheets, evE] = await Promise.all([
+        prisma.user.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, department: { select: { name: true, isDirect: true } } },
+          orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }],
+        }),
+        prisma.essaySheet.findMany({ where: { periodId: p.id, OR: [{ subjectType: "USER", subjectId: { in: ids } }, { subjectType: "BLOCK", subjectId: b.id }] }, select: { id: true, subjectType: true, subjectId: true, status: true, weight: true, assessorId: true, assessorIds: true, entries: { select: { stage: true } } }, orderBy: { createdAt: "asc" } }),
+        evaluatorsOf(ids),
+      ]);
       const evName = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set([...evE.values()].flat())] } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
       const sh = (type: string, id: string) => {
         const all = sheets.filter((y) => y.subjectType === type && y.subjectId === id);
@@ -117,15 +118,35 @@ export async function proposalBoard(actor: Actor) {
         const all = sheets.filter((y) => y.subjectType === "USER" && y.subjectId === id);
         return evs.map((e) => { const x = all.find((y) => y.assessorIds.includes(e)); return { site: evName.get(e) ?? "—", weight: x?.weight != null ? Number(x.weight) : null, status: x?.status ?? null, mine: e === actor.id }; });
       };
-      blockRows.push({
+      return {
         block: { id: b.id, code: b.code, name: b.name }, unitSheet: p.essayUnitTemplateId && repBlock.has(b.id) ? { enabled: true, sheet: sh("BLOCK", b.id) } : { enabled: false, sheet: null },
         individual: true,
         members: members.map((m) => ({ id: m.id, name: m.fullName, position: m.titleText || m.position.name, department: m.department.isDirect ? "Trực thuộc" : m.department.name, sheet: sh("USER", m.id), parts: partsE(m.id) })),
-      });
-    }
+      };
+    }))).filter((x) => x !== null);
     out.push({ period: { id: p.id, code: p.code, name: p.name, status: p.status, paused: p.paused, ready: true, bch: !!p.bchKpiTemplateId }, sites: siteRows, blocks: blockRows });
   }
   return { units: { sites: sitesAll.map((s) => ({ id: s.id, code: s.code, name: s.name })), blocks: blocksAll.map((b) => ({ id: b.id, code: b.code, name: b.name })) }, assignedCount: mineIds.length, periods: out };
+}
+
+/**
+ * Kiểm tra nhanh 1 CBNV có nằm trong khung chọn của mình ở đơn vị này không (cùng quy tắc với proposalBoard),
+ * không dựng lại cả bảng — dùng khi bấm chọn / bỏ chọn từng người.
+ */
+export async function boardMember(actor: Actor, periodId: string, unitType: "SITE" | "BLOCK", unitId: string, userId: string) {
+  const [assigned, p, u, units] = await Promise.all([
+    isAssigned(actor.id, userId),
+    prisma.period.findFirst({ where: { id: periodId, status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, OR: [{ bchKpiTemplateId: { not: null } }, { essayIndividualTemplateId: { not: null } }, { essayUnitTemplateId: { not: null } }, { siteKpiTemplateId: { not: null } }], ...periodScope(actor) } }),
+    prisma.user.findFirst({ where: { id: userId, active: true, deletedAt: null }, select: { isDemo: true, siteId: true, tenureShort: true, position: { select: { bchTitleNo: true } }, department: { select: { blockId: true } }, projects: { select: { siteId: true }, orderBy: { order: "asc" }, take: 1 }, location: { select: { type: true, sites: { select: { id: true }, orderBy: { code: "asc" }, take: 1 } } } } }),
+    myRepUnits(actor),
+  ]);
+  if (!assigned || !p || !u || u.isDemo !== isSimPeriod(p)) return null;
+  const home = u.siteId ?? u.projects[0]?.siteId ?? (u.location.type === "CLUSTER" ? units.sites[0]?.id ?? u.location.sites[0]?.id ?? null : null);
+  const bySite = !!home && !!p.bchKpiTemplateId;
+  if (unitType === "SITE" ? !(p.bchKpiTemplateId || p.siteKpiTemplateId) || !bySite || home !== unitId : bySite || u.department.blockId !== unitId) return null;
+  const unit = unitType === "SITE" ? await prisma.site.findUnique({ where: { id: unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: unitId }, select: { name: true } });
+  if (!unit) return null;
+  return { unitName: unit.name, short: u.tenureShort, selectable: unitType === "BLOCK" || (!!u.position.bchTitleNo && !!p.bchKpiTemplateId) || u.tenureShort };
 }
 
 async function assertAssignedTo(actor: Actor, userId: string) {

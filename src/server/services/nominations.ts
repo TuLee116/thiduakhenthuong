@@ -14,7 +14,7 @@ import { AppError, forbidden, invalid, notFound } from "@/lib/errors";
 import type { Actor } from "@/lib/auth";
 import { isAssessor, isLevel2, isLevel3 } from "@/lib/levels";
 import { periodScope } from "@/lib/demo";
-import { proposalBoard, proposeBch, withdrawBch } from "./proposals";
+import { boardMember, proposalBoard, proposeBch, withdrawBch } from "./proposals";
 import { withdrawEssay } from "./essay";
 import { level1Scores } from "./bch-kpi-sheets";
 import { ensureRoom, limitView, limitViewer, lockLimits, overLimits } from "./nomination-limits";
@@ -147,11 +147,12 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
   if (!p) throw notFound();
   if (!openPeriod(p)) throw invalid("Đợt không mở để đề xuất");
   // Chỉ CBNV mình được phân công trong đơn vị này
-  const board = await nominationBoard(actor);
-  const u = board.find((x) => x.period.id === b.periodId)?.units.find((x) => x.type === b.unitType && x.id === b.unitId);
-  const m = u?.members.find((x) => x.userId === b.userId);
-  if (!u || !m) throw forbidden("Bạn không được phân công đánh giá người này");
+  // Kiểm tra nhanh đúng 1 người (không dựng lại cả bảng đề xuất mỗi lần bấm)
+  const bm = await boardMember(actor, b.periodId, b.unitType, b.unitId, b.userId);
+  if (!bm) throw forbidden("Bạn không được phân công đánh giá người này");
   const l = await listFor(actor, b.periodId, b.unitType, b.unitId);
+  const u = { name: bm.unitName };
+  const m = { short: bm.short, selectable: bm.selectable, item: await prisma.nomination.findUnique({ where: { listId_userId: { listId: l.id, userId: b.userId } }, select: { id: true, sheetId: true } }) };
   if (!editable(l.status)) throw invalid("BTH đã gửi BKS — chờ duyệt hoặc trả lại mới sửa được");
   const sheetType = b.unitType === "SITE" ? "BCH" : "ESSAY";
   if (b.on) {
