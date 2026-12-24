@@ -37,7 +37,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "proposal.bch_created": "Tạo phiếu KPI cá nhân (đề xuất)", "proposal.bch_withdrawn": "Bỏ đề xuất (xoá phiếu KPI cá nhân)", "proposal.bch_purged": "BKS / quản trị xoá phiếu KPI cá nhân để làm lại",
   "proposal.essay_created": "Tạo phiếu tự luận (đề xuất)", "proposal.essay_withdrawn": "Bỏ đề xuất (xoá phiếu tự luận)",
   "nomination.added": "Chọn CBNV vào BTH đề xuất", "nomination.removed": "Bỏ CBNV khỏi BTH đề xuất", "nomination.submitted": "Gửi BTH đề xuất lên BKS", "nomination.returned": "Trả lại BTH đề xuất",
-  "nomination.reviewed": "Cấp 2 – BKS ghi ý kiến BTH", "nomination.finalReviewed": "Cấp 3 – Lãnh đạo ghi ý kiến BTH", "nomination.forwarded": "BKS chuyển BTH lên Lãnh đạo", "nomination.finalized": "Lãnh đạo chốt BTH", "nomination.awards_saved": "Sửa danh mục danh hiệu đề xuất", "nomination.limit": "Đặt giới hạn đề xuất", "nomination.limit.rules": "Đặt quy tắc giới hạn đề xuất",
+  "nomination.reviewed": "Cấp 2 – BKS ghi ý kiến BTH", "nomination.finalReviewed": "Cấp 3 – Lãnh đạo ghi ý kiến BTH", "nomination.forwarded": "BKS chuyển BTH lên Lãnh đạo", "nomination.finalized": "Lãnh đạo chốt BTH", "period.block_kpi_filled": "Tự thêm phiếu KPI Khối còn thiếu", "nomination.awards_saved": "Sửa danh mục danh hiệu đề xuất", "nomination.limit": "Đặt giới hạn đề xuất", "nomination.limit.rules": "Đặt quy tắc giới hạn đề xuất",
   "award.custom_created": "Thêm giải bổ sung", "award.custom_updated": "Sửa giải bổ sung", "award.custom_deleted": "Xoá giải bổ sung",
   // Phiếu KPI cụm
   "sitekpi.submitted": "Gửi phiếu KPI cụm", "sitekpi.checked": "BKS duyệt phiếu KPI cụm", "sitekpi.returned": "Trả lại phiếu KPI cụm", "sitekpi.finalized": "Chốt phiếu KPI cụm", "sitekpi.reopened": "Mở lại phiếu KPI cụm",

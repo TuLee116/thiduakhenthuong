@@ -41,6 +41,7 @@ export const POST = route(async (req) => {
   switch (b.type) {
     case "block":
       r = await saveBlock(b.id, base);
+      { const { fillBlockKpiSheets } = await import("@/server/services/block-kpi"); await fillBlockKpiSheets(a.id); } // sửa mã Khối khớp mẫu → tự có phiếu KPI Khối
       break;
     case "department":
       if (!b.parentId) throw invalid("Cần chọn Khối / Ban");

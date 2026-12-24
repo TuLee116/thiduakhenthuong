@@ -5,7 +5,7 @@
  *   Vòng đời: cấu hình → mở (tạo phiếu KPI cụm theo đại diện cụm) → đóng nộp → (tạm dừng / chốt thay) → công bố.
  */
 import { EvalStatus, PeriodStatus, type Prisma } from "@prisma/client";
-import { createBlockKpiSheets, validateBlockKpi } from "./block-kpi";
+import { createBlockKpiSheets, fillBlockKpiSheets, validateBlockKpi } from "./block-kpi";
 import { z } from "zod";
 import { isSimPeriod, SIM_PREFIX } from "@/lib/demo";
 import { prisma } from "@/lib/db";
@@ -182,6 +182,7 @@ export async function resumePeriod(admin: Actor, periodId: string) {
   const r = await prisma.period.updateMany({ where: { id: periodId, paused: true }, data: { paused: false, pausedAt: null, pausedReason: null, version: { increment: 1 } } });
   if (!r.count) throw invalid("Đợt không ở trạng thái tạm dừng");
   await audit({ actorId: admin.id, action: "period.resumed", entityType: "Period", entityId: periodId });
+  await fillBlockKpiSheets(admin.id); // Khối có đại diện trong lúc tạm dừng → có phiếu khi tiếp tục
 }
 
 /** Quản trị CHỐT ĐỢT: đóng nộp (nếu đang mở) → chốt mọi phiếu chưa chốt theo số liệu mới nhất. Bắt buộc lý do. */

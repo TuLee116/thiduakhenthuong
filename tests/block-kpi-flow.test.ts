@@ -123,3 +123,19 @@ describe("KPI Khối: bổ sung phiếu cho Khối có đại diện sau khi m�
     expect(now.find((x) => x.blockId === bks.id)!.preparerId).toBe(f.tpB.id);
   });
 });
+
+describe("KPI Khối: tự thêm phiếu khi gán đại diện lúc đợt đang mở", () => {
+  it("không cần tạm dừng: lưu đại diện Ban Kiểm soát → có phiếu ngay; lưu lại không tạo trùng", async () => {
+    const f = await buildFixture({ open: false });
+    const ktkh = await prisma.block.create({ data: { code: "KTKH", name: "Khối Kinh tế - Kế hoạch" } });
+    const bks = await prisma.block.create({ data: { code: "BKS", name: "Ban Kiểm soát" } });
+    await saveUnitReps(f.adminA, "BLOCK", ktkh.id, [f.tpA.id]);
+    const tpl = await prisma.blockKpiTemplate.findUniqueOrThrow({ where: { code: "PB7" } });
+    await saveBlockKpiSetup(f.adminA, f.period.id, { templateId: tpl.id, plans: { KTKH: 1200 } });
+    await openPeriod(f.adminA, f.period.id);
+    expect(await prisma.blockKpiSheet.count()).toBe(1);
+    await saveUnitReps(f.adminA, "BLOCK", bks.id, [f.tpB.id]);
+    await saveUnitReps(f.adminA, "BLOCK", bks.id, [f.tpB.id]);
+    expect((await prisma.blockKpiSheet.findMany()).map((x) => x.blockId).sort()).toEqual([ktkh.id, bks.id].sort());
+  });
+});

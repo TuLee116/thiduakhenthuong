@@ -3,7 +3,7 @@
  * Mỗi Khối có trong mẫu (khớp theo MÃ Khối ở Tổ chức) và có đại diện → 1 phiếu: Khối tự đánh giá → BKS → Ban lãnh đạo.
  */
 import { randomUUID } from "crypto";
-import type { Prisma } from "@prisma/client";
+import { PeriodStatus, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/db";
 import { audit } from "@/lib/audit";
@@ -80,6 +80,20 @@ export async function validateBlockKpi(p: { blockKpiTemplateId: string | null; b
 }
 
 /** Tạo phiếu KPI cho từng Khối khi mở đợt (trong giao dịch mở đợt); chụp bộ tiêu chí + kế hoạch năm */
+/**
+ * Đợt đang chạy (mở / đóng nộp) có KPI Khối: tự tạo phiếu cho Khối mới có đại diện / mới khớp mã sau khi mở đợt.
+ * Gọi sau khi lưu đại diện Khối, sửa Khối, tiếp tục đợt — phiếu đã có giữ nguyên.
+ */
+export async function fillBlockKpiSheets(actorId: string) {
+  const ps = await prisma.period.findMany({ where: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, blockKpiTemplateId: { not: null } } });
+  let n = 0;
+  for (const p of ps) {
+    const c = await prisma.$transaction((tx) => createBlockKpiSheets(tx, p));
+    if (c) { n += c; await audit({ actorId, action: "period.block_kpi_filled", entityType: "Period", entityId: p.id, after: { created: c } }); }
+  }
+  return n;
+}
+
 /** Tạo phiếu KPI Khối cho các Khối khớp mã & có đại diện — bỏ qua Khối đã có phiếu (lưu lại nội dung đợt = bổ sung Khối còn thiếu) */
 export async function createBlockKpiSheets(tx: Tx, p: { id: string; blockKpiTemplateId: string | null; blockKpiPlans: Prisma.JsonValue; isDemo?: boolean; code?: string }) {
   if (!p.blockKpiTemplateId) return 0;

@@ -146,4 +146,6 @@ export async function saveUnitReps(admin: Actor, unit: "SITE" | "BLOCK", unitId:
     prisma.userRole.createMany({ data: ids.map((userId) => ({ userId, role: "MANAGER" as const })), skipDuplicates: true }), // đại diện = Cấp 1
   ]);
   await audit({ actorId: admin.id, action: "org.reps_saved", entityType: unit === "SITE" ? "Site" : "Block", entityId: unitId, before: { userIds: before }, after: { userIds: ids } });
+  // Khối mới có đại diện khi đợt đang chạy → tự thêm phiếu KPI Khối (không cần tạm dừng đợt)
+  if (unit === "BLOCK" && ids.length) { const { fillBlockKpiSheets } = await import("./block-kpi"); await fillBlockKpiSheets(admin.id); }
 }
