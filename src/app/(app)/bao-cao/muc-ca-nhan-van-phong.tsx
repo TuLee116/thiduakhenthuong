@@ -1,4 +1,4 @@
-/** Mục 4 — KQĐG Cá nhân văn phòng (phiếu tự luận cá nhân) */
+/** Mục 4 — Giải Cá nhân Khối Phòng/Ban: phiếu tự luận cá nhân (nếu đợt dùng) hoặc danh sách đề xuất BTH văn phòng (xếp hạng + ưu tiên Cấp 1) */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { ClassLabel, Rank, Score, StatusBadge, fmt } from "./parts";
@@ -22,7 +22,74 @@ function criteria(r: PeriodReport): Crit[] {
   });
 }
 
-function Overview({ r }: SecProps) {
+/* ── Đợt không dùng phiếu tự luận: danh sách đề xuất từ BTH văn phòng ── */
+type Nom = NonNullable<PeriodReport["officeNom"]>["rows"][number];
+const hasEssay = (r: PeriodReport) => !!r.essayInd?.rows.length;
+const BTH_ST: Record<Nom["listStatus"], [string, string, string]> = { DRAFT: ["Cấp 1 đang lập", "bg-slate-100 text-slate-700", "DRAFT"], RETURNED: ["Bị trả lại", "bg-amber-100 text-amber-800", "RETURNED"], SUBMITTED: ["Đã gửi BKS", "bg-blue-100 text-blue-800", "IN_REVIEW"] };
+const NOTE_CLS: Record<string, string> = { "Đồng ý": "text-emerald-700", "Không đồng ý": "text-red-700", "Xem xét lại": "text-amber-700" };
+
+function Counts({ rows }: { rows: { label: string; n: number }[] }) {
+  const max = Math.max(1, ...rows.map((x) => x.n));
+  return (
+    <ul className="space-y-2 text-sm">
+      {rows.map((x) => (
+        <li key={x.label} className="grid grid-cols-[minmax(0,12rem)_1fr_2.5rem] items-center gap-3">
+          <span className="truncate" title={x.label}>{x.label}</span>
+          <span className="h-2 overflow-hidden rounded-full bg-[var(--shell-line)]"><i className="block h-full rounded-full bg-[var(--aw,#4f46e5)]" style={{ width: `${(x.n / max) * 100}%` }} /></span>
+          <b className="text-right tabular-nums">{x.n}</b>
+        </li>
+      ))}
+      {!rows.length && <li className="text-[var(--shell-muted)]">Chưa có dữ liệu.</li>}
+    </ul>
+  );
+}
+const tally = (xs: string[]) => [...xs.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>())].map(([label, n]) => ({ label, n })).sort((a, b) => b.n - a.n);
+
+function NomOverview({ r }: SecProps) {
+  const rows = r.officeNom?.rows ?? [];
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      <Panel title="Theo nội dung khen thưởng" sub="số cá nhân được đề xuất"><Counts rows={tally(rows.map((x) => x.award || "Chưa chọn danh hiệu"))} /></Panel>
+      <Panel title="Theo Khối / Phòng ban" sub="số cá nhân được đề xuất"><Counts rows={tally(rows.map((x) => x.unit))} /></Panel>
+    </div>
+  );
+}
+
+function NomReport({ r, keep, order }: SecProps) {
+  const all = r.all;
+  const list = (r.officeNom?.rows ?? []).filter((x) => keep(BTH_ST[x.listStatus][2], x.name, x.unit, x.dept, x.position, x.proposer, x.award))
+    .sort((a, b) => natural(a.unit, b.unit) || (order === "list" ? natural(a.name, b.name) : a.rank - b.rank));
+  const cols = all ? 9 : 7;
+  return (
+    <section className="crit-card space-y-3">
+      <SecHead title="Danh sách đề xuất khen thưởng" sub="Theo BTH văn phòng · xếp hạng 1, 2, 3… do Cấp 1 sắp trong từng Khối / Phòng ban, kèm ưu tiên — dùng khi điều chỉnh số lượng" />
+      <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: all ? "88rem" : "70rem" }}>
+        <Cols w={["5.5rem", null, "12rem", "10rem", "13rem", "6.5rem", ...(all ? ["8.5rem", "11rem"] : []), "8rem"]} />
+        <thead><tr><th className="text-center">Xếp hạng</th><th>Họ tên</th><th>Khối / Phòng ban</th><th>Người đề xuất</th><th>Nội dung khen thưởng</th><th className="text-center">Ưu tiên</th>{all && <><th>Ý kiến BKS / LĐ</th><th>Điều chỉnh ưu tiên</th></>}<th>BTH</th></tr></thead>
+        <tbody>{list.map((x) => (
+          <tr key={x.id}>
+            <td className="text-center"><span className={`rk rk-${x.rank}`}>{x.rank}</span></td>
+            <td><Link href={`/de-xuat/${x.id}`} className="row-link">{x.name}</Link><div className="truncate text-xs text-[var(--shell-muted)]">{x.position}{x.grade ? ` · ${x.grade}` : ""}</div>{x.short && <span className="nb-new">Chưa đủ 6 tháng</span>}</td>
+            <td className="truncate text-[13px]" title={`${x.unit}${x.dept ? ` · ${x.dept}` : ""}`}>{x.unit}{x.dept && <div className="truncate text-xs text-[var(--shell-muted)]">{x.dept}</div>}</td>
+            <td className="truncate text-[13px]">{x.proposer}</td>
+            <td>{x.award || <span className="text-amber-700">Chưa chọn</span>}</td>
+            <td className="text-center font-semibold">{x.priority ? `Ưu tiên ${x.priority}` : "—"}</td>
+            {all && <>
+              <td>{x.review?.note ? <b className={NOTE_CLS[x.review.note] ?? ""}>{x.review.note}</b> : <span className="text-[var(--shell-muted)]">—</span>}</td>
+              <td className="text-xs">{x.review?.priority ? <b>Ưu tiên {x.review.priority}</b> : "—"}{x.review?.reason && <div className="text-[var(--shell-muted)]">{x.review.reason}</div>}</td>
+            </>}
+            <td><span className={`badge ${BTH_ST[x.listStatus][1]}`}>{BTH_ST[x.listStatus][0]}</span></td>
+          </tr>
+        ))}
+          {!list.length && <Empty cols={cols} />}</tbody>
+      </table></div>
+    </section>
+  );
+}
+
+function Overview(p: SecProps) {
+  if (!hasEssay(p.r)) return <NomOverview {...p} />;
+  const { r } = p;
   const e = r.essayInd!;
   const rows = e.rows;
   const scored = rows.filter((x) => x.percent !== null);
@@ -36,7 +103,9 @@ function Overview({ r }: SecProps) {
   );
 }
 
-function Report({ r, keep, order }: SecProps) {
+function Report(p: SecProps) {
+  if (!hasEssay(p.r)) return <NomReport {...p} />;
+  const { r, keep, order } = p;
   const e = r.essayInd!;
   const secs = e.sections;
   const list = e.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.block, x.snapshot.position))
@@ -65,7 +134,10 @@ function Report({ r, keep, order }: SecProps) {
 
 export const CA_NHAN_VAN_PHONG: SecDef = {
   key: "vp", no: 4, title: "Giải Cá nhân Khối Phòng/Ban", slug: "ca-nhan-van-phong", award: "Giải Cá nhân Khối Phòng/Ban", criteria,
-  summary: (r) => ({ n: r.essayInd?.rows.length ?? 0, unit: "cá nhân", p: r.essayInd?.progress ?? null, avgNum: avg(r.essayInd?.rows.map((x) => x.percent) ?? []), avgLabel: "Tỷ lệ bình quân (%)", extra: { v: r.essayInd?.rows.filter((x) => isGood(x.classification)).length ?? 0, l: "xếp loại Xuất sắc / Tốt" } }),
-  has: (r) => !!r.essayInd, count: (r) => r.essayInd?.rows.length ?? 0,
+  summary: (r) => hasEssay(r) ? ({ n: r.essayInd?.rows.length ?? 0, unit: "cá nhân", p: r.essayInd?.progress ?? null, avgNum: avg(r.essayInd?.rows.map((x) => x.percent) ?? []), avgLabel: "Tỷ lệ bình quân (%)", extra: { v: r.essayInd?.rows.filter((x) => isGood(x.classification)).length ?? 0, l: "xếp loại Xuất sắc / Tốt" } }) : (() => {
+    const o = r.officeNom, rows = o?.rows ?? [];
+    return { n: rows.length, unit: "cá nhân được đề xuất", p: null, avgNum: o?.lists ? Math.round((o.sent / o.lists) * 100) : null, avgLabel: `BTH đã gửi BKS (%) · ${o?.sent ?? 0}/${o?.lists ?? 0}`, avgFixed: true, extra: { v: rows.filter((x) => x.review?.note === "Đồng ý").length, l: "BKS / Lãnh đạo đồng ý" } };
+  })(),
+  has: (r) => hasEssay(r) || !!r.officeNom?.rows.length, count: (r) => (hasEssay(r) ? r.essayInd!.rows.length : r.officeNom?.rows.length ?? 0),
   Overview, Report,
 };

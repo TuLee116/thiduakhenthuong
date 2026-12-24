@@ -87,3 +87,18 @@ describe("Xếp hạng trong BTH văn phòng", () => {
     expect(rb[0].items.map((i) => [i.name, i.rank])).toEqual([["VP R3", 1], ["VP R2", 2]]);
   });
 });
+
+describe("Báo cáo mục 4: danh sách đề xuất BTH văn phòng", () => {
+  it("xem toàn bộ thấy hạng + ý kiến BKS; Cấp 1 chỉ thấy BTH mình, không thấy ý kiến", async () => {
+    const { periodReport } = await import("@/server/services/reports");
+    const f = await buildFixture({ open: true });
+    const tpa = await actorOf(f.tpA);
+    const u = (await nominationBoard(tpa)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "BLOCK")!;
+    await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: true });
+    await prisma.nomination.updateMany({ data: { award: "XS", priority: 1, reviewNote: "Đồng ý" } });
+    const all = (await periodReport(await actorOf(f.gd), f.period.id)).officeNom!;
+    expect(all.rows.map((x) => [x.name, x.rank, x.priority, x.review?.note])).toEqual([[f.empVP.fullName, 1, 1, "Đồng ý"]]);
+    const own = (await periodReport(tpa, f.period.id)).officeNom!;
+    expect([own.rows.length, own.rows[0].review]).toEqual([1, null]);
+  });
+});

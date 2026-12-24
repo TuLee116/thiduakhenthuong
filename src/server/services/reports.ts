@@ -17,6 +17,38 @@ import { bchSummary } from "./bch-kpi-sheets";
 import { essaySummary } from "./essay";
 import { blockSummary } from "./block-kpi-sheets";
 import { bchConfigSchema } from "@/server/kpi/bch-kpi";
+import { awardName, awardTitles } from "./award-titles";
+import { rankOf } from "./nominations";
+
+/**
+ * Giải Cá nhân Khối Phòng/Ban (không phiếu chấm): danh sách đề xuất từ BTH văn phòng — xếp hạng + ưu tiên Cấp 1, ý kiến BKS / Lãnh đạo.
+ * Xem toàn bộ: mọi BTH; Cấp 1: chỉ BTH mình lập (không thấy ý kiến BKS / LĐ).
+ */
+async function officeNominations(actor: Actor, periodId: string, all: boolean) {
+  const lists = await prisma.nominationList.findMany({ where: { periodId, unitType: "BLOCK", ...(all ? {} : { proposerId: actor.id }) }, include: { items: true } });
+  if (!lists.length) return null;
+  const ids = [...new Set(lists.flatMap((l) => [l.proposerId, ...l.items.map((i) => i.userId)]))];
+  const [users, blocks, titles] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true, titleText: true, tenureShort: true, position: { select: { name: true } }, grade: { select: { code: true } }, department: { select: { name: true } } } }),
+    prisma.block.findMany({ where: { id: { in: lists.map((l) => l.unitId) } }, select: { id: true, name: true } }),
+    awardTitles(),
+  ]);
+  const u = new Map(users.map((x) => [x.id, x]));
+  const unitName = new Map(blocks.map((b) => [b.id, b.name]));
+  const rows = lists.flatMap((l) => {
+    const rk = rankOf(l.items);
+    return l.items.map((i) => {
+      const p = u.get(i.userId);
+      return {
+        id: i.id, listStatus: l.status as "DRAFT" | "SUBMITTED" | "RETURNED", unit: unitName.get(l.unitId) ?? "—", dept: p?.department?.name ?? "", proposer: u.get(l.proposerId)?.fullName ?? "—",
+        name: p?.fullName ?? "—", position: p?.titleText || p?.position.name || "", grade: p?.grade.code ?? "", short: !!p?.tenureShort,
+        rank: rk.get(i.id) ?? 0, priority: i.priority, award: i.award ? (i.award === "KHAC" && i.awardOther ? i.awardOther : awardName(titles, i.award)) : "",
+        review: all ? { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } : null,
+      };
+    });
+  });
+  return { rows, lists: lists.length, sent: lists.filter((l) => l.status === "SUBMITTED").length };
+}
 
 /** Điểm tối đa từng nhóm I–IV của mẫu KPI cá nhân (theo chức danh: khoảng nhỏ nhất – lớn nhất) — hiện ở Tổng quan cả khi chưa có phiếu */
 async function bchGroupRange(templateId: string | null) {
@@ -57,11 +89,12 @@ export async function periodReport(actor: Actor, periodId: string) {
   const period = await prisma.period.findUnique({ where: { id: periodId } });
   if (!period) throw notFound("Đợt xét không tồn tại");
   assertSeePeriod(actor, period);
-  const [site, bch, essay, block] = await Promise.all([
+  const [site, bch, essay, block, officeNom] = await Promise.all([
     period.siteKpiTemplateId && (vs.all || vs.siteIds.length) ? periodSummary(actor, periodId) : Promise.resolve(null),
     period.bchKpiTemplateId && (vs.all || vs.assigned) ? bchSummary(actor, periodId) : Promise.resolve(null),
     period.essayIndividualTemplateId || period.essayUnitTemplateId ? essaySummary(actor, periodId) : Promise.resolve(null),
     period.blockKpiTemplateId && (vs.all || vs.blockIds.length) ? blockSummary(actor, periodId) : Promise.resolve(null),
+    officeNominations(actor, periodId, vs.all),
   ]);
   const units = vs.all ? null : {
     sites: await prisma.site.findMany({ where: { id: { in: vs.siteIds } }, select: { code: true, name: true } }),
@@ -83,6 +116,8 @@ export async function periodReport(actor: Actor, periodId: string) {
     /** KPI tập thể Khối / Phòng / Ban (mẫu 7 Khối) */
     block: block ? { ...block, progress: progressOf(block.rows), classes: own ? [] : byClass(block.rows.map((x) => ({ classification: x.pending ? "Chưa đánh giá" : x.result }))) } : null,
     essayInd: essay ? { rows: essayInd, progress: progressOf(essayInd), classes: own ? [] : byClass(essayInd), sections: essay.sectionMeta.USER } : null,
+    /** Giải Cá nhân Khối Phòng/Ban: danh sách đề xuất BTH văn phòng (xếp hạng + ưu tiên) */
+    officeNom,
     essayUnit: essay ? { rows: essayUnit, progress: progressOf(essayUnit), classes: own ? [] : byClass(essayUnit), sections: essay.sectionMeta.BLOCK } : null,
   };
 }
@@ -113,6 +148,13 @@ export async function exportReport(actor: Actor, periodId: string) {
     ws.columns = [{ header: "Hạng", key: "rank", width: 7 }, { header: "Khối", key: "name", width: 34 }, ...parts.map((p) => ({ header: `TC ${p.no} (/${p.weight})`, key: `p${p.no}`, width: 12 })), { header: "Tổng điểm", key: "total", width: 11 }, { header: "Kết quả", key: "res", width: 26 }, { header: "Trạng thái", key: "st", width: 20 }];
     head(ws);
     for (const x of r.block.rows) ws.addRow({ rank: x.rank || null, name: x.snapshot.name, ...Object.fromEntries(parts.map((p) => [`p${p.no}`, x.parts?.[p.no] ?? null])), total: x.total, res: x.result ?? "", st: st(x.status) });
+  }
+  if (r.officeNom?.rows.length) {
+    const ws = wb.addWorksheet("Đề xuất cá nhân PB");
+    const BTH = { DRAFT: "Cấp 1 đang lập", RETURNED: "Bị trả lại", SUBMITTED: "Đã gửi BKS" } as const;
+    ws.columns = [{ header: "Khối / Phòng ban", key: "unit", width: 30 }, { header: "Xếp hạng", key: "rank", width: 9 }, { header: "Họ tên", key: "name", width: 26 }, { header: "Chức danh", key: "pos", width: 24 }, { header: "Cấp bậc", key: "grade", width: 9 }, { header: "Người đề xuất", key: "by", width: 24 }, { header: "Nội dung khen thưởng", key: "award", width: 30 }, { header: "Ưu tiên", key: "pr", width: 9 }, ...(r.all ? [{ header: "Ý kiến BKS / LĐ", key: "note", width: 16 }, { header: "Điều chỉnh ưu tiên", key: "rp", width: 12 }, { header: "Lý do", key: "reason", width: 30 }] : []), { header: "BTH", key: "st", width: 16 }];
+    head(ws);
+    for (const x of [...r.officeNom.rows].sort((a, b) => a.unit.localeCompare(b.unit, "vi") || a.rank - b.rank)) ws.addRow({ unit: x.unit, rank: x.rank, name: x.name, pos: x.position, grade: x.grade, by: x.proposer, award: x.award, pr: x.priority, note: x.review?.note ?? "", rp: x.review?.priority ?? null, reason: x.review?.reason ?? "", st: BTH[x.listStatus] });
   }
   for (const [label, part] of [["Tự luận cá nhân VP", r.essayInd], ["Tự luận tập thể PB", r.essayUnit]] as const) {
     if (!part || !part.rows.length) continue;
