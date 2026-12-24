@@ -5,6 +5,28 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { fmtDateTime } from "@/lib/labels";
+import { ACTION_GROUPS, ENTITY_LABEL, actionLabel, actionTone, collectIds, diffRows, fmtValue, listChange } from "@/lib/audit-labels";
+
+/** Tên thật của các mã id (tài khoản, đợt, phiếu, đơn vị…) — để nhật ký đọc được */
+async function nameMap(ids: string[]) {
+  const m = new Map<string, string>();
+  if (!ids.length) return m;
+  const w = { where: { id: { in: ids } } };
+  const snap = (x: unknown) => { const o = (x ?? {}) as { fullName?: string; name?: string; code?: string }; return o.fullName ?? o.name ?? o.code ?? ""; };
+  const [users, periods, sites, blocks, depts, bch, site, block, essay, votes, awards, positions, grades, essayT, bchT, siteT, blockT] = await Promise.all([
+    prisma.user.findMany({ ...w, select: { id: true, fullName: true } }), prisma.period.findMany({ ...w, select: { id: true, name: true } }),
+    prisma.site.findMany({ ...w, select: { id: true, name: true } }), prisma.block.findMany({ ...w, select: { id: true, name: true } }), prisma.department.findMany({ ...w, select: { id: true, name: true } }),
+    prisma.bchKpiSheet.findMany({ ...w, select: { id: true, snapshot: true } }), prisma.siteKpiSheet.findMany({ ...w, select: { id: true, snapshot: true } }),
+    prisma.blockKpiSheet.findMany({ ...w, select: { id: true, snapshot: true } }), prisma.essaySheet.findMany({ ...w, select: { id: true, snapshot: true } }),
+    prisma.voteCampaign.findMany({ ...w, select: { id: true, name: true } }), prisma.customAward.findMany({ ...w, select: { id: true, name: true } }),
+    prisma.position.findMany({ ...w, select: { id: true, name: true } }), prisma.grade.findMany({ ...w, select: { id: true, code: true } }),
+    prisma.essayTemplate.findMany({ ...w, select: { id: true, name: true } }), prisma.bchKpiTemplate.findMany({ ...w, select: { id: true, name: true } }),
+    prisma.siteKpiTemplate.findMany({ ...w, select: { id: true, name: true } }), prisma.blockKpiTemplate.findMany({ ...w, select: { id: true, name: true } }),
+  ]);
+  for (const x of [...users.map((u) => [u.id, u.fullName]), ...[...periods, ...sites, ...blocks, ...depts, ...votes, ...awards, ...positions, ...essayT, ...bchT, ...siteT, ...blockT].map((x) => [x.id, x.name]), ...grades.map((g) => [g.id, g.code]),
+    ...[...bch, ...site, ...block, ...essay].map((x) => [x.id, snap(x.snapshot)])] as [string, string][]) if (x[1]) m.set(x[0], x[1]);
+  return m;
+}
 
 type SP = Record<string, string | undefined>;
 const BIG = 200_000; // byte
@@ -33,18 +55,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const rows = list.map((r) => ({ ...r, before: data.get(r.id)?.before ?? null, after: data.get(r.id)?.after ?? null, big: big.get(r.id) ?? 0 }));
   const actors = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.actorId).filter(Boolean) as string[])] } }, select: { id: true, code: true, email: true, fullName: true } });
   const am = new Map(actors.map((a) => [a.id, `${a.fullName}${a.email ? ` (${loginId(a.email)})` : ""}`]));
+  const refIds = new Set(rows.flatMap((r) => (r.entityId ? [r.entityId] : [])));
+  for (const r of rows) { collectIds(r.before, refIds); collectIds(r.after, refIds); }
+  const names = await nameMap([...refIds]);
   const qs = (extra: SP) => new URLSearchParams(Object.entries({ ...sp, ...extra }).filter(([, v]) => v) as [string, string][]).toString();
   return (
     <>
       <h1>Nhật ký thao tác ({total})</h1>
-      <p className="muted">Ghi người thao tác, thời gian, giá trị trước/sau và lý do. Thông tin xác thực luôn được che.</p>
+      <p className="muted">Ai làm gì, lúc nào, với đối tượng nào, thay đổi gì (trước → sau) và lý do. Thông tin xác thực luôn được che.</p>
       <Form action="/quan-tri/nhat-ky" className="card grid gap-2 sm:grid-cols-4">
         <select name="action" defaultValue={sp.action ?? ""} className="input">
           <option value="">Mọi thao tác</option>
-          {["auth", "account", "admin", "import", "org", "period", "proposal", "sitekpi", "bch", "essay", "vote", "report", "simulation", "legacy"].map((x) => <option key={x} value={x}>{x}.*</option>)}
+          {ACTION_GROUPS.map((g) => <option key={g.key} value={`${g.key}.`}>{g.label}</option>)}
         </select>
         <input name="actor" defaultValue={sp.actor ?? ""} placeholder="ID đăng nhập người thao tác" className="input" />
-        <input name="entityId" defaultValue={sp.entityId ?? ""} placeholder="ID đối tượng (hồ sơ, đợt…)" className="input" />
+        <input name="entityId" defaultValue={sp.entityId ?? ""} placeholder="Mã đối tượng (bấm tên đối tượng ở bảng để lọc)" className="input" />
         <div className="flex gap-2"><SubmitButton className="btn btn-primary">Lọc</SubmitButton><Link href="/quan-tri/nhat-ky" className="btn">Xóa lọc</Link></div>
       </Form>
       <div className="tbl-wrap">
@@ -55,15 +80,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
               <tr key={r.id}>
                 <td className="whitespace-nowrap text-xs">{fmtDateTime(r.at)}</td>
                 <td className="text-xs">{r.actorId ? am.get(r.actorId) ?? r.actorId : "—"}</td>
-                <td className="font-mono text-xs">{r.action}</td>
-                <td className="text-xs">{r.entityType}{r.entityId && <><br /><Link href={`?entityId=${r.entityId}`} className="font-mono">{r.entityId.slice(0, 12)}…</Link></>}</td>
+                <td className="text-sm"><span className={`al-act ${actionTone(r.action)}`}>{actionLabel(r.action)}</span><div className="font-mono text-[10px] text-[var(--shell-muted)]" title="Mã thao tác">{r.action}</div></td>
+                <td className="text-xs"><span className="text-[var(--shell-muted)]">{ENTITY_LABEL[r.entityType] ?? r.entityType}</span>{r.entityId && <><br /><Link href={`?entityId=${r.entityId}`} title="Lọc mọi thao tác trên đối tượng này" className="font-semibold">{names.get(r.entityId) ?? `${r.entityId.slice(0, 12)}…`}</Link></>}</td>
                 <td className="text-xs">{r.reason}</td>
                 <td className="max-w-md text-xs">
                   {r.big > 0 && <a href={`/api/admin/audit/${r.id}`} className="text-brand-700">⬇ Tải JSON (dữ liệu lớn)</a>}
                   {(r.before || r.after) && (
-                    <details><summary className="cursor-pointer text-brand-700">Xem</summary>
-                      {r.before != null && <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-red-50 p-1">Trước: {JSON.stringify(r.before, null, 1)}</pre>}
-                      {r.after != null && <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-emerald-50 p-1">Sau: {JSON.stringify(r.after, null, 1)}</pre>}
+                    <details><summary className="cursor-pointer text-brand-700">Xem thay đổi</summary>
+                      <table className="al-diff">
+                        <thead><tr><th>Mục</th>{r.before != null && <th>Trước</th>}<th>{r.before != null ? "Sau" : "Nội dung"}</th></tr></thead>
+                        <tbody>{diffRows(r.before, r.after, r.action).map((d) => {
+                          const ch = d.both ? listChange(d.key, d.before, d.after, names) : null;
+                          return ch
+                            ? <tr key={d.key}><td>{d.label}</td><td colSpan={2} className="al-new">{ch}</td></tr>
+                            : <tr key={d.key}><td>{d.label}</td>{r.before != null && <td className="al-old">{d.before === undefined ? "" : fmtValue(d.key, d.before, names)}</td>}<td className={r.before != null ? "al-new" : ""}>{d.after === undefined ? "" : fmtValue(d.key, d.after, names)}</td></tr>;
+                        })}
+                        {!diffRows(r.before, r.after, r.action).length && <tr><td colSpan={3} className="text-[var(--shell-muted)]">Không có thay đổi nội dung (chỉ lưu lại như cũ)</td></tr>}</tbody>
+                      </table>
                     </details>
                   )}
                 </td>
