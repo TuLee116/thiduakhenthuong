@@ -55,7 +55,8 @@ export async function applyBchTemplate(tx: Tx, p: Period, templateId: string | n
 export async function applyBlockTemplate(tx: Tx, p: Period, templateId: string | null, plans: Record<string, number>) {
   const count = await tx.blockKpiSheet.count({ where: { periodId: p.id } });
   if (!templateId) { if (count) throw invalid("Đợt đã có phiếu KPI Khối — không bỏ được, chỉ đổi sang mẫu khác"); return; }
-  if (!count) { const { createBlockKpiSheets } = await import("./block-kpi"); await createBlockKpiSheets(tx, { ...p, blockKpiTemplateId: templateId, blockKpiPlans: plans }); return; }
+  const { createBlockKpiSheets } = await import("./block-kpi");
+  if (!count) { await createBlockKpiSheets(tx, { ...p, blockKpiTemplateId: templateId, blockKpiPlans: plans }); return; }
   const tpl = await tx.blockKpiTemplate.findUniqueOrThrow({ where: { id: templateId } });
   const cfg = blockKpiConfigSchema.parse(tpl.config);
   const sheets = await tx.blockKpiSheet.findMany({ where: { periodId: p.id, ...OPEN_SHEETS }, select: { id: true, snapshot: true } });
@@ -70,6 +71,8 @@ export async function applyBlockTemplate(tx: Tx, p: Period, templateId: string |
       plan, snapshot: withTpl(s.snapshot, tpl, { key: u.key }), version: { increment: 1 },
     } });
   }
+  // Khối mới có đại diện / mới khớp mã sau khi mở đợt → tạo phiếu còn thiếu
+  await createBlockKpiSheets(tx, { ...p, blockKpiTemplateId: templateId, blockKpiPlans: plans });
 }
 
 /** Phiếu tự luận: phiếu chưa chốt lấy nội dung mẫu mới */

@@ -80,12 +80,14 @@ export async function validateBlockKpi(p: { blockKpiTemplateId: string | null; b
 }
 
 /** Tạo phiếu KPI cho từng Khối khi mở đợt (trong giao dịch mở đợt); chụp bộ tiêu chí + kế hoạch năm */
+/** Tạo phiếu KPI Khối cho các Khối khớp mã & có đại diện — bỏ qua Khối đã có phiếu (lưu lại nội dung đợt = bổ sung Khối còn thiếu) */
 export async function createBlockKpiSheets(tx: Tx, p: { id: string; blockKpiTemplateId: string | null; blockKpiPlans: Prisma.JsonValue; isDemo?: boolean; code?: string }) {
   if (!p.blockKpiTemplateId) return 0;
+  const have = new Set((await tx.blockKpiSheet.findMany({ where: { periodId: p.id }, select: { blockId: true } })).map((x) => x.blockId));
   const tpl = await tx.blockKpiTemplate.findUniqueOrThrow({ where: { id: p.blockKpiTemplateId } });
   const cfg = blockKpiConfigSchema.parse(tpl.config);
   const plans = (p.blockKpiPlans ?? {}) as Record<string, number>;
-  const rows: Prisma.BlockKpiSheetCreateManyInput[] = (await matchUnits(tx, cfg, p)).filter((x) => x.block && x.rep).map((x) => ({
+  const rows: Prisma.BlockKpiSheetCreateManyInput[] = (await matchUnits(tx, cfg, p)).filter((x) => x.block && x.rep && !have.has(x.block.id)).map((x) => ({
     id: randomUUID(), periodId: p.id, blockId: x.block!.id, preparerId: x.rep!, checkerId: BY_ROLE, finalizerId: BY_ROLE,
     config: { params: cfg.params, labels: cfg.labels, parts: cfg.parts, unit: x.unit } as Prisma.InputJsonValue,
     plan: x.unit.plan && plans[x.unit.blockCode] > 0 ? plans[x.unit.blockCode] : null,

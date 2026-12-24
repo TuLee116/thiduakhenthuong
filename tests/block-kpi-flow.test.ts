@@ -102,3 +102,24 @@ describe("KPI tập thể Khối / Phòng / Ban văn phòng (mẫu 7 Khối)", (
     expect(r.blockKpi).toBe(2);
   });
 });
+
+describe("KPI Khối: bổ sung phiếu cho Khối có đại diện sau khi mở đợt", () => {
+  it("Ban Kiểm soát chưa có đại diện lúc mở → không có phiếu; gán đại diện, tạm dừng đợt, lưu lại KPI Khối → có phiếu; phiếu cũ giữ nguyên", async () => {
+    const f = await buildFixture({ open: false });
+    const ktkh = await prisma.block.create({ data: { code: "KTKH", name: "Khối Kinh tế - Kế hoạch" } });
+    const bks = await prisma.block.create({ data: { code: "BKS", name: "Ban Kiểm soát" } });
+    await saveUnitReps(f.adminA, "BLOCK", ktkh.id, [f.tpA.id]);
+    const tpl = await prisma.blockKpiTemplate.findUniqueOrThrow({ where: { code: "PB7" } });
+    await saveBlockKpiSetup(f.adminA, f.period.id, { templateId: tpl.id, plans: { KTKH: 1200 } });
+    await openPeriod(f.adminA, f.period.id);
+    const old = await prisma.blockKpiSheet.findMany({ where: { periodId: f.period.id } });
+    expect(old.map((x) => x.blockId)).toEqual([ktkh.id]);
+    await saveUnitReps(f.adminA, "BLOCK", bks.id, [f.tpB.id]);
+    await prisma.period.update({ where: { id: f.period.id }, data: { paused: true } });
+    await saveBlockKpiSetup(f.adminA, f.period.id, { templateId: tpl.id, plans: { KTKH: 1200 } });
+    const now = await prisma.blockKpiSheet.findMany({ where: { periodId: f.period.id }, orderBy: { createdAt: "asc" } });
+    expect(now.map((x) => x.blockId).sort()).toEqual([ktkh.id, bks.id].sort());
+    expect(now.find((x) => x.blockId === ktkh.id)!.id).toBe(old[0].id);
+    expect(now.find((x) => x.blockId === bks.id)!.preparerId).toBe(f.tpB.id);
+  });
+});
