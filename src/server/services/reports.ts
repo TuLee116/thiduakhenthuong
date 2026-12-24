@@ -41,7 +41,7 @@ async function officeNominations(actor: Actor, periodId: string, all: boolean) {
     return l.items.map((i) => {
       const p = u.get(i.userId);
       return {
-        id: i.id, listStatus: l.status as "DRAFT" | "SUBMITTED" | "PENDING_FINAL" | "FINALIZED" | "RETURNED", unit: unitName.get(l.unitId) ?? "—", dept: p?.department?.name ?? "", proposer: u.get(l.proposerId)?.fullName ?? "—",
+        id: i.id, listId: l.id, listStatus: l.status as "DRAFT" | "SUBMITTED" | "PENDING_FINAL" | "FINALIZED" | "RETURNED", unit: unitName.get(l.unitId) ?? "—", dept: p?.department?.name ?? "", proposer: u.get(l.proposerId)?.fullName ?? "—",
         name: p?.fullName ?? "—", position: p?.titleText || p?.position.name || "", grade: p?.grade.code ?? "", short: !!p?.tenureShort,
         rank: rk.get(i.id) ?? 0, priority: i.priority, awardCode: i.award, award: i.award ? (i.award === "KHAC" && i.awardOther ? i.awardOther : awardName(titles, i.award)) : "",
         review: all ? { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } : null,

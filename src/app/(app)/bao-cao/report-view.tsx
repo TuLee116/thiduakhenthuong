@@ -48,6 +48,7 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
             {periods.length > 1 && <PeriodPicker periods={periods} value={pid} action={base} />}
             {canExcel(a) && <a className="btn btn-sm no-underline" href={`/api/reports/export?periodId=${pid}`}>⬇ Xuất Excel</a>}
             {weights && <BchWeights data={weights} />}
+            {cur?.Actions && <cur.Actions r={r} />}
             {picker && <ClusterPicker sites={picker} />}
           </div>
         </div>

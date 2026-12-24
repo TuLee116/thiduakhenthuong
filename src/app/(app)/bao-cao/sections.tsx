@@ -19,6 +19,8 @@ export type SecDef = {
   /** Số liệu cho box giải ở Tổng quan */
   summary: (r: PeriodReport) => { n: number; unit: string; p: Progress | null; /** điểm bình quân thang 100 (hoặc %) */ avgNum: number | null; avgLabel: string; /** nhãn không đổi theo phạm vi xem */ avgFixed?: boolean; /** chỉ số riêng của giải */ extra?: { v: number; l: string; sub?: string; warn?: boolean } };
   Overview: (p: SecProps) => React.ReactNode; Report: (p: SecProps) => React.ReactNode;
+  /** Nút thêm ở đầu trang mục (cạnh Xuất Excel) */
+  Actions?: (p: { r: PeriodReport }) => React.ReactNode;
 };
 type Progress = NonNullable<PeriodReport["site"]>["progress"];
 /** 1 tiêu chí chấm: max = điểm tối đa (null nếu khác nhau theo đối tượng → maxNote) */

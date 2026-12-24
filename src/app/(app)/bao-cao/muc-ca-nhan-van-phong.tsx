@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 /** Mục 4 — Giải Cá nhân Khối Phòng/Ban: phiếu tự luận cá nhân (nếu đợt dùng) hoặc danh sách đề xuất BTH văn phòng (xếp hạng + ưu tiên Cấp 1) */
 import Link from "next/link";
 import { Cols } from "@/components/cols";
@@ -7,6 +8,8 @@ import { CritList, Panel } from "./visual";
 import { Empty, SecHead, SheetLink, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 import { fmtW } from "@/lib/weight-fmt";
+import { HeroDialog } from "@/components/hero-dialog";
+import { PurgeBth } from "./purge-bth";
 
 const Kn = ({ parts, coverage }: { parts: { assessor: string; weight: number }[]; coverage: number }) =>
   parts.length ? <div className="truncate text-xs text-indigo-700 dark:text-indigo-300" title={parts.map((y) => `${y.assessor} ${fmtW(y.weight)}`).join(" · ")}>Kiêm nhiệm: {parts.map((y) => `${y.assessor} ${fmtW(y.weight)}`).join(" · ")}{coverage < 99.9 ? " · thiếu phần" : ""}</div> : null;
@@ -70,7 +73,7 @@ export function Opinion({ o }: { o: { note: string | null; priority: number | nu
 function NomReport({ r, keep, order }: SecProps) {
   const all = r.all;
   const list = (r.officeNom?.rows ?? []).filter((x) => keep(BTH_ST[x.listStatus][2], x.name, x.unit, x.dept, x.position, x.proposer, x.award))
-    .sort((a, b) => natural(a.unit, b.unit) || (order === "list" ? natural(a.name, b.name) : a.rank - b.rank));
+    .sort((a, b) => natural(a.unit, b.unit) || natural(a.proposer, b.proposer) || (order === "list" ? natural(a.name, b.name) : a.rank - b.rank));
   const cols = all ? 9 : 7;
   return (
     <section className="crit-card space-y-3">
@@ -78,8 +81,12 @@ function NomReport({ r, keep, order }: SecProps) {
       <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: all ? "88rem" : "70rem" }}>
         <Cols w={["5.5rem", null, "12rem", "10rem", "13rem", "6.5rem", ...(all ? ["10rem", "10rem"] : []), "8.5rem"]} />
         <thead><tr><th className="text-center">Xếp hạng</th><th>Họ tên</th><th>Khối / Phòng ban</th><th>Người đề xuất</th><th>Nội dung khen thưởng</th><th className="text-center">Ưu tiên</th>{all && <><th>Cấp 2 · BKS</th><th>Cấp 3 · Lãnh đạo</th></>}<th>BTH</th></tr></thead>
-        <tbody>{list.map((x) => (
-          <tr key={x.id}>
+        <tbody>{list.map((x, i) => (<Fragment key={x.id}>
+          {/* Chia theo Khối / Phòng ban (mỗi BTH 1 nhóm) */}
+          {(i === 0 || list[i - 1].listId !== x.listId) && (() => { const g = list.filter((y) => y.listId === x.listId); return (
+            <tr className="rp-grp"><td colSpan={cols}><b>{x.unit}</b><span className="ml-2 text-xs text-[var(--shell-muted)]">{g.length} người · Cấp 1: {x.proposer} · {BTH_ST[x.listStatus][0]}</span></td></tr>
+          ); })()}
+          <tr>
             <td className="text-center"><span className={`rk rk-${x.rank}`}>{x.rank}</span></td>
             <td><Link href={`/de-xuat/${x.id}`} className="row-link">{x.name}</Link><div className="truncate text-xs text-[var(--shell-muted)]">{x.position}{x.grade ? ` · ${x.grade}` : ""}</div>{x.short && <span className="nb-new">Chưa đủ 6 tháng</span>}</td>
             <td className="truncate text-[13px]" title={`${x.unit}${x.dept ? ` · ${x.dept}` : ""}`}>{x.unit}{x.dept && <div className="truncate text-xs text-[var(--shell-muted)]">{x.dept}</div>}</td>
@@ -89,7 +96,7 @@ function NomReport({ r, keep, order }: SecProps) {
             {all && <><td><Opinion o={x.review} /></td><td><Opinion o={x.final} /></td></>}
             <td><span className={`badge ${BTH_ST[x.listStatus][1]}`}>{BTH_ST[x.listStatus][0]}</span></td>
           </tr>
-        ))}
+        </Fragment>))}
           {!list.length && <Empty cols={cols} />}</tbody>
       </table></div>
     </section>
@@ -141,6 +148,15 @@ function Report(p: SecProps) {
   );
 }
 
+/** Nút "Xoá BTH" ở đầu trang (BKS / quản trị đợt) — chọn BTH theo Khối */
+function NomActions({ r }: { r: PeriodReport }) {
+  const rows = r.officeNom?.rows ?? [];
+  if (hasEssay(r) || !rows.length || !r.all || !(r.access.l2 || r.access.admin) || r.period.status === "PUBLISHED") return null;
+  const m = new Map<string, { key: string; unit: string; proposer: string; status: string; ids: string[] }>();
+  for (const x of rows) { const g = m.get(x.listId) ?? { key: x.listId, unit: x.unit, proposer: x.proposer, status: BTH_ST[x.listStatus][0], ids: [] }; g.ids.push(x.id); m.set(x.listId, g); }
+  return <HeroDialog label="🗑 Xoá BTH" title="Xoá BTH đề xuất · Cá nhân Khối Phòng/Ban"><PurgeBth lists={[...m.values()].sort((a, b) => natural(a.unit, b.unit))} /></HeroDialog>;
+}
+
 export const CA_NHAN_VAN_PHONG: SecDef = {
   key: "vp", no: 4, title: "Giải Cá nhân Khối Phòng/Ban", slug: "ca-nhan-van-phong", award: "Giải Cá nhân Khối Phòng/Ban", criteria,
   summary: (r) => hasEssay(r) ? ({ n: r.essayInd?.rows.length ?? 0, unit: "cá nhân", p: r.essayInd?.progress ?? null, avgNum: avg(r.essayInd?.rows.map((x) => x.percent) ?? []), avgLabel: "Tỷ lệ bình quân (%)", extra: { v: r.essayInd?.rows.filter((x) => isGood(x.classification)).length ?? 0, l: "xếp loại Xuất sắc / Tốt" } }) : (() => {
@@ -148,5 +164,5 @@ export const CA_NHAN_VAN_PHONG: SecDef = {
     return { n: rows.length, unit: "cá nhân được đề xuất", p: null, avgNum: o?.lists ? Math.round((o.sent / o.lists) * 100) : null, avgLabel: `BTH đã gửi BKS (%) · ${o?.sent ?? 0}/${o?.lists ?? 0}`, avgFixed: true, extra: { v: rows.filter((x) => (x.final?.note ?? x.review?.note) === "Đồng ý").length, l: "Đồng ý (sau BKS / Lãnh đạo)", sub: `Lãnh đạo đã chốt ${o?.finalized ?? 0}/${o?.lists ?? 0} BTH` } };
   })(),
   has: (r) => hasEssay(r) || !!r.officeNom?.rows.length, count: (r) => (hasEssay(r) ? r.essayInd!.rows.length : r.officeNom?.rows.length ?? 0),
-  Overview, Report,
+  Overview, Report, Actions: NomActions,
 };
