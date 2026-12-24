@@ -21,7 +21,7 @@ describe("Cá nhân văn phòng: BTH + phiếu đề xuất, không phiếu tự
   });
 });
 
-describe("Bảng duyệt BTH không hiện BTH do chính mình lập", () => {
+describe("Bảng duyệt BTH: BTH mình lập chỉ hiện khi đã gửi", () => {
   it("Lãnh đạo kiêm Cấp 1 không thấy BTH của mình ở bảng duyệt; Lãnh đạo khác vẫn thấy", async () => {
     const { nominationReviewBoard } = await import("@/server/services/nominations");
     const f = await buildFixture({ open: true });
@@ -29,8 +29,10 @@ describe("Bảng duyệt BTH không hiện BTH do chính mình lập", () => {
     const tpa = await actorOf(f.tpA);
     const u = (await nominationBoard(tpa)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "BLOCK")!;
     await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: true });
-    expect((await nominationReviewBoard(tpa, "BLOCK")).length).toBe(0);
+    expect((await nominationReviewBoard(tpa, "BLOCK")).length).toBe(0); // đang lập → chỉ ở khung Cấp 1
     expect((await nominationReviewBoard(await actorOf(f.gd), "BLOCK")).length).toBe(1);
+    await prisma.nominationList.updateMany({ data: { status: "SUBMITTED" } });
+    expect((await nominationReviewBoard(tpa, "BLOCK")).length).toBe(1); // đã gửi → duyệt ở vai trò Cấp 3
   });
 });
 
@@ -52,8 +54,8 @@ describe("Quy tắc giới hạn cho 1 Cấp 1 áp cả Công trình lẫn Phòn
   });
 });
 
-describe("Chuông việc chờ: không báo duyệt BTH của chính mình", () => {
-  it("Lãnh đạo kiêm Cấp 1 gửi BTH → không có việc 'chờ duyệt' cho chính BTH đó", async () => {
+describe("Chuông việc chờ: BTH mình lập đã gửi vẫn báo duyệt", () => {
+  it("Lãnh đạo kiêm Cấp 1 gửi BTH → có việc chờ duyệt ở vai trò Cấp 3", async () => {
     const { myNominationTasks } = await import("@/server/services/nominations");
     const f = await buildFixture({ open: true });
     await prisma.userRole.create({ data: { userId: f.tpA.id, role: "FINALIZER" } });
@@ -61,7 +63,7 @@ describe("Chuông việc chờ: không báo duyệt BTH của chính mình", () 
     const u = (await nominationBoard(tpa)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "BLOCK")!;
     await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: true });
     await prisma.nominationList.updateMany({ data: { status: "SUBMITTED" } });
-    expect(await myNominationTasks(tpa)).toEqual([]);
+    expect((await myNominationTasks(tpa)).length).toBe(1); // đã gửi → việc duyệt ở vai trò Cấp 3
     expect((await myNominationTasks(await actorOf(f.gd))).length).toBe(1);
   });
 });

@@ -312,8 +312,9 @@ export async function returnNominationList(actor: Actor, listId: string, reason:
 export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BLOCK") {
   if (!canReview(actor) && !actor.seesAllResults) return [];
   const lists = await prisma.nominationList.findMany({ where: { unitType, period: periodScope(actor) }, include: { items: { orderBy: { createdAt: "asc" } }, period: { select: { id: true, name: true, isDemo: true } } }, orderBy: [{ submittedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }] });
-  // BTH do chính mình lập (vd Lãnh đạo kiêm Cấp 1) không hiện ở bảng duyệt — đã có ở khung đề xuất của mình, và không tự duyệt
-  const vis = lists.filter((l) => l.proposerId !== actor.id);
+  // BTH do chính mình lập (Lãnh đạo / BKS kiêm Cấp 1): đang lập / bị trả lại → chỉ ở khung đề xuất của mình (vai trò Cấp 1);
+  // đã gửi BKS → hiện ở bảng duyệt như mọi BTH khác (vai trò Cấp 2 / Cấp 3 — mỗi cấp một chức năng)
+  const vis = lists.filter((l) => l.proposerId !== actor.id || l.status === "SUBMITTED");
   const uids = vis.flatMap((l) => [l.proposerId, ...l.items.map((i) => i.userId)]);
   const users = new Map((await prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, tenureShort: true, position: { select: { name: true } }, grade: { select: { code: true } } } })).map((u) => [u.id, u]));
   const units = unitType === "SITE" ? await prisma.site.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } }) : await prisma.block.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } });
@@ -370,7 +371,7 @@ export async function getNomination(actor: Actor, id: string) {
 /** Việc của tôi: Cấp 1 — BTH bị trả lại; BKS / Lãnh đạo — BTH đã gửi còn người chưa ghi chú */
 export async function myNominationTasks(actor: Actor) {
   const where = canReview(actor)
-    ? { OR: [{ proposerId: actor.id, status: "RETURNED" }, { status: "SUBMITTED", proposerId: { not: actor.id }, items: { some: { reviewNote: null } } }] } // BTH của chính mình không tự duyệt
+    ? { OR: [{ proposerId: actor.id, status: "RETURNED" }, { status: "SUBMITTED", items: { some: { reviewNote: null } } }] } // kể cả BTH mình lập: đã gửi thì duyệt ở vai trò Cấp 2 / 3
     : { proposerId: actor.id, status: "RETURNED" };
   const lists = await prisma.nominationList.findMany({ where: { ...where, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, ...periodScope(actor) } }, select: { id: true, status: true, unitType: true, unitId: true, proposerId: true } });
   const sites = new Map((await prisma.site.findMany({ where: { id: { in: lists.filter((l) => l.unitType === "SITE").map((l) => l.unitId) } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
