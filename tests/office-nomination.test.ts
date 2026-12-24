@@ -20,3 +20,16 @@ describe("Cá nhân văn phòng: BTH + phiếu đề xuất, không phiếu tự
     expect((await limitBoard(f.adminA, "BLOCK")).some((p) => p.periodId === f.period.id)).toBe(true);
   });
 });
+
+describe("Bảng duyệt BTH không hiện BTH do chính mình lập", () => {
+  it("Lãnh đạo kiêm Cấp 1 không thấy BTH của mình ở bảng duyệt; Lãnh đạo khác vẫn thấy", async () => {
+    const { nominationReviewBoard } = await import("@/server/services/nominations");
+    const f = await buildFixture({ open: true });
+    await prisma.userRole.create({ data: { userId: f.tpA.id, role: "FINALIZER" } });
+    const tpa = await actorOf(f.tpA);
+    const u = (await nominationBoard(tpa)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "BLOCK")!;
+    await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: true });
+    expect((await nominationReviewBoard(tpa, "BLOCK")).length).toBe(0);
+    expect((await nominationReviewBoard(await actorOf(f.gd), "BLOCK")).length).toBe(1);
+  });
+});

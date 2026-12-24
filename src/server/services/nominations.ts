@@ -294,7 +294,8 @@ export async function returnNominationList(actor: Actor, listId: string, reason:
 export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BLOCK") {
   if (!canReview(actor) && !actor.seesAllResults) return [];
   const lists = await prisma.nominationList.findMany({ where: { unitType, period: periodScope(actor) }, include: { items: { orderBy: { createdAt: "asc" } }, period: { select: { id: true, name: true, isDemo: true } } }, orderBy: [{ submittedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }] });
-  const vis = lists;
+  // BTH do chính mình lập (vd Lãnh đạo kiêm Cấp 1) không hiện ở bảng duyệt — đã có ở khung đề xuất của mình, và không tự duyệt
+  const vis = lists.filter((l) => l.proposerId !== actor.id);
   const uids = vis.flatMap((l) => [l.proposerId, ...l.items.map((i) => i.userId)]);
   const users = new Map((await prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, tenureShort: true, position: { select: { name: true } }, grade: { select: { code: true } } } })).map((u) => [u.id, u]));
   const units = unitType === "SITE" ? await prisma.site.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } }) : await prisma.block.findMany({ where: { id: { in: vis.map((l) => l.unitId) } }, select: { id: true, name: true } });
