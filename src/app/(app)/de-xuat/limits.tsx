@@ -244,7 +244,7 @@ function RuleEditor({ p, site, awards, defaultOpen, hidePeriod }: { p: LimitPeri
             <button type="button" className="btn btn-sm btn-primary" disabled={busy || !dirty || bad} onClick={save}>{busy ? "Đang lưu…" : "Lưu"}</button>
             {dirty && !busy && <button type="button" className="btn btn-sm" onClick={() => setRows(init())}>Hoàn tác</button>}
             {bad && <span className="text-xs text-red-700">Cột Tối đa: số nguyên ≥ 0</span>}
-            <span className="ml-auto text-xs text-[var(--shell-muted)]">Mức riêng (1 {unitWord} / 1 Cấp 1) thay mức chung · “Mọi giải” = trần số người</span>
+            <span className="ml-auto text-xs text-[var(--shell-muted)]">Mức riêng (1 {unitWord} / 1 Cấp 1) thay mức chung · quy tắc cho 1 Cấp 1 cụ thể áp cho cả BTH Công trình lẫn Phòng/Ban của người đó · “Mọi giải” = trần số người</span>
           </div>
         )}
         {err && <ErrorBox error={err} />}

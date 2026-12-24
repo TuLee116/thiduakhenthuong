@@ -33,3 +33,21 @@ describe("Bảng duyệt BTH không hiện BTH do chính mình lập", () => {
     expect((await nominationReviewBoard(await actorOf(f.gd), "BLOCK")).length).toBe(1);
   });
 });
+
+describe("Quy tắc giới hạn cho 1 Cấp 1 áp cả Công trình lẫn Phòng/Ban", () => {
+  it("đặt ở bảng Công trình cho Cấp 1 văn phòng → BTH Phòng/Ban bị giới hạn, đếm chung", async () => {
+    const { saveRules, limitBoard: lb } = await import("@/server/services/nomination-limits");
+    const f = await buildFixture({ open: true });
+    const e2 = await prisma.user.create({ data: { code: "VP2", fullName: "VP2", positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, locationId: f.vp.id, passwordHash: "x" } });
+    await prisma.evalAssign.create({ data: { evaluatorId: f.tpA.id, userId: e2.id } });
+    const bks = await actorOf(f.viewer), tpa = await actorOf(f.tpA);
+    await saveRules(bks, { periodId: f.period.id, unitType: "SITE", rules: [{ scope: `@${f.tpA.id}`, from: "", to: "", award: "", max: 1 }] });
+    const u = (await nominationBoard(tpa)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "BLOCK")!;
+    expect(u.limit?.me.ranges.map((r) => r.max)).toEqual([1]);
+    await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: true });
+    await expect(toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: e2.id, on: true })).rejects.toThrow(/tối đa 1/);
+    // Bảng Công trình hiện số đã dùng (đếm cả BTH Phòng/Ban)
+    await prisma.period.update({ where: { id: f.period.id }, data: { bchKpiTemplateId: (await prisma.bchKpiTemplate.findFirstOrThrow()).id } });
+    expect((await lb(bks, "SITE")).find((p) => p.periodId === f.period.id)!.rules.find((r) => r.scope === `@${f.tpA.id}`)?.used).toBe(1);
+  });
+});

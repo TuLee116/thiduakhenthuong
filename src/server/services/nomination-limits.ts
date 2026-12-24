@@ -81,11 +81,17 @@ const capsOf = (r: LimitRow | undefined, order: string[] = []): Caps =>
 
 /** Giới hạn của đợt theo loại đơn vị: mức chung mỗi đơn vị, tổng toàn đợt, mức riêng từng đơn vị, mức mỗi Cấp 1 */
 export async function limitsOf(periodId: string, unitType: UnitType, db: Db = prisma) {
-  const rows = await db.nominationLimit.findMany({ where: { periodId, unitType } });
-  const order = rows.some((r) => rawRanges(r.rangeCaps).some((x) => x.from && x.from !== x.to)) ? await gradeOrder(db) : [];
+  // Quy tắc cho 1 Cấp 1 cụ thể ("@<id>") áp cho TOÀN BỘ BTH của người đó — đặt ở bảng Công trình hay Phòng/Ban đều có hiệu lực
+  const all = await db.nominationLimit.findMany({ where: { periodId, OR: [{ unitType }, { unitId: { startsWith: PROPOSER, not: PROPOSER } }] } });
+  const rows = all.filter((r) => r.unitType === unitType);
+  const order = all.some((r) => rawRanges(r.rangeCaps).some((x) => x.from && x.from !== x.to)) ? await gradeOrder(db) : [];
   const caps = (r: LimitRow | undefined) => capsOf(r, order);
   const unit = new Map(rows.filter((r) => r.unitId !== DEFAULT_UNIT && r.unitId !== TOTAL && !isProposerKey(r.unitId)).map((r) => [r.unitId, caps(r)]));
-  const prop = new Map(rows.filter((r) => isProposerKey(r.unitId) && r.unitId !== PROPOSER).map((r) => [r.unitId.slice(1), caps(r)]));
+  const prop = new Map<string, Caps>();
+  for (const r of all.filter((x) => isProposerKey(x.unitId) && x.unitId !== PROPOSER).sort((a, b) => (a.unitType === unitType ? -1 : 0) - (b.unitType === unitType ? -1 : 0))) {
+    const id = r.unitId.slice(1), c = caps(r), cur = prop.get(id);
+    prop.set(id, cur ? { ...cur, ranges: [...cur.ranges, ...c.ranges] } : c); // dòng cùng loại đơn vị trước, dòng loại kia chỉ thêm quy tắc
+  }
   const def = caps(rows.find((r) => r.unitId === DEFAULT_UNIT));
   const pdef = caps(rows.find((r) => r.unitId === PROPOSER));
   /** Mức riêng (đơn vị / 1 Cấp 1) thay toàn bộ mức chung */
@@ -117,14 +123,15 @@ async function gradesOf(db: Db, ids: string[]) {
 
 /** Số đã dùng: theo đơn vị, theo Cấp 1 và tổng — đếm theo người (không trùng), người có danh hiệu nào thì tính vào suất đó, cấp bậc theo hồ sơ */
 export async function usageOf(periodId: string, unitType: UnitType, db: Db = prisma, skipItemId?: string) {
-  const items = await db.nomination.findMany({ where: { list: { periodId, unitType }, ...(skipItemId ? { id: { not: skipItemId } } : {}) }, select: { userId: true, award: true, list: { select: { unitId: true, proposerId: true } } } });
+  // Tầng Cấp 1 đếm cả BTH Công trình + Phòng/Ban của người đó; tầng đơn vị / toàn đợt chỉ loại đơn vị đang xét
+  const items = await db.nomination.findMany({ where: { list: { periodId }, ...(skipItemId ? { id: { not: skipItemId } } : {}) }, select: { userId: true, award: true, list: { select: { unitId: true, proposerId: true, unitType: true } } } });
   const grade = await gradesOf(db, items.map((i) => i.userId));
   const sets = new Map<string, Sets>();
   const psets = new Map<string, Sets>();
   const total = newSets();
   const at = (m: Map<string, Sets>, k: string) => { const s = m.get(k) ?? newSets(); m.set(k, s); return s; };
   for (const i of items) {
-    for (const t of [at(sets, i.list.unitId), at(psets, i.list.proposerId), total]) {
+    for (const t of i.list.unitType === unitType ? [at(sets, i.list.unitId), at(psets, i.list.proposerId), total] : [at(psets, i.list.proposerId)]) {
       t.people.add(i.userId);
       const g = grade.get(i.userId);
       if (g) put(t.grades, g, i.userId);
