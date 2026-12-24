@@ -131,6 +131,29 @@ export async function issueTempCredential(admin: Actor, userId: string, reason?:
   return { email: user.email, loginId: loginId(user.email), code: user.code, fullName: user.fullName, tempPassword: temp, expires };
 }
 
+/**
+ * Reset mật khẩu: đưa tài khoản về trạng thái "Chưa kích hoạt" — lần đăng nhập tới chỉ nhập ID, để trống mật khẩu, rồi tự đặt mật khẩu mới.
+ * Xoá mật khẩu cũ, thu hồi mọi phiên, gỡ khoá do đăng nhập sai. Không áp cho tài khoản quản trị (quản trị không có đăng nhập lần đầu → dùng Cấp mã tạm).
+ */
+export async function resetToFirstLogin(admin: Actor, userId: string, reason: string) {
+  assertAdmin(admin);
+  if (!reason.trim()) throw invalid("Cần nhập lý do reset");
+  const user = await prisma.user.findUnique({ where: { id: userId }, include: { roles: true } });
+  if (!user || user.deletedAt) throw notFound();
+  if (user.id === admin.id) throw invalid("Không tự reset mật khẩu của chính mình — dùng Đổi mật khẩu");
+  if (user.isOwner || user.roles.some((r) => r.role === Role.ADMIN)) throw invalid("Tài khoản quản trị không đăng nhập lần đầu bằng ID — dùng “Cấp mã tạm”");
+  if (!user.active) throw invalid("Tài khoản đang khóa — mở khóa trước");
+  await prisma.user.update({
+    where: { id: userId },
+    data: { passwordHash: null, isTempPassword: true, passwordChangedAt: null, tempPasswordExpires: null, firstLoginUntil: null, lockedUntil: null, failedLogins: 0 },
+  });
+  await revokeUserSessions(userId);
+  await clearThrottle(`acc:${user.code}`);
+  if (user.email) await clearThrottle(`acc:${user.email}`);
+  await audit({ actorId: admin.id, action: "account.password_reset_first_login", entityType: "User", entityId: userId, reason: reason.trim() });
+  return { ok: true, loginId: loginId(user.email), fullName: user.fullName };
+}
+
 export async function setActive(admin: Actor, userId: string, active: boolean, reason: string) {
   assertAdmin(admin);
   if (userId === admin.id && !active) throw invalid("Không thể tự khóa tài khoản của mình");

@@ -72,7 +72,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       </div>
       <Help items={[
         <><b>Tài khoản mới:</b> lần đầu đăng nhập chỉ nhập ID, để trống mật khẩu, rồi tự đặt mật khẩu.</>,
-        <><b>Quên mật khẩu:</b> bấm “Cấp mã tạm (quên MK)” — mọi phiên đăng nhập của người đó bị thu hồi.</>,
+        <><b>Quên mật khẩu:</b> bấm ⋯ → “Reset mật khẩu” — tài khoản về trạng thái Chưa kích hoạt, người đó đăng nhập như lần đầu (chỉ nhập ID, tự đặt mật khẩu mới); mọi phiên cũ bị thu hồi. Tài khoản quản trị dùng “Cấp mã tạm”.</>,
         <>Mật khẩu chỉ lưu dạng băm — không ai, kể cả quản trị, xem hoặc xuất được.</>,
       ]} />
       <div className="flex flex-wrap gap-1 border-b border-[var(--shell-line)]">

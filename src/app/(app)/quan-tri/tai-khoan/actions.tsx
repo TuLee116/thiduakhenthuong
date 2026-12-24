@@ -40,6 +40,16 @@ export default function AccountActions({ user, units = [], lead }: { user: U; un
       router.refresh();
     } catch (e) { setErr(e as Error); }
   }
+  /** Reset mật khẩu: đăng nhập lại như lần đầu (chỉ nhập ID, tự đặt mật khẩu) */
+  async function reset() {
+    const reason = await uiPrompt(`Reset mật khẩu của ${user.fullName}?\n\nMật khẩu cũ bị xoá, mọi phiên đăng nhập bị thu hồi. Lần tới người này đăng nhập như lần đầu: nhập ID ${user.loginId}, để trống mật khẩu, rồi tự đặt mật khẩu mới.\n\nLý do (VD: quên mật khẩu):`);
+    if (!reason?.trim()) return;
+    try {
+      await api(`/api/admin/accounts/${user.id}/reset`, { body: { reason } });
+      await uiAlert(`Đã reset mật khẩu. Báo ${user.fullName}: vào trang đăng nhập, nhập ID “${user.loginId}”, để trống mật khẩu, bấm Đăng nhập rồi đặt mật khẩu mới.`);
+      router.refresh();
+    } catch (e) { setErr(e as Error); }
+  }
   async function history() {
     try { setHist(await api(`/api/admin/accounts/${user.id}/logins`)); } catch (e) { setErr(e as Error); }
   }
@@ -88,7 +98,9 @@ export default function AccountActions({ user, units = [], lead }: { user: U; un
       <details className="acc-more">
         <summary className="btn btn-sm" title="Thao tác khác">⋯</summary>
         <div className="acc-menu" onClick={(e) => (e.currentTarget.parentElement as HTMLDetailsElement).removeAttribute("open")}>
-          <button onClick={issue}>Cấp mã tạm (quên MK)</button>
+          {user.roles.includes("ADMIN")
+            ? <button onClick={issue} title="Tài khoản quản trị không đăng nhập lần đầu bằng ID">Cấp mã tạm (quản trị)</button>
+            : <button onClick={reset}>Reset mật khẩu</button>}
           <button onClick={history}>Lịch sử đăng nhập</button>
           <button onClick={toggle}>{user.active ? "Khóa tài khoản" : "Mở khóa"}</button>
           <button className="text-red-700" onClick={remove}>Xoá tài khoản</button>
