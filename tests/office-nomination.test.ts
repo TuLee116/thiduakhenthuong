@@ -51,3 +51,17 @@ describe("Quy tắc giới hạn cho 1 Cấp 1 áp cả Công trình lẫn Phòn
     expect((await lb(bks, "SITE")).find((p) => p.periodId === f.period.id)!.rules.find((r) => r.scope === `@${f.tpA.id}`)?.used).toBe(1);
   });
 });
+
+describe("Chuông việc chờ: không báo duyệt BTH của chính mình", () => {
+  it("Lãnh đạo kiêm Cấp 1 gửi BTH → không có việc 'chờ duyệt' cho chính BTH đó", async () => {
+    const { myNominationTasks } = await import("@/server/services/nominations");
+    const f = await buildFixture({ open: true });
+    await prisma.userRole.create({ data: { userId: f.tpA.id, role: "FINALIZER" } });
+    const tpa = await actorOf(f.tpA);
+    const u = (await nominationBoard(tpa)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "BLOCK")!;
+    await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: true });
+    await prisma.nominationList.updateMany({ data: { status: "SUBMITTED" } });
+    expect(await myNominationTasks(tpa)).toEqual([]);
+    expect((await myNominationTasks(await actorOf(f.gd))).length).toBe(1);
+  });
+});

@@ -347,7 +347,7 @@ export async function getNomination(actor: Actor, id: string) {
 /** Việc của tôi: Cấp 1 — BTH bị trả lại; BKS / Lãnh đạo — BTH đã gửi còn người chưa ghi chú */
 export async function myNominationTasks(actor: Actor) {
   const where = canReview(actor)
-    ? { OR: [{ proposerId: actor.id, status: "RETURNED" }, { status: "SUBMITTED", items: { some: { reviewNote: null } } }] }
+    ? { OR: [{ proposerId: actor.id, status: "RETURNED" }, { status: "SUBMITTED", proposerId: { not: actor.id }, items: { some: { reviewNote: null } } }] } // BTH của chính mình không tự duyệt
     : { proposerId: actor.id, status: "RETURNED" };
   const lists = await prisma.nominationList.findMany({ where: { ...where, period: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, ...periodScope(actor) } }, select: { id: true, status: true, unitType: true, unitId: true, proposerId: true } });
   const sites = new Map((await prisma.site.findMany({ where: { id: { in: lists.filter((l) => l.unitType === "SITE").map((l) => l.unitId) } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
