@@ -10,9 +10,10 @@ import { otherAwardBoard } from "@/server/services/other-awards";
 import { PeriodPicker } from "../../bao-cao/parts";
 import { CardHead, Hero, accentOf } from "../../bao-cao/visual";
 import { MUC } from "../../bao-cao/muc";
+import { Opinion } from "../../bao-cao/muc-ca-nhan-van-phong";
 
 export const dynamic = "force-dynamic";
-const LIST_ST: Record<string, [string, string]> = { DRAFT: ["Cấp 1 đang lập", "bg-slate-100 text-slate-700"], PENDING_FINAL: ["Chờ Lãnh đạo chốt", "bg-indigo-100 text-indigo-800"], FINALIZED: ["Đã chốt", "bg-emerald-100 text-emerald-800"], SUBMITTED: ["Chờ BKS duyệt", "bg-emerald-100 text-emerald-800"], RETURNED: ["Trả lại Cấp 1", "bg-amber-100 text-amber-800"] };
+const LIST_ST: Record<string, [string, string]> = { DRAFT: ["Cấp 1 đang lập", "bg-slate-100 text-slate-700"], PENDING_FINAL: ["Chờ Lãnh đạo chốt", "bg-indigo-100 text-indigo-800"], FINALIZED: ["Đã chốt", "bg-emerald-100 text-emerald-800"], SUBMITTED: ["Chờ BKS duyệt", "bg-blue-100 text-blue-800"], RETURNED: ["Trả lại Cấp 1", "bg-amber-100 text-amber-800"] };
 
 /** BTH GIẢI CÁ NHÂN KHÁC — tự gom từ BTH đề xuất của mọi Cấp 1 (danh hiệu phụ), theo từng danh hiệu */
 export default async function Page({ searchParams }: { searchParams: Promise<{ periodId?: string }> }) {
@@ -25,6 +26,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const b = await otherAwardBoard(a, pid);
   const sent = b.groups.reduce((t, g) => t + g.rows.filter((r) => ["SUBMITTED", "PENDING_FINAL", "FINALIZED"].includes(r.status)).length, 0);
   const rows = b.groups.reduce((t, g) => t + g.rows.length, 0);
+  const done = b.groups.reduce((t, g) => t + g.rows.filter((r) => r.status === "FINALIZED").length, 0);
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(MUC.length + 1) } as React.CSSProperties}>
       <Hero eyebrow="Tổng quan" title="BTH Giải cá nhân khác"
@@ -33,15 +35,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         kpis={[
           { v: b.total.toLocaleString("vi-VN"), l: "Cá nhân được đề xuất", icon: "people", tone: "accent" },
           { v: rows.toLocaleString("vi-VN"), l: "Lượt đề xuất", sub: `${b.groups.filter((g) => g.rows.length).length}/${b.groups.length} danh hiệu có người` },
-          { v: `${rows ? Math.round((sent / rows) * 100) : 0}%`, ring: rows ? (sent / rows) * 100 : 0, l: "BTH đã gửi BKS", sub: `${sent}/${rows} lượt`, tone: "green" },
+          { v: `${rows ? Math.round((sent / rows) * 100) : 0}%`, ring: rows ? (sent / rows) * 100 : 0, l: "BTH đã gửi BKS", sub: `${sent}/${rows} lượt · Lãnh đạo đã chốt ${done}`, tone: "green" },
         ]} />
       {b.groups.map((g, k) => (
         <section key={g.code} className="crit-card">
           <CardHead title={<>{k + 1}. {g.name}</>} sub={`${g.rows.length} người · Cấp 1 chọn danh hiệu này trong BTH đề xuất`} />
           {g.rows.length ? (
-            <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "64rem" }}>
-              <Cols w={["4%", "18%", "17%", "6%", "17%", "15%", "6%", "9%", "8%"]} />
-              <thead><tr><th>#</th><th>Cá nhân</th><th>Chức danh</th><th>Cấp bậc</th><th>Đơn vị</th><th>Cấp 1 đề xuất</th><th className="text-center">Ưu tiên</th><th>BTH</th><th>Ý kiến BKS / LĐ</th></tr></thead>
+            <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "84rem" }}>
+              <Cols w={["3rem", null, "11rem", "5rem", "12rem", "10rem", "5.5rem", "6.5rem", "10rem", "10rem", "8.5rem"]} />
+              <thead><tr><th>#</th><th>Cá nhân</th><th>Chức danh</th><th>Cấp bậc</th><th>Đơn vị</th><th>Cấp 1 đề xuất</th><th className="text-center" title="Xếp hạng Cấp 1 trong BTH Phòng/Ban">Xếp hạng</th><th className="text-center">Ưu tiên<span className="th-sub">Cấp 1</span></th><th>Cấp 2 · BKS</th><th>Cấp 3 · Lãnh đạo</th><th>BTH</th></tr></thead>
               <tbody>{g.rows.map((r, i) => (
                 <tr key={`${r.userId}:${r.award}`}>
                   <td className="text-[var(--shell-muted)]">{i + 1}</td>
@@ -50,9 +52,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                   <td className="tabular-nums">{r.grade}</td>
                   <td>{r.units.join(", ")}<div className="text-xs text-[var(--shell-muted)]">{r.unitType === "SITE" ? "Công trình" : "Phòng/Ban"}</div></td>
                   <td>{r.proposers.join(", ")}{r.proposers.length > 1 && <div className="text-xs text-indigo-700">kiêm nhiệm</div>}</td>
-                  <td className="text-center tabular-nums">{r.priority ?? "—"}</td>
+                  <td className="text-center">{r.rank ? <span className={`rk rk-${r.rank}`}>{r.rank}</span> : <span className="text-[var(--shell-muted)]">—</span>}</td>
+                  <td className="whitespace-nowrap text-center font-semibold">{r.cap1Priority ? `Ưu tiên ${r.cap1Priority}` : "—"}</td>
+                  <td><Opinion o={r.review} /></td>
+                  <td><Opinion o={r.final} /></td>
                   <td><span className={`badge ${LIST_ST[r.status]?.[1] ?? ""}`}>{LIST_ST[r.status]?.[0] ?? r.status}</span></td>
-                  <td className="text-xs">{r.reviewNote ?? "—"}</td>
                 </tr>
               ))}</tbody>
             </table></div>

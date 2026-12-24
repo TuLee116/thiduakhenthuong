@@ -56,7 +56,7 @@ function NomOverview({ r }: SecProps) {
 }
 
 /** Ý kiến 1 cấp: Đồng ý / … + điều chỉnh ưu tiên kèm lý do */
-function Opinion({ o }: { o: { note: string | null; priority: number | null; reason: string | null } | null }) {
+export function Opinion({ o }: { o: { note: string | null; priority: number | null; reason: string | null } | null }) {
   if (!o?.note && !o?.priority) return <span className="text-[var(--shell-muted)]">—</span>;
   return (
     <div className="text-xs leading-snug">
