@@ -47,7 +47,6 @@ export function RangeQuota({ l, picks, awards, unit = true, unitName }: { l: Lim
     <section className="rq" aria-label="Giới hạn chọn cá nhân do BKS đặt">
       <div className="rq-h">
         <span className="rq-t">Giới hạn chọn <em>BKS đặt</em></span>
-        <span className="rq-help">Số người được chọn theo từng nhóm cấp bậc và giải · <i className="rq-k-ok">xanh</i> còn chỗ · <i className="rq-k-full">vàng</i> đã đủ · <i className="rq-k-over">đỏ</i> vượt</span>
         <QuotaGuide />
         {full > 0 && <span className="rq-flag">{full}/{ts.length} đã đủ</span>}
       </div>

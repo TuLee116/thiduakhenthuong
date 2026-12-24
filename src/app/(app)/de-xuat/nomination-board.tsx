@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
-import { LimitBar, NO_CAPS, RangeQuota, fullAward, fullFor, ruleText, type LimitView, type Pick } from "./limits";
+import { RangeQuota, fullAward, fullFor, ruleText, type LimitView, type Pick } from "./limits";
 import { gradeCmp } from "./review-board";
 import { awardChoices, awardLabel, awardNeedsText, awardOf, shortAward, tenureOk, TENURE_HINT, type AwardOpt } from "./awards";
 
@@ -170,7 +170,6 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
           </li>
         ))}
       </ol>
-      {lim && cur !== 1 && <LimitBar l={multi ? { ...lim, unit: NO_CAPS } : lim} unitName={multi ? "" : units[0].name} awards={awards} />}
       {fullUnits.length > 0 && <div className="warn text-sm">Đã đủ trần BKS đặt: {fullUnits.join(", ")} — bỏ bớt người mới chọn thêm được.</div>}
       {returned.map((u) => <div key={u.id} className="warn text-sm">BKS / Lãnh đạo trả lại{multi ? ` (${u.name})` : ""}: {u.list!.returnReason}</div>)}
       <ErrorBox error={err} />
