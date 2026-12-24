@@ -19,6 +19,8 @@ import { boardUnits } from "../de-xuat/units";
 import { canViewAllBch, listBchSheets } from "@/server/services/bch-kpi-sheets";
 import { bchWeightTable } from "@/server/services/bch-kpi";
 import { BchWeights } from "./weights";
+import { PurgeBar } from "./purge";
+import { canAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 const STEP = ["Cấp 1 – Đại diện", "Cấp 2 – BKS", "Cấp 3 – Lãnh đạo"];
@@ -45,6 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
   const others = rows.filter((r) => !inBoard.has(r.id));
   const periods = [...new Map(others.map((r) => [r.period.id, r.period])).values()];
   const mine = rows.filter((r) => r.myTurn).length;
+  const purge = isLevel2(a) || canAdmin(a, "dot-xet"); // BKS / quản trị đợt: xoá phiếu để đề xuất lại
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(3) } as React.CSSProperties}>
       <Hero eyebrow="Đánh giá · Giải 3" title="Cá nhân Công trình"
@@ -65,14 +68,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
       {periods.map((p) => {
         const list = others.filter((r) => r.period.id === p.id);
         const done = list.filter((r) => r.status === "FINALIZED").length;
+        const del = purge && p.status !== "PUBLISHED";
         return (
           <section key={p.id} className="crit-card">
             <CardHead title={p.name} sub={`${done}/${list.length} phiếu đã duyệt`}>{sum && <Link href={`/kpi-bch/tong-hop?periodId=${p.id}`} className="crit-link no-underline">Bảng tổng hợp →</Link>}</CardHead>
-            <div className="tbl-wrap"><table className="tbl tbl-fixed" style={{ minWidth: "52rem" }}>
-              <Cols w={["20%", "22%", "10%", "12%", "13%", "8%", "9%", "6%"]} />
-              <thead><tr><th>Người được đánh giá</th><th>Chức danh</th><th>Cụm</th><th>Bước</th><th>Trạng thái</th><th className="text-right">Tổng điểm</th><th>Xếp loại</th><th></th></tr></thead>
+            <form id={`bch-${p.id}`} className="tbl-wrap"><table className="tbl tbl-fixed" style={{ minWidth: "52rem" }}>
+              <Cols w={del ? ["4%", "19%", "20%", "10%", "12%", "12%", "8%", "9%", "6%"] : ["20%", "22%", "10%", "12%", "13%", "8%", "9%", "6%"]} />
+              <thead><tr>{del && <th />}<th>Người được đánh giá</th><th>Chức danh</th><th>Cụm</th><th>Bước</th><th>Trạng thái</th><th className="text-right">Tổng điểm</th><th>Xếp loại</th><th></th></tr></thead>
               <tbody>{list.slice(0, 500).map((r) => (
                 <tr key={r.id} className={r.myTurn ? "row-turn" : ""}>
+                  {del && <td><input type="checkbox" name="u" value={r.userId} data-name={r.snapshot.fullName} aria-label={`Chọn ${r.snapshot.fullName}`} /></td>}
                   <td><div className="font-semibold">{r.snapshot.fullName}</div>{r.role && <div className="text-xs text-[var(--shell-muted)]">Bạn: {r.role}</div>}</td>
                   <td className="text-sm">{r.snapshot.position || r.snapshot.title.name}{r.snapshot.position && r.snapshot.position.trim().toLowerCase() !== r.snapshot.title.name.toLowerCase() && <div className="text-xs text-[var(--shell-muted)]">Mẫu KPI: {r.snapshot.title.name}</div>}</td>
                   <td className="text-sm"><span title={r.snapshot.site?.code}>{r.snapshot.site ? r.snapshot.site.name : "—"}</span>{r.merge && <div className="text-xs leading-snug text-indigo-700">{r.merge.merged ? (r.merge.waiting ? `kiêm nhiệm · chờ đủ ${r.merge.n} phiếu cấp 1` : `kiêm nhiệm · gộp ${r.merge.n} phiếu`) : `kiêm nhiệm · phần ${r.weight ?? "—"}%`}</div>}</td>
@@ -83,7 +88,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
                   <td><Link href={`/kpi-bch/${r.id}`} className={`btn btn-sm no-underline ${r.myTurn ? "btn-primary" : ""}`}>{r.myTurn ? (r.stage === 2 ? "Xác nhận" : r.stage === 1 ? "Duyệt" : "Chấm") : "Xem"}</Link></td>
                 </tr>
               ))}</tbody>
-            </table></div>
+            </table></form>
+            {del && <PurgeBar formId={`bch-${p.id}`} periodId={p.id} />}
             {list.length > 500 && <p className="muted text-xs">Đang hiện 500/{list.length} — dùng ô tìm kiếm.</p>}
           </section>
         );

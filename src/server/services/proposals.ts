@@ -12,11 +12,11 @@ import { EvalStatus, PeriodStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { AppError, conflict, forbidden, invalid, notFound } from "@/lib/errors";
-import type { Actor } from "@/lib/auth";
+import { canAdmin, type Actor } from "@/lib/auth";
 import { isSimPeriod, periodScope } from "@/lib/demo";
 import { createBchSheets, parseBchConfig, type BchPart } from "./bch-kpi";
 import { planBchParts, syncBchParts } from "./bch-parts";
-import { isAssessor } from "@/lib/levels";
+import { isAssessor, isLevel2 } from "@/lib/levels";
 import { assignedUserIds, evaluatorsOf, isAssigned } from "./assignments";
 
 /** Đơn vị mà người dùng là đại diện */
@@ -175,6 +175,32 @@ export async function withdrawBch(actor: Actor, sheetId: string, force = false) 
   checkWithdraw(actor, all, force);
   await prisma.bchKpiSheet.deleteMany({ where: { id: { in: all.map((x) => x.id) } } });
   await audit({ actorId: actor.id, action: "proposal.bch_withdrawn", entityType: "BchKpiSheet", entityId: sheetId, before: { userId: s.userId, parts: all.length, hadData: all.some((x) => x.entries.length > 0) } });
+}
+
+/**
+ * BKS / quản trị đợt XOÁ phiếu KPI cá nhân của CBNV để làm lại từ đầu (mọi phần kiêm nhiệm + dòng BTH đề xuất của người đó trong đợt).
+ * Dùng khi phiếu bị "kẹt" (không hiện trong BTH của người đề xuất, đã trả lại…). Lưu đủ số liệu cũ vào nhật ký để đối chiếu.
+ */
+export async function purgeBchSheets(actor: Actor, periodId: string, userIds: string[], reason: string) {
+  if (!isLevel2(actor) && !canAdmin(actor, "dot-xet")) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) hoặc quản trị đợt xoá phiếu");
+  if (!reason.trim()) throw invalid("Cần nhập lý do xoá");
+  const p = await prisma.period.findFirst({ where: { id: periodId, ...periodScope(actor) }, select: { status: true } });
+  if (!p) throw notFound("Không tìm thấy đợt");
+  if (p.status === PeriodStatus.PUBLISHED) throw invalid("Đợt đã công bố — không xoá phiếu được");
+  const sheets = await prisma.bchKpiSheet.findMany({ where: { periodId, userId: { in: userIds } }, include: { entries: { select: { stage: true, input: true } } } });
+  if (!sheets.length) throw notFound("Không còn phiếu nào để xoá");
+  const users = [...new Set(sheets.map((s) => s.userId))];
+  const noms = await prisma.nomination.findMany({ where: { userId: { in: users }, sheetType: "BCH", list: { periodId } }, select: { id: true, userId: true, listId: true, award: true } });
+  await prisma.$transaction(async (tx) => {
+    await tx.nomination.deleteMany({ where: { id: { in: noms.map((n) => n.id) } } });
+    await tx.bchKpiSheet.deleteMany({ where: { id: { in: sheets.map((s) => s.id) } } });
+    for (const u of users) {
+      const mine = sheets.filter((s) => s.userId === u);
+      await audit({ actorId: actor.id, action: "proposal.bch_purged", entityType: "BchKpiSheet", entityId: mine[0].id, reason: reason.trim(),
+        before: { userId: u, sheets: mine.map((s) => ({ id: s.id, status: s.status, assessorId: s.assessorId, siteId: s.siteId, entries: s.entries })), nominations: noms.filter((n) => n.userId === u) } }, tx);
+    }
+  });
+  return { users: users.length, sheets: sheets.length, nominations: noms.length };
 }
 
 /** Kiêm nhiệm: người đề xuất = người chọn đầu tiên trong BTH (dòng BTH sớm nhất); người chấm kiêm nhiệm khác không bỏ được */

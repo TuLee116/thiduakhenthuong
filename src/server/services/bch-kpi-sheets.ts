@@ -296,7 +296,7 @@ export async function listBchSheets(actor: Actor, periodId?: string) {
     const asMerged = !!g && !l1; // dòng phiếu gộp: điểm chỉ có khi đã gộp
     const shown = l1 ? r.res[0] : asMerged ? (isMerged(s.entries.find((e) => e.stage === 1)?.input) ? r.latest : null) : r.latest; // Cấp 1 chỉ thấy điểm cột của mình
     const snap = s.snapshot as unknown as Snap;
-    return { id: s.id, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, weight: s.weight === null || l1 ? null : Number(s.weight), a: shown?.a ?? null, classification: l1 ? null : shown?.classification ?? null,
+    return { id: s.id, userId: s.userId, period: s.period, status: s.status, stage: STAGE_OF[s.status] ?? 1, snapshot: snap, weight: s.weight === null || l1 ? null : Number(s.weight), a: shown?.a ?? null, classification: l1 ? null : shown?.classification ?? null,
       /** Kiêm nhiệm: số phiếu Cấp 1 · dòng gộp · còn chờ người chấm khác — chỉ BKS / Lãnh đạo thấy, Cấp 1 không thấy */
       merge: g && !l1 ? { n: g.n, merged: asMerged, waiting: !g.ready } : null,
       myTurn: acc.myTurn, role: isAssessor(actor, s) ? "Cấp 1" : holdsLevel(actor, s.reviewerId, 2) ? "Cấp 2 – BKS" : holdsLevel(actor, s.approverId, 3) ? "Cấp 3 – Lãnh đạo" : s.userId === actor.id ? "Phiếu của bạn" : null };
