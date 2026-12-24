@@ -1,0 +1,74 @@
+/**
+ * GIẢI CÁ NHÂN KHÁC — BTH tự gom từ BTH đề xuất của mọi Cấp 1 (Công trình + Phòng/Ban) trong đợt:
+ * mọi người được chọn danh hiệu PHỤ (khác Xuất sắc / Tốt) ở "Danh hiệu đề xuất". Không nhập tay — đổi ở BTH Cấp 1 là tự cập nhật.
+ * Chỉ người xem toàn bộ (BKS, Lãnh đạo, HĐQT, quản trị, xem báo cáo) — Cấp 1 không thấy BTH của đơn vị khác.
+ */
+import { prisma } from "@/lib/db";
+import { forbidden, notFound } from "@/lib/errors";
+import type { Actor } from "@/lib/auth";
+import { assertSeePeriod } from "@/lib/demo";
+import { viewScope } from "./access";
+import { awardTitles } from "./award-titles";
+
+/** Danh hiệu chính (giải Cá nhân Công trình / Khối) — không thuộc Giải khác */
+export const MAIN_AWARDS = ["XS", "TOT"];
+
+export async function otherAwardTitles() {
+  return (await awardTitles()).filter((t) => !MAIN_AWARDS.includes(t.code));
+}
+
+/** Số người theo từng danh hiệu phụ (ô Tổng quan) — tính theo người, không trùng kiêm nhiệm */
+export async function otherAwardCounts(periodId: string) {
+  const items = await prisma.nomination.findMany({ where: { list: { periodId }, award: { notIn: [...MAIN_AWARDS, ""] } }, select: { userId: true, award: true } });
+  const m = new Map<string, Set<string>>();
+  for (const i of items) m.set(i.award, (m.get(i.award) ?? new Set()).add(i.userId));
+  return Object.fromEntries([...m].map(([k, v]) => [k, v.size])) as Record<string, number>;
+}
+
+export async function otherAwardBoard(actor: Actor, periodId: string) {
+  if (!(await viewScope(actor)).all) throw forbidden("BTH Giải cá nhân khác dành cho Ban Kiểm soát, Ban Lãnh đạo, HĐQT và người xem báo cáo toàn công ty");
+  const period = await prisma.period.findUnique({ where: { id: periodId } });
+  if (!period) throw notFound("Đợt xét không tồn tại");
+  assertSeePeriod(actor, period);
+  const titles = await awardTitles();
+  const items = await prisma.nomination.findMany({
+    where: { list: { periodId }, award: { notIn: [...MAIN_AWARDS, ""] } },
+    select: { id: true, userId: true, award: true, awardOther: true, priority: true, reviewNote: true, reviewPriority: true, createdAt: true,
+      list: { select: { unitType: true, unitId: true, proposerId: true, status: true } } },
+    orderBy: { createdAt: "asc" },
+  });
+  const uids = [...new Set(items.flatMap((i) => [i.userId, i.list.proposerId]))];
+  const siteIds = [...new Set(items.filter((i) => i.list.unitType === "SITE").map((i) => i.list.unitId))];
+  const blockIds = [...new Set(items.filter((i) => i.list.unitType === "BLOCK").map((i) => i.list.unitId))];
+  const [users, sites, blocks] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, tenureShort: true, position: { select: { name: true } }, grade: { select: { code: true } } } }),
+    prisma.site.findMany({ where: { id: { in: siteIds } }, select: { id: true, name: true } }),
+    prisma.block.findMany({ where: { id: { in: blockIds } }, select: { id: true, name: true } }),
+  ]);
+  const U = new Map(users.map((u) => [u.id, u]));
+  const unitName = new Map([...sites, ...blocks].map((x) => [x.id, x.name]));
+  // Gộp theo người + danh hiệu (kiêm nhiệm: nhiều Cấp 1 cùng đề xuất → 1 dòng, ghi đủ người đề xuất)
+  const rows = new Map<string, { userId: string; award: string; name: string; position: string; grade: string; short: boolean; unitType: string; units: string[]; proposers: string[]; awardOther: string | null; priority: number | null; reviewNote: string | null; status: string }>();
+  for (const i of items) {
+    const k = `${i.userId}:${i.award}`;
+    const u = U.get(i.userId);
+    const unit = unitName.get(i.list.unitId) ?? "—";
+    const by = U.get(i.list.proposerId)?.fullName ?? "—";
+    const cur = rows.get(k);
+    if (cur) {
+      if (!cur.units.includes(unit)) cur.units.push(unit);
+      if (!cur.proposers.includes(by)) cur.proposers.push(by);
+      if (i.list.status === "SUBMITTED") cur.status = "SUBMITTED";
+      continue;
+    }
+    rows.set(k, { userId: i.userId, award: i.award, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code ?? "", short: !!u?.tenureShort,
+      unitType: i.list.unitType, units: [unit], proposers: [by], awardOther: i.awardOther, priority: i.reviewPriority ?? i.priority, reviewNote: i.reviewNote, status: i.list.status });
+  }
+  const all = [...rows.values()];
+  const groups = titles.filter((t) => !MAIN_AWARDS.includes(t.code) && (t.active || all.some((r) => r.award === t.code)))
+    .map((t) => ({ code: t.code, name: t.name, short: t.short, rows: all.filter((r) => r.award === t.code).sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9) || a.grade.localeCompare(b.grade, "vi", { numeric: true }) || a.name.localeCompare(b.name, "vi")) }));
+  // Danh hiệu đã xoá khỏi danh mục mà vẫn còn người
+  const known = new Set(groups.map((g) => g.code));
+  for (const code of new Set(all.map((r) => r.award).filter((c) => !known.has(c)))) groups.push({ code, name: code, short: code, rows: all.filter((r) => r.award === code) });
+  return { period: { id: period.id, name: period.name, status: period.status }, groups, total: new Set(all.map((r) => r.userId)).size };
+}

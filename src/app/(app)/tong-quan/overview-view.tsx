@@ -8,9 +8,7 @@ import { fallbackHome } from "@/server/services/account-scope";
 import { periodReport, reportPeriods } from "@/server/services/reports";
 import { PeriodPicker, fmt, pct, sumProgress } from "../bao-cao/parts";
 import { CritLabel, KpiRow, Ring, accentOf } from "../bao-cao/visual";
-import { listCustomAwards } from "@/server/services/custom-awards";
-import { canAdmin } from "@/lib/auth";
-import { AwardEditor } from "./award-editor";
+import { otherAwardCounts, otherAwardTitles } from "@/server/services/other-awards";
 import { MUC } from "../bao-cao/muc";
 import { bchWeightTable } from "@/server/services/bch-kpi";
 import { BchWeights } from "../kpi-bch/weights";
@@ -18,7 +16,7 @@ import { BchWeights } from "../kpi-bch/weights";
 /**
  * Tổng quan (trang gốc):
  *  - dải tổng quan đợt: số đối tượng, % đã chốt toàn đợt, chờ duyệt
- *  - thẻ giải 1–4 (theo Kết quả đánh giá) + giải bổ sung của đợt (quản trị thêm bằng dấu +); bấm thẻ → kết quả của giải
+ *  - thẻ giải 1–4 (theo Kết quả đánh giá) + Giải cá nhân khác (danh hiệu phụ trong BTH Cấp 1 — bấm → BTH gộp); bấm thẻ → kết quả của giải
  *  - mỗi giải 1 cột: thẻ giải + tên các tiêu chí chấm (số liệu xem ở Kết quả đánh giá)
  */
 export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
@@ -27,11 +25,11 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   if (!see) redirect(await fallbackHome(a));
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
   // Báo cáo, mục được xem, giải bổ sung, trọng số: tải song song
-  const [r, extra0, weights] = await Promise.all([pid ? periodReport(a, pid) : null, pid ? listCustomAwards(pid) : [], allow.includes("ct") ? bchWeightTable() : null]);
+  const [r, others, counts, weights] = await Promise.all([pid ? periodReport(a, pid) : null, otherAwardTitles(), pid ? otherAwardCounts(pid) : ({} as Record<string, number>), allow.includes("ct") ? bchWeightTable() : null]);
   const scope = r?.all ? "Toàn công ty" : "Phiếu bạn được giao chấm";
-  // Giải thưởng bổ sung của đợt (quản trị mục Đợt xét thêm bằng dấu +) — Giải khác: chỉ người xem toàn bộ (Cấp 1 không thấy)
-  const extra = r?.all ? extra0 : [];
-  const admin = canAdmin(a, "dot-xet");
+  // Giải cá nhân khác: danh hiệu phụ Cấp 1 chọn trong BTH — chỉ người xem toàn bộ (Cấp 1 không thấy BTH đơn vị khác)
+  const other = r?.all ? others.filter((t) => t.active || counts[t.code]) : [];
+  const otherN = Object.values(counts).reduce((t, n) => t + n, 0);
   const href = (slug: string) => `/bao-cao/${slug}?periodId=${pid}`;
   const sums = r ? MUC.filter((m) => allow.includes(m.key)).map((m) => ({ m, s: m.summary(r), has: m.has(r), cs: m.criteria(r) })) : [];
   const all = sumProgress(sums.map((x) => x.s.p));
@@ -57,7 +55,7 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
       {!r ? <div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div> : (
         <>
           {/* Mỗi giải 1 cột dọc: thẻ giải (số liệu chính) + danh sách tiêu chí chấm (chỉ tên — bấm vào xem kết quả có số liệu) */}
-          <div className="aw-grid" style={{ "--n": sums.length + extra.length } as React.CSSProperties}>
+          <div className="aw-grid" style={{ "--n": sums.length + (other.length ? 1 : 0) } as React.CSSProperties}>
             {sums.map(({ m, s, has, cs }) => {
               const c = accentOf(m.no);
               const score = s.avgNum;
@@ -97,22 +95,23 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
                 </div>
               );
             })}
-            {extra.map((x, k) => {
-              const no = MUC.length + 1 + k;
-              return (
-                <div key={x.id} className="aw-col" style={{ "--aw": accentOf(no) } as React.CSSProperties}>
-                  <div className="aw">
-                    <div className="aw-top"><span className="aw-name">{x.name}</span>{admin && <span className="ml-auto"><AwardEditor periodId={pid!} award={x} mode="edit" /></span>}</div>
-                    {x.description ? <p className="aw-desc" title={x.description}>{x.description}</p> : <div className="aw-empty">{admin ? "Chưa có mô tả — bấm ✎ để bổ sung" : "Chưa có mô tả"}</div>}
+            {other.length > 0 && (
+              <div className="aw-col" style={{ "--aw": accentOf(MUC.length + 1) } as React.CSSProperties}>
+                <Link href={`/tong-quan/giai-khac?periodId=${pid}`} className="aw no-underline">
+                  <div className="aw-top"><span className="aw-name">Giải cá nhân khác</span><span className="aw-arrow" aria-hidden>→</span></div>
+                  <div className="aw-mid">
+                    <div className="min-w-0">
+                      <div className="aw-n"><b>{otherN.toLocaleString("vi-VN")}</b> lượt đề xuất</div>
+                      <div className="aw-sub">Tự gom từ BTH đề xuất của Cấp 1</div>
+                    </div>
                   </div>
-                  <div className="aw-crit">
-                    <div className="aw-crit-head"><span>Tiêu chí chấm</span></div>
-                    {x.criteria.length ? <ol>{x.criteria.map((c, i) => <li key={i}><b>{c.code}</b><CritLabel text={c.name} /></li>)}</ol> : <p className="crit-none !m-0">Chưa có tiêu chí.</p>}
-                  </div>
-                </div>
-              );
-            })}
-            {admin && pid && <AwardEditor periodId={pid} mode="add" />}
+                </Link>
+                <Link href={`/tong-quan/giai-khac?periodId=${pid}`} className="aw-crit no-underline" title="Xem BTH Giải cá nhân khác">
+                  <div className="aw-crit-head"><span>Danh hiệu</span><span aria-hidden>→</span></div>
+                  <ol>{other.map((t, k) => <li key={t.code} className="aw-li"><b>{k + 1}</b><CritLabel text={t.name} /><em className="aw-pt" title="Số người được đề xuất">{counts[t.code] ?? 0}<small> người</small></em></li>)}</ol>
+                </Link>
+              </div>
+            )}
           </div>
           {r.all && <TopUnits r={r} allow={allow} />}
         </>
