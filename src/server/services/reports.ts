@@ -8,7 +8,8 @@ import ExcelJS from "exceljs";
 import { EvalStatus, PeriodStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { forbidden, notFound } from "@/lib/errors";
-import { assertExcel, type Actor } from "@/lib/auth";
+import { assertExcel, viewAdmin, type Actor } from "@/lib/auth";
+import { isLevel2, isLevel3 } from "@/lib/levels";
 import { assertSeePeriod, periodScope } from "@/lib/demo";
 import { EVAL_STATUS } from "@/lib/labels";
 import { viewScope } from "./access";
@@ -112,6 +113,8 @@ export async function periodReport(actor: Actor, periodId: string) {
   if (block && own) block.rows = hide(block.rows);
   return {
     period, all: vs.all, units, own,
+    /** Mở được nội dung phiếu theo lượt (Cấp 2 từ khi Cấp 1 gửi · Cấp 3 từ khi BKS chuyển · xem rộng khi đã chốt) */
+    access: { l2: isLevel2(actor), l3: isLevel3(actor), admin: viewAdmin(actor), wide: !!actor.seesAllResults },
     site: site ? { rows: siteRows, progress: progressOf(siteRows), classes: own ? [] : byClass(siteRows), weights: site.config.weights, avgPenaltyRate: site.avgPenaltyRate } : null,
     bch: bch ? { rows: bchRows, totals: bch.totals, progress: progressOf(bchRows), classes: own ? [] : byClass(bchRows), groupRange: await bchGroupRange(period.bchKpiTemplateId) } : null,
     /** KPI tập thể Khối / Phòng / Ban (mẫu 7 Khối) */

@@ -43,3 +43,18 @@ export function SecHead({ title, sub, href }: { title: string; sub?: string; hre
 export const avg = (xs: (number | null | undefined)[]) => { const v = xs.filter((x): x is number => typeof x === "number"); return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100 : null; };
 export const Empty = ({ cols }: { cols: number }) => <tr><td colSpan={cols} className="py-5 text-center text-[var(--shell-muted)]">Không có phiếu phù hợp.</td></tr>;
 
+
+const L2_SEE = ["IN_REVIEW", "RETURNED", "PENDING_FINAL", "FINALIZED"], L3_SEE = ["PENDING_FINAL", "FINALIZED"];
+/** Phiếu chưa đến lượt người xem mở (giữ độc lập giữa các cấp) → nhãn lý do; null = mở được */
+export function lockOf(r: PeriodReport, status: string): string | null {
+  const a = r.access;
+  if (!r.all || a.admin) return null; // Cấp 1: chỉ phiếu mình chấm · quản trị đợt: mọi phiếu
+  if ((a.l2 && L2_SEE.includes(status)) || (a.l3 && L3_SEE.includes(status)) || (a.wide && status === "FINALIZED")) return null;
+  return status === "DRAFT" || status === "RETURNED" ? "Chờ Cấp 1 gửi" : status === "IN_REVIEW" ? "Chờ BKS chuyển Lãnh đạo" : status === "PENDING_FINAL" ? "Chờ Lãnh đạo chốt" : "Chưa đến lượt xem";
+}
+/** Tên phiếu: mở được → liên kết; chưa đến lượt → chữ thường + nhãn lý do */
+export function SheetLink({ r, status, href, children }: { r: PeriodReport; status: string; href: string; children: React.ReactNode }) {
+  const lock = lockOf(r, status);
+  if (!lock) return <Link href={href} className="row-link">{children}</Link>;
+  return <span title={`Chưa mở được phiếu: ${lock}. BKS (Cấp 2) xem khi Cấp 1 đã gửi; Ban Lãnh đạo (Cấp 3) xem khi BKS đã chuyển lên.`}><span className="font-semibold">{children}</span> <span className="whitespace-nowrap text-[11px] text-[var(--shell-muted)]">🔒 {lock}</span></span>;
+}

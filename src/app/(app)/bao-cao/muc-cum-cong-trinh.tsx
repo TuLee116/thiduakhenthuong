@@ -1,10 +1,9 @@
 /** Mục 1 — KQĐG Cụm công trình (KPI tập thể cụm, mẫu V8): như "Mục 1. Kết quả xét thi đua và xếp hạng" của file Excel */
-import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { ClassLabel, Rank, Score, StatusBadge, fmt } from "./parts";
 import { HBarChart } from "./charts";
 import { CritList, Panel } from "./visual";
-import { Empty, SecHead, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, SheetLink, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 
 const N = ({ v, d = 1, unit = "" }: { v: number | null | undefined; d?: number; unit?: string }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums">{fmt(v, d)}{unit}</span>);
@@ -41,7 +40,7 @@ function Overview({ r }: SecProps) {
 }
 
 type Row = NonNullable<SecProps["r"]["site"]>["rows"][number];
-function Table({ rows, w, short = false, own = false }: { rows: Row[]; w: { tc1: number; tc2: number; tc3: number }; short?: boolean; own?: boolean }) {
+function Table({ r, rows, w, short = false, own = false }: { r: PeriodReport; rows: Row[]; w: { tc1: number; tc2: number; tc3: number }; short?: boolean; own?: boolean }) {
   return (
     <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: short ? "84rem" : "95rem" }}>
       <Cols w={[...(own ? [] : ["4rem"]), "18rem", "7.5rem", "7.5rem", "7rem", "7.5rem", "7rem", "7rem", "7.5rem", ...(own ? [] : ["9rem"]), ...(short ? [] : ["10rem"])]} />
@@ -53,7 +52,7 @@ function Table({ rows, w, short = false, own = false }: { rows: Row[]; w: { tc1:
         {rows.map((x) => (
           <tr key={x.id}>
             {!own && <td><Rank n={x.a === null ? null : x.overallRank} /></td>}
-            <td><Link href={`/kpi-cum/${x.id}`} className="row-link">{x.snapshot.name}</Link><div className="text-xs text-[var(--shell-muted)]">{x.snapshot.code} · {x.snapshot.location}</div>{!own && x.flag && <div className="text-xs font-semibold text-red-700">{x.flag}</div>}</td>
+            <td><SheetLink r={r} status={x.status} href={`/kpi-cum/${x.id}`}>{x.snapshot.name}</SheetLink><div className="text-xs text-[var(--shell-muted)]">{x.snapshot.code} · {x.snapshot.location}</div>{!own && x.flag && <div className="text-xs font-semibold text-red-700">{x.flag}</div>}</td>
             <td className="text-right tc-d1"><N v={x.plan as number | null} /></td><td className="text-right tc-d1"><N v={x.actualSL as number | null} /></td><td className="text-right font-semibold tc-d1"><N v={x.h} /></td>
             <td className="text-right tc-d2"><N v={pctOf(x.penaltyRate)} d={3} unit="%" /></td><td className="text-right font-semibold tc-d2"><N v={x.i} /></td>
             <td className="text-right font-semibold tc-d3"><N v={x.j} /></td>
@@ -73,7 +72,7 @@ function Report({ r, pid, keep, order }: SecProps) {
   return (
     <section className="crit-card space-y-3">
       <SecHead title="Bảng kết quả chi tiết" sub="KPI tập thể cụm" href={`/kpi-cum/tong-hop?periodId=${pid}`} />
-      <Table rows={rows} w={s.weights} own={!!r.own} />
+      <Table r={r} rows={rows} w={s.weights} own={!!r.own} />
     </section>
   );
 }

@@ -1,10 +1,9 @@
 /** Mục 3 — KQĐG Cá nhân công trình (KPI cá nhân theo chức danh — 33 chức danh BCH) */
-import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { Award, ClassLabel, Rank, Score, StatusBadge, fmt } from "./parts";
 import { Histogram } from "./charts";
 import { CritList, Panel } from "./visual";
-import { Empty, SecHead, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, SheetLink, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 import { fmtW } from "@/lib/weight-fmt";
 
@@ -62,7 +61,7 @@ function Report({ r, pid, keep, order }: SecProps) {
               ...rows.map((x) => (
                 <tr key={x.id}>
                   {!own && <td><Rank n={x.a === null ? null : x.rank} /></td>}
-                  <td><Link href={`/kpi-bch/${x.id}`} className="row-link">{x.snapshot.fullName}</Link><Kn parts={x.parts} coverage={x.coverage} /></td>
+                  <td><SheetLink r={r} status={x.status} href={`/kpi-bch/${x.id}`}>{x.snapshot.fullName}</SheetLink><Kn parts={x.parts} coverage={x.coverage} /></td>
                   <td className="text-[13px]">{x.parts.length ? <span className="text-[var(--shell-muted)]">{x.parts.length} phần</span> : <span title={x.snapshot.site?.code}>{x.snapshot.site?.name ?? "—"}</span>}</td>
                   {GROUPS.map(([k]) => <td key={k} className="text-right"><G v={x.groups?.[k]} max={x.groupMax?.[k]} /></td>)}
                   <td><Score v={x.a} /></td>{!own && <><td><ClassLabel label={x.classification} /></td><td><Award a={x.award} /></td></>}<td><StatusBadge s={x.status} /></td>

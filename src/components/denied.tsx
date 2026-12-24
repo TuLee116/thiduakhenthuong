@@ -13,3 +13,13 @@ export function Denied({ title = "Chưa được cấp quyền", children }: { t
     </div>
   );
 }
+
+/** Phiếu chưa mở được: theo lượt 3 cấp hoặc ngoài phạm vi */
+export function NotYet() {
+  return (
+    <>
+      Phiếu này <b>chưa đến lượt bạn xem</b> hoặc không thuộc phạm vi của bạn.<br />
+      Hệ thống mở phiếu theo lượt để các cấp chấm độc lập: <b>Ban Kiểm soát (Cấp 2)</b> xem khi Cấp 1 đã gửi · <b>Ban Lãnh đạo (Cấp 3)</b> xem khi BKS đã chuyển lên · người xem báo cáo xem khi phiếu đã chốt.
+    </>
+  );
+}

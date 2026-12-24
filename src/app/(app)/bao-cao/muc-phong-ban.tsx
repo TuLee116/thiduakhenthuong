@@ -1,10 +1,9 @@
 /** Mục 2 — KQĐG Phòng ban: KPI tập thể Khối / Phòng / Ban (mẫu 7 Khối) + phiếu tự luận tập thể (nếu đợt dùng) */
-import Link from "next/link";
 import { Cols } from "@/components/cols";
 import { ClassBar, ClassLabel, Rank, Score, StatusBadge, fmt, sumProgress } from "./parts";
 import { HBarChart } from "./charts";
 import { CritList, Panel } from "./visual";
-import { Empty, SecHead, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, SheetLink, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 
 const N = ({ v, d = 2, unit = "" }: { v: number | null | undefined; d?: number; unit?: string }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums">{fmt(v, d)}{unit}</span>);
@@ -14,7 +13,7 @@ const Result = ({ x }: { x: Block["rows"][number] }) =>
     : <span className={x.eligible ? "font-semibold text-emerald-700" : "text-red-700"}>{x.result}</span>;
 
 /** Mục 1 file Excel: điểm từng tiêu chí, tổng điểm, kết quả, xếp hạng */
-function BlockTable({ b, rows, short = false }: { b: Block; rows: Block["rows"]; short?: boolean }) {
+function BlockTable({ r, b, rows, short = false }: { r: PeriodReport; b: Block; rows: Block["rows"]; short?: boolean }) {
   const parts = b.parts ?? [];
   return (
     <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: `${(short ? 46 : 58) + parts.length * 9}rem` }}>
@@ -24,7 +23,7 @@ function BlockTable({ b, rows, short = false }: { b: Block; rows: Block["rows"];
         {rows.map((x) => (
           <tr key={x.id}>
             <td><Rank n={x.rank || null} /></td>
-            <td><Link href={`/kpi-khoi/${x.id}`} className="row-link">{x.snapshot.name}</Link><div className="text-xs text-[var(--shell-muted)]">{x.snapshot.code}</div></td>
+            <td><SheetLink r={r} status={x.status} href={`/kpi-khoi/${x.id}`}>{x.snapshot.name}</SheetLink><div className="text-xs text-[var(--shell-muted)]">{x.snapshot.code}</div></td>
             {parts.map((p) => <td key={p.no} className={`text-right font-semibold tc-d${Math.min(p.no, 3)}`}><N v={x.parts?.[p.no]} /></td>)}
             <td><Score v={x.pending ? null : x.total} d={1} /></td><td><Result x={x} /></td>{!short && <td><StatusBadge s={x.status} /></td>}
           </tr>
@@ -71,7 +70,7 @@ function EssayUnit({ r, keep }: Pick<SecProps, "r" | "keep">) {
       <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "50rem" }}>
         <Cols w={["4rem", null, "7rem", "10rem", "9rem", "11rem"]} />
         <thead><tr><th>Hạng</th><th>Phòng ban</th><th className="text-right">Điểm</th><th className="text-right">Tỷ lệ</th><th>Xếp loại</th><th>Trạng thái</th></tr></thead>
-        <tbody>{rows.map((x) => <tr key={x.id}><td><Rank n={x.percent === null ? null : x.rank} /></td><td><Link href={`/phieu-tu-luan/${x.id}`} className="row-link">{x.snapshot.name}</Link></td><td className="text-right tabular-nums">{x.max && x.total !== null ? `${fmt(x.total)}/${x.max}` : "—"}</td><td><Score v={x.percent} d={1} unit="%" /></td><td><ClassLabel label={x.classification} /></td><td><StatusBadge s={x.status} /></td></tr>)}
+        <tbody>{rows.map((x) => <tr key={x.id}><td><Rank n={x.percent === null ? null : x.rank} /></td><td><SheetLink r={r} status={x.status} href={`/phieu-tu-luan/${x.id}`}>{x.snapshot.name}</SheetLink></td><td className="text-right tabular-nums">{x.max && x.total !== null ? `${fmt(x.total)}/${x.max}` : "—"}</td><td><Score v={x.percent} d={1} unit="%" /></td><td><ClassLabel label={x.classification} /></td><td><StatusBadge s={x.status} /></td></tr>)}
           {!rows.length && <Empty cols={6} />}</tbody>
       </table></div>
     </div>
@@ -115,7 +114,7 @@ function Report({ r, pid, keep, order }: SecProps) {
       <SecHead title="Bảng kết quả chi tiết" sub="KPI tập thể Khối / Phòng / Ban" href={b ? `/kpi-khoi/tong-hop?periodId=${pid}` : undefined} />
       {b && (
         <>
-          <BlockTable b={b} rows={rows} />
+          <BlockTable r={r} b={b} rows={rows} />
           <VoteTable b={b} />
         </>
       )}

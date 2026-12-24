@@ -4,7 +4,7 @@ import { Cols } from "@/components/cols";
 import { ClassLabel, Rank, Score, StatusBadge, fmt } from "./parts";
 import { Histogram } from "./charts";
 import { CritList, Panel } from "./visual";
-import { Empty, SecHead, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
+import { Empty, SecHead, SheetLink, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
 import type { PeriodReport } from "@/server/services/reports";
 import { fmtW } from "@/lib/weight-fmt";
 
@@ -128,7 +128,7 @@ function Report(p: SecProps) {
         <tbody>{list.map((x) => (
           <tr key={x.id}>
             <td><Rank n={x.percent === null ? null : x.rank} /></td>
-            <td><Link href={`/phieu-tu-luan/${x.id}`} className="row-link">{x.snapshot.name}</Link>{x.snapshot.position && <div className="truncate text-xs text-[var(--shell-muted)]">{x.snapshot.position}</div>}<Kn parts={x.parts} coverage={x.coverage} /></td>
+            <td><SheetLink r={r} status={x.status} href={`/phieu-tu-luan/${x.id}`}>{x.snapshot.name}</SheetLink>{x.snapshot.position && <div className="truncate text-xs text-[var(--shell-muted)]">{x.snapshot.position}</div>}<Kn parts={x.parts} coverage={x.coverage} /></td>
             <td className="truncate text-[13px]" title={x.snapshot.block}>{x.snapshot.block}</td>
             {secs.map((_, i) => <td key={i} className="text-right"><P v={x.sections?.[i]} /></td>)}
             <td className="text-right tabular-nums">{x.max && x.total !== null ? `${fmt(x.total)}/${x.max}` : "—"}</td>
