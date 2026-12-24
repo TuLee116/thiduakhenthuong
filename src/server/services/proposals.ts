@@ -96,11 +96,12 @@ export async function proposalBoard(actor: Actor) {
     for (const b of blocksAll) {
       const ids = assigned.filter((u) => !bySite(u) && u.department.blockId === b.id && u.isDemo === isSimPeriod(p)).map((u) => u.id);
       if (!ids.length && !repBlock.has(b.id)) continue;
-      const members = (p.essayIndividualTemplateId ? await prisma.user.findMany({
+      // Cá nhân văn phòng: chọn vào BTH + phiếu đề xuất (không phiếu tự luận / KPI) — không phụ thuộc mẫu tự luận cá nhân của đợt
+      const members = await prisma.user.findMany({
         where: { id: { in: ids } },
         select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, department: { select: { name: true, isDirect: true } } },
         orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }],
-      }) : []);
+      });
       const sheets = await prisma.essaySheet.findMany({ where: { periodId: p.id, OR: [{ subjectType: "USER", subjectId: { in: ids } }, { subjectType: "BLOCK", subjectId: b.id }] }, select: { id: true, subjectType: true, subjectId: true, status: true, weight: true, assessorId: true, assessorIds: true, entries: { select: { stage: true } } }, orderBy: { createdAt: "asc" } });
       const evE = await evaluatorsOf(ids);
       const evName = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set([...evE.values()].flat())] } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
@@ -118,7 +119,7 @@ export async function proposalBoard(actor: Actor) {
       };
       blockRows.push({
         block: { id: b.id, code: b.code, name: b.name }, unitSheet: p.essayUnitTemplateId && repBlock.has(b.id) ? { enabled: true, sheet: sh("BLOCK", b.id) } : { enabled: false, sheet: null },
-        individual: !!p.essayIndividualTemplateId,
+        individual: true,
         members: members.map((m) => ({ id: m.id, name: m.fullName, position: m.titleText || m.position.name, department: m.department.isDirect ? "Trực thuộc" : m.department.name, sheet: sh("USER", m.id), parts: partsE(m.id) })),
       });
     }

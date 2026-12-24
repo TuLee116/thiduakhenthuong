@@ -265,7 +265,7 @@ export type RuleRow = { scope: string; from: string; to: string; award: string; 
 /** Bảng giới hạn cho BKS / Lãnh đạo: theo đợt (mở / đã đóng) — 1 danh sách quy tắc + số đã dùng (phạm vi cụ thể) / cao nhất (mức chung) */
 export async function limitBoard(actor: Actor, unitType: UnitType) {
   if (!isLevel2(actor) && !isLevel3(actor) && !actor.seesAllResults) return [];
-  const periods = await prisma.period.findMany({ where: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, ...periodScope(actor), ...(unitType === "SITE" ? { bchKpiTemplateId: { not: null } } : { essayIndividualTemplateId: { not: null } }) }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, status: true } });
+  const periods = await prisma.period.findMany({ where: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, ...periodScope(actor), ...(unitType === "SITE" ? { bchKpiTemplateId: { not: null } } : {}) }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, status: true } });
   const units = unitType === "SITE"
     ? await prisma.site.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } })
     : await prisma.block.findMany({ where: { active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } });
