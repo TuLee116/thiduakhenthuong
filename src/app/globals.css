@@ -1847,3 +1847,13 @@ table.tbl tbody tr:hover td.tc-d1, table.tbl tbody tr:hover td.tc-d2, table.tbl 
 .rqg-call li::marker { font-weight: 800; color: #1d4ed8; }
 .rqg-h { margin-bottom: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--shell-muted); }
 .rqg-states .rq-list { grid-template-columns: 1fr; }
+
+/* Xếp hạng BTH văn phòng: số trong vòng tròn mảnh — top 3 viền navy dày */
+.rk { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%; font-weight: 700; font-size: .85rem; font-variant-numeric: tabular-nums; color: #475569; background: #fff; border: 1.5px solid #cbd5e1; }
+.rk-1, .rk-2, .rk-3 { color: #1e3a8a; border: 2px solid #1e3a8a; }
+select.rk { appearance: none; -webkit-appearance: none; padding: 0; cursor: pointer; text-align: center; text-align-last: center; transition: background-color .15s, box-shadow .15s; }
+select.rk:hover { background: #eef2ff; box-shadow: 0 0 0 3px #e0e7ff; }
+select.rk:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+.rk-wrap { display: inline-flex; }
+.dark .rk { color: #cbd5e1; background: transparent; border-color: #475569; }
+.dark .rk-1, .dark .rk-2, .dark .rk-3 { color: #c7d2fe; border-color: #818cf8; }

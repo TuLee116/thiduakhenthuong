@@ -65,3 +65,25 @@ describe("Chuông việc chờ: không báo duyệt BTH của chính mình", () 
     expect((await myNominationTasks(await actorOf(f.gd))).length).toBe(1);
   });
 });
+
+describe("Xếp hạng trong BTH văn phòng", () => {
+  it("hạng theo thứ tự chọn; đổi hạng dồn người khác; bỏ người → hạng liên tục; BKS thấy theo hạng", async () => {
+    const { nominationReviewBoard } = await import("@/server/services/nominations");
+    const f = await buildFixture({ open: true });
+    const extra = await Promise.all([2, 3].map((k) => prisma.user.create({ data: { code: `VPR${k}`, fullName: `VP R${k}`, positionId: f.pos.id, gradeId: f.grade.id, departmentId: f.dA.id, locationId: f.vp.id, passwordHash: "x" } })));
+    await prisma.evalAssign.createMany({ data: extra.map((e) => ({ evaluatorId: f.tpA.id, userId: e.id })) });
+    const tpa = await actorOf(f.tpA);
+    const unit = async () => (await nominationBoard(tpa)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "BLOCK")!;
+    const u = await unit();
+    for (const id of [f.empVP.id, extra[0].id, extra[1].id]) await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: id, on: true });
+    const ranks = async () => Object.fromEntries((await unit()).members.filter((m) => m.item).map((m) => [m.userId, m.item!.rank]));
+    expect(await ranks()).toEqual({ [f.empVP.id]: 1, [extra[0].id]: 2, [extra[1].id]: 3 });
+    const it3 = (await unit()).members.find((m) => m.userId === extra[1].id)!.item!;
+    await saveNomination(tpa, it3.id, { rank: 1 });
+    expect(await ranks()).toEqual({ [extra[1].id]: 1, [f.empVP.id]: 2, [extra[0].id]: 3 });
+    await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: false });
+    expect(await ranks()).toEqual({ [extra[1].id]: 1, [extra[0].id]: 2 });
+    const rb = await nominationReviewBoard(await actorOf(f.gd), "BLOCK");
+    expect(rb[0].items.map((i) => [i.name, i.rank])).toEqual([["VP R3", 1], ["VP R2", 2]]);
+  });
+});

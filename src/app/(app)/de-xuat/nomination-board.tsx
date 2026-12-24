@@ -18,7 +18,7 @@ export type BoardUnit = {
   list: { id: string; status: string; returnReason: string | null } | null;
   members: {
     userId: string; name: string; position: string; title: string | null; grade: string | null; selectable: boolean; /** chưa đủ 6 tháng */ short?: boolean;
-    item: { /** kiêm nhiệm: do Cấp 1 khác đề xuất — chỉ người đó gỡ được (không hiện tên) */ byOther?: boolean; id: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; sheetStatus: string | null; kpi: number | null; formDone: boolean; review: { note: string | null; priority: number | null; reason: string | null } } | null;
+    item: { /** kiêm nhiệm: do Cấp 1 khác đề xuất — chỉ người đó gỡ được (không hiện tên) */ byOther?: boolean; id: string; award: string; awardOther: string | null; priority: number | null; rank: number; sheetId: string | null; sheetType: string; sheetStatus: string | null; kpi: number | null; formDone: boolean; review: { note: string | null; priority: number | null; reason: string | null } } | null;
   }[];
 };
 const LIST_ST: Record<string, [string, string]> = { DRAFT: ["Đang lập", "bg-slate-100 text-slate-700"], SUBMITTED: ["Đã gửi BKS", "bg-blue-100 text-blue-800"], RETURNED: ["Bị trả lại", "bg-amber-100 text-amber-800"] };
@@ -74,6 +74,9 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
   /** Phản hồi tức thì: đổi trên màn hình ngay, gửi máy chủ theo hàng đợi, xong hết mới tải lại; lỗi thì hoàn lại */
   const [opt, setOpt] = useState<Record<string, boolean>>({});
   const [edits, setEdits] = useState<Record<string, { award?: string; priority?: number | null }>>({});
+  // BTH văn phòng: sắp theo xếp hạng Cấp 1 (1, 2, 3…) trong từng đơn vị
+  const byRank = [...picked].sort((a, b) => a.u.name.localeCompare(b.u.name, "vi") || a.m.item!.rank - b.m.item!.rank);
+  const unitN = (u: BoardUnit) => u.members.filter((x) => x.item).length;
   const [, startRefresh] = useTransition();
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const inflight = useRef(0);
@@ -110,7 +113,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
     }),
       () => setOpt((o) => { const n = { ...o }; delete n[m.userId]; return n; }));
   };
-  const save = (id: string, body: { award?: string; priority?: number | null; awardOther?: string }) => {
+  const save = (id: string, body: { award?: string; priority?: number | null; awardOther?: string; rank?: number }) => {
     const { awardOther, ...vis } = body; void awardOther;
     if (Object.keys(vis).length) setEdits((e) => ({ ...e, [id]: { ...e[id], ...vis } }));
     enqueue(() => api(`/api/khen-thuong/${id}`, { method: "PUT", body }), () => setEdits((e) => { const n = { ...e }; delete n[id]; return n; }));
@@ -273,18 +276,18 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
         <div className="nb-block">
           <div className="nb-block-h">
             {edit && <span className="nb-no">2</span>}
-            <div className="min-w-0 flex-1"><b>Danh sách đề xuất</b><div className="crit-sub">{edit ? (site ? "Chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất và chấm KPI cho từng người" : "Chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất cho từng người") : "Chỉ xem"}</div></div>
+            <div className="min-w-0 flex-1"><b>Danh sách đề xuất</b><div className="crit-sub">{edit ? (site ? "Chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất và chấm KPI cho từng người" : "Xếp hạng 1, 2, 3… (hạng 1 = xứng đáng nhất), chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất cho từng người") : "Chỉ xem"}</div></div>
           </div>
           <div className="tbl-wrap"><table className="tbl nb-tbl text-sm" style={{ minWidth: site ? "64rem" : "58rem" }}>
             <thead>
               <tr>
-                <th className="w-10">#</th><th>Cá nhân</th><th className="w-64">Nội dung khen thưởng</th><th className="w-28 text-center">Ưu tiên</th>
+                <th className="w-10">#</th>{!site && <th className="w-24 text-center" title="Cấp 1 xếp thứ tự trong BTH — khi điều chỉnh số lượng sẽ lấy theo hạng, xét thêm ưu tiên">Xếp hạng</th>}<th>Cá nhân</th><th className="w-64">Nội dung khen thưởng</th><th className="w-28 text-center">Ưu tiên</th>
                 {site && <th className="w-20 text-right">Điểm KPI</th>}
                 <th className="w-36">Phiếu đề xuất</th>{site && <th className="w-36">Phiếu KPI</th>}<th className="w-40">Ý kiến BKS / LĐ</th>
               </tr>
             </thead>
             <tbody>
-              {picked.map(({ u, m }, i) => {
+              {(site ? picked : byRank).map(({ u, m }, i) => {
                 const it = { ...m.item!, ...edits[m.item!.id] };
                 const ed = editable(u);
                 const sb = it.sheetStatus ? EVAL_STATUS[it.sheetStatus as keyof typeof EVAL_STATUS] : null;
@@ -292,6 +295,13 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                 return (
                   <tr key={m.userId}>
                     <td className="text-[var(--shell-muted)]">{i + 1}</td>
+                    {!site && <td className="text-center">
+                      {ed ? (
+                        <span className="rk-wrap"><select className={`rk rk-${it.rank}`} value={it.rank} disabled={busy} onChange={(e) => save(it.id, { rank: Number(e.target.value) })} aria-label="Xếp hạng" title="Đổi hạng — người khác tự dồn theo">
+                          {Array.from({ length: unitN(u) }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}
+                        </select></span>
+                      ) : <span className={`rk rk-${it.rank}`}>{it.rank}</span>}
+                    </td>}
                     <td><div className="font-semibold">{m.name}</div><div className="text-xs text-[var(--shell-muted)]">{m.position}{m.grade ? ` · ${m.grade}` : ""}{multi ? ` · ${u.name}` : ""}</div>{m.short && <span className="nb-new">Chưa đủ 6 tháng</span>}</td>
                     <td>
                       {ed ? (
@@ -334,7 +344,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                   </tr>
                 );
               })}
-              {!picked.length && <tr><td colSpan={site ? 8 : 6} className="py-3 text-center text-[var(--shell-muted)]">Chưa có người được đề xuất.</td></tr>}
+              {!picked.length && <tr><td colSpan={site ? 8 : 7} className="py-3 text-center text-[var(--shell-muted)]">Chưa có người được đề xuất.</td></tr>}
             </tbody>
           </table></div>
         </div>

@@ -8,7 +8,7 @@ import { api, ErrorBox, type ApiError } from "@/components/client";
 import { LimitBar, NO_CAPS, type LimitView } from "./limits";
 import { awardLabel, type AwardOpt } from "./awards";
 
-type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; /** chưa đủ 6 tháng */ short?: boolean; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: { note: string | null; priority: number | null; reason: string | null } };
+type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; /** chưa đủ 6 tháng */ short?: boolean; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; /** xếp hạng Cấp 1 trong BTH */ rank?: number; sheetId: string | null; sheetType: string; kpi: number | null; review: { note: string | null; priority: number | null; reason: string | null } };
 export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; items: Item[] };
 const NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"];
 /** Cấp bậc so tự nhiên (2D < 3A < 3B < 4A < 5); chưa có xếp cuối */
@@ -64,8 +64,8 @@ function GroupCard({ ls, site, canReview, awards }: { ls: ReviewList[]; site: bo
   const anyEdit = canReview && sent.length > 0;
   const st = ls.every((l) => l.status === "SUBMITTED") ? "SUBMITTED" : ls.some((l) => l.status === "RETURNED") ? "RETURNED" : sent.length ? "SUBMITTED" : "DRAFT";
   const label = sent.length && sent.length < ls.length ? `Đã gửi ${sent.length}/${ls.length} đơn vị` : ST[st][0];
-  // Sắp xếp theo cấp bậc (2D → 3A → 3B → 4A → 5), rồi chức danh, họ tên
-  const rows = ls.flatMap((l) => l.items.map((it) => ({ it, l }))).sort((a, b) => gradeCmp(a.it.grade, b.it.grade) || a.it.position.localeCompare(b.it.position, "vi") || a.it.name.localeCompare(b.it.name, "vi"));
+  // Công trình: theo cấp bậc (2D → 3A → 3B → 4A → 5), chức danh, họ tên · Phòng/Ban: theo xếp hạng Cấp 1 (1, 2, 3…)
+  const rows = ls.flatMap((l) => l.items.map((it) => ({ it, l }))).sort((a, b) => site ? gradeCmp(a.it.grade, b.it.grade) || a.it.position.localeCompare(b.it.position, "vi") || a.it.name.localeCompare(b.it.name, "vi") : a.l.proposer.localeCompare(b.l.proposer, "vi") || (a.it.rank ?? 0) - (b.it.rank ?? 0));
   const ret = async () => {
     const reason = await uiPrompt(`Trả lại danh sách đề xuất ${site ? `cho ${l0.proposer}` : `của ${l0.unit}`}\n\nLý do trả lại:`);
     if (reason === null || !reason.trim()) return;
@@ -73,9 +73,9 @@ function GroupCard({ ls, site, canReview, awards }: { ls: ReviewList[]; site: bo
     try { for (const l of sent) await api(`/api/khen-thuong/bth/${l.id}`, { body: { action: "return", reason } }); router.refresh(); } catch (e) { setErr(e as ApiError); router.refresh(); } finally { setBusy(false); }
   };
   const unitWord = site ? "Cụm công trình" : "Khối / phòng ban";
-  const cols = (site ? 11 : 10) + (anyEdit ? 1 : 0);
-  // Độ rộng cột (rem): số dòng · STT · Họ tên · Chức danh · Cấp bậc · Đơn vị · Nội dung · Ưu tiên · [KPI] · Phiếu · Ghi chú · Điều chỉnh · [Lưu]
-  const w = [2.4, 3, 12, 11, 5, 11, 13, 6.5, ...(site ? [6.5] : []), 9, 9, 14, ...(anyEdit ? [4.5] : [])];
+  const cols = 11 + (anyEdit ? 1 : 0);
+  // Độ rộng cột (rem): số dòng · STT · Họ tên · Chức danh · Cấp bậc · Đơn vị · Nội dung · Ưu tiên · KPI (công trình) / Xếp hạng (phòng ban) · Phiếu · Ghi chú · Điều chỉnh · [Lưu]
+  const w = [2.4, 3, 12, 11, 5, 11, 13, 6.5, 6.5, 9, 9, 14, ...(anyEdit ? [4.5] : [])];
   const letters = Array.from({ length: cols }, (_, i) => String.fromCharCode(65 + i));
   const lim = ls.find((l) => l.limit)?.limit ?? null;
   return (
@@ -101,7 +101,7 @@ function GroupCard({ ls, site, canReview, awards }: { ls: ReviewList[]; site: bo
           <tr className="xl-cap"><td className="xl-n">2</td><td colSpan={cols}>{site ? <>Người đánh giá (Cấp 1): <b>{l0.proposer}</b></> : <>Đơn vị: <b>{l0.unit}</b></>} · {l0.period}</td></tr>
           <tr className="xl-h">
             <td className="xl-n">3</td><td>STT</td><td>Họ và tên</td><td>Chức danh</td><td>Cấp bậc</td><td>{site ? "Cụm" : "Người đề xuất"}</td><td>Nội dung khen thưởng</td><td>Ưu tiên<span className="th-sub">Cấp 1</span></td>
-            {site && <td>Điểm KPI<span className="th-sub">BCH đánh giá</span></td>}
+            {site ? <td>Điểm KPI<span className="th-sub">BCH đánh giá</span></td> : <td>Xếp hạng<span className="th-sub">Cấp 1</span></td>}
             <td>Phiếu</td><td>Ghi chú<span className="th-sub">BKS / Lãnh đạo</span></td><td>Điều chỉnh ưu tiên<span className="th-sub">kèm lý do</span></td>{anyEdit && <td />}
           </tr>
           {rows.map(({ it, l }, i) => <Row key={it.id} it={it} i={i} unit={site ? l.unit : l.proposer} site={site} edit={canReview && l.status === "SUBMITTED"} saveCol={anyEdit} awards={awards} />)}
@@ -133,7 +133,7 @@ function Row({ it, i, unit, site, edit, saveCol, awards }: { it: Item; i: number
       <td className="xl-n">{i + 4}</td><td className="text-center">{i + 1}</td><td className="font-semibold">{it.name}{it.short && <> <span className="nb-new font-semibold">Chưa đủ 6 tháng</span></>}{it.proposedBy && <span className="nb-by font-normal">Kiêm nhiệm · do <b>{it.proposedBy}</b> đề xuất</span>}</td><td>{it.position}</td><td className="text-center font-semibold">{it.grade || "—"}</td><td className="text-xs">{unit}</td>
       <td>{awardLabel(awards, it.award, it.awardOther)}</td>
       <td className="whitespace-nowrap text-center font-semibold">{it.priority ? `Ưu tiên ${it.priority}` : "—"}</td>
-      {site && <td className="text-center font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td>}
+      {site ? <td className="text-center font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td> : <td className="text-center">{it.rank ? <span className={`rk rk-${it.rank}`}>{it.rank}</span> : "—"}</td>}
       <td className="text-center"><span className="inline-flex flex-nowrap gap-1"><Link href={`/de-xuat/${it.id}`} className="btn btn-sm no-underline">Đề xuất</Link>{kpiHref && <Link href={kpiHref} className="btn btn-sm no-underline">KPI</Link>}</span></td>
       <td>
         {edit ? (

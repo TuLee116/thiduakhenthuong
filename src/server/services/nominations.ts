@@ -44,6 +44,8 @@ export const itemSchema = z.object({
   award: z.string().trim().min(1).max(10).optional(),
   awardOther: z.string().trim().max(200).nullable().optional(),
   priority: z.union([z.literal(1), z.literal(2)]).nullable().optional(),
+  /** Đưa người này lên hạng N trong BTH (các người khác dồn theo) */
+  rank: z.number().int().min(1).max(500).optional(),
   form: formSchema.optional(),
 });
 export const reviewSchema = z.object({
@@ -56,6 +58,12 @@ const canReview = (a: Actor) => isLevel2(a) || isLevel3(a);
 const editable = (status: string) => status === "DRAFT" || status === "RETURNED";
 const openPeriod = (p: { status: PeriodStatus; paused: boolean }) => p.status === PeriodStatus.OPEN && !p.paused;
 const SENT = new Set<EvalStatus>([EvalStatus.IN_REVIEW, EvalStatus.PENDING_FINAL, EvalStatus.FINALIZED]);
+
+/** Hạng hiệu lực trong 1 BTH: theo rank đã sắp, người chưa sắp xếp sau theo thứ tự chọn → 1..N liên tục */
+export function rankOf<T extends { id: string; rank: number | null; createdAt: Date }>(items: T[]) {
+  const s = [...items].sort((a, b) => (a.rank ?? 1e9) - (b.rank ?? 1e9) || +a.createdAt - +b.createdAt);
+  return new Map(s.map((x, i) => [x.id, i + 1]));
+}
 
 /** BTH của Cấp 1: theo đợt → đơn vị (cụm / Khối-Ban) → CBNV được phân công (đã chọn đề xuất hay chưa) */
 export async function nominationBoard(actor: Actor) {
@@ -83,6 +91,7 @@ export async function nominationBoard(actor: Actor) {
   await Promise.all(b.periods.flatMap((pp) => (["SITE", "BLOCK"] as const).map(async (t) => lv.set(`${pp.period.id}:${t}`, await limitView(pp.period.id, t, t === "SITE" ? pp.sites.map((s) => s.site.id) : pp.blocks.map((x) => x.block.id), actor.id)))));
   const unit = (periodId: string, type: "SITE" | "BLOCK", id: string, name: string, members: { id: string; name: string; position: string; title?: string | null; selectable: boolean }[]) => {
     const l = lists.find((x) => x.periodId === periodId && x.unitType === type && x.unitId === id) ?? null;
+    const rk = rankOf(l?.items ?? []);
     return {
       type, id, name, limit: lv.get(`${periodId}:${type}`)?.get(id) ?? null,
       list: l ? { id: l.id, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt } : null,
@@ -95,7 +104,7 @@ export async function nominationBoard(actor: Actor) {
           item: it ? {
             // Cấp 1 không thấy ai đề xuất — chỉ biết dòng này do Cấp 1 khác đề xuất (không gỡ được)
             byOther: (() => { const by = firstBy.get(`${periodId}:${m.id}`); return !!by && by !== actor.id; })(),
-            id: it.id, award: it.award, awardOther: it.awardOther, priority: it.priority, sheetId: it.sheetId, sheetType: it.sheetType,
+            id: it.id, award: it.award, awardOther: it.awardOther, priority: it.priority, rank: rk.get(it.id) ?? 0, sheetId: it.sheetId, sheetType: it.sheetType,
             sheetStatus: it.sheetId ? sheetStatus.get(it.sheetId) ?? null : null, kpi: it.sheetType === "BCH" && it.sheetId ? scores.get(it.sheetId) ?? null : null,
             formDone: !!(it.form as NominationForm | null)?.reason?.trim(),
             review: { note: it.reviewNote, priority: it.reviewPriority, reason: it.reviewReason },
@@ -212,6 +221,14 @@ export async function saveNomination(actor: Actor, id: string, input: unknown) {
     ...(d.priority !== undefined ? { priority: d.priority } : {}), ...(d.form ? { form: d.form } : {}),
   };
   const ut = it.list.unitType as "SITE" | "BLOCK";
+  if (d.rank !== undefined) {
+    // Sắp lại cả BTH: rút người này ra rồi chèn vào hạng mới, ghi 1..N
+    const all = await prisma.nomination.findMany({ where: { listId: it.listId }, select: { id: true, rank: true, createdAt: true } });
+    const rk = rankOf(all);
+    const order = all.map((x) => x.id).sort((a, b) => rk.get(a)! - rk.get(b)!).filter((x) => x !== id);
+    order.splice(Math.min(d.rank, order.length + 1) - 1, 0, id);
+    await prisma.$transaction(order.map((x, i) => prisma.nomination.update({ where: { id: x }, data: { rank: i + 1 } })));
+  }
   if (d.award && d.award !== it.award) {
     const t = (await awardTitles()).find((x) => x.code === d.award);
     if (!t || !t.active) throw invalid("Danh hiệu không tồn tại hoặc đã ẩn");
@@ -314,10 +331,10 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
   return vis.map((l) => ({
     id: l.id, limit: lv.get(`${l.periodId}|${l.proposerId}`)?.get(l.unitId) ?? null, periodId: l.periodId, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt, period: l.period.name,
     unit: units.find((x) => x.id === l.unitId)?.name ?? "—", proposer: users.get(l.proposerId)?.fullName ?? "—",
-    items: l.items.map((i) => {
+    items: (() => { const rk = rankOf(l.items); return l.items.map((i) => ({ i, r: rk.get(i.id)! })).sort((a, b) => a.r - b.r); })().map(({ i, r }) => {
       const u = users.get(i.userId);
       const by = firstBy.get(`${l.periodId}:${i.userId}`);
-      return { proposedBy: by && by !== l.proposerId ? pnames.get(by) ?? "—" : null, short: !!u?.tenureShort, id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code || "", award: i.award, awardOther: i.awardOther, priority: i.priority, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } };
+      return { proposedBy: by && by !== l.proposerId ? pnames.get(by) ?? "—" : null, short: !!u?.tenureShort, id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code || "", award: i.award, awardOther: i.awardOther, priority: i.priority, rank: r, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } };
     }),
   }));
 }

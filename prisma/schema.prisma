@@ -774,6 +774,8 @@ model Nomination {
   awardOther     String?
   /// Thứ tự ưu tiên trong đơn vị do Cấp 1 chọn: 1 | 2 | null
   priority       Int?
+  /// Xếp hạng trong BTH do Cấp 1 sắp (1, 2, 3…; null = theo thứ tự chọn) — điều chỉnh số lượng lấy theo hạng + ưu tiên
+  rank           Int?
   /// Phiếu đề xuất: thâm niên, lý do (II), thành tích (III), ưu / nhược điểm (IV), điều kiện đề cử (V), nhận xét (VI)
   form           Json           @default("{}")
   /// BKS / Lãnh đạo: Đồng ý | Không đồng ý | Xem xét lại
