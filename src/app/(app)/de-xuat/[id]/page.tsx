@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const a = await guard(requireActor());
-  const v = await viewOrDenied(getNomination(a, (await params).id));
+  const [v, awards] = await Promise.all([viewOrDenied(getNomination(a, (await params).id)), awardTitles()]);
   if (!v) return <Denied>Bạn không có quyền xem phiếu đề xuất này.</Denied>;
-  return <NominationForm key={v.id} view={JSON.parse(JSON.stringify(v))} awards={await awardTitles()} />;
+  return <NominationForm key={v.id} view={JSON.parse(JSON.stringify(v))} awards={awards} />;
 }

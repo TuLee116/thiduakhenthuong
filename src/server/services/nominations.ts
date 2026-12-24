@@ -344,11 +344,16 @@ export async function getNomination(actor: Actor, id: string) {
   const it = await loadItem(id);
   const mine = it.list.proposerId === actor.id;
   if (!mine && !canReview(actor) && !actor.seesAllResults) throw forbidden("Bạn không có quyền xem phiếu đề xuất này");
-  const u = await prisma.user.findUniqueOrThrow({ where: { id: it.userId }, select: { fullName: true, titleText: true, tenureShort: true, position: { select: { name: true } }, grade: { select: { code: true } } } });
-  const unit = it.list.unitType === "SITE" ? await prisma.site.findUnique({ where: { id: it.list.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: it.list.unitId }, select: { name: true } });
-  const peers = await prisma.nomination.findMany({ where: { listId: it.listId }, orderBy: { createdAt: "asc" }, select: { id: true, userId: true } });
-  const pn = new Map((await prisma.user.findMany({ where: { id: { in: peers.map((x) => x.userId) } }, select: { id: true, fullName: true, titleText: true, position: { select: { name: true } } } })).map((x) => [x.id, x]));
-  const kpi = it.sheetType === "BCH" && it.sheetId ? (await level1Scores([it.sheetId])).get(it.sheetId) ?? null : null;
+  // Đọc song song (1 lượt chờ CSDL thay vì 5 lượt nối tiếp)
+  const [u, unit, peers, kpi] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { id: it.userId }, select: { fullName: true, titleText: true, tenureShort: true, position: { select: { name: true } }, grade: { select: { code: true } } } }),
+    it.list.unitType === "SITE" ? prisma.site.findUnique({ where: { id: it.list.unitId }, select: { name: true } }) : prisma.block.findUnique({ where: { id: it.list.unitId }, select: { name: true } }),
+    prisma.nomination.findMany({ where: { listId: it.listId }, orderBy: { createdAt: "asc" }, select: { id: true, userId: true } }).then(async (ps) => {
+      const pn = new Map((await prisma.user.findMany({ where: { id: { in: ps.map((x) => x.userId) } }, select: { id: true, fullName: true, titleText: true, position: { select: { name: true } } } })).map((x) => [x.id, x]));
+      return ps.map((x) => ({ id: x.id, name: pn.get(x.userId)?.fullName ?? "—", position: pn.get(x.userId)?.titleText || pn.get(x.userId)?.position.name || "" }));
+    }),
+    it.sheetType === "BCH" && it.sheetId ? level1Scores([it.sheetId]).then((m) => m.get(it.sheetId!) ?? null) : Promise.resolve(null),
+  ]);
   return {
     id: it.id, listId: it.listId, listStatus: it.list.status, returnReason: it.list.returnReason, period: { id: it.list.periodId, name: it.list.period.name },
     unitType: it.list.unitType, unit: unit?.name ?? "—",
@@ -357,7 +362,7 @@ export async function getNomination(actor: Actor, id: string) {
     sheetId: it.sheetId, sheetType: it.sheetType, kpi,
     review: { note: it.reviewNote, priority: it.reviewPriority, reason: it.reviewReason },
     canEdit: mine && editable(it.list.status) && openPeriod(it.list.period),
-    peers: peers.map((x) => ({ id: x.id, name: pn.get(x.userId)?.fullName ?? "—", position: pn.get(x.userId)?.titleText || pn.get(x.userId)?.position.name || "" })),
+    peers,
   };
 }
 
