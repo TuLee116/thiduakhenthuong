@@ -5,6 +5,9 @@ import { saveSiteKpiSetup } from "@/server/services/site-kpi";
 import { clusterSiteOptions, setClusterKpiSites } from "@/server/services/cluster-kpi-sites";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
+/** Cấp quyền quản trị 1 mục cho tài khoản (BKS chỉ sửa được khi được cấp quyền) */
+const grant = async (userId: string, module: string) => { await prisma.userRole.create({ data: { userId, role: "ADMIN" } }); await prisma.adminGrant.create({ data: { userId, module } }); };
+
 describe("Chọn cụm công trình chấm KPI tập thể", () => {
   it("BKS bỏ / chọn lại cụm: đợt đang chạy tạo phiếu cho cụm mới chọn (có đại diện); người khác không được", async () => {
     const f = await buildFixture({ open: false });
@@ -16,6 +19,8 @@ describe("Chọn cụm công trình chấm KPI tập thể", () => {
     await openPeriod(f.adminA, f.period.id);
     expect(await prisma.siteKpiSheet.count({ where: { periodId: f.period.id } })).toBe(1);
     await expectCode(setClusterKpiSites(await actorOf(f.cht), { ids: [] }), "FORBIDDEN");
+    await expectCode(setClusterKpiSites(await actorOf(f.viewer), { ids: [] }), "FORBIDDEN"); // BKS chưa được cấp quyền
+    await grant(f.viewer.id, "tieu-chi");
     const bks = await actorOf(f.viewer);
     // Bỏ cụm có phiếu, chọn cụm X (chưa có đại diện → chưa tạo phiếu)
     let r = await setClusterKpiSites(bks, { ids: [other.id] });

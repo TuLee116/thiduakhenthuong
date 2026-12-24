@@ -61,8 +61,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       items: [
         // Tổng quan / Báo cáo: toàn bộ (BKS, Lãnh đạo, HĐQT, Xem báo cáo, quản trị) hoặc đơn vị được giao (đại diện)
         ...(overview ? [{ href: "/tong-quan", label: "Tổng quan", icon: "home" as const }, { href: "/bao-cao", label: "Kết quả đánh giá", icon: "report" as const, children: MUC.filter((m) => muc.includes(m.key)).map((m) => ({ href: `/bao-cao/${m.slug}`, label: `${m.no}. ${m.title.replace(/^KQĐG /, "")}` })) }] : []),
-        // Bình chọn phòng ban: luôn có trên menu (chưa có cuộc bình chọn cho mình thì trang báo trống)
-        { href: "/binh-chon", label: "Bình chọn phòng ban", icon: "chart" as const, badge: tasks.votes },
+        // Bình chọn phòng ban: chỉ người có tên trong cuộc bình chọn (hoặc quản trị mục Bình chọn)
+        ...(tasks.votesTotal > 0 || can("binh-chon") ? [{ href: "/binh-chon", label: "Bình chọn phòng ban", icon: "chart" as const, badge: tasks.votes }] : []),
         ...(canHandleLoginRequests(a) ? [{ href: "/yeu-cau-dang-nhap", label: "Cấp lại đăng nhập", icon: "people" as const, badge: loginReqs }] : []),
         ...(canManageLeaders(a) ? [{ href: "/ban-lanh-dao", label: "Ban Lãnh đạo", icon: "people" as const }] : []),
         { href: "/huong-dan", label: "Hướng dẫn", icon: "help" },

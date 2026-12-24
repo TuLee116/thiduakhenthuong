@@ -142,6 +142,9 @@ describe("Giới hạn trần đề xuất (BKS đặt) + Cấp 2/3 xem BTH đan
     await expectCode(toggleNomination(rep, { ...key(e2.id), on: true }), "VALIDATION"); // toàn đợt đã 2/2
     const lb = (await limitBoard(bks, "SITE")).find((p) => p.periodId === f.period.id)!;
     expect(lb.rules.map((r) => [r.scope, r.used, r.peak])).toEqual(expect.arrayContaining([["*", 2, null], [`@${f.cht.id}`, 1, null], ["@", null, 0]]));
+    // Chủ quản trị / quản trị đợt (không mang vai trò Cấp 2) cũng đặt được; bảng cho sửa
+    await saveRules(f.adminA, { periodId: f.period.id, unitType: "SITE", rules: [{ scope: "*", from: "", to: "", award: "", max: 9 }] });
+    expect((await limitBoard(f.adminA, "SITE")).find((p) => p.periodId === f.period.id)?.editable).toBe(true);
     // Lưu danh sách rỗng → xoá hết
     await S([]);
     expect(await prisma.nominationLimit.count({ where: { periodId: f.period.id } })).toBe(0);

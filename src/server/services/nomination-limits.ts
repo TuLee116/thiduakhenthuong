@@ -11,7 +11,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { forbidden, invalid, notFound } from "@/lib/errors";
-import type { Actor } from "@/lib/auth";
+import { canAdmin, type Actor } from "@/lib/auth";
 import { isLevel2, isLevel3 } from "@/lib/levels";
 import { periodScope } from "@/lib/demo";
 import { awardName, awardTitles } from "./award-titles";
@@ -140,6 +140,8 @@ const ruleLabel = async (r: RangeCap) => {
   const parts = [r.grades ? `cấp bậc ${rangeName(r)}` : "", r.award ? `“${awardName(await awardTitles(), r.award)}”` : ""].filter(Boolean);
   return parts.join(" ") || "số người";
 };
+/** Đặt giới hạn đề xuất: Ban Kiểm soát (Cấp 2) hoặc quản trị mục Đợt xét (chủ quản trị có toàn quyền) */
+export const canSetLimits = (a: Actor) => isLevel2(a) || canAdmin(a, "dot-xet");
 const scopeName = (t: UnitType) => (t === "SITE" ? "Công trình" : "Khối Phòng/Ban");
 
 /**
@@ -181,7 +183,7 @@ export async function overLimits(periodId: string, unitType: UnitType, unitId: s
 
 /** BKS (Cấp 2) đặt giới hạn; mức riêng đơn vị để trống hết = bỏ mức riêng (dùng lại mức chung) */
 export async function saveLimit(actor: Actor, input: unknown) {
-  if (!isLevel2(actor)) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) đặt giới hạn đề xuất");
+  if (!canSetLimits(actor)) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) hoặc quản trị đợt đặt giới hạn đề xuất");
   const d = limitSchema.parse(input);
   const p = await prisma.period.findFirst({ where: { id: d.periodId, ...periodScope(actor) } });
   if (!p) throw notFound("Không tìm thấy đợt");
@@ -211,7 +213,7 @@ export async function saveLimit(actor: Actor, input: unknown) {
  * BKS lưu TOÀN BỘ danh sách quy tắc của đợt + loại đơn vị (thay hết: trần cũ đổi sang quy tắc; phạm vi không còn quy tắc thì xoá dòng).
  */
 export async function saveRules(actor: Actor, input: unknown) {
-  if (!isLevel2(actor)) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) đặt giới hạn đề xuất");
+  if (!canSetLimits(actor)) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) hoặc quản trị đợt đặt giới hạn đề xuất");
   const d = rulesSchema.parse(input);
   const p = await prisma.period.findFirst({ where: { id: d.periodId, ...periodScope(actor) } });
   if (!p) throw notFound("Không tìm thấy đợt");
@@ -285,7 +287,7 @@ export async function limitBoard(actor: Actor, unitType: UnitType) {
       rules.push({ scope: k, from: raw.from, to: raw.from ? raw.to : "", award: raw.award, max: raw.max, used, peak });
     }
     out.push({
-      periodId: p.id, periodName: p.name, unitType, editable: isLevel2(actor) && p.status === PeriodStatus.OPEN, grades, rules,
+      periodId: p.id, periodName: p.name, unitType, editable: canSetLimits(actor) && p.status === PeriodStatus.OPEN, grades, rules,
       units: units.map((u) => ({ id: u.id, name: u.name })), proposers: people.map((u) => ({ id: u.id, name: u.fullName })),
     });
   }

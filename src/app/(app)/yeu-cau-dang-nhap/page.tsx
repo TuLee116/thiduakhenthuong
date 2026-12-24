@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 /** BKS / quản trị: yêu cầu cấp lại đăng nhập (quên mật khẩu) */
 export default async function Page() {
   const a = await guard(requireActor());
-  if (!canHandleLoginRequests(a)) return <Denied>Chỉ Ban Kiểm soát / quản trị mục Tài khoản xử lý yêu cầu cấp lại đăng nhập.</Denied>;
+  if (!canHandleLoginRequests(a)) return <Denied>Chỉ người được cấp quyền quản trị mục Tài khoản xử lý yêu cầu cấp lại đăng nhập.</Denied>;
   const { pending, done } = await listLoginRequests(a);
   const ST: Record<string, [string, string]> = { APPROVED: ["Đã đồng ý", "bg-emerald-100 text-emerald-800"], REJECTED: ["Từ chối", "bg-red-100 text-red-700"] };
   return (

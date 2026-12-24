@@ -22,6 +22,9 @@ async function restore() {
 beforeEach(restore);
 afterAll(restore);
 
+/** Cấp quyền quản trị 1 mục cho tài khoản (BKS chỉ sửa được khi được cấp quyền) */
+const grant = async (userId: string, module: string) => { await prisma.userRole.create({ data: { userId, role: "ADMIN" } }); await prisma.adminGrant.create({ data: { userId, module } }); };
+
 describe("Mẫu KPI mặc định + Ban Kiểm soát sửa mẫu", () => {
   it("mặc định V21 / B5 / PB7-V08; đợt tạo trên giao diện tự chọn; BKS đặt mặc định, sửa trọng số B5 và định mức V21 thành bản mới; người khác bị chặn", async () => {
     const f = await buildFixture({ open: false });
@@ -34,6 +37,8 @@ describe("Mẫu KPI mặc định + Ban Kiểm soát sửa mẫu", () => {
     const d = await defaultTemplateIds();
     expect([p.siteKpiTemplateId, p.bchKpiTemplateId, p.blockKpiTemplateId]).toEqual([d.siteKpiTemplateId, d.bchKpiTemplateId, d.blockKpiTemplateId]);
 
+    await expectCode(setTemplateDefault(await actorOf(f.viewer), "bch", (await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B5" } })).id), "FORBIDDEN"); // BKS chưa được cấp quyền Hệ quy chiếu
+    await grant(f.viewer.id, "tieu-chi");
     const bks = await actorOf(f.viewer), other = await actorOf(f.cht);
     const b5 = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B5" } });
     await expectCode(setTemplateDefault(other, "bch", b5.id), "FORBIDDEN");

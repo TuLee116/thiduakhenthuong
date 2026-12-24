@@ -5,6 +5,9 @@ import { decideLoginRequest, listLoginRequests, requestLogin } from "@/server/se
 import { hashPassword } from "@/lib/password";
 import { actorOf, buildFixture, expectCode } from "./helpers";
 
+/** Cấp quyền quản trị 1 mục cho tài khoản (BKS chỉ sửa được khi được cấp quyền) */
+const grant = async (userId: string, module: string) => { await prisma.userRole.create({ data: { userId, role: "ADMIN" } }); await prisma.adminGrant.create({ data: { userId, module } }); };
+
 describe("Quên mật khẩu → yêu cầu cấp lại đăng nhập (BKS / quản trị duyệt)", () => {
   it("CBNV gửi yêu cầu; BKS đồng ý → đăng nhập lại như lần đầu (chỉ ID); hết hạn → không; người thường không duyệt được", async () => {
     const f = await buildFixture({ open: false });
@@ -17,6 +20,8 @@ describe("Quên mật khẩu → yêu cầu cấp lại đăng nhập (BKS / qu�
     await requestLogin("empx", "Quên mật khẩu", "1.1.1.1");
     await requestLogin("empx", "gửi lại", "1.1.1.1"); // trùng yêu cầu đang chờ → không thêm
     await requestLogin("khongco", null, "1.1.1.1"); // không lộ tài khoản
+    await expectCode(listLoginRequests(await actorOf(f.viewer)), "FORBIDDEN"); // BKS chưa được cấp quyền Tài khoản
+    await grant(f.viewer.id, "tai-khoan");
     const bks = await actorOf(f.viewer);
     const l = await listLoginRequests(bks);
     expect(l.pending.map((x) => [x.name, x.message])).toEqual([[f.emp.fullName, "Quên mật khẩu"]]);

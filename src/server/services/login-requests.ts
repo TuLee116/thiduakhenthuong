@@ -10,13 +10,13 @@ import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
 import { canAdmin, type Actor } from "@/lib/auth";
 import { forbidden, invalid, notFound } from "@/lib/errors";
-import { isLevel2 } from "@/lib/levels";
 import { normalizeEmail, loginId } from "@/lib/email";
 import { checkThrottle, hitThrottle } from "@/lib/throttle";
 import { revokeUserSessions } from "@/lib/session";
 
 export const RESET_HOURS = 24;
-export const canHandleLoginRequests = (a: Actor) => isLevel2(a) || canAdmin(a, "tai-khoan");
+/** Chỉ người được cấp quyền quản trị mục Tài khoản (thành viên BKS không có quyền này thì không thấy) */
+export const canHandleLoginRequests = (a: Actor) => canAdmin(a, "tai-khoan");
 
 async function findUser(id: string) {
   const email = normalizeEmail(id);
