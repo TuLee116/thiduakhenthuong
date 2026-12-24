@@ -33,7 +33,7 @@ export async function otherAwardBoard(actor: Actor, periodId: string) {
   const titles = await awardTitles();
   const items = await prisma.nomination.findMany({
     where: { list: { periodId }, award: { notIn: [...MAIN_AWARDS, ""] } },
-    select: { id: true, userId: true, award: true, awardOther: true, priority: true, reviewNote: true, reviewPriority: true, createdAt: true,
+    select: { id: true, userId: true, award: true, awardOther: true, priority: true, reviewNote: true, reviewPriority: true, finalNote: true, finalPriority: true, createdAt: true,
       list: { select: { unitType: true, unitId: true, proposerId: true, status: true } } },
     orderBy: { createdAt: "asc" },
   });
@@ -48,6 +48,7 @@ export async function otherAwardBoard(actor: Actor, periodId: string) {
   const U = new Map(users.map((u) => [u.id, u]));
   const unitName = new Map([...sites, ...blocks].map((x) => [x.id, x.name]));
   // Gộp theo người + danh hiệu (kiêm nhiệm: nhiều Cấp 1 cùng đề xuất → 1 dòng, ghi đủ người đề xuất)
+  const STAGE = ["DRAFT", "RETURNED", "SUBMITTED", "PENDING_FINAL", "FINALIZED"];
   const rows = new Map<string, { userId: string; award: string; name: string; position: string; grade: string; short: boolean; unitType: string; units: string[]; proposers: string[]; awardOther: string | null; priority: number | null; reviewNote: string | null; status: string }>();
   for (const i of items) {
     const k = `${i.userId}:${i.award}`;
@@ -58,11 +59,11 @@ export async function otherAwardBoard(actor: Actor, periodId: string) {
     if (cur) {
       if (!cur.units.includes(unit)) cur.units.push(unit);
       if (!cur.proposers.includes(by)) cur.proposers.push(by);
-      if (i.list.status === "SUBMITTED") cur.status = "SUBMITTED";
+      if (STAGE.indexOf(i.list.status) > STAGE.indexOf(cur.status)) cur.status = i.list.status; // lấy bước xa nhất
       continue;
     }
     rows.set(k, { userId: i.userId, award: i.award, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code ?? "", short: !!u?.tenureShort,
-      unitType: i.list.unitType, units: [unit], proposers: [by], awardOther: i.awardOther, priority: i.reviewPriority ?? i.priority, reviewNote: i.reviewNote, status: i.list.status });
+      unitType: i.list.unitType, units: [unit], proposers: [by], awardOther: i.awardOther, priority: i.finalPriority ?? i.reviewPriority ?? i.priority, reviewNote: i.finalNote ?? i.reviewNote, status: i.list.status });
   }
   const all = [...rows.values()];
   const groups = titles.filter((t) => !MAIN_AWARDS.includes(t.code) && (t.active || all.some((r) => r.award === t.code)))

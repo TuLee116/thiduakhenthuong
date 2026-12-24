@@ -12,7 +12,7 @@ import { CardHead, Hero, accentOf } from "../../bao-cao/visual";
 import { MUC } from "../../bao-cao/muc";
 
 export const dynamic = "force-dynamic";
-const LIST_ST: Record<string, [string, string]> = { DRAFT: ["Cấp 1 đang lập", "bg-slate-100 text-slate-700"], SUBMITTED: ["Đã gửi BKS", "bg-emerald-100 text-emerald-800"], RETURNED: ["Trả lại Cấp 1", "bg-amber-100 text-amber-800"] };
+const LIST_ST: Record<string, [string, string]> = { DRAFT: ["Cấp 1 đang lập", "bg-slate-100 text-slate-700"], PENDING_FINAL: ["Chờ Lãnh đạo chốt", "bg-indigo-100 text-indigo-800"], FINALIZED: ["Đã chốt", "bg-emerald-100 text-emerald-800"], SUBMITTED: ["Chờ BKS duyệt", "bg-emerald-100 text-emerald-800"], RETURNED: ["Trả lại Cấp 1", "bg-amber-100 text-amber-800"] };
 
 /** BTH GIẢI CÁ NHÂN KHÁC — tự gom từ BTH đề xuất của mọi Cấp 1 (danh hiệu phụ), theo từng danh hiệu */
 export default async function Page({ searchParams }: { searchParams: Promise<{ periodId?: string }> }) {
@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
   if (!pid) return <div className="card text-sm text-[var(--shell-muted)]">Chưa có đợt xét nào đã mở.</div>;
   const b = await otherAwardBoard(a, pid);
-  const sent = b.groups.reduce((t, g) => t + g.rows.filter((r) => r.status === "SUBMITTED").length, 0);
+  const sent = b.groups.reduce((t, g) => t + g.rows.filter((r) => ["SUBMITTED", "PENDING_FINAL", "FINALIZED"].includes(r.status)).length, 0);
   const rows = b.groups.reduce((t, g) => t + g.rows.length, 0);
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(MUC.length + 1) } as React.CSSProperties}>

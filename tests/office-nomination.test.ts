@@ -55,14 +55,14 @@ describe("Quy tắc giới hạn cho 1 Cấp 1 áp cả Công trình lẫn Phòn
 });
 
 describe("Chuông việc chờ: BTH mình lập đã gửi vẫn báo duyệt", () => {
-  it("Lãnh đạo kiêm Cấp 1 gửi BTH → có việc chờ duyệt ở vai trò Cấp 3", async () => {
+  it("Lãnh đạo kiêm Cấp 1: BTH mình lập chờ Lãnh đạo chốt → có việc ở vai trò Cấp 3", async () => {
     const { myNominationTasks } = await import("@/server/services/nominations");
     const f = await buildFixture({ open: true });
     await prisma.userRole.create({ data: { userId: f.tpA.id, role: "FINALIZER" } });
     const tpa = await actorOf(f.tpA);
     const u = (await nominationBoard(tpa)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "BLOCK")!;
     await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: true });
-    await prisma.nominationList.updateMany({ data: { status: "SUBMITTED" } });
+    await prisma.nominationList.updateMany({ data: { status: "PENDING_FINAL" } }); // BKS đã chuyển → chờ Lãnh đạo
     expect((await myNominationTasks(tpa)).length).toBe(1); // đã gửi → việc duyệt ở vai trò Cấp 3
     expect((await myNominationTasks(await actorOf(f.gd))).length).toBe(1);
   });
@@ -102,5 +102,40 @@ describe("Báo cáo mục 4: danh sách đề xuất BTH văn phòng", () => {
     expect(all.rows.map((x) => [x.name, x.rank, x.priority, x.review?.note])).toEqual([[f.empVP.fullName, 1, 1, "Đồng ý"]]);
     const own = (await periodReport(tpa, f.period.id)).officeNom!;
     expect([own.rows.length, own.rows[0].review]).toEqual([1, null]);
+  });
+});
+
+describe("Duyệt BTH 2 cấp: Cấp 2 BKS → Cấp 3 Lãnh đạo chốt", () => {
+  it("BKS ghi ý kiến → chuyển; Lãnh đạo ghi riêng → chốt; trả lại đúng cấp; quyền theo bước", async () => {
+    const N = await import("@/server/services/nominations");
+    const f = await buildFixture({ open: true });
+    const tpa = await actorOf(f.tpA), bks = await actorOf(f.viewer), ld = await actorOf(f.gd);
+    const u = (await nominationBoard(tpa)).find((x) => x.period.id === f.period.id)!.units.find((x) => x.type === "BLOCK")!;
+    await toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: true });
+    const it = await prisma.nomination.findFirstOrThrow();
+    await saveNomination(tpa, it.id, { award: "XS", priority: 1, form: { reason: "Tốt" } } as never);
+    const l = await prisma.nominationList.findFirstOrThrow();
+    await N.submitNominationList(tpa, l.id);
+    // Bước Cấp 2: Lãnh đạo chưa ghi / chốt được; BKS chưa ghi ý kiến thì chưa chuyển được
+    await expect(N.reviewNomination(ld, it.id, { note: "Đồng ý" })).rejects.toThrow(/Ban Kiểm soát/);
+    await expect(N.forwardNominationList(bks, l.id)).rejects.toThrow(/chưa có ý kiến BKS/);
+    expect((await N.myNominationTasks(bks)).map((x) => x.status)).toEqual(["SUBMITTED"]);
+    expect(await N.myNominationTasks(ld)).toEqual([]);
+    await N.reviewNomination(bks, it.id, { note: "Đồng ý", priority: 2, reason: "cân đối" });
+    await N.forwardNominationList(bks, l.id);
+    // Bước Cấp 3
+    expect((await N.myNominationTasks(ld)).map((x) => x.status)).toEqual(["PENDING_FINAL"]);
+    await expect(N.reviewNomination(bks, it.id, { note: "Không đồng ý" })).rejects.toThrow(/Lãnh đạo/);
+    await N.returnNominationList(ld, l.id, "xem lại");
+    expect((await prisma.nominationList.findUniqueOrThrow({ where: { id: l.id } })).status).toBe("SUBMITTED"); // Lãnh đạo trả lại → về BKS
+    await N.forwardNominationList(bks, l.id);
+    await N.reviewNomination(ld, it.id, { note: "Đồng ý", priority: 2 }); // trùng mức sau BKS = giữ nguyên, không cần lý do
+    await N.finalizeNominationList(ld, l.id);
+    const x = await prisma.nomination.findUniqueOrThrow({ where: { id: it.id } });
+    expect([x.reviewNote, x.reviewPriority, x.finalNote, x.finalPriority]).toEqual(["Đồng ý", 2, "Đồng ý", null]);
+    expect((await prisma.nominationList.findUniqueOrThrow({ where: { id: l.id } })).status).toBe("FINALIZED");
+    await expect(N.reviewNomination(ld, it.id, { note: "Không đồng ý" })).rejects.toThrow(/đã được Lãnh đạo chốt/);
+    // Cấp 1 không gỡ được người khi BTH đã chốt
+    await expect(toggleNomination(tpa, { periodId: f.period.id, unitType: "BLOCK", unitId: u.id, userId: f.empVP.id, on: false })).rejects.toThrow();
   });
 });

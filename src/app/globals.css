@@ -1857,3 +1857,7 @@ select.rk:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
 .rk-wrap { display: inline-flex; }
 .dark .rk { color: #cbd5e1; background: transparent; border-color: #475569; }
 .dark .rk-1, .dark .rk-2, .dark .rk-3 { color: #c7d2fe; border-color: #818cf8; }
+
+/* Bảng duyệt BTH: dòng hướng dẫn bước Cấp 2 / Cấp 3 */
+.rb-step { padding: .55rem .8rem; border-radius: 10px; background: #eef2ff; color: #312e81; border: 1px solid #e0e7ff; }
+.dark .rb-step { background: rgb(49 46 129 / .35); color: #e0e7ff; border-color: #3730a3; }

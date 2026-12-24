@@ -40,14 +40,15 @@ async function officeNominations(actor: Actor, periodId: string, all: boolean) {
     return l.items.map((i) => {
       const p = u.get(i.userId);
       return {
-        id: i.id, listStatus: l.status as "DRAFT" | "SUBMITTED" | "RETURNED", unit: unitName.get(l.unitId) ?? "—", dept: p?.department?.name ?? "", proposer: u.get(l.proposerId)?.fullName ?? "—",
+        id: i.id, listStatus: l.status as "DRAFT" | "SUBMITTED" | "PENDING_FINAL" | "FINALIZED" | "RETURNED", unit: unitName.get(l.unitId) ?? "—", dept: p?.department?.name ?? "", proposer: u.get(l.proposerId)?.fullName ?? "—",
         name: p?.fullName ?? "—", position: p?.titleText || p?.position.name || "", grade: p?.grade.code ?? "", short: !!p?.tenureShort,
-        rank: rk.get(i.id) ?? 0, priority: i.priority, award: i.award ? (i.award === "KHAC" && i.awardOther ? i.awardOther : awardName(titles, i.award)) : "",
+        rank: rk.get(i.id) ?? 0, priority: i.priority, awardCode: i.award, award: i.award ? (i.award === "KHAC" && i.awardOther ? i.awardOther : awardName(titles, i.award)) : "",
         review: all ? { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason } : null,
+        final: all ? { note: i.finalNote, priority: i.finalPriority, reason: i.finalReason } : null,
       };
     });
   });
-  return { rows, lists: lists.length, sent: lists.filter((l) => l.status === "SUBMITTED").length };
+  return { rows, lists: lists.length, sent: lists.filter((l) => ["SUBMITTED", "PENDING_FINAL", "FINALIZED"].includes(l.status)).length, finalized: lists.filter((l) => l.status === "FINALIZED").length };
 }
 
 /** Điểm tối đa từng nhóm I–IV của mẫu KPI cá nhân (theo chức danh: khoảng nhỏ nhất – lớn nhất) — hiện ở Tổng quan cả khi chưa có phiếu */
@@ -151,10 +152,10 @@ export async function exportReport(actor: Actor, periodId: string) {
   }
   if (r.officeNom?.rows.length) {
     const ws = wb.addWorksheet("Đề xuất cá nhân PB");
-    const BTH = { DRAFT: "Cấp 1 đang lập", RETURNED: "Bị trả lại", SUBMITTED: "Đã gửi BKS" } as const;
-    ws.columns = [{ header: "Khối / Phòng ban", key: "unit", width: 30 }, { header: "Xếp hạng", key: "rank", width: 9 }, { header: "Họ tên", key: "name", width: 26 }, { header: "Chức danh", key: "pos", width: 24 }, { header: "Cấp bậc", key: "grade", width: 9 }, { header: "Người đề xuất", key: "by", width: 24 }, { header: "Nội dung khen thưởng", key: "award", width: 30 }, { header: "Ưu tiên", key: "pr", width: 9 }, ...(r.all ? [{ header: "Ý kiến BKS / LĐ", key: "note", width: 16 }, { header: "Điều chỉnh ưu tiên", key: "rp", width: 12 }, { header: "Lý do", key: "reason", width: 30 }] : []), { header: "BTH", key: "st", width: 16 }];
+    const BTH = { DRAFT: "Cấp 1 đang lập", RETURNED: "Bị trả lại", SUBMITTED: "Chờ BKS duyệt", PENDING_FINAL: "Chờ Lãnh đạo chốt", FINALIZED: "Đã chốt" } as const;
+    ws.columns = [{ header: "Khối / Phòng ban", key: "unit", width: 30 }, { header: "Xếp hạng", key: "rank", width: 9 }, { header: "Họ tên", key: "name", width: 26 }, { header: "Chức danh", key: "pos", width: 24 }, { header: "Cấp bậc", key: "grade", width: 9 }, { header: "Người đề xuất", key: "by", width: 24 }, { header: "Nội dung khen thưởng", key: "award", width: 30 }, { header: "Ưu tiên", key: "pr", width: 9 }, ...(r.all ? [{ header: "Ý kiến BKS (Cấp 2)", key: "note", width: 16 }, { header: "BKS điều chỉnh ưu tiên", key: "rp", width: 12 }, { header: "Lý do (BKS)", key: "reason", width: 28 }, { header: "Ý kiến Lãnh đạo (Cấp 3)", key: "fnote", width: 16 }, { header: "LĐ điều chỉnh ưu tiên", key: "fp", width: 12 }, { header: "Lý do (LĐ)", key: "freason", width: 28 }] : []), { header: "BTH", key: "st", width: 16 }];
     head(ws);
-    for (const x of [...r.officeNom.rows].sort((a, b) => a.unit.localeCompare(b.unit, "vi") || a.rank - b.rank)) ws.addRow({ unit: x.unit, rank: x.rank, name: x.name, pos: x.position, grade: x.grade, by: x.proposer, award: x.award, pr: x.priority, note: x.review?.note ?? "", rp: x.review?.priority ?? null, reason: x.review?.reason ?? "", st: BTH[x.listStatus] });
+    for (const x of [...r.officeNom.rows].sort((a, b) => a.unit.localeCompare(b.unit, "vi") || a.rank - b.rank)) ws.addRow({ unit: x.unit, rank: x.rank, name: x.name, pos: x.position, grade: x.grade, by: x.proposer, award: x.award, pr: x.priority, note: x.review?.note ?? "", rp: x.review?.priority ?? null, reason: x.review?.reason ?? "", fnote: x.final?.note ?? "", fp: x.final?.priority ?? null, freason: x.final?.reason ?? "", st: BTH[x.listStatus] });
   }
   for (const [label, part] of [["Tự luận cá nhân VP", r.essayInd], ["Tự luận tập thể PB", r.essayUnit]] as const) {
     if (!part || !part.rows.length) continue;

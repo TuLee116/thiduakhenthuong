@@ -8,7 +8,8 @@ import { fallbackHome } from "@/server/services/account-scope";
 import { periodReport, reportPeriods } from "@/server/services/reports";
 import { PeriodPicker, fmt, pct, sumProgress } from "../bao-cao/parts";
 import { CritLabel, KpiRow, Ring, accentOf } from "../bao-cao/visual";
-import { otherAwardCounts, otherAwardTitles } from "@/server/services/other-awards";
+import { MAIN_AWARDS, otherAwardCounts, otherAwardTitles } from "@/server/services/other-awards";
+import { awardTitles } from "@/server/services/award-titles";
 import { MUC } from "../bao-cao/muc";
 import { bchWeightTable } from "@/server/services/bch-kpi";
 import { BchWeights } from "../kpi-bch/weights";
@@ -25,7 +26,10 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   if (!see) redirect(await fallbackHome(a));
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
   // Báo cáo, mục được xem, giải bổ sung, trọng số: tải song song
-  const [r, others, counts, weights] = await Promise.all([pid ? periodReport(a, pid) : null, otherAwardTitles(), pid ? otherAwardCounts(pid) : ({} as Record<string, number>), allow.includes("ct") ? bchWeightTable() : null]);
+  const [r, others, counts, weights, titles] = await Promise.all([pid ? periodReport(a, pid) : null, otherAwardTitles(), pid ? otherAwardCounts(pid) : ({} as Record<string, number>), allow.includes("ct") ? bchWeightTable() : null, awardTitles()]);
+  // Giải Cá nhân Khối Phòng/Ban theo BTH (không phiếu chấm): thống kê 2 danh hiệu chính thay cho tiêu chí chấm
+  const mainTitles = titles.filter((t) => MAIN_AWARDS.includes(t.code));
+  const vpCount = (code: string) => r?.officeNom?.rows.filter((x) => x.awardCode === code).length ?? 0;
   const scope = r?.all ? "Toàn công ty" : "Phiếu bạn được giao chấm";
   // Giải cá nhân khác: danh hiệu phụ Cấp 1 chọn trong BTH — chỉ người xem toàn bộ (Cấp 1 không thấy BTH đơn vị khác)
   const other = r?.all ? others.filter((t) => t.active || counts[t.code]) : [];
@@ -80,7 +84,12 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
                     )}
                   </Link>
                   <div className="aw-crit-wrap">
-                  <Link href={href(m.slug)} className={`aw-crit no-underline ${m.key === "ct" && weights ? "aw-crit--wt" : ""}`} title="Xem kết quả (có số liệu từng tiêu chí)">
+                  {m.key === "vp" && !cs.length && r?.officeNom ? (
+                    <Link href={href(m.slug)} className="aw-crit no-underline" title="Xem danh sách đề xuất">
+                      <div className="aw-crit-head"><span>Danh hiệu</span><span aria-hidden>→</span></div>
+                      <ol>{mainTitles.map((t, k) => <li key={t.code} className="aw-li"><b>{k + 1}</b><CritLabel text={t.name} /><em className="aw-pt" title="Số người được đề xuất">{vpCount(t.code)}<small> người</small></em></li>)}</ol>
+                    </Link>
+                  ) : <Link href={href(m.slug)} className={`aw-crit no-underline ${m.key === "ct" && weights ? "aw-crit--wt" : ""}`} title="Xem kết quả (có số liệu từng tiêu chí)">
                     <div className="aw-crit-head"><span>Tiêu chí chấm</span><span aria-hidden>→</span></div>
                     {cs.length ? (
                       <>
@@ -88,7 +97,7 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
                         {!(m.key === "ct" && weights) && <CritSplit cs={cs} />}
                       </>
                     ) : <p className="crit-none !m-0">{has ? "Mẫu phiếu không có tiêu chí chấm theo điểm." : "Đợt này chưa có phiếu."}</p>}
-                  </Link>
+                  </Link>}
                   {/* Giải Cá nhân Công trình: thẻ Trọng số 4 nhóm tiêu chí (bấm → bảng giữa màn hình) */}
                   {m.key === "ct" && weights && <div className="aw-wt-slot"><BchWeights data={weights} card /></div>}
                   </div>

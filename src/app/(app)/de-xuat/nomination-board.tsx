@@ -18,10 +18,10 @@ export type BoardUnit = {
   list: { id: string; status: string; returnReason: string | null } | null;
   members: {
     userId: string; name: string; position: string; title: string | null; grade: string | null; selectable: boolean; /** chưa đủ 6 tháng */ short?: boolean;
-    item: { /** kiêm nhiệm: do Cấp 1 khác đề xuất — chỉ người đó gỡ được (không hiện tên) */ byOther?: boolean; id: string; award: string; awardOther: string | null; priority: number | null; rank: number; sheetId: string | null; sheetType: string; sheetStatus: string | null; kpi: number | null; formDone: boolean; review: { note: string | null; priority: number | null; reason: string | null } } | null;
+    item: { /** kiêm nhiệm: do Cấp 1 khác đề xuất — chỉ người đó gỡ được (không hiện tên) */ byOther?: boolean; id: string; award: string; awardOther: string | null; priority: number | null; rank: number; sheetId: string | null; sheetType: string; sheetStatus: string | null; kpi: number | null; formDone: boolean; review: { note: string | null; priority: number | null; reason: string | null }; final?: { note: string | null; priority: number | null; reason: string | null } } | null;
   }[];
 };
-const LIST_ST: Record<string, [string, string]> = { DRAFT: ["Đang lập", "bg-slate-100 text-slate-700"], SUBMITTED: ["Đã gửi BKS", "bg-blue-100 text-blue-800"], RETURNED: ["Bị trả lại", "bg-amber-100 text-amber-800"] };
+const LIST_ST: Record<string, [string, string]> = { DRAFT: ["Đang lập", "bg-slate-100 text-slate-700"], SUBMITTED: ["Đã gửi · chờ BKS duyệt", "bg-blue-100 text-blue-800"], PENDING_FINAL: ["BKS đã duyệt · chờ Lãnh đạo chốt", "bg-indigo-100 text-indigo-800"], FINALIZED: ["Lãnh đạo đã chốt", "bg-emerald-100 text-emerald-800"], RETURNED: ["Bị trả lại", "bg-amber-100 text-amber-800"] };
 const fmt = (v: number | null) => (v === null ? "—" : v.toLocaleString("vi-VN", { maximumFractionDigits: 2 }));
 
 type Member = BoardUnit["members"][number];
@@ -69,7 +69,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
   const [openG, setOpenG] = useState<Set<string>>(new Set());
   const returned = units.filter((u) => u.list?.status === "RETURNED" && u.list.returnReason);
   const toSend = units.filter((u) => editable(u) && u.list && u.members.some((m) => m.item));
-  const sentAll = picked.length > 0 && !toSend.length && units.every((u) => !u.members.some((m) => m.item) || u.list?.status === "SUBMITTED");
+  const sentAll = picked.length > 0 && !toSend.length && units.every((u) => !u.members.some((m) => m.item) || ["SUBMITTED", "PENDING_FINAL", "FINALIZED"].includes(u.list?.status ?? ""));
 
   /** Phản hồi tức thì: đổi trên màn hình ngay, gửi máy chủ theo hàng đợi, xong hết mới tải lại; lỗi thì hoàn lại */
   const [opt, setOpt] = useState<Record<string, boolean>>({});
@@ -151,7 +151,9 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
     return order.filter((k) => by.get(k)?.length).map((k) => ({ code: k, name: k ? awards.find((a) => a.code === k)?.name ?? k : "Chưa chọn giải", color: k ? colorOf(k) : "#d97706", rows: by.get(k)!.map((r) => ({ r, no: ++no, award: k })) }));
   })();
   const fullUnits = units.filter((u) => editable(u) && fullFor(u.limit, null, picks)?.r.grades === null).map((u) => u.name);
-  const st = sentAll ? "SUBMITTED" : returned.length ? "RETURNED" : "DRAFT";
+  // Đã gửi hết: bước chung = bước chậm nhất của các BTH (chờ BKS → chờ Lãnh đạo → đã chốt)
+  const ls = units.filter((u) => u.members.some((m) => m.item)).map((u) => u.list?.status ?? "");
+  const st = sentAll ? (ls.every((x) => x === "FINALIZED") ? "FINALIZED" : ls.every((x) => x !== "SUBMITTED") ? "PENDING_FINAL" : "SUBMITTED") : returned.length ? "RETURNED" : "DRAFT";
 
   return (
     <section className="crit-card nb space-y-4">
@@ -337,9 +339,14 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                       </> : <span className="text-[var(--shell-muted)]">{m.short ? "Không cần (chưa đủ 6 tháng)" : "—"}</span>}
                     </td>}
                     <td className="text-xs">
-                      {it.review.note ? <b className={it.review.note === "Đồng ý" ? "text-emerald-700" : it.review.note === "Không đồng ý" ? "text-red-700" : "text-amber-700"}>{it.review.note}</b> : <span className="text-[var(--shell-muted)]">—</span>}
-                      {it.review.priority && <div>Điều chỉnh: Ưu tiên {it.review.priority}</div>}
-                      {it.review.reason && <div className="text-[var(--shell-muted)]">{it.review.reason}</div>}
+                      {([["BKS", it.review], ["Lãnh đạo", it.final]] as const).filter(([, o]) => o?.note || o?.priority).map(([who, o]) => (
+                        <div key={who} className="mb-1">
+                          <span className="text-[var(--shell-muted)]">{who}: </span><b className={o!.note === "Đồng ý" ? "text-emerald-700" : o!.note === "Không đồng ý" ? "text-red-700" : "text-amber-700"}>{o!.note ?? "—"}</b>
+                          {o!.priority && <div>Điều chỉnh: Ưu tiên {o!.priority}</div>}
+                          {o!.reason && <div className="text-[var(--shell-muted)]">{o!.reason}</div>}
+                        </div>
+                      ))}
+                      {!it.review.note && !it.review.priority && !it.final?.note && <span className="text-[var(--shell-muted)]">—</span>}
                     </td>
                   </tr>
                 );

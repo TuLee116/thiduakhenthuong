@@ -73,7 +73,7 @@ export default function NominationForm({ view, awards }: { view: View; awards: A
       {(view.review.note || view.review.priority) && (
         <div className="sum-note"><b>BKS / Lãnh đạo:</b> {view.review.note ?? "—"}{view.review.priority ? ` · điều chỉnh Ưu tiên ${view.review.priority}` : ""}{view.review.reason ? ` — ${view.review.reason}` : ""}</div>
       )}
-      {ro && <p className="text-sm text-[var(--shell-muted)]">{view.listStatus === "SUBMITTED" ? "BTH đã gửi BKS — phiếu chỉ xem." : "Phiếu chỉ xem."}</p>}
+      {ro && <p className="text-sm text-[var(--shell-muted)]">{["SUBMITTED", "PENDING_FINAL", "FINALIZED"].includes(view.listStatus) ? "BTH đã gửi BKS — phiếu chỉ xem." : "Phiếu chỉ xem."}</p>}
 
       <section className="card space-y-3">
         <h2 className="smp-h">I. Người được đề xuất<NominationSample /></h2>

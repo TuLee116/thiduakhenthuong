@@ -748,10 +748,13 @@ model NominationList {
   unitType     String
   unitId       String
   proposerId   String
-  /// DRAFT (đang lập) | SUBMITTED (đã gửi BKS) | RETURNED (BKS / Lãnh đạo trả lại)
+  /// DRAFT (đang lập) | SUBMITTED (chờ Cấp 2 – BKS) | PENDING_FINAL (chờ Cấp 3 – Lãnh đạo chốt) | FINALIZED (đã chốt) | RETURNED (BKS trả lại Cấp 1)
   status       String       @default("DRAFT")
+  /// Lý do trả lại gần nhất (BKS → Cấp 1, hoặc Lãnh đạo → BKS)
   returnReason String?
   submittedAt  DateTime?
+  forwardedAt  DateTime?
+  finalizedAt  DateTime?
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   items        Nomination[]
@@ -785,6 +788,12 @@ model Nomination {
   reviewReason   String?
   reviewedById   String?
   reviewedAt     DateTime?
+  /// Cấp 3 – Lãnh đạo: ý kiến + điều chỉnh ưu tiên riêng (sau khi BKS chuyển); null khi chốt = theo ý kiến BKS
+  finalNote      String?
+  finalPriority  Int?
+  finalReason    String?
+  finalById      String?
+  finalAt        DateTime?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 

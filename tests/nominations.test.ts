@@ -70,7 +70,7 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     await expectCode(reviewNomination(rep, it0.id, { note: "Đồng ý" }), "FORBIDDEN");
     await expectCode(reviewNomination(bks, it0.id, { priority: 2 }), "VALIDATION");
     await reviewNomination(bks, it0.id, { priority: 2, reason: "Thành tích chưa nổi bật bằng cụm khác", note: "Đồng ý" });
-    expect(await myNominationTasks(bks)).toEqual([]); // đã ghi chú hết
+    expect((await myNominationTasks(bks)).length).toBe(1); // đã ghi chú hết nhưng chưa chuyển Lãnh đạo → vẫn là việc của BKS
     const board = await nominationReviewBoard(bks, "SITE");
     expect(board[0].items[0]).toMatchObject({ priority: 1, review: { note: "Đồng ý", priority: 2, reason: "Thành tích chưa nổi bật bằng cụm khác" } });
     expect(await nominationReviewBoard(rep, "SITE")).toEqual([]);

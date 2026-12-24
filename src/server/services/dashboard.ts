@@ -23,7 +23,7 @@ export const myTasks = cache(async (actor: Actor) => {
     ...bch.map((k) => ({ key: `bch-${k.id}`, href: `/kpi-bch/${k.id}`, title: `KPI cá nhân theo chức danh · ${LEVEL(k.status)}`, sub: `${k.name} · ${k.title}`, tone: tone(k.status) })),
     ...block.map((k) => ({ key: `khoi-${k.id}`, href: `/kpi-khoi/${k.id}`, title: `KPI Khối / Phòng / Ban · ${LEVEL(k.status)}`, sub: k.name, tone: tone(k.status) })),
     ...essay.map((k) => ({ key: `essay-${k.id}`, href: `/phieu-tu-luan/${k.id}`, title: `Phiếu tự luận ${k.unit ? "tập thể" : "cá nhân"} · ${LEVEL(k.status)}`, sub: k.name, tone: tone(k.status) })),
-    ...nom.map((n) => ({ key: `nom-${n.id}`, href: n.unitType === "SITE" ? "/kpi-bch" : "/phieu-tu-luan", title: n.returned ? "BTH đề xuất khen thưởng · Bị trả lại – sửa" : "BTH đề xuất khen thưởng · chờ duyệt", sub: n.name, tone: n.returned ? "warn" as const : "info" as const })),
+    ...nom.map((n) => ({ key: `nom-${n.id}`, href: n.unitType === "SITE" ? "/kpi-bch" : "/phieu-tu-luan", title: n.returned ? "BTH đề xuất khen thưởng · Bị trả lại – sửa" : n.status === "PENDING_FINAL" ? "BTH đề xuất khen thưởng · Cấp 3 – chờ Lãnh đạo chốt" : "BTH đề xuất khen thưởng · Cấp 2 – chờ BKS duyệt", sub: n.name, tone: n.returned ? "warn" as const : "info" as const })),
     ...openVotes.map((v) => ({ key: `vote-${v.id}`, href: `/binh-chon/${v.id}`, title: "Bình chọn phòng/ban/khối chưa gửi", sub: v.name, tone: "info" as const })),
   ];
   const nomSite = nom.filter((n) => n.unitType === "SITE").length;
