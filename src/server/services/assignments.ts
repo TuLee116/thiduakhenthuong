@@ -12,6 +12,7 @@
  *  - Khớp người theo HỌ VÀ TÊN (không phân biệt hoa thường / khoảng trắng; tên có hậu tố "(GS)", "(QS)" khớp đúng hậu tố,
  *    nếu không có thì thử bỏ hậu tố khi chỉ có đúng 1 người trùng).
  */
+import { EMAIL_RE, normalizeEmail } from "@/lib/email";
 import ExcelJS from "exceljs";
 import { fold } from "@/lib/text";
 import { EvalStatus, PeriodStatus, Prisma } from "@prisma/client";
@@ -59,7 +60,7 @@ export async function sheetAssessors(userId: string, firstId: string, db: Pick<T
 // ───────── Đọc file Excel ─────────
 
 /** weights: { tên người đánh giá (chuẩn hoá): trọng số % } — từ sheet "Phân bổ trọng số" (nếu có); weightSheet: tên sheet đó */
-type Parsed = { row: number; name: string; evaluators: string[]; skip: string | null; userId?: string; dob?: string; weights?: Map<string, number> | null; weightSheet?: string; /** dòng ở sheet "CBNV chưa đủ 6 tháng" */ short?: boolean; sheet?: string };
+type Parsed = { row: number; name: string; evaluators: string[]; skip: string | null; userId?: string; dob?: string; /** email trong file (undefined = file không có cột EMAIL) */ emails?: string[]; weights?: Map<string, number> | null; weightSheet?: string; /** dòng ở sheet "CBNV chưa đủ 6 tháng" */ short?: boolean; sheet?: string };
 
 function cellText(v: ExcelJS.CellValue): string {
   if (v === null || v === undefined) return "";
@@ -86,16 +87,17 @@ function cellNum(v: ExcelJS.CellValue): number | null {
   return t && !Number.isNaN(Number(t)) ? Number(t) : null;
 }
 
-type Header = { row: number; name: number; ev: number; dob: number; weight: number };
+type Header = { row: number; name: number; ev: number; dob: number; weight: number; email: number };
 function headerOf(ws: ExcelJS.Worksheet): Header | null {
   for (let r = 1; r <= Math.min(40, ws.rowCount); r++) {
-    const h: Header = { row: r, name: 0, ev: 0, dob: 0, weight: 0 };
+    const h: Header = { row: r, name: 0, ev: 0, dob: 0, weight: 0, email: 0 };
     ws.getRow(r).eachCell((c, col) => {
       const t = normName(cellText(c.value));
       if (!h.name && t === "họ và tên") h.name = col;
       if (!h.ev && t === "người đánh giá") h.ev = col;
       if (!h.dob && t === "ngày sinh") h.dob = col;
       if (!h.weight && t.includes("trọng số")) h.weight = col;
+      if (!h.email && (t === "email" || t === "e-mail" || t.startsWith("id đăng nhập"))) h.email = col;
     });
     if (h.name && h.ev) return h;
   }
@@ -126,6 +128,24 @@ function readWeights(ws: ExcelJS.Worksheet, h: Header) {
   };
 }
 
+/** Cột EMAIL của mọi sheet có HỌ VÀ TÊN (sheet thống kê, sheet chưa đủ 6 tháng…): khớp theo tên + ngày sinh; ô ghi chữ (vd “Chưa có email…”) = không có */
+function readEmails(heads: { ws: ExcelJS.Worksheet; h: Header }[]) {
+  const src = heads.filter((x) => x.h.email);
+  if (!src.length) return null;
+  const byKey = new Map<string, Set<string>>(), byName = new Map<string, Set<string>>();
+  for (const { ws, h } of src) for (let i = h.row + 1; i <= ws.rowCount; i++) {
+    const x = ws.getRow(i);
+    const name = normName(cellText(x.getCell(h.name).value));
+    const raw = cellText(x.getCell(h.email).value).trim();
+    const mail = /\s/.test(raw) ? "" : normalizeEmail(raw);
+    if (!name || !mail || !EMAIL_RE.test(mail)) continue;
+    const k = `${name}|${h.dob ? dobText(x.getCell(h.dob).value) : ""}`;
+    byKey.set(k, (byKey.get(k) ?? new Set()).add(mail));
+    byName.set(name, (byName.get(name) ?? new Set()).add(mail));
+  }
+  return (name: string, dob: string): string[] => [...(byKey.get(`${normName(name)}|${dob}`) ?? byName.get(normName(name)) ?? [])];
+}
+
 export async function parseAssignmentFile(buf: Buffer): Promise<Parsed[]> {
   const wb = new ExcelJS.Workbook();
   try { await wb.xlsx.load(buf as unknown as ArrayBuffer); } catch { throw invalid("Không đọc được file Excel (.xlsx)"); }
@@ -139,6 +159,7 @@ export async function parseAssignmentFile(buf: Buffer): Promise<Parsed[]> {
   const shortSheet = lists.find((x) => isShort(x.ws)) ?? null;
   const wsheet = heads.find((x) => x.h.weight);
   const weightOf = wsheet ? readWeights(wsheet.ws, wsheet.h) : null;
+  const emailOf = readEmails(heads);
   const out: Parsed[] = [];
   for (const [{ ws, h }, short] of [[main, false], ...(shortSheet ? [[shortSheet, true]] : [])] as [{ ws: ExcelJS.Worksheet; h: Header }, boolean][]) {
     let n = 0;
@@ -150,7 +171,7 @@ export async function parseAssignmentFile(buf: Buffer): Promise<Parsed[]> {
       const list = splitEvaluators(ev);
       const skip = list.find((e) => SKIP_LABELS.includes(normName(e))) ?? null;
       const dob = h.dob ? dobText(x.getCell(h.dob).value) : "";
-      out.push({ row: i, name, evaluators: skip ? [] : list, skip, dob, weights: weightOf && !short ? weightOf(name, dob) : undefined, weightSheet: short ? undefined : wsheet?.ws.name, ...(shortSheet ? { short } : {}), sheet: ws.name });
+      out.push({ row: i, name, evaluators: skip ? [] : list, skip, dob, ...(emailOf ? { emails: emailOf(name, dob) } : {}), weights: weightOf && !short ? weightOf(name, dob) : undefined, weightSheet: short ? undefined : wsheet?.ws.name, ...(shortSheet ? { short } : {}), sheet: ws.name });
       n++;
     }
     if (!n && !short) throw invalid(`Sheet “${ws.name}” không có dòng nào có Người đánh giá`);
@@ -190,6 +211,8 @@ export type AssignPreview = {
   diff: { added: number; removed: number; unchanged: number; reweighted: number };
   /** File có sheet "CBNV chưa đủ 6 tháng": số CBNV đủ / chưa đủ 6 tháng và số người đổi so với hiện tại (null = file không có sheet này) */
   tenure: { full: number; short: number; changed: number } | null;
+  /** File có cột EMAIL: fill = sẽ điền cho người chưa có · same = đã khớp · missing = CBNV vẫn chưa có email (file cũng không có) · conflicts = không điền, cần xem lại */
+  email: { fill: number; same: number; missing: string[]; conflicts: string[] } | null;
   /** File đủ danh sách (có sheet chưa đủ 6 tháng): CBNV đang hoạt động trên hệ thống nhưng KHÔNG có trong file (có thể đã nghỉ việc) — null = không xét */
   absent: { id: string; name: string; position: string; unit: string }[] | null;
 };
@@ -224,6 +247,31 @@ export async function previewAssignmentsFromNotes(actor: Actor): Promise<AssignP
   return previewParsed(actor, "ghi chú NĐG (danh sách ①)", parsed);
 }
 
+/** Điền email cho CBNV CHƯA có; không đổi email đang có, không điền email trùng (1 email – nhiều người / đã thuộc người khác) */
+async function planEmails(mails: Map<string, string[]>, users: U[]) {
+  const fill: [string, string][] = [];
+  if (!mails.size) return { out: null, fill };
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const owners = new Map<string, string[]>();
+  for (const [id, ms] of mails) for (const m of ms) owners.set(m, [...(owners.get(m) ?? []), id]);
+  const taken = new Map((await prisma.user.findMany({ where: { email: { in: [...owners.keys()] } }, select: { id: true, email: true, fullName: true } })).map((u) => [u.email!, u]));
+  const missing: string[] = [], conflicts: string[] = [];
+  let same = 0;
+  for (const [id, ms] of mails) {
+    const u = byId.get(id);
+    if (!u) continue;
+    if (!ms.length) { if (!u.email) missing.push(u.fullName); continue; }
+    if (u.email) { if (ms.includes(u.email.toLowerCase())) same++; else conflicts.push(`${u.fullName}: hệ thống đang dùng ${u.email}, file ghi ${ms.join(", ")} — giữ email hệ thống`); continue; }
+    if (ms.length > 1) { conflicts.push(`${u.fullName}: file ghi ${ms.length} email khác nhau (${ms.join(", ")})`); continue; }
+    const shared = owners.get(ms[0])!.filter((x) => x !== id);
+    if (shared.length) { conflicts.push(`${u.fullName}: ${ms[0]} dùng chung với ${shared.map((x) => byId.get(x)?.fullName ?? "?").join(", ")}`); continue; }
+    const t = taken.get(ms[0]);
+    if (t) { conflicts.push(`${u.fullName}: ${ms[0]} đã thuộc tài khoản ${t.fullName}`); continue; }
+    fill.push([id, ms[0]]);
+  }
+  return { out: { fill: fill.length, same, missing, conflicts }, fill };
+}
+
 async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): Promise<AssignPreview> {
   const users = await prisma.user.findMany({ where: { isDemo: false, deletedAt: null }, select: { id: true, fullName: true, code: true, email: true, evaluator: true, active: true } });
   const find = matcher(users);
@@ -236,12 +284,14 @@ async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): 
   const tenure = parsed.some((p) => p.short !== undefined) ? new Map<string, boolean>() : null; // userId → chưa đủ 6 tháng
   const evalCache = new Map<string, ReturnType<typeof find>>();
   let skipped = 0, multi = 0;
+  const mails = new Map<string, string[]>(); // userId → email trong file
   const inFile = new Set<string>(); // mọi CBNV có tên trong file (kể cả Lãnh đạo / Không xét)
   for (const p of parsed) {
-    if (p.skip) { skipped++; const x = p.userId ? p.userId : find(p.name).u?.id; if (x) inFile.add(x); continue; }
+    if (p.skip) { skipped++; const x = p.userId ? p.userId : find(p.name).u?.id; if (x) { inFile.add(x); if (p.emails) mails.set(x, p.emails); } continue; }
     const s = p.userId ? { u: users.find((x) => x.id === p.userId) ?? null, why: "không có trong danh sách" } : find(p.name);
     if (!s.u) { warnings.push({ row: p.row, message: `CBNV “${p.name}”: ${s.why} — bỏ qua` }); continue; }
     inFile.add(s.u.id);
+    if (p.emails) mails.set(s.u.id, p.emails);
     if (seen.has(s.u.id)) { errors.push({ row: p.row, message: `CBNV “${p.name}” lặp lại (đã có ở dòng ${seen.get(s.u.id)})${p.sheet ? ` — sheet ${p.sheet}` : ""}` }); continue; }
     seen.set(s.u.id, p.row);
     if (tenure) tenure.set(s.u.id, !!p.short);
@@ -293,15 +343,16 @@ async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): 
     const vals = [...tenure.entries()];
     tenureOut = { full: vals.filter(([, v]) => !v).length, short: vals.filter(([, v]) => v).length, changed: vals.filter(([id, v]) => now.get(id) !== v).length };
   }
+  const { out: emailOut, fill } = await planEmails(mails, users);
   // File đủ danh sách (CBNV + chưa đủ 6 tháng): người đang hoạt động không có tên trong file → đề xuất khoá. Không đụng tài khoản đánh giá / có vai trò.
   const absent = tenure ? (await prisma.user.findMany({
     where: { isDemo: false, deletedAt: null, active: true, evaluator: false, roles: { none: {} }, id: { notIn: [...inFile] } },
     select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, site: { select: { name: true } }, department: { select: { name: true } } }, orderBy: { fullName: "asc" },
   })).map((u) => ({ id: u.id, name: u.fullName, position: u.titleText || u.position.name, unit: u.site?.name ?? u.department.name })) : null;
-  const batch = await prisma.importBatch.create({ data: { createdById: actor.id, fileName: `phan-cong:${fileName}`, rows: { kind: "assign", pairs, ...(tenure ? { tenure: Object.fromEntries(tenure) } : {}), ...(absent ? { absent: absent.map((x) => x.id) } : {}) } as unknown as Prisma.InputJsonValue, errorCount: errors.length } });
+  const batch = await prisma.importBatch.create({ data: { createdById: actor.id, fileName: `phan-cong:${fileName}`, rows: { kind: "assign", pairs, ...(tenure ? { tenure: Object.fromEntries(tenure) } : {}), ...(absent ? { absent: absent.map((x) => x.id) } : {}), ...(fill.length ? { emails: fill } : {}) } as unknown as Prisma.InputJsonValue, errorCount: errors.length } });
   return {
     batchId: batch.id, fileName, rows: parsed.length, pairs: pairs.length, subjects: seen.size, multi, skipped, errors, warnings, evaluators,
-    weightSheet: parsed.find((p) => p.weightSheet)?.weightSheet ?? null, weighted, tenure: tenureOut, absent,
+    weightSheet: parsed.find((p) => p.weightSheet)?.weightSheet ?? null, weighted, tenure: tenureOut, absent, email: emailOut,
     diff: { added: [...next].filter((k) => !cur.has(k)).length, removed: [...cur].filter((k) => !next.has(k)).length, unchanged: [...next].filter((k) => cur.has(k)).length,
       reweighted: pairs.filter(([e, u, w]) => cur.has(key(e, u)) && curW.get(key(e, u)) !== r2(w)).length },
   };
@@ -316,7 +367,7 @@ export async function commitAssignments(actor: Actor, batchId: string, opts: { l
   if (b.committedAt) throw conflict("Bản này đã được ghi");
   if (b.errorCount) throw invalid("File còn lỗi — sửa file và tải lên lại");
   if (Date.now() - b.createdAt.getTime() > 60 * 60_000) throw invalid("Bản xem trước đã quá 1 giờ — tải file lên lại");
-  const { pairs, tenure, absent } = b.rows as { pairs: [string, string, (number | null)?][]; tenure?: Record<string, boolean>; absent?: string[] };
+  const { pairs, tenure, absent, emails } = b.rows as { emails?: [string, string][]; pairs: [string, string, (number | null)?][]; tenure?: Record<string, boolean>; absent?: string[] };
   return prisma.$transaction(async (tx) => {
     const done = await tx.importBatch.updateMany({ where: { id: batchId, committedAt: null }, data: { committedAt: new Date() } });
     if (!done.count) throw conflict("Bản này đã được ghi");
@@ -330,10 +381,17 @@ export async function commitAssignments(actor: Actor, batchId: string, opts: { l
       locked = (await tx.user.updateMany({ where: { id: { in: absent }, active: true, evaluator: false, roles: { none: {} } }, data: { active: false } })).count;
       await audit({ actorId: actor.id, action: "assign.locked_absent", entityType: "User", entityId: null, reason: "Không có trong danh sách CBNV mới nhập", after: { locked, ids: absent.slice(0, 500) } });
     }
+    // Điền email (ID đăng nhập) cho CBNV chưa có — kiểm lại lúc ghi: email chưa ai dùng, người đó vẫn chưa có email
+    let emailed = 0;
+    if (emails?.length) {
+      const used = new Set((await tx.user.findMany({ where: { email: { in: emails.map((x) => x[1]) } }, select: { email: true } })).map((u) => u.email));
+      for (const [id, email] of emails) if (!used.has(email)) emailed += (await tx.user.updateMany({ where: { id, email: null, deletedAt: null }, data: { email } })).count;
+      if (emailed) await audit({ actorId: actor.id, action: "assign.emails_filled", entityType: "User", entityId: null, reason: b.fileName.slice("phan-cong:".length), after: { count: emailed } });
+    }
     const synced = await syncOpenSheets(tx);
     await audit({ actorId: actor.id, action: "assign.imported", entityType: "EvalAssign", entityId: null, reason: b.fileName.slice("phan-cong:".length),
       before: { pairs: removed.count }, after: { pairs: pairs.length, tenureShort: tenure ? Object.values(tenure).filter(Boolean).length : null, weighted: new Set(pairs.filter((p) => p[2] !== null && p[2] !== undefined).map((p) => p[1])).size, subjects: new Set(pairs.map((p) => p[1])).size, evaluators: new Set(pairs.map((p) => p[0])).size, sheetsUpdated: synced } }, tx);
-    return { pairs: pairs.length, sheetsUpdated: synced, ...(locked ? { locked } : {}) };
+    return { pairs: pairs.length, sheetsUpdated: synced, ...(locked ? { locked } : {}), ...(emailed ? { emailed } : {}) };
   }, { timeout: 120_000 });
 }
 

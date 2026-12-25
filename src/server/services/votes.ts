@@ -126,6 +126,23 @@ export const SITE_EXEC = (demo: boolean): Prisma.UserWhereInput => ({
     { OR: [{ siteId: { not: null } }, { projects: { some: {} } }, { location: { type: "CLUSTER" } }, { department: { name: { contains: "Ban chỉ huy", mode: "insensitive" } } }] }],
 });
 
+/** NGOẠI LỆ: cấp bậc Ban Điều hành nhưng thuộc văn phòng (không gắn công trình) — không nằm trong danh sách chung, quản trị thêm đích danh từng người */
+export const OFFICE_EXEC = (demo: boolean): Prisma.UserWhereInput => ({ AND: [ACTIVE_ACCOUNT(demo), { grade: BDH_GRADE }, { NOT: SITE_EXEC(demo) }] });
+
+/** Thêm 1 người bình chọn ngoại lệ — làm được cả khi đang bình chọn (không huỷ phiếu đã gửi). Chỉ mở quyền bình chọn, không đổi diện đánh giá / người chấm của người đó. */
+export async function addVoter(admin: Actor, id: string, userId: string) {
+  assertAdmin(admin);
+  const c = await prisma.voteCampaign.findUnique({ where: { id } });
+  if (!c) throw notFound("Không tìm thấy cuộc bình chọn");
+  if (c.status === VoteStatus.CLOSED) throw invalid("Bình chọn đã đóng — mở lại trước khi thêm người");
+  if (c.voterUserIds.includes(userId)) throw invalid("Người này đã có trong danh sách bình chọn");
+  const u = await prisma.user.findFirst({ where: { id: userId, ...OFFICE_EXEC(await campaignDemo(c)) }, select: { fullName: true } });
+  if (!u) throw invalid("Chỉ thêm ngoại lệ cho người cấp bậc Ban Điều hành thuộc văn phòng, đang hoạt động");
+  const r = await prisma.voteCampaign.updateMany({ where: { id, version: c.version, status: c.status }, data: { voterUserIds: { push: userId }, version: { increment: 1 } } });
+  if (!r.count) throw conflict();
+  await audit({ actorId: admin.id, action: "vote.voter_added", entityType: "VoteCampaign", entityId: id, after: { userId, name: u.fullName, status: c.status } });
+}
+
 /** Điều kiện người bầu: chỉ định đích danh, hoặc (cấu hình cũ) cấp bậc / chức vụ — luôn phải là tài khoản đánh giá */
 export function voterWhere(c: Pick<VoteCampaign, "voterGradeIds" | "voterPositionIds" | "voterUserIds">, demo = false): Prisma.UserWhereInput {
   return { ...ACTIVE_ACCOUNT(demo), OR: [{ id: { in: c.voterUserIds } }, { evaluator: true, gradeId: { in: c.voterGradeIds } }, { evaluator: true, positionId: { in: c.voterPositionIds } }] };

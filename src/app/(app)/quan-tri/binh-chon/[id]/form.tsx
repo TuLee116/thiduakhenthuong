@@ -18,7 +18,7 @@ type Part = { eligible: number; voted: number; extraVoters: number; rows: { id: 
 
 const STATUS = { DRAFT: "Đang cấu hình", OPEN: "Đang bình chọn", CLOSED: "Đã đóng" };
 
-export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]; blocks: Opt[]; accounts: Opt[]; participation: Part; targetCount: number }) {
+export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]; blocks: Opt[]; accounts: Opt[]; office: Opt[]; participation: Part; targetCount: number }) {
   const router = useRouter();
   const c = props.campaign;
   const draft = c.status === "DRAFT";
@@ -42,6 +42,12 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
     method: "PUT",
     body: { version: c.version, data: { ...f, voterGradeIds: [], voterPositionIds: [], rules: f.rules || null, scoreMin: Number(f.scoreMin), scoreMax: Number(f.scoreMax), decimals: Number(f.decimals), minTargets: Number(f.minTargets) } },
   }), "Đã lưu cấu hình");
+  const [extra, setExtra] = useState("");
+  const addExtra = async () => {
+    const o = props.office.find((x) => x.id === extra);
+    if (!o || !await uiConfirm(`Thêm ngoại lệ được bình chọn?\n\n${o.label}\n\nChỉ mở quyền bình chọn cho người này; diện đánh giá và người chấm giữ nguyên.`)) return;
+    await run(async () => { await api(`/api/admin/votes/${c.id}`, { method: "PATCH", body: { addVoterId: extra } }); setF((s) => ({ ...s, voterUserIds: [...new Set([...s.voterUserIds, extra])] })); setExtra(""); }, "Đã thêm người bình chọn ngoại lệ");
+  };
   const act = async (action: string, q: string, askReason = false) => {
     let reason: string | undefined;
     if (askReason) { const r = await uiPrompt(q); if (!r?.trim()) return; reason = r; }
@@ -122,6 +128,19 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
           </div>
           {draft && <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Đang lưu…" : "Lưu cấu hình"}</button>}
         </fieldset>
+        {c.status !== "CLOSED" && props.office.length > 0 && (
+          <div className="space-y-1.5 border-t border-[var(--shell-line)] pt-3">
+            <span className="label">Ngoại lệ — Ban điều hành thuộc văn phòng được bình chọn</span>
+            <div className="flex flex-wrap gap-2">
+              <select className="input max-w-xl flex-1" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Người bình chọn ngoại lệ">
+                <option value="">— Chọn 1 người —</option>
+                {props.office.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
+              <button type="button" className="btn" disabled={busy || !extra} onClick={addExtra}>Thêm người này</button>
+            </div>
+            <p className="text-xs text-slate-500">Thêm được cả khi đang bình chọn, không huỷ phiếu đã gửi. Diện đánh giá và người chấm của người đó không đổi.</p>
+          </div>
+        )}
       </section>
 
       <section className="space-y-2">

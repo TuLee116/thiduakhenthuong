@@ -9,7 +9,7 @@ import { Fact, FilePick, Panel, Stats, Status, Step, Steps } from "@/components/
 export function AssignUpload() {
   const router = useRouter();
   const [p, setP] = useState<AssignPreview | null>(null);
-  const [done, setDone] = useState<{ pairs: number; sheetsUpdated: number; locked?: number } | null>(null);
+  const [done, setDone] = useState<{ pairs: number; sheetsUpdated: number; locked?: number; emailed?: number } | null>(null);
   const [lockAbsent, setLockAbsent] = useState(false);
   const [sel, setSel] = useState<string[]>([]); // người vắng mặt được tích để xoá
   const [delMsg, setDelMsg] = useState<string | null>(null);
@@ -77,7 +77,7 @@ export function AssignUpload() {
         </Steps>
       </Panel>
       <ErrorBox error={err} />
-      {done && <Status tone="ok">✓ Đã ghi {done.pairs} phân công{done.sheetsUpdated ? ` · cập nhật ${done.sheetsUpdated} phiếu chưa chốt` : ""}{done.locked ? ` · đã khoá ${done.locked} CBNV không còn trong danh sách` : ""}</Status>}
+      {done && <Status tone="ok">✓ Đã ghi {done.pairs} phân công{done.sheetsUpdated ? ` · cập nhật ${done.sheetsUpdated} phiếu chưa chốt` : ""}{done.emailed ? ` · điền email cho ${done.emailed} người` : ""}{done.locked ? ` · đã khoá ${done.locked} CBNV không còn trong danh sách` : ""}</Status>}
       {p && (
         <div className="space-y-2">
           <Status tone={p.errors.length ? "bad" : "ok"}>{p.errors.length ? `✕ ${p.errors.length} lỗi — sửa file rồi chọn lại` : "✓ Không có lỗi — sẵn sàng ghi"}</Status>
@@ -91,6 +91,15 @@ export function AssignUpload() {
           ]} />
           <Fact k="Trọng số kiêm nhiệm">{p.weightSheet ? <>Sheet <b>{p.weightSheet}</b> · {p.weighted}/{p.multi} người dùng trọng số của file{p.diff.reweighted ? ` · đổi trọng số ${p.diff.reweighted}` : ""}</> : <>Không có trong {src?.kind === "notes" ? "ghi chú" : "file"} — hệ thống tự chia</>}</Fact>
           <Fact k="Thời gian làm việc" tone={!p.tenure ? "warn" : undefined}>{p.tenure ? <>Sheet “chưa đủ 6 tháng” · {p.tenure.short} người chỉ được đề xuất giải dành cho nhân sự mới / tất cả</> : <>Không có sheet “chưa đủ 6 tháng” — giữ nguyên hiện có</>}</Fact>
+          <Fact k="Email (ID đăng nhập)" tone={!p.email || p.email.conflicts.length ? "warn" : undefined}>{p.email ? <>Sẽ điền cho <b>{p.email.fill}</b> người chưa có · {p.email.same} người đã đúng · {p.email.missing.length} người file cũng chưa có email{p.email.conflicts.length ? ` · ${p.email.conflicts.length} người cần xem lại` : ""}</> : <>Không có cột EMAIL trong {src?.kind === "notes" ? "ghi chú" : "file"}</>}</Fact>
+          {p.email && p.email.conflicts.length > 0 && (
+            <details className="card text-sm"><summary className="cursor-pointer"><b>Email cần xem lại ({p.email.conflicts.length})</b> <span className="text-[var(--shell-muted)]">— không điền, không chặn ghi</span></summary>
+              <ul className="ml-5 mt-1 list-disc">{p.email.conflicts.map((x, i) => <li key={i}>{x}</li>)}</ul></details>
+          )}
+          {p.email && p.email.missing.length > 0 && (
+            <details className="card text-sm"><summary className="cursor-pointer"><b>CBNV chưa có email ({p.email.missing.length})</b> <span className="text-[var(--shell-muted)]">— bổ sung vào cột EMAIL của file</span></summary>
+              <p className="mt-1">{p.email.missing.join(" · ")}</p></details>
+          )}
           {p.errors.length > 0 && (
             <div className="err text-sm"><b>Lỗi (phải sửa):</b>
               <ul className="ml-5 list-disc">{p.errors.map((x, i) => <li key={i}>{x.row ? `Dòng ${x.row}: ` : ""}{x.message}</li>)}</ul>

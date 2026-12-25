@@ -262,3 +262,26 @@ describe("Phân công: sheet CBNV chưa đủ 6 tháng", () => {
     expect([p3.tenure, p3.absent]).toEqual([null, null]);
   });
 });
+
+describe("Phân công: cột EMAIL trong file", () => {
+  it("điền email cho CBNV chưa có; giữ email đang có; email dùng chung / ghi chữ thì không điền", async () => {
+    const f = await buildFixture();
+    const mk = (code: string, fullName: string, email: string | null = null) => prisma.user.create({ data: { code, fullName, email, positionId: f.emp.positionId, gradeId: f.emp.gradeId, departmentId: f.emp.departmentId, locationId: f.emp.locationId } });
+    const [a, b, c, d, e] = [await mk("M1", "Mai Một"), await mk("M2", "Mai Hai", "cu@tanminhnhan.com.vn"), await mk("M3", "Mai Ba"), await mk("M4", "Mai Bốn"), await mk("M5", "Mai Năm")];
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet("CBNV");
+    ws.getRow(3).values = ["STT", "HỌ VÀ TÊN", "NGÀY SINH", "NGƯỜI ĐÁNH GIÁ"];
+    ["Mai Một", "Mai Hai", "Mai Ba", "Mai Bốn", "Mai Năm"].forEach((n, i) => { ws.getRow(4 + i).values = [i + 1, n, null, "CHT"]; });
+    const tk = wb.addWorksheet("THONG KE");
+    tk.getRow(2).values = ["STT", "HỌ VÀ TÊN", "NGÀY SINH", "NGƯỜI ĐÁNH GIÁ", "PHÂN BỔ TRỌNG SỐ", "EMAIL"];
+    [["Mai Một", "Mot@tanminhnhan.com.vn"], ["Mai Hai", "moi@tanminhnhan.com.vn"], ["Mai Ba", "chung@tanminhnhan.com.vn"], ["Mai Bốn", "chung@tanminhnhan.com.vn"], ["Mai Năm", "Chưa có email trong file HCNS"]].forEach(([n, m], i) => { tk.getRow(3 + i).values = [i + 1, n, null, "CHT", 1, m]; });
+    const p = await previewAssignments(f.adminA, "ds.xlsx", Buffer.from(await wb.xlsx.writeBuffer()));
+    expect(p.errors).toEqual([]);
+    expect(p.email).toMatchObject({ fill: 1, same: 0, missing: ["Mai Năm"] });
+    expect(p.email!.conflicts).toHaveLength(3);
+    expect(await commitAssignments(f.adminA, p.batchId)).toMatchObject({ emailed: 1 });
+    const us = await prisma.user.findMany({ where: { id: { in: [a, b, c, d, e].map((x) => x.id) } }, orderBy: { code: "asc" }, select: { email: true } });
+    expect(us.map((x) => x.email)).toEqual(["mot@tanminhnhan.com.vn", "cu@tanminhnhan.com.vn", null, null, null]);
+    expect((await previewAssignments(f.adminA, "ds.xlsx", await fileOf([["EMP", "CHT"]]))).email).toBeNull();
+  });
+});

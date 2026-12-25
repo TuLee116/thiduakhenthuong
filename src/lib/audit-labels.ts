@@ -23,7 +23,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "admin.grants_changed": "Cấp / đổi quyền quản trị", "leader.added": "Thêm thành viên Ban Lãnh đạo", "leader.removed": "Bỏ thành viên Ban Lãnh đạo",
   // Nhập dữ liệu, phân công
   "import.preview": "Xem trước file nhập CBNV", "import.commit": "Nhập danh sách CBNV", "import.update": "Cập nhật CBNV từ file", "import.export_users": "Xuất danh sách CBNV",
-  "assign.imported": "Nhập phân công đánh giá", "assign.user_set": "Sửa người đánh giá của CBNV",
+  "assign.imported": "Nhập phân công đánh giá", "assign.emails_filled": "Điền email CBNV từ file phân công", "assign.locked_absent": "Khoá CBNV không có trong file", "assign.user_set": "Sửa người đánh giá của CBNV",
   // Tổ chức
   "org.created": "Thêm đơn vị", "org.updated": "Sửa đơn vị", "org.deleted": "Xoá đơn vị", "org.reps_saved": "Đổi đại diện đơn vị (Cấp 1)", "org.sites_imported": "Nhập danh sách cụm / công trình",
   "site.cluster_kpi_set": "Chọn cụm chấm KPI tập thể",
@@ -52,7 +52,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "essay.submitted": "Gửi phiếu tự luận", "essay.forwarded": "Chuyển phiếu tự luận lên cấp trên", "essay.returned": "Trả lại phiếu tự luận", "essay.returned_to_bks": "Lãnh đạo trả phiếu tự luận về BKS",
   "essay.finalized": "Chốt phiếu tự luận", "essay.reopened": "Mở lại phiếu tự luận",
   // Bình chọn
-  "vote.created": "Tạo cuộc bình chọn", "vote.open": "Mở bình chọn", "vote.close": "Đóng bình chọn", "vote.reopen": "Mở lại bình chọn", "vote.draft": "Đưa bình chọn về nháp (xoá phiếu đã bầu)", "vote.config_saved": "Lưu cấu hình bình chọn", "vote.deleted": "Xoá cuộc bình chọn", "vote.ballot_submitted": "Gửi phiếu bình chọn",
+  "vote.created": "Tạo cuộc bình chọn", "vote.open": "Mở bình chọn", "vote.close": "Đóng bình chọn", "vote.reopen": "Mở lại bình chọn", "vote.draft": "Đưa bình chọn về nháp (xoá phiếu đã bầu)", "vote.config_saved": "Lưu cấu hình bình chọn", "vote.voter_added": "Thêm người bình chọn ngoại lệ", "vote.deleted": "Xoá cuộc bình chọn", "vote.ballot_submitted": "Gửi phiếu bình chọn",
   // Hệ thống
   "ui.settings_saved": "Lưu giao diện", "ui.settings_reset": "Khôi phục giao diện mặc định",
   "simulation.started": "Chạy mô phỏng đợt xét", "simulation.finished": "Mô phỏng hoàn tất", "simulation.cleaned": "Xoá dữ liệu mô phỏng",
