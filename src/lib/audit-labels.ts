@@ -52,7 +52,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "essay.submitted": "Gửi phiếu tự luận", "essay.forwarded": "Chuyển phiếu tự luận lên cấp trên", "essay.returned": "Trả lại phiếu tự luận", "essay.returned_to_bks": "Lãnh đạo trả phiếu tự luận về BKS",
   "essay.finalized": "Chốt phiếu tự luận", "essay.reopened": "Mở lại phiếu tự luận",
   // Bình chọn
-  "vote.created": "Tạo cuộc bình chọn", "vote.open": "Mở bình chọn", "vote.close": "Đóng bình chọn", "vote.reopen": "Mở lại bình chọn", "vote.draft": "Đưa bình chọn về nháp (xoá phiếu đã bầu)", "vote.config_saved": "Lưu cấu hình bình chọn", "vote.voter_added": "Thêm người bình chọn ngoại lệ", "vote.deleted": "Xoá cuộc bình chọn", "vote.ballot_submitted": "Gửi phiếu bình chọn",
+  "vote.created": "Tạo cuộc bình chọn", "vote.open": "Mở bình chọn", "vote.close": "Đóng bình chọn", "vote.reopen": "Mở lại bình chọn", "vote.draft": "Đưa bình chọn về nháp (xoá phiếu đã bầu)", "vote.config_saved": "Lưu cấu hình bình chọn", "vote.voter_added": "Thêm người bình chọn (phát sinh)", "vote.deleted": "Xoá cuộc bình chọn", "vote.ballot_submitted": "Gửi phiếu bình chọn",
   // Hệ thống
   "ui.settings_saved": "Lưu giao diện", "ui.settings_reset": "Khôi phục giao diện mặc định",
   "simulation.started": "Chạy mô phỏng đợt xét", "simulation.finished": "Mô phỏng hoàn tất", "simulation.cleaned": "Xoá dữ liệu mô phỏng",

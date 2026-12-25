@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { fmtDateTime } from "@/lib/labels";
+import { fold } from "@/lib/text";
 import { CheckList } from "../check-list";
 
 type Opt = { id: string; label: string; n: number };
@@ -18,7 +19,7 @@ type Part = { eligible: number; voted: number; extraVoters: number; rows: { id: 
 
 const STATUS = { DRAFT: "Đang cấu hình", OPEN: "Đang bình chọn", CLOSED: "Đã đóng" };
 
-export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]; blocks: Opt[]; accounts: Opt[]; office: Opt[]; participation: Part; targetCount: number }) {
+export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]; blocks: Opt[]; accounts: Opt[]; others: Opt[]; participation: Part; targetCount: number }) {
   const router = useRouter();
   const c = props.campaign;
   const draft = c.status === "DRAFT";
@@ -42,11 +43,14 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
     method: "PUT",
     body: { version: c.version, data: { ...f, voterGradeIds: [], voterPositionIds: [], rules: f.rules || null, scoreMin: Number(f.scoreMin), scoreMax: Number(f.scoreMax), decimals: Number(f.decimals), minTargets: Number(f.minTargets) } },
   }), "Đã lưu cấu hình");
-  const [extra, setExtra] = useState("");
-  const addExtra = async () => {
-    const o = props.office.find((x) => x.id === extra);
-    if (!o || !await uiConfirm(`Thêm ngoại lệ được bình chọn?\n\n${o.label}\n\nChỉ mở quyền bình chọn cho người này; diện đánh giá và người chấm giữ nguyên.`)) return;
-    await run(async () => { await api(`/api/admin/votes/${c.id}`, { method: "PATCH", body: { addVoterId: extra } }); setF((s) => ({ ...s, voterUserIds: [...new Set([...s.voterUserIds, extra])] })); setExtra(""); }, "Đã thêm người bình chọn ngoại lệ");
+  // Thêm người phát sinh: tìm theo tên (không cần gõ dấu) trong toàn bộ CBNV đang hoạt động chưa có trong danh sách
+  const [q, setQ] = useState("");
+  const words = fold(q).split(/\s+/).filter(Boolean);
+  const pool = props.others.filter((o) => !f.voterUserIds.includes(o.id));
+  const found = words.length ? pool.filter((o) => { const t = fold(o.label.split(" — ")[0]); return words.every((w) => t.includes(w)); }) : [];
+  const addExtra = async (o: Opt) => {
+    if (!await uiConfirm(`Thêm vào danh sách bình chọn?\n\n${o.label}\n\nChỉ thêm quyền bình chọn; diện đánh giá và người chấm của người này giữ nguyên.`)) return;
+    await run(async () => { await api(`/api/admin/votes/${c.id}`, { method: "PATCH", body: { addVoterId: o.id } }); setF((s) => ({ ...s, voterUserIds: [...new Set([...s.voterUserIds, o.id])] })); setQ(""); }, `Đã thêm ${o.label.split(" — ")[0]}`);
   };
   const act = async (action: string, q: string, askReason = false) => {
     let reason: string | undefined;
@@ -126,21 +130,24 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
             {draft && <div className="flex gap-2 text-xs"><button type="button" className="btn btn-sm" onClick={() => set({ voterUserIds: props.accounts.map((a) => a.id) })}>Chọn tất cả</button><button type="button" className="btn btn-sm" onClick={() => set({ voterUserIds: [] })}>Bỏ chọn</button></div>}
             {draft && (c.voterGradeIds.length > 0 || c.voterPositionIds.length > 0) && <p className="text-xs text-amber-700">Cấu hình cũ đang chọn theo cấp bậc/chức vụ ({c.voterGradeIds.length + c.voterPositionIds.length} mục) — sẽ bỏ khi bấm Lưu cấu hình, chỉ còn danh sách chọn đích danh.</p>}
           </div>
-          {draft && <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Đang lưu…" : "Lưu cấu hình"}</button>}
         </fieldset>
-        {c.status !== "CLOSED" && props.office.length > 0 && (
-          <div className="space-y-1.5 border-t border-[var(--shell-line)] pt-3">
-            <span className="label">Ngoại lệ — Ban điều hành thuộc văn phòng được bình chọn</span>
-            <div className="flex flex-wrap gap-2">
-              <select className="input max-w-xl flex-1" value={extra} onChange={(e) => setExtra(e.target.value)} aria-label="Người bình chọn ngoại lệ">
-                <option value="">— Chọn 1 người —</option>
-                {props.office.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-              </select>
-              <button type="button" className="btn" disabled={busy || !extra} onClick={addExtra}>Thêm người này</button>
-            </div>
-            <p className="text-xs text-slate-500">Thêm được cả khi đang bình chọn, không huỷ phiếu đã gửi. Diện đánh giá và người chấm của người đó không đổi.</p>
+        {c.status !== "CLOSED" && (
+          <div className="space-y-1.5">
+            <label className="block"><span className="label">Thêm người bình chọn phát sinh</span>
+              <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Gõ tên CBNV cần thêm, vd: phan van phu" /></label>
+            {words.length > 0 && (
+              <ul className="divide-y divide-[var(--shell-line)] rounded-lg border border-[var(--shell-line)] text-sm">
+                {found.slice(0, 8).map((o) => (
+                  <li key={o.id} className="flex items-center justify-between gap-3 px-3 py-1.5"><span>{o.label}</span><button type="button" className="btn btn-sm shrink-0" disabled={busy} onClick={() => addExtra(o)}>+ Thêm</button></li>
+                ))}
+                {found.length > 8 && <li className="px-3 py-1.5 text-xs text-slate-500">Còn {found.length - 8} người nữa — gõ thêm tên để lọc</li>}
+                {!found.length && <li className="px-3 py-1.5 text-slate-500">Không tìm thấy (hoặc đã có trong danh sách)</li>}
+              </ul>
+            )}
+            <p className="text-xs text-slate-500">Thêm có hiệu lực ngay, kể cả khi đang bình chọn; phiếu đã gửi giữ nguyên. Người được thêm chỉ có thêm quyền bình chọn.</p>
           </div>
         )}
+        {draft && <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>{busy ? "Đang lưu…" : "Lưu cấu hình"}</button>}
       </section>
 
       <section className="space-y-2">

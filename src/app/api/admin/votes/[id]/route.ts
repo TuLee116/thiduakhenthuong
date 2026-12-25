@@ -10,7 +10,7 @@ export const PUT = route<{ id: string }>(async (req, { id }) => {
   await updateCampaign(a, id, b.version, b.data);
 });
 
-/** Thêm người bình chọn ngoại lệ (Ban Điều hành thuộc văn phòng) */
+/** Thêm 1 người vào danh sách bình chọn (phát sinh) — kể cả khi đang bình chọn */
 export const PATCH = route<{ id: string }>(async (req, { id }) => {
   const a = await requireAdmin();
   const b = await jsonBody(req, z.object({ addVoterId: z.string().min(1) }));

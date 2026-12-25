@@ -18,7 +18,7 @@ describe("Người bình chọn: Ban Điều hành thuộc công trình", () => 
     expect([ids.includes(a.id), ids.includes(b.id), ids.includes(c.id), ids.includes(d.id)]).toEqual([true, true, false, false]);
   });
 
-  it("ngoại lệ: thêm đích danh 1 người Ban Điều hành thuộc văn phòng khi đang bình chọn — phiếu giữ nguyên, người khác không được thêm theo", async () => {
+  it("phát sinh: thêm đích danh CBNV bất kỳ khi đang bình chọn — phiếu giữ nguyên, người khác không được thêm theo", async () => {
     const f = await buildFixture({ open: false });
     const g = (await prisma.grade.findUnique({ where: { code: "2D" } })) ?? (await prisma.grade.create({ data: { code: "2D", name: "Ban Điều hành" } }));
     const mk = (code: string, gradeId: string, siteId: string | null) => prisma.user.create({ data: { code, fullName: code, positionId: f.pos.id, gradeId, departmentId: f.dA.id, locationId: siteId ? f.mt.id : f.vp.id, siteId } });
@@ -30,8 +30,11 @@ describe("Người bình chọn: Ban Điều hành thuộc công trình", () => 
     expect((await participation(c.id)).rows.map((r) => r.id).sort()).toEqual([site.id, vp.id].sort());
     expect((await prisma.voteCampaign.findUniqueOrThrow({ where: { id: c.id } })).status).toBe("OPEN");
     await expect(addVoter(f.adminA, c.id, vp.id)).rejects.toThrow(/đã có/);
-    await expect(addVoter(f.adminA, c.id, nv.id)).rejects.toThrow(/ngoại lệ/);
     expect((await participation(c.id)).rows.some((r) => r.id === vp2.id)).toBe(false);
+    await addVoter(f.adminA, c.id, nv.id); // không cần cấp Ban Điều hành
+    expect((await participation(c.id)).eligible).toBe(3);
+    await prisma.user.update({ where: { id: vp2.id }, data: { active: false } });
+    await expect(addVoter(f.adminA, c.id, vp2.id)).rejects.toThrow(/đang hoạt động/);
     expect(await prisma.user.findUniqueOrThrow({ where: { id: vp.id }, select: { siteId: true, evaluator: true } })).toEqual({ siteId: null, evaluator: false });
   });
 });
