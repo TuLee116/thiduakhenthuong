@@ -22,7 +22,7 @@ export default async function Page() {
         {o.evaluators.map((e) => (
           <details key={e.id} className="card">
             <summary className="cursor-pointer">
-              <b>{e.name}</b>{e.login && <span className="text-xs text-slate-500"> ({e.login})</span>} · {e.people.length} CBNV{e.people.some((p) => p.multi) ? ` · ${e.people.filter((p) => p.multi).length} kiêm nhiệm` : ""}
+              <b>{e.name}</b>{e.login && <span className="text-xs text-slate-500"> ({e.login})</span>} · {e.people.length} CBNV <span className="font-normal text-slate-500">(đủ 6 tháng {e.people.filter((p) => !p.short).length} · chưa đủ {e.people.filter((p) => p.short).length})</span>{e.people.some((p) => p.multi) ? ` · ${e.people.filter((p) => p.multi).length} kiêm nhiệm` : ""}
               {!e.canLogin && <span className="badge ml-2 bg-amber-100 text-amber-800">chưa là tài khoản đánh giá</span>}
             </summary>
             <div className="tbl-wrap mt-2">
@@ -30,7 +30,7 @@ export default async function Page() {
                 <thead><tr><th>Họ tên</th><th>Chức vụ</th><th>Nơi làm việc</th><th /></tr></thead>
                 <tbody>
                   {e.people.map((p) => (
-                    <tr key={p.id}><td>{p.name}</td><td>{p.position}</td><td>{p.place}</td><td>{p.multi && <span className="badge bg-sky-100 text-sky-800">kiêm nhiệm</span>}</td></tr>
+                    <tr key={p.id}><td>{p.name}</td><td>{p.position}</td><td>{p.place}</td><td>{p.multi && <span className="badge bg-sky-100 text-sky-800">kiêm nhiệm</span>}{p.short && <span className="badge ml-1 bg-amber-100 text-amber-800">chưa đủ 6 tháng</span>}</td></tr>
                   ))}
                 </tbody>
               </table>

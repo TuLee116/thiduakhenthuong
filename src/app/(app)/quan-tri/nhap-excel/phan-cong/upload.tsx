@@ -36,6 +36,8 @@ export function AssignUpload() {
     try { setDone(await api("/api/admin/import/assign/commit", { body: { batchId: p.batchId, lockAbsent: lock } })); setP(null); setLockAbsent(false); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
 
+  const sum = (f: (e: AssignPreview["evaluators"][number]) => number) => (p?.evaluators ?? []).reduce((t, e) => t + f(e), 0);
+
   return (
     <div className="space-y-3">
       <Panel title="Phân công chấm" lead="Ai chấm ai, lấy từ cột “Người đánh giá” của file danh sách CBNV. Ghi sẽ thay toàn bộ phân công cũ."
@@ -83,13 +85,17 @@ export function AssignUpload() {
           )}
           <div className="tbl-wrap">
             <table className="tbl text-sm">
-              <thead><tr><th>Người chấm</th><th>ID đăng nhập</th><th className="text-right">Số CBNV</th><th className="text-right">Trong đó kiêm nhiệm</th><th /></tr></thead>
+              <thead><tr><th>Người chấm</th><th>ID đăng nhập</th>{p.tenure && <><th className="text-right">Đủ 6 tháng</th><th className="text-right">Chưa đủ 6 tháng</th></>}<th className="text-right">Tổng CBNV</th><th className="text-right">Trong đó kiêm nhiệm</th><th /></tr></thead>
               <tbody>
                 {p.evaluators.map((e) => (
-                  <tr key={e.id}><td>{e.name}</td><td className="font-mono text-xs">{e.login}</td><td className="text-right">{e.count}</td><td className="text-right">{e.multi || ""}</td>
+                  <tr key={e.id}><td>{e.name}</td><td className="font-mono text-xs">{e.login}</td>{p.tenure && <><td className="text-right tabular-nums">{e.count - e.short}</td><td className="text-right tabular-nums">{e.short || "–"}</td></>}<td className="text-right font-semibold tabular-nums">{e.count}</td><td className="text-right tabular-nums">{e.multi || ""}</td>
                     <td>{!e.canLogin && <span className="badge bg-amber-100 text-amber-800">chưa là tài khoản đánh giá</span>}</td></tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr className="font-semibold"><td colSpan={2}>Tổng lượt chấm</td>{p.tenure && <><td className="text-right tabular-nums">{sum((e) => e.count - e.short)}</td><td className="text-right tabular-nums">{sum((e) => e.short)}</td></>}<td className="text-right tabular-nums">{sum((e) => e.count)}</td><td className="text-right tabular-nums">{sum((e) => e.multi)}</td><td /></tr>
+                <tr className="font-semibold"><td colSpan={2}>Số CBNV (mỗi người tính 1 lần)</td>{p.tenure && <><td className="text-right tabular-nums">{p.tenure.full}</td><td className="text-right tabular-nums">{p.tenure.short}</td></>}<td className="text-right tabular-nums">{p.subjects}</td><td className="text-right tabular-nums">{p.multi}</td><td /></tr>
+              </tfoot>
             </table>
           </div>
           {p.absent && p.absent.length > 0 && (

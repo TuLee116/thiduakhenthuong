@@ -185,7 +185,8 @@ export type AssignPreview = {
   /** Sheet trọng số đọc được (null = file không có) · số CBNV kiêm nhiệm dùng trọng số của file */
   weightSheet: string | null; weighted: number;
   errors: { row: number; message: string }[]; warnings: { row: number; message: string }[];
-  evaluators: { id: string; name: string; login: string; count: number; multi: number; canLogin: boolean }[];
+  /** count = tổng · short = số người chưa đủ 6 tháng trong đó (đủ 6 tháng = count − short) */
+  evaluators: { id: string; name: string; login: string; count: number; short: number; multi: number; canLogin: boolean }[];
   diff: { added: number; removed: number; unchanged: number; reweighted: number };
   /** File có sheet "CBNV chưa đủ 6 tháng": số CBNV đủ / chưa đủ 6 tháng và số người đổi so với hiện tại (null = file không có sheet này) */
   tenure: { full: number; short: number; changed: number } | null;
@@ -270,14 +271,14 @@ async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): 
     if (n > 1) multi++;
     if (!n && p.evaluators.length) warnings.push({ row: p.row, message: `“${p.name}” không còn người chấm hợp lệ — chưa được đánh giá` });
   }
-  const byEval = new Map<string, { count: number; multi: number }>();
+  const byEval = new Map<string, { count: number; multi: number; short: number }>();
   const perSubject = new Map<string, number>();
   pairs.forEach(([, u]) => perSubject.set(u, (perSubject.get(u) ?? 0) + 1));
-  pairs.forEach(([e, u]) => { const x = byEval.get(e) ?? { count: 0, multi: 0 }; x.count++; if ((perSubject.get(u) ?? 0) > 1) x.multi++; byEval.set(e, x); });
+  pairs.forEach(([e, u]) => { const x = byEval.get(e) ?? { count: 0, multi: 0, short: 0 }; x.count++; if (tenure?.get(u)) x.short++; if ((perSubject.get(u) ?? 0) > 1) x.multi++; byEval.set(e, x); });
   const evaluators = [...byEval.entries()].map(([id, x]) => {
     const u = users.find((y) => y.id === id)!;
     if (!u.evaluator || !u.active) warnings.push({ row: 0, message: `Người đánh giá “${u.fullName}” chưa là tài khoản đánh giá đang hoạt động — cần bật “Tài khoản đánh giá” ở Quản trị → Tài khoản để đăng nhập chấm` });
-    return { id, name: u.fullName, login: u.email ? u.email.split("@")[0] : "", count: x.count, multi: x.multi, canLogin: u.evaluator && u.active };
+    return { id, name: u.fullName, login: u.email ? u.email.split("@")[0] : "", count: x.count, short: x.short, multi: x.multi, canLogin: u.evaluator && u.active };
   }).sort((a, b) => b.count - a.count);
 
   const current = await prisma.evalAssign.findMany({ where: { user: { isDemo: false } }, select: { evaluatorId: true, userId: true, weight: true } });
@@ -357,15 +358,15 @@ export async function assignmentOverview(actor: Actor) {
   assertAdmin(actor);
   const rows = await prisma.evalAssign.findMany({
     where: { user: { isDemo: false } },
-    select: { evaluatorId: true, userId: true, evaluator: { select: { fullName: true, email: true, code: true, evaluator: true, active: true } }, user: { select: { fullName: true, titleText: true, position: { select: { name: true } }, site: { select: { name: true } }, department: { select: { name: true } } } } },
+    select: { evaluatorId: true, userId: true, evaluator: { select: { fullName: true, email: true, code: true, evaluator: true, active: true } }, user: { select: { fullName: true, titleText: true, tenureShort: true, position: { select: { name: true } }, site: { select: { name: true } }, department: { select: { name: true } } } } },
     orderBy: [{ evaluator: { fullName: "asc" } }, { user: { fullName: "asc" } }],
   });
   const per = new Map<string, number>();
   rows.forEach((r) => per.set(r.userId, (per.get(r.userId) ?? 0) + 1));
-  const groups = new Map<string, { id: string; name: string; login: string; canLogin: boolean; people: { id: string; name: string; position: string; place: string; multi: boolean }[] }>();
+  const groups = new Map<string, { id: string; name: string; login: string; canLogin: boolean; people: { id: string; name: string; position: string; place: string; multi: boolean; short: boolean }[] }>();
   for (const r of rows) {
     const g = groups.get(r.evaluatorId) ?? { id: r.evaluatorId, name: r.evaluator.fullName, login: r.evaluator.email ? r.evaluator.email.split("@")[0] : "", canLogin: r.evaluator.evaluator && r.evaluator.active, people: [] };
-    g.people.push({ id: r.userId, name: r.user.fullName, position: r.user.titleText || r.user.position.name, place: r.user.site?.name ?? r.user.department.name, multi: (per.get(r.userId) ?? 0) > 1 });
+    g.people.push({ id: r.userId, name: r.user.fullName, position: r.user.titleText || r.user.position.name, place: r.user.site?.name ?? r.user.department.name, multi: (per.get(r.userId) ?? 0) > 1, short: r.user.tenureShort });
     groups.set(r.evaluatorId, g);
   }
   return { evaluators: [...groups.values()].sort((a, b) => b.people.length - a.people.length), subjects: per.size, multi: [...per.values()].filter((n) => n > 1).length };

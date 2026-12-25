@@ -242,6 +242,7 @@ describe("Phân công: sheet CBNV chưa đủ 6 tháng", () => {
     expect(rows.map((r) => [r.name, r.short])).toEqual([["EMP", false], ["EMPB", true]]);
     const p = await previewAssignments(f.adminA, "ds.xlsx", buf);
     expect([p.errors, p.subjects, p.tenure]).toEqual([[], 2, { full: 1, short: 1, changed: 2 }]);
+    expect(Object.fromEntries(p.evaluators.map((e) => [e.id, [e.count, e.short]]))).toEqual({ [f.cht.id]: [1, 0], [f.tpB.id]: [1, 1] });
     await commitAssignments(f.adminA, p.batchId);
     const us = await prisma.user.findMany({ where: { id: { in: [f.emp.id, f.empB.id, f.empVP.id] } }, select: { id: true, tenureShort: true } });
     expect(Object.fromEntries(us.map((u) => [u.id, u.tenureShort]))).toEqual({ [f.emp.id]: false, [f.empB.id]: true, [f.empVP.id]: false });
