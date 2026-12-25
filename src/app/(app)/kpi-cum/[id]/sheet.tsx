@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { CellGuide } from "@/components/cell-guide";
+import { SITE_NOTES_V22 } from "@/server/kpi/site-kpi-notes-v22";
 import { Cols, minWidthRem } from "@/components/cols";
 import { SampleGuide } from "./sample";
 import { changedCells, computeStage, emptySiteKpiInput, type NumOrNa, type SiteKpiConfig, type SiteKpiCriterion, type SiteKpiInput, type StageResult } from "@/server/kpi/site-kpi";
@@ -36,7 +37,9 @@ const isPct = (c: SiteKpiCriterion) => c.method === "TL" || c.method === "LZ";
 const fmt = (v: NumOrNa | undefined, d = 2) => (v === null || v === undefined ? "" : v === "NA" ? "N/A" : Number(v.toFixed(d)).toLocaleString("vi-VN", { maximumFractionDigits: d }));
 const fmtPct = (v: number | null | undefined) => (v === null || v === undefined ? "" : `${Number((v * 100).toFixed(2)).toLocaleString("vi-VN")}%`);
 /** Hướng dẫn ô như ghi chú file Excel gốc (mẫu V8): cách nhập · N/A khi · để trống */
-const guideOf = (c: { hint?: string; naWhen?: string }) => [c.hint ? `Cách nhập: ${c.hint}` : "", c.naWhen ? `N/A khi: ${c.naWhen}` : ""].filter(Boolean).join("\n");
+/** Ghi chú ô nhập theo file Excel V22 (bỏ dòng tiêu đề trùng tên dòng); không có thì dùng hướng dẫn trong mẫu KPI */
+const note22 = (code: string) => { const t = SITE_NOTES_V22[code]; return t ? t.replace(new RegExp(`^${code.replace(/\./g, "\\.")}\\s*[–-][^\n]*\n`), "") : undefined; };
+const guideOf = (c: { code?: string; hint?: string; naWhen?: string }) => (c.code && note22(c.code)) || [c.hint ? `Cách nhập: ${c.hint}` : "", c.naWhen ? `N/A khi: ${c.naWhen}` : ""].filter(Boolean).join("\n");
 const toNum = (s: string) => { const t = s.trim().replace(",", "."); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null; };
 
 export default function SiteKpiSheet({ view }: { view: View }) {
@@ -231,16 +234,21 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   );
   const stageTotal = (k: number, text: ReactNode) => stageCells(k, null, text);
   /** Dòng tự tính / dòng điểm: at = "actual" (cột Thực tế) hoặc "score" (cột Điểm, mặc định); both = [Thực tế, Điểm] */
-  const sumRow = (label: string, get: (r: StageResult | null) => NumOrNa | string | undefined, strong = false, at: "actual" | "score" = "score", actual?: (r: StageResult | null, k: number) => NumOrNa | string | undefined) => (
+  const sumRow = (label: string, get: (r: StageResult | null) => NumOrNa | string | undefined, strong = false, at: "actual" | "score" = "score", actual?: (r: StageResult | null, k: number) => NumOrNa | string | undefined) => {
+    const m = /^(\d+\.\d+[a-z]?)\s+(.+)$/.exec(label);
+    const g = m ? note22(m[1]) : undefined; // ghi chú Excel V22 của dòng tự tính (2.1, 2.4, 2.5…)
+    const name = (t: string) => (g ? <CellGuide guide={g} title={label}>{t}<span className="kpi-hint" aria-hidden> ⓘ</span></CellGuide> : t);
+    return (
     <tr className={strong ? "kpi-sum" : "kpi-sub"}>
-      {meta ? (() => { const m = /^(\d+\.\d+[a-z]?)\s+(.+)$/.exec(label); return <><td className="font-mono text-xs">{m?.[1] ?? ""}</td><td colSpan={4} className="font-semibold">{m?.[2] ?? label}</td></>; })() : <td className="font-semibold">{label}</td>}
+      {meta ? <><td className="font-mono text-xs">{m?.[1] ?? ""}</td><td colSpan={4} className="font-semibold">{name(m?.[2] ?? label)}</td></> : <td className="font-semibold">{name(label)}</td>}
       {ks.map((k) => {
         const r = cols[k].result;
         if (actual) return stageCells(k, showV(actual(r, k)), showV(get(r)));
         return at === "actual" ? stageCells(k, <span className="font-semibold">{showV(get(r))}</span>, null) : stageCells(k, null, showV(get(r)));
       })}
     </tr>
-  );
+    );
+  };
   // Cột Cấp 1 (V18/V20): mục do BKS nhập không tính là còn thiếu
   const missing = es !== null ? (cols[es].result?.missing ?? []).filter((c) => !(ownClear && ["A.4", "A.5", "1.1", "1.2", "1.4", "2.2", "2.3"].includes(c))) : [];
   const st = EVAL_STATUS[view.status];
@@ -315,7 +323,8 @@ export default function SiteKpiSheet({ view }: { view: View }) {
             [3, "GĐĐH / GĐDA phụ trách (đại diện)", view.people.preparer.replace(/\s*\(.*\)$/, "")], [7, "Khu vực", view.snapshot.location],
             [4, "Số công trình đang thi công trong cụm", val(ci?.contractCount)], [8, "Hệ số K (giá trị hợp đồng)", kt0 ? `${kt0.label} – K = ${kt0.k.toLocaleString("vi-VN", { minimumFractionDigits: 2 })}` : "—"],
           ];
-          return <div className="xf-info">{cells.map(([no, l, v]) => <div key={no} className="xf-cell"><span className="xf-no">{no}</span><span className="xf-l">{l}</span><span className="xf-v">{v}</span></div>)}</div>;
+          const info: Record<number, string> = { 3: "head", 4: "contractCount", 5: "contractValue", 6: "period" }; // ghi chú Excel V22 của ô thông tin
+          return <div className="xf-info">{cells.map(([no, l, v]) => { const g = info[no] ? SITE_NOTES_V22[info[no]] : undefined; return <div key={no} className="xf-cell"><span className="xf-no">{no}</span><span className="xf-l">{g ? <CellGuide guide={g} title={l}>{l}<span className="kpi-hint" aria-hidden> ⓘ</span></CellGuide> : l}</span><span className="xf-v">{v}</span></div>; })}</div>;
         })()}
         <p className="text-xs text-[var(--shell-muted)]">Thông tin cố định do Ban Kiểm soát thiết lập (sheet “Thông tin cụm công trình”). Ô <span className="xf-swatch" /> tô vàng bên dưới là ô cần đánh giá.</p>
         <Scale title="Hệ số K theo giá trị hợp đồng (tỷ đồng):" items={kt.map((x) => `${x.label}: từ ${n(x.min)} → K ${n(x.k)}`)} tail={`K tối đa ${n(v.kMax)}`} />
@@ -326,12 +335,12 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       <section className="card space-y-2">
         <h2 className="xf-sub smp-h">TIÊU CHÍ 01 – THEO SẢN LƯỢNG <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc1}%)</span><SampleGuide cfg={cfg} part="tc1" /></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
-          {fieldRow("1.1", "Kế hoạch sản lượng năm của cụm (doanh thu theo sản lượng cam kết)", "Tỷ đồng", "plan", { lock: bksLock("plan"), target: view.target?.noCommit ? "Không ký cam kết" : view.target?.plan != null ? fmt(view.target.plan) : undefined, hint: es !== 0 && bksLock("plan") ? "Cột Cấp 1: số Cấp 1 tự nhập. Cột BKS / Lãnh đạo: lấy theo số Ban Kiểm soát nhập ở Thông tin cụm." : "Doanh thu theo sản lượng cam kết. Cụm không ký cam kết: tick ô bên dưới (Tiêu chí 01 Không áp dụng, cụm không xét thi đua)." })}
+          {fieldRow("1.1", "Kế hoạch sản lượng năm của cụm (doanh thu theo sản lượng cam kết)", "Tỷ đồng", "plan", { lock: bksLock("plan"), target: view.target?.noCommit ? "Không ký cam kết" : view.target?.plan != null ? fmt(view.target.plan) : undefined, hint: `${note22("1.1")}${es !== 0 && bksLock("plan") ? "\nCột BKS / Lãnh đạo: lấy theo số Ban Kiểm soát nhập ở Thông tin cụm công trình." : ""}\nCụm không ký cam kết: tick ô bên dưới (Tiêu chí 01 Không áp dụng, cụm không xét thi đua).` })}
           <tr>{meta && <td className="font-mono text-xs">1.1a</td>}<td colSpan={meta ? 4 : 1} className="text-sm">Cụm không ký cam kết sản lượng (Tiêu chí 01 Không áp dụng — không xét thi đua)</td>
             {ks.map((k) => <td key={k} colSpan={span(k)} className={sc(k, true)}>{k === es && draft && !bksLock("noCommit")
               ? <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!draft.noCommit} onChange={(e) => setAny({ noCommit: e.target.checked || undefined })} /> Không ký cam kết</label>
               : <span className="text-sm">{cols[k].input?.noCommit ? "Không ký cam kết" : ""}{k === 0 && view.target && l1Own("noCommit") && !!view.target.noCommit !== !!cols[0].input?.noCommit && <span className="tgt-ref is-off">BKS: {view.target.noCommit ? "Không ký cam kết" : "Có cam kết"} ≠</span>}</span>}</td>)}</tr>
-          {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { lock: bksLock("actualSL"), note: "—", target: view.target?.plan != null ? `${fmt(view.target.plan)} (100% KH)` : "100% KH", hint: "Doanh thu theo sản lượng hoàn thành, lũy kế đến ngày chốt số liệu." })}
+          {fieldRow("1.2", "Sản lượng thực hiện trong năm (doanh thu theo sản lượng hoàn thành)", "Tỷ đồng", "actualSL", { lock: bksLock("actualSL"), note: "—", target: view.target?.plan != null ? `${fmt(view.target.plan)} (100% KH)` : "100% KH", hint: note22("1.2") })}
           {sumRow("1.3 Tỷ lệ sản lượng thực hiện / kế hoạch", (r) => (r?.tc1Na ? "Không áp dụng" : r?.tc1Ratio != null ? fmtPct(r.tc1Ratio) : ""), false, "actual")}
           {choiceRow("1.4", `BKS đánh giá giải trình nguyên nhân chưa đạt kế hoạch (Phù hợp: +${Math.round(v.tc1Bonus * 100)}%)`, "explain", ["Phù hợp", "Không phù hợp", "Chưa có"], { lock: bksLock("explain"), target: `Phù hợp: +${Math.round(v.tc1Bonus * 100)}%`, note: "Khi dưới 100%", hint: "Chỉ cần khi tỷ lệ dưới 100%." })}
           {v.tc1Points
@@ -347,11 +356,11 @@ export default function SiteKpiSheet({ view }: { view: View }) {
         <h2 className="xf-sub smp-h">TIÊU CHÍ 02 – THEO BIÊN BẢN PHẠT CỦA CĐT <span className="muted text-sm font-normal">(tỷ trọng {cfg.weights.tc2}%)</span><SampleGuide cfg={cfg} part="tc2" /></h2>
         <div className="tbl-wrap"><table className="tbl kpi-tbl tbl-fixed" style={{ minWidth: minWidthRem(colW) }}><Cols w={colW} /><thead>{stageHead}</thead><tbody>
           {sumRow("2.1 Sản lượng hoàn thành trong năm (= mục 1.2)", (r) => (r ? fmt(cols[ks[0]]?.input?.actualSL ?? null) : ""), false, "actual")}
-          {fieldRow("2.2", "Tổng giá trị biên bản phạt của CĐT", v.penaltyUnit === "ty" ? "Tỷ đồng" : "Triệu đồng", "penalty", { lock: bksLock("penalty"), hint: "Không bị phạt nhập 0 (Tiêu chí 02 = 100 điểm)." })}
-          {fieldRow("2.3", "Tổng giá trị phạt chưa và không khắc phục được", v.penaltyUnit === "ty" ? "Tỷ đồng" : "Triệu đồng", "unresolved", { lock: bksLock("unresolved"), hint: "Không lớn hơn mục 2.2." })}
+          {fieldRow("2.2", "Tổng giá trị biên bản phạt của CĐT", v.penaltyUnit === "ty" ? "Tỷ đồng" : "Triệu đồng", "penalty", { lock: bksLock("penalty"), hint: `${note22("2.2")}\nKhông bị phạt nhập 0 (Tiêu chí 02 = 100 điểm).` })}
+          {fieldRow("2.3", "Tổng giá trị phạt chưa và không khắc phục được", v.penaltyUnit === "ty" ? "Tỷ đồng" : "Triệu đồng", "unresolved", { lock: bksLock("unresolved"), hint: `${note22("2.3")}\nKhông lớn hơn mục 2.2.` })}
           {sumRow(`2.4 Tỷ lệ phạt chưa khắc phục / sản lượng (tối đa ${cfg.tc2.max41} điểm)`, (r) => r?.tc2m24, false, "score", (r) => (r?.penaltyRate != null ? `${(r.penaltyRate * 100).toLocaleString("vi-VN", { maximumFractionDigits: 3 })}%` : ""))}
           {sumRow(`2.5 Tỷ lệ đã khắc phục (tối đa ${cfg.tc2.max42} điểm)`, (r) => (r?.tc2m42 === "NA" ? "Không áp dụng" : r?.tc2m42), false, "score", (_r, k) => { const i = cols[k].input; return i && i.penalty != null && i.unresolved != null ? (i.penalty > 0 ? fmtPct(1 - Math.min(1, i.unresolved / i.penalty)) : "Không áp dụng") : ""; })}
-          {choiceRow("2.6", `Báo cáo giải trình biên bản phạt đúng thời gian quy định (Không: × ${Math.round(v.lateFactor * 100)}%)`, "onTime", ["Có", "Không"], { hint: "Chỉ cần khi có biên bản phạt." })}
+          {choiceRow("2.6", `Báo cáo giải trình biên bản phạt đúng thời gian quy định (Không: × ${Math.round(v.lateFactor * 100)}%)`, "onTime", ["Có", "Không"], { hint: note22("2.6") })}
           {sumRow("ĐIỂM TIÊU CHÍ 02 (thang 100)", (r) => r?.tc2, true)}
         </tbody></table></div>
         <Scale title={`Mục 2.4 — phạt chưa khắc phục / sản lượng (tối đa ${cfg.tc2.max41}):`} items={[...t24.map((x) => (x.max === 0 ? `0% → ${n(x.score)}` : `≤ ${p(x.max)} → ${n(x.score)}`)), `> ${p(Math.max(...t24.map((x) => x.max)))} → ${n(v.over24)}`]} />
@@ -415,7 +424,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
                     ))}
                   </tr>
                   {/* IV.5 tự tính = doanh thu theo SL hồ sơ (BKS nhập ở Thông tin cụm công trình) ÷ SL hoàn thành — file mẫu không có dòng nhập riêng */}
-                  {c.method === "LZ" && fieldRow(`${c.code}a`, "Số HĐ đã có số liệu DT–CP thực tế hoặc TĐ3 (ít hơn số HĐ ở 1.4 thì tiêu chí trên = 0 điểm)", "HĐ", "iv1a", { int: true })}
+                  {c.method === "LZ" && fieldRow(`${c.code}a`, "Số HĐ đã có số liệu DT–CP thực tế hoặc TĐ3 (ít hơn số HĐ ở 1.4 thì tiêu chí trên = 0 điểm)", "HĐ", "iv1a", { int: true, hint: note22("IV.1a") })}
                 </Fragment>
               ))}
             </Fragment>

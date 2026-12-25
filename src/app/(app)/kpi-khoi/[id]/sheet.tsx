@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Hero, accentOf } from "../../bao-cao/visual";
 import { useRouter } from "next/navigation";
 import { CellGuide } from "@/components/cell-guide";
+import { BLOCK_NOTES_V08 } from "@/server/kpi/block-kpi-notes-v08";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { BLOCK_GROUPS, computeBlock, khtRatio, normLabel, voteRatio, type BlockCriterion, type BlockKpiConfig, type BlockKpiInput, type BlockResult, type BlockUnit, type BlockValue } from "@/server/kpi/block-kpi";
@@ -126,7 +127,9 @@ export default function BlockSheet({ view }: { view: View }) {
     const n = cols[k].input?.notes[code];
     return n ? <span className="block whitespace-pre-line break-words text-xs text-slate-600">{n}</span> : null;
   };
-  const guide = (k: number, c: BlockCriterion) => `${c.hint ?? ""}\nCách tính: ${c.rule}${k === 1 ? `\n— BKS: ${GUIDE_BKS}` : k === 2 ? `\n— Ban lãnh đạo: ${GUIDE_LEAD}` : "\n— Khối không tự ghi N/A."}`;
+  /** Ghi chú ô nhập theo file Excel V08 (theo mã Khối), không có thì dùng hướng dẫn trong mẫu KPI */
+  const hintOf = (c: BlockCriterion) => BLOCK_NOTES_V08[unit.blockCode]?.[c.code] ?? `${c.hint ?? ""}\nCách tính: ${c.rule}`.trim();
+  const guide = (k: number, c: BlockCriterion) => `${hintOf(c)}${k === 1 ? `\n— BKS: ${GUIDE_BKS}` : k === 2 ? `\n— Ban lãnh đạo: ${GUIDE_LEAD}` : "\n— Khối không tự ghi N/A."}`;
   const sc = (k: number, first = false) => `${k === es ? "kpi-col-on" : ""} kpi-s${k}${first ? " kpi-stage-start" : ""}`;
   const nc = (k: number) => `kpi-note-col ${k === es && draft ? "" : "kpi-note-col--ro"} ${sc(k)}`;
   const total = (k: number, text: React.ReactNode) => <Fragment key={k}><td className={sc(k, true)} /><td className={`text-right font-semibold tabular-nums ${sc(k)}`}>{text}</td><td className={sc(k)} /></Fragment>;
@@ -189,7 +192,7 @@ export default function BlockSheet({ view }: { view: View }) {
                         <Fragment key={c.code}>
                           <tr>
                             <td className="tabular-nums">{c.code}</td>
-                            <td><CellGuide guide={`Cách tính: ${c.rule}`} title={`${c.code}. ${c.name}`}>{c.name}<span className="kpi-hint" aria-hidden> ⓘ</span></CellGuide></td>
+                            <td><CellGuide guide={hintOf(c)} title={`${c.code}. ${c.name}`}>{c.name}<span className="kpi-hint" aria-hidden> ⓘ</span></CellGuide></td>
                             <td className="kpi-meta text-xs">{c.unit}</td><td className="kpi-meta text-right text-xs">{normLabel(c, view.plan, unit)}</td><td className="kpi-meta text-right">{c.weight}</td>
                             {ks.map((k) => (
                               <Fragment key={k}>

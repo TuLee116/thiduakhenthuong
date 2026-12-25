@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /** Xuống dòng trước các mục của hướng dẫn (giống ghi chú trong file Excel gốc) */
 export function formatGuide(text: string | null | undefined) {
-  return (text ?? "").replace(/\.\s+(?=(Cách nhập|Điểm|N\/A khi|Để trống|Nhiều dự án|Mục tiêu)[\s:=])/g, ".\n").trim();
+  // Như ghi chú Excel: mỗi phần (Cách nhập · Tính điểm · Ví dụ …) một dòng
+  return (text ?? "").replace(/(?<!\d)\.\s+(?=(Cách nhập|Tính điểm|Điểm|Ví dụ|N\/A khi|Để trống|Nhiều dự án|Mục tiêu|Lưu ý)[\s:=])/g, ".\n").trim();
 }
 
 /**

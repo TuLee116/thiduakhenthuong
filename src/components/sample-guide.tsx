@@ -1,8 +1,8 @@
 "use client";
 import { useRef } from "react";
 
-/** Dòng của bảng nhập mẫu: who = người nhập (Cấp 1 / BKS / Tự tính) · strong = dòng tổng / nhóm */
-export type SampleRow = { code: string; name: string; who?: "Cấp 1" | "BKS" | "Tự tính"; value: string; score?: string; note: string; strong?: boolean };
+/** Dòng của bảng nhập mẫu: who = người nhập (Cấp 1 / BKS / Tự tính / Tự lấy từ Thông tin cụm) · strong = dòng tổng / nhóm */
+export type SampleRow = { code: string; name: string; who?: "Cấp 1" | "BKS" | "Tự tính" | "Tự lấy"; value: string; score?: string; note: string; strong?: boolean };
 
 /** Nút "Mẫu nhập" + hộp thoại bảng nhập mẫu (số liệu giả định, điểm do bộ tính của phiếu tự tính) */
 export function SampleGuide({ title, rows, eyebrow = "Bảng nhập mẫu · Cấp 1 – tự đánh giá", warn, label = "Mẫu nhập" }: { title: string; rows: SampleRow[]; eyebrow?: string; warn?: string; label?: string }) {
