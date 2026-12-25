@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
+/** Chỉ chạy mã / tải dữ liệu từ chính hệ thống; ngoại lệ duy nhất: khung video YouTube ở trang đăng nhập */
+const csp = [
+  "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
+  "connect-src 'self'", "frame-src https://www.youtube-nocookie.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+].join("; ");
+
 const securityHeaders = [
+  ...(process.env.NODE_ENV === "production" ? [{ key: "Content-Security-Policy", value: csp }] : []), // bản dev cần eval để tải lại nóng
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "same-origin" },
@@ -11,6 +19,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  productionBrowserSourceMaps: false, // không phát hành mã nguồn gốc ra trình duyệt
   serverExternalPackages: ["@node-rs/argon2", "exceljs", "nodemailer"],
   experimental: {
     serverActions: { bodySizeLimit: "12mb" },

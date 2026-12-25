@@ -43,7 +43,9 @@ export async function login(code: string, password: string, ip: string | null): 
   };
 
   // Lần đầu đăng nhập: chỉ nhập ID, để trống mật khẩu → vào đặt mật khẩu (tài khoản chưa tự đặt mật khẩu lần nào; không áp cho quản trị)
-  const firstTime = !password && user && isFirstLogin(user);
+  // Mã tự sinh NV00001… đoán được → không cho vào lần đầu không mật khẩu bằng mã này; phải có email (ID đăng nhập) trước
+  const guessable = !!user && !user.email && /^NV\d+$/.test(user.code);
+  const firstTime = !password && user && !guessable && isFirstLogin(user);
   if (!firstTime) {
     if (!password) {
       if (user && !user.active) return fail("Tài khoản đang bị khóa. Liên hệ quản trị.");

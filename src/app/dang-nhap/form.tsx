@@ -1,5 +1,6 @@
 "use client";
 import { SignatureIntro } from "@/components/signature-intro";
+import { ScreenGuard } from "@/components/screen-guard";
 import { useState } from "react";
 import { api, ErrorBox, useHydrated } from "@/components/client";
 import { AuthTopbar } from "@/components/auth-topbar";
@@ -34,6 +35,7 @@ export default function LoginForm({ domain, next, logo, texts }: { domain: strin
   }
   return (
     <main className="auth-bg auth-bg--login">
+      <ScreenGuard />
       <SignatureIntro />
       <AuthTopbar homeHref={null} />
       <form onSubmit={submit} className="auth-card space-y-4">

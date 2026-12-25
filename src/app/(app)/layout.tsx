@@ -17,6 +17,7 @@ import { prisma } from "@/lib/db";
 import { periodScope } from "@/lib/demo";
 import { loginId } from "@/lib/email";
 import { NameWatermark } from "@/components/name-watermark";
+import { ScreenGuard } from "@/components/screen-guard";
 import { Role } from "@prisma/client";
 import { isLevel2, isLevel3 } from "@/lib/levels";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -117,6 +118,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <RowLinkNav />
       {/* Watermark tên: chỉ Cấp 1 (đại diện / người đánh giá) — không áp cho BKS (Cấp 2) và Lãnh đạo (Cấp 3), kể cả khi kiêm Cấp 1 */}
       <NameWatermark name={a.fullName} show={(rep || a.roles.has(Role.MANAGER)) && !isLevel2(a) && !isLevel3(a)} />
+      {/* Chống sao chép: mọi người, trừ chủ hệ thống và người có quyền quản trị (cần chép số liệu để xử lý) */}
+      {!a.isOwner && !a.roles.has(Role.ADMIN) && a.adminModules.size === 0 && <ScreenGuard />}
       {children}
     </AppShell>
   );

@@ -42,6 +42,13 @@ describe("Tài khoản và đăng nhập", () => {
     await expectCode(login("CHT", "", "2.2.2.2"), "UNAUTHENTICATED");
   });
 
+  it("Mã nội bộ tự sinh NV00001… (đoán được): không vào lần đầu bằng mật khẩu trống; có email rồi thì vào bằng ID", async () => {
+    const u = await prisma.user.create({ data: { code: "NV00015", fullName: "CBNV chưa email", positionId: f.emp.positionId, gradeId: f.emp.gradeId, departmentId: f.emp.departmentId, locationId: f.emp.locationId } });
+    await expectCode(login("NV00015", "", "4.4.4.4"), "UNAUTHENTICATED");
+    await prisma.user.update({ where: { id: u.id }, data: { email: "cbnvmoi@tanminhnhan.com.vn" } });
+    expect((await login("cbnvmoi", "", "4.4.4.4")).userId).toBe(u.id);
+  });
+
   it("Lần đầu đăng nhập: chỉ ID, để trống mật khẩu → đặt mật khẩu (không hỏi mật khẩu cũ); sau đó bắt buộc mật khẩu; quản trị không áp dụng", async () => {
     const u = await prisma.user.update({ where: { id: f.tpA.id }, data: { isTempPassword: true, passwordChangedAt: null, tempPasswordExpires: new Date(Date.now() - 1000) } });
     const first = await login(u.code, "", "3.3.3.3");
