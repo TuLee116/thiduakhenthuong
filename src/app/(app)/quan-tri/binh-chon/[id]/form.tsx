@@ -14,7 +14,7 @@ type Campaign = {
   departmentIds: string[]; blockIds: string[]; requireAll: boolean; minTargets: number; excludeOwnUnit: boolean;
   voterGradeIds: string[]; voterPositionIds: string[]; voterUserIds: string[]; openedAt: string | null; closedAt: string | null;
 };
-type Part = { eligible: number; voted: number; extraVoters: number; rows: { id: string; code: string; fullName: string; department: string; grade: string; position: string; submittedAt: string | null }[] };
+type Part = { eligible: number; voted: number; extraVoters: number; rows: { id: string; code: string | null; fullName: string; department: string; grade: string; position: string; submittedAt: string | null }[] };
 
 const STATUS = { DRAFT: "Đang cấu hình", OPEN: "Đang bình chọn", CLOSED: "Đã đóng" };
 
@@ -135,11 +135,11 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
         <p className="muted">Danh sách theo cấu hình đã lưu. Không hiển thị điểm từng phiếu.</p>
         <div className="tbl-wrap">
           <table className="tbl">
-            <thead><tr><th>ID</th><th>Họ tên</th><th className="hidden md:table-cell">Phòng ban</th><th>Bậc</th><th className="hidden md:table-cell">Chức vụ</th><th>Đã gửi</th></tr></thead>
+            <thead><tr><th>ID đăng nhập</th><th>Họ tên</th><th className="hidden md:table-cell">Phòng ban</th><th>Bậc</th><th className="hidden md:table-cell">Chức vụ</th><th>Đã gửi</th></tr></thead>
             <tbody>
               {voters.map((r) => (
                 <tr key={r.id}>
-                  <td className="font-mono text-xs">{r.code}</td><td>{r.fullName}</td><td className="hidden md:table-cell">{r.department}</td><td>{r.grade}</td><td className="hidden md:table-cell">{r.position}</td>
+                  <td className="font-mono text-xs">{r.code ?? <span className="font-sans text-amber-700" title="Chưa có email nên chưa đăng nhập được để bình chọn">Chưa có email</span>}</td><td>{r.fullName}</td><td className="hidden md:table-cell">{r.department}</td><td>{r.grade}</td><td className="hidden md:table-cell">{r.position}</td>
                   <td className="text-xs">{r.submittedAt ? fmtDateTime(r.submittedAt) : <span className="text-amber-700">Chưa</span>}</td>
                 </tr>
               ))}

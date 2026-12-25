@@ -230,7 +230,7 @@ export async function participation(campaignId: string) {
   ]);
   const voted = new Map(ballots.map((b) => [b.voterId, b.submittedAt]));
   const rows = eligible.map((u) => ({
-    id: u.id, code: u.email ? loginId(u.email) : u.code, fullName: u.fullName, department: u.department.name, grade: u.grade.code, position: u.position.name,
+    id: u.id, code: u.email ? loginId(u.email) : null, fullName: u.fullName, department: u.department.name, grade: u.grade.code, position: u.position.name,
     submittedAt: voted.get(u.id) ?? null,
   }));
   // Người đã bầu nhưng nay không còn đủ điều kiện (đổi cấp bậc...) vẫn được tính phiếu

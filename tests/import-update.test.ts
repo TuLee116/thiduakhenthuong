@@ -92,6 +92,13 @@ describe("Nhập Excel — cập nhật theo email + vai trò mặc định theo
     await commitImport(f.adminA, r2.batchId);
     expect(await prisma.user.count({ where: { fullName: { in: ["Lê Văn Đánh Giá", "lê văn đánh giá"] } } })).toBe(1);
 
+    // Bổ sung email cho người đã có (chưa có email) → cập nhật đúng người, điền email, không tạo người trùng
+    const r2b = await previewImport(f.adminA, "ds2b.xlsx", await xlsx([[1, "Lê Văn Đánh Giá", "levandanhgia", "KS", "B1", "QL", "", "", ""]]));
+    expect(r2b).toMatchObject({ errorCount: 0, summary: { create: 0, update: 1 } });
+    expect(r2b.rows[0].changes).toContain("Thêm email");
+    await commitImport(f.adminA, r2b.batchId);
+    expect(await prisma.user.findMany({ where: { fullName: { in: ["Lê Văn Đánh Giá", "lê văn đánh giá"] } }, select: { id: true, email: true } })).toEqual([{ id: u.id, email: "levandanhgia@tanminhnhan.com.vn" }]);
+
     // Trùng tên trong file → lỗi; trùng tên trong hệ thống → phải ghi Mã CBNV
     const r3 = await previewImport(f.adminA, "ds3.xlsx", await xlsx([[1, "Trần Thị Hai", "", "KS", "B1", "KT", "", "", ""], [2, "Trần Thị Hai", "", "KS", "B1", "KT", "", "", ""]]));
     expect(r3.rows[1].errors.join()).toContain("trùng với dòng 2");

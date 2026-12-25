@@ -155,7 +155,7 @@ async function parse(buf: Buffer): Promise<Record<Key, string>[]> {
   return out;
 }
 
-type Ref = { positionId: string; gradeId: string; departmentId: string; locationId: string; siteId: string | null; projectIds: string[]; projectWeights: Record<string, number>; roles: Role[]; userId?: string };
+type Ref = { positionId: string; gradeId: string; departmentId: string; locationId: string; siteId: string | null; projectIds: string[]; projectWeights: Record<string, number>; roles: Role[]; userId?: string; hadEmail?: boolean };
 const CREATABLE = CREATABLE_ROLES as readonly Role[];
 const DEFAULTABLE = POSITION_DEFAULT_ROLES as readonly Role[];
 
@@ -213,6 +213,17 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     if (data.code && seen.has(data.code)) errors.push(`Mã CBNV trùng với dòng ${seen.get(data.code)}`);
     else if (data.code) seen.set(data.code, Number(r.__row));
     let cur = data.email ? byEmail.get(data.email) : undefined;
+    // Có email nhưng chưa ai mang email đó: tìm người đã có (chưa có email) theo Mã CBNV / họ tên để ĐIỀN email, không tạo người trùng
+    if (data.email && !cur && data.fullName) {
+      const k = nameKey(data.fullName);
+      const noMail = (u: { email: string | null }) => !u.email;
+      if (data.code) cur = [byCode.get(data.code)].find((u) => u && noMail(u));
+      else {
+        const m = (byName.get(k) ?? []).filter(noMail);
+        if (m.length > 1) errors.push(`Có ${m.length} người cùng tên “${data.fullName}” chưa có email (mã ${m.map((x) => x.code).join(", ")}) — ghi Mã CBNV để chỉ đúng người`);
+        else cur = m[0];
+      }
+    }
     if (!data.email && data.fullName) {
       const k = nameKey(data.fullName); // giữ dấu: Vĩnh ≠ Vinh
       if (seenName.has(k)) errors.push(`Họ tên trùng với dòng ${seenName.get(k)} — ghi Mã CBNV hoặc email để phân biệt`);
@@ -290,12 +301,13 @@ async function validate(rows: Record<Key, string>[]): Promise<(ImportRow & { ref
     const curRoles = (cur?.roles ?? []).map((x) => x.role).filter((x) => CREATABLE.includes(x));
     const base = cur && !data.roles ? curRoles : pr.roles;
     const roles = [...new Set([...base, ...(pos?.defaultRoles ?? []).filter((x) => DEFAULTABLE.includes(x))])].filter((x) => CREATABLE.includes(x));
-    const ref = pos && grade && dept && locationId ? { positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId, projectIds, projectWeights: weights, roles, userId: cur?.id } : undefined;
+    const ref = pos && grade && dept && locationId ? { positionId: pos.id, gradeId: grade.id, departmentId: dept.id, locationId, siteId, projectIds, projectWeights: weights, roles, userId: cur?.id, hadEmail: !!cur?.email } : undefined;
     let action: ImportAction = "create";
     const changes: string[] = [];
     if (cur) {
       if (ref) {
         if (cur.fullName !== data.fullName) changes.push("Họ tên");
+        if (data.email && !cur.email) changes.push("Thêm email");
         if (cur.positionId !== ref.positionId) changes.push("Chức vụ");
         if (cur.gradeId !== ref.gradeId) changes.push("Cấp bậc");
         if (cur.departmentId !== ref.departmentId) changes.push("Phòng ban");
@@ -355,7 +367,7 @@ export async function commitImport(admin: Actor, batchId: string) {
         const ref = r.ref!, userId = ref.userId!;
         await tx.user.update({
           where: { id: userId },
-          data: { fullName: r.data.fullName, positionId: ref.positionId, gradeId: ref.gradeId, departmentId: ref.departmentId, locationId: ref.locationId, siteId: ref.siteId, projects: { set: ref.projectIds.map((id) => ({ id })) }, projectWeights: ref.projectWeights, ...(r.data.note ? { note: r.data.note } : {}) },
+          data: { fullName: r.data.fullName, ...(r.data.email && !ref.hadEmail ? { email: r.data.email } : {}), positionId: ref.positionId, gradeId: ref.gradeId, departmentId: ref.departmentId, locationId: ref.locationId, siteId: ref.siteId, projects: { set: ref.projectIds.map((id) => ({ id })) }, projectWeights: ref.projectWeights, ...(r.data.note ? { note: r.data.note } : {}) },
         });
         const have = (await tx.userRole.findMany({ where: { userId }, select: { role: true } })).map((x) => x.role).filter((x) => CREATABLE.includes(x));
         const removed = have.filter((x) => !ref.roles.includes(x));
