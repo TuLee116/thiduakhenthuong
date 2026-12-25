@@ -124,7 +124,7 @@ export async function parseV8Workbook(buffer: Buffer, cfg: SiteKpiConfig, siteCo
   // Tìm các phiếu: dòng có mã "1.1" ở cột B (bỏ dòng 1.1 của checklist bước 6 — ô G là công thức)
   const blocks: { start: number; code: string }[] = [];
   ws.eachRow((row, r) => { if (String(val(row.getCell("B")) ?? "").trim() === "1.1" && !isFormula(row.getCell("G"))) blocks.push({ start: r, code: String(val(row.getCell("G")) ?? "").trim() }); });
-  if (!blocks.length) throw invalid("File không đúng mẫu V8: không thấy phiếu nào (mục 1.1 Mã cụm)");
+  if (!blocks.length) throw invalid("File không đúng mẫu phiếu KPI cụm: không thấy phiếu nào (thiếu mã cụm)");
   const pick = blocks.find((b) => b.code.toUpperCase() === siteCode.toUpperCase()) ?? blocks.find((b) => b.code) ?? blocks[0];
   const idx = blocks.indexOf(pick);
   const end = blocks[idx + 1]?.start ?? ws.rowCount + 1;

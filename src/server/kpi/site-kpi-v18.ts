@@ -312,7 +312,7 @@ export const SITE_KPI_V18_RAW = {
    "allowNa": true,
    "resetK": false,
    "naWhen": "Trong năm chưa đến đợt thanh toán theo hợp đồng.",
-   "hint": "Không nhập, tự tính = doanh thu theo sản lượng hồ sơ ÷ doanh thu theo sản lượng hoàn thành (sheet 4). Dưới 70%: 0 điểm. Từ 70%: điểm = điểm tối đa × thực tế ÷ mục tiêu Ví dụ: Mục tiêu 90%, thực tế 80% → 3 × 80% ÷ 90% = 2.67 điểm; thực tế 65% → 0 điểm; đạt từ mục tiêu → 3 điểm.",
+   "hint": "Không nhập, tự tính = doanh thu theo sản lượng hồ sơ ÷ doanh thu theo sản lượng hoàn thành (Thông tin cụm công trình). Dưới 70%: 0 điểm. Từ 70%: điểm = điểm tối đa × thực tế ÷ mục tiêu Ví dụ: Mục tiêu 90%, thực tế 80% → 3 × 80% ÷ 90% = 2.67 điểm; thực tế 65% → 0 điểm; đạt từ mục tiêu → 3 điểm.",
    "source": ""
   }
  ],

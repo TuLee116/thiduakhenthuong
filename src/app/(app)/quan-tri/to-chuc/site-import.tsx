@@ -49,7 +49,7 @@ export default function SiteImport() {
       <summary className="ik-head cursor-pointer">
         <div className="min-w-0">
           <h2 className="ik-title">⬆ Nhập Cụm công trình & Công trình từ Excel</h2>
-          <p className="ik-lead">Danh sách công trình của mỗi cụm trong file thay thế danh sách cũ. Đọc được file danh mục hoặc file KPI cụm (sheet 4).</p>
+          <p className="ik-lead">Danh sách công trình của mỗi cụm trong file thay thế danh sách cũ. Dùng file danh mục cụm – công trình.</p>
         </div>
       </summary>
       <div className="mt-3 space-y-3">

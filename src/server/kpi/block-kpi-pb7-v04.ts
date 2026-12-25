@@ -192,7 +192,7 @@ export const BLOCK_KPI_PB7_V04: BlockKpiConfig = {
           "method": "BC",
           "pct": true,
           "rule": "Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.",
-          "hint": "Cách nhập: Tự lấy tỷ lệ bình chọn ở sheet 2, mục 2. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Ban không tự ghi N/A; Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Khối Hành chính Nhân sự - TH kiểm phiếu"
+          "hint": "Cách nhập: Hệ thống điền tỷ lệ theo kết quả bình chọn. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Ban không tự ghi N/A; Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Khối Hành chính Nhân sự - TH kiểm phiếu"
         }
       ],
       "dkkc": [],
@@ -215,7 +215,7 @@ export const BLOCK_KPI_PB7_V04: BlockKpiConfig = {
           "method": "KH",
           "pct": false,
           "rule": "Thực hiện ÷ kế hoạch: dưới 75% = 0; 75% đến dưới 100% theo bậc 5% (85% → 85% × 25); từ 100%: 25 điểm.",
-          "hint": "Cách nhập: Nhập giá trị thực hiện trong năm (tỷ đồng). Kế hoạch lấy ở sheet 3, mục 2.\nCách tính điểm: Thực hiện ÷ kế hoạch: dưới 75% = 0; 75% đến dưới 100% theo bậc 5% (85% → 85% × 25); từ 100%: 25 điểm.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Hợp đồng đã ký; thông báo trúng thầu; kế hoạch đấu thầu năm đã duyệt · Xác nhận: Khối Tài chính - Kế toán, Ban lãnh đạo"
+          "hint": "Cách nhập: Nhập giá trị thực hiện trong năm (tỷ đồng). Kế hoạch theo số kế hoạch của Khối trên phiếu.\nCách tính điểm: Thực hiện ÷ kế hoạch: dưới 75% = 0; 75% đến dưới 100% theo bậc 5% (85% → 85% × 25); từ 100%: 25 điểm.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Hợp đồng đã ký; thông báo trúng thầu; kế hoạch đấu thầu năm đã duyệt · Xác nhận: Khối Tài chính - Kế toán, Ban lãnh đạo"
         },
         {
           "code": "2.1",
@@ -341,7 +341,7 @@ export const BLOCK_KPI_PB7_V04: BlockKpiConfig = {
           "method": "BC",
           "pct": true,
           "rule": "Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.",
-          "hint": "Cách nhập: Tự lấy tỷ lệ bình chọn ở sheet 2, mục 2. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
+          "hint": "Cách nhập: Hệ thống điền tỷ lệ theo kết quả bình chọn. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
         }
       ],
       "dkkc": [],
@@ -493,7 +493,7 @@ export const BLOCK_KPI_PB7_V04: BlockKpiConfig = {
           "method": "BC",
           "pct": true,
           "rule": "Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.",
-          "hint": "Cách nhập: Tự lấy tỷ lệ bình chọn ở sheet 2, mục 2. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
+          "hint": "Cách nhập: Hệ thống điền tỷ lệ theo kết quả bình chọn. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
         }
       ],
       "dkkc": []
@@ -655,7 +655,7 @@ export const BLOCK_KPI_PB7_V04: BlockKpiConfig = {
           "method": "BC",
           "pct": true,
           "rule": "Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.",
-          "hint": "Cách nhập: Tự lấy tỷ lệ bình chọn ở sheet 2, mục 2. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
+          "hint": "Cách nhập: Hệ thống điền tỷ lệ theo kết quả bình chọn. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
         }
       ],
       "dkkc": []
@@ -808,7 +808,7 @@ export const BLOCK_KPI_PB7_V04: BlockKpiConfig = {
           "method": "BC",
           "pct": true,
           "rule": "Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.",
-          "hint": "Cách nhập: Tự lấy tỷ lệ bình chọn ở sheet 2, mục 2. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
+          "hint": "Cách nhập: Hệ thống điền tỷ lệ theo kết quả bình chọn. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
         }
       ],
       "dkkc": []
@@ -830,7 +830,7 @@ export const BLOCK_KPI_PB7_V04: BlockKpiConfig = {
           "method": "KH",
           "pct": false,
           "rule": "Thực hiện ÷ kế hoạch: dưới 75% = 0; 75% đến dưới 100% theo bậc 5% (85% → 85% × 25); từ 100%: 25 điểm.",
-          "hint": "Cách nhập: Nhập giá trị thực hiện trong năm (tỷ đồng). Kế hoạch lấy ở sheet 3, mục 2.\nCách tính điểm: Thực hiện ÷ kế hoạch: dưới 75% = 0; 75% đến dưới 100% theo bậc 5% (85% → 85% × 25); từ 100%: 25 điểm.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Biên bản nghiệm thu, bàn giao; báo cáo sản lượng · Xác nhận: Khối Kinh tế - Kế hoạch, Khối Tài chính - Kế toán"
+          "hint": "Cách nhập: Nhập giá trị thực hiện trong năm (tỷ đồng). Kế hoạch theo số kế hoạch của Khối trên phiếu.\nCách tính điểm: Thực hiện ÷ kế hoạch: dưới 75% = 0; 75% đến dưới 100% theo bậc 5% (85% → 85% × 25); từ 100%: 25 điểm.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Biên bản nghiệm thu, bàn giao; báo cáo sản lượng · Xác nhận: Khối Kinh tế - Kế hoạch, Khối Tài chính - Kế toán"
         },
         {
           "code": "2.1",
@@ -956,7 +956,7 @@ export const BLOCK_KPI_PB7_V04: BlockKpiConfig = {
           "method": "BC",
           "pct": true,
           "rule": "Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.",
-          "hint": "Cách nhập: Tự lấy tỷ lệ bình chọn ở sheet 2, mục 2. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
+          "hint": "Cách nhập: Hệ thống điền tỷ lệ theo kết quả bình chọn. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
         }
       ],
       "dkkc": [],
@@ -1120,7 +1120,7 @@ export const BLOCK_KPI_PB7_V04: BlockKpiConfig = {
           "method": "BC",
           "pct": true,
           "rule": "Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.",
-          "hint": "Cách nhập: Tự lấy tỷ lệ bình chọn ở sheet 2, mục 2. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
+          "hint": "Cách nhập: Hệ thống điền tỷ lệ theo kết quả bình chọn. BKS, Ban lãnh đạo gõ đè được.\nCách tính điểm: Tỷ lệ = (Xuất sắc + 0,8 × Tốt) ÷ số cán bộ đã bình chọn. Dưới 70% = 0; từ 70%: 10 × tỷ lệ.\nĐể trống: 0 điểm.\nN/A: Khối không tự ghi N/A; BKS, Ban lãnh đạo ghi N/A khi cả năm không phát sinh nghiệp vụ hoặc chưa được giao kế hoạch. Đã phát sinh mà không có chứng từ: 0 điểm.\nChứng từ: Phiếu bình chọn cuối năm · Xác nhận: Ban Kiểm soát kiểm phiếu"
         }
       ],
       "dkkc": []

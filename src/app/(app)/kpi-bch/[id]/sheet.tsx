@@ -181,7 +181,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
       {local.banner}
       <Hero eyebrow={`Phiếu chấm · Giải 3 · ${view.snapshot.title.name} (cấp ${view.snapshot.title.grade})`} title={view.snapshot.fullName}
         meta={<><span className={`badge ${st.cls}`}>{st.label}</span><span>{view.snapshot.site ? view.snapshot.site.name : "Chưa gắn cụm"} · {view.period.name}</span></>}
-        actions={<><Link href="/kpi-bch" className="btn btn-sm no-underline">← Danh sách</Link>{nominationId && <Link href={`/de-xuat/${nominationId}`} className="btn btn-sm no-underline">Phiếu đề xuất →</Link>}{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết theo mẫu B4, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link></>} />
+        actions={<><Link href="/kpi-bch" className="btn btn-sm no-underline">← Danh sách</Link>{nominationId && <Link href={`/de-xuat/${nominationId}`} className="btn btn-sm no-underline">Phiếu đề xuất →</Link>}{view.excel && <a href={`/api/kpi-bch/${view.id}/export`} className="btn btn-sm no-underline" title="Phiếu chi tiết, có cột BKS và khối ký (chỉ quản trị)">⬇ Xuất Excel phiếu</a>}<Link href="/huong-dan#cap-1" className="btn btn-sm no-underline">? Hướng dẫn</Link></>} />
       {view.group && (
         <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950/40">
           <div className="font-semibold">{view.group.merged ? <>Kiêm nhiệm — phiếu gộp {view.group.parts.length} người chấm Cấp 1</> : view.group.part ? <>Kiêm nhiệm — bản chấm Cấp 1 độc lập của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b> (chỉ xem)</> : <>Kiêm nhiệm — phiếu Cấp 1 của <b>{view.group.parts.find((x) => x.current)?.assessor ?? "—"}</b>, trọng số <b title={exactW(view.group.weight)}>{fmtW(view.group.weight)}</b></>}</div>
@@ -231,7 +231,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
       {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{colName(focus)}</b>. Mở trên máy tính để xem đủ {view.visibleStages.length} cột.</p>}
       {es !== null && view.excel && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <label className="btn btn-sm cursor-pointer">⬆ Nhập từ file Excel mẫu KPI cá nhân
+          <label className="btn btn-sm cursor-pointer">⬆ Nhập từ file Excel
             <input type="file" accept=".xlsx" className="sr-only" disabled={busy} onChange={async (e) => {
               const file = e.target.files?.[0]; e.target.value = ""; if (!file) return;
               setBusy(true); setErr(null); setMsg(null);

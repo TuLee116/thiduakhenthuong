@@ -51,8 +51,8 @@ export function SampleGuide({ cfg, part }: { cfg: SiteKpiConfig; part: "tc1" | "
   if (part === "tc1") {
     title = "Tiêu chí 01 – Theo sản lượng";
     rows.push(
-      { code: "1.1", name: "Kế hoạch sản lượng năm của cụm", who: "Tự lấy", value: `${num(SAMPLE.plan)} tỷ`, note: "Tự lấy từ Thông tin cụm công trình (BKS nhập): doanh thu theo sản lượng cam kết năm 2026 = tháng 1–6 + cam kết tháng 7–12. Ban Lãnh đạo duyệt kế hoạch khác thì gõ đè." },
-      { code: "1.2", name: "Sản lượng thực hiện trong năm", who: "Tự lấy", value: `${num(SAMPLE.actualSL)} tỷ`, note: "Tự lấy từ Thông tin cụm công trình: doanh thu theo sản lượng hoàn thành năm 2026 = tháng 1–11 + tháng 12." },
+      { code: "1.1", name: "Kế hoạch sản lượng năm của cụm", who: "Cấp 1", value: `${num(SAMPLE.plan)} tỷ`, note: "BCH cung cấp theo sản lượng cam kết năm 2026 = tháng 1–6 + cam kết tháng 7–12. Ban Lãnh đạo duyệt kế hoạch khác thì cung cấp theo kế hoạch đã duyệt." },
+      { code: "1.2", name: "Sản lượng thực hiện trong năm", who: "Cấp 1", value: `${num(SAMPLE.actualSL)} tỷ`, note: "BCH cung cấp theo sản lượng thực tế thi công năm 2026 = tháng 1–11 + tháng 12." },
       { code: "1.3", name: "Tỷ lệ sản lượng thực hiện / kế hoạch", who: "Tự tính", value: r.tc1Ratio != null ? pct(r.tc1Ratio) : "—", note: `${num(SAMPLE.actualSL)} ÷ ${num(SAMPLE.plan)} → bậc từ 90% đến dưới 95%.` },
       { code: "1.4", name: "BKS đánh giá giải trình chưa đạt kế hoạch", who: "BKS", value: "Phù hợp", note: `Chỉ khi dưới 100%. Cấp 1 gửi giải trình (vd: CĐT dừng thi công hạng mục B 2 tháng); BKS ghi “Giải trình phù hợp” ở Thông tin cụm → điểm × ${(1 + (v?.tc1Bonus ?? 0)).toLocaleString("vi-VN", { minimumFractionDigits: 2 })}.` },
       { code: "", name: "ĐIỂM TIÊU CHÍ 01", who: "Tự tính", value: "", score: pts(v?.tc1Points ? r.tc1w : r.tc1), note: "Điểm theo bậc × (1 + thưởng giải trình), không vượt điểm tối đa. Cụm không ký cam kết: Không áp dụng, không xét thi đua.", strong: true },
@@ -60,9 +60,9 @@ export function SampleGuide({ cfg, part }: { cfg: SiteKpiConfig; part: "tc1" | "
   } else if (part === "tc2") {
     title = "Tiêu chí 02 – Theo biên bản phạt của CĐT";
     rows.push(
-      { code: "2.1", name: "Sản lượng hoàn thành trong năm", who: "Tự lấy", value: `${num(SAMPLE.actualSL)} tỷ`, note: "Tự lấy từ Thông tin cụm công trình (= mục 1.2) — mẫu số tỷ lệ phạt." },
-      { code: "2.2", name: "Tổng giá trị biên bản phạt của CĐT", who: "Tự lấy", value: `${num(SAMPLE.penalty)} ${unit}`, note: "Tự lấy từ Thông tin cụm công trình (BKS nhập): 03 biên bản phạt CĐT trong năm." },
-      { code: "2.3", name: "Phạt chưa và không khắc phục được", who: "Tự lấy", value: `${num(SAMPLE.unresolved)} ${unit}`, note: "Tự lấy từ Thông tin cụm công trình: 01 biên bản chưa được CĐT xóa, chưa giảm." },
+      { code: "2.1", name: "Sản lượng hoàn thành trong năm", who: "Tự tính", value: `${num(SAMPLE.actualSL)} tỷ`, note: "Bằng mục 1.2 — mẫu số tỷ lệ phạt, không nhập." },
+      { code: "2.2", name: "Tổng giá trị biên bản phạt của CĐT", who: "Cấp 1", value: `${num(SAMPLE.penalty)} ${unit}`, note: "BCH cung cấp theo tổng giá trị 03 biên bản phạt CĐT trong năm." },
+      { code: "2.3", name: "Phạt chưa và không khắc phục được", who: "Cấp 1", value: `${num(SAMPLE.unresolved)} ${unit}`, note: "BCH cung cấp theo giá trị 01 biên bản chưa được CĐT xóa, chưa giảm." },
       { code: "2.4", name: "Tỷ lệ phạt chưa khắc phục / sản lượng", who: "Tự tính", value: r.penaltyRate != null ? pct(r.penaltyRate) : "—", score: pts(r.tc2m24), note: `${num(SAMPLE.unresolved)} ÷ ${num(SAMPLE.actualSL)} → mốc ≤ 0,15%.` },
       { code: "2.5", name: "Tỷ lệ đã khắc phục", who: "Tự tính", value: SAMPLE.penalty ? pct(1 - (SAMPLE.unresolved ?? 0) / SAMPLE.penalty) : "—", score: pts(r.tc2m42), note: `1 − ${num(SAMPLE.unresolved)} ÷ ${num(SAMPLE.penalty)} → mốc ≥ 50%.` },
       { code: "2.6", name: "Gởi báo cáo giải trình biên bản phạt", who: "Cấp 1", value: "Có", note: `Chọn Có khi các công trình gởi giải trình đúng thời gian quy định. Chọn Không khi từ 2 công trình trở lên không gởi đúng hạn → Tiêu chí 02 × ${Math.round((v?.lateFactor ?? 0.85) * 100)}%; để trống cũng tính như Không. Cụm không bị phạt: bỏ trống.` },

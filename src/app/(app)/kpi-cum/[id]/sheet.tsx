@@ -279,7 +279,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       {es !== null && view.excel && !v18 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <label className="btn btn-sm cursor-pointer">
-            ⬆ Nhập từ file Excel mẫu V8
+            ⬆ Nhập từ file Excel
             <input type="file" accept=".xlsx" className="sr-only" disabled={busy} onChange={async (e) => {
               const file = e.target.files?.[0]; e.target.value = "";
               if (!file) return;

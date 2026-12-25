@@ -22,7 +22,7 @@ export default async function Page() {
       <div>
         <Link href="/kpi-cum" className="text-sm no-underline">← Danh sách phiếu KPI cụm</Link>
         <h1 className="!mb-1">Hướng dẫn chấm KPI tập thể Cụm công trình</h1>
-        <p className="muted text-sm">Theo mẫu V8 ({cfg.criteria.length} tiêu chí). Đợt xét có thể dùng mẫu khác — khi đó con số trên phiếu là chuẩn.</p>
+        <p className="muted text-sm">Con số (điểm, hạn mức, tiêu chí) hiện trên phiếu của đợt xét là chuẩn.</p>
       </div>
 
       <section className="card space-y-3">
@@ -30,7 +30,7 @@ export default async function Page() {
         <div className="tbl-wrap"><table className="tbl">
           <thead><tr><th className="w-10">Bước</th><th>Người thực hiện</th><th>Việc cần làm</th><th>Khi xong bấm</th></tr></thead>
           <tbody>
-            <tr><td>1</td><td><b>BCH</b> (GĐDA/GĐĐH, CHT được phân công)</td><td>Nhập số liệu thực tế cột <b>BCH tự đánh giá</b> — nhập tay hoặc nhập file Excel mẫu V8</td><td>Gửi BKS kiểm tra</td></tr>
+            <tr><td>1</td><td><b>BCH</b> (GĐDA/GĐĐH, CHT được phân công)</td><td>Nhập số liệu thực tế cột <b>BCH tự đánh giá</b> — nhập trực tiếp trên phiếu</td><td>Gửi BKS kiểm tra</td></tr>
             <tr><td>2</td><td><b>BKS</b> kiểm tra</td><td>Số liệu BCH được điền sẵn sang cột BKS; chỉ sửa ô sai (ô sửa hiện chữ đỏ). Có thể trả lại BCH kèm lý do</td><td>Xác nhận → BLĐ</td></tr>
             <tr><td>3</td><td><b>BLĐ</b> chốt</td><td>Số liệu BKS được điền sẵn sang cột BLĐ; điều chỉnh nếu cần. Có thể trả lại BKS kiểm tra lại</td><td>Chốt phiếu</td></tr>
           </tbody>
@@ -61,11 +61,11 @@ export default async function Page() {
       </section>
 
       <section className="card space-y-3">
-        <h2>3. Nhập từ file Excel mẫu V8 (chỉ quản trị)</h2>
-        <p className="text-sm text-slate-700">Người chấm nhập trực tiếp trên phiếu; rê chuột (hoặc bấm) vào từng ô để xem hướng dẫn như ghi chú trong file Excel gốc. Nhập / xuất Excel chỉ dành cho quản trị.</p>
+        <h2>3. Nhập từ file Excel (chỉ quản trị)</h2>
+        <p className="text-sm text-slate-700">Người chấm nhập trực tiếp trên phiếu; rê chuột (hoặc bấm) vào từng ô để xem hướng dẫn cách nhập và cách tính điểm. Nhập / xuất Excel chỉ dành cho quản trị.</p>
         <ol className="list-decimal space-y-1.5 pl-5 text-sm text-slate-700">
-          <li>Mở phiếu, bấm <b>⬆ Nhập từ file Excel mẫu V8</b>, chọn file <code>.xlsx</code>.</li>
-          <li>Hệ thống đọc sheet <i>“3. Bảng chấm chi tiết”</i>, tìm phiếu có <b>mã cụm (mục 1.1)</b> trùng với cụm đang chấm và lấy đúng cột của bạn: BCH = cột G, BKS = cột I, BLĐ = cột K.</li>
+          <li>Mở phiếu, bấm <b>⬆ Nhập từ file Excel</b>, chọn file <code>.xlsx</code> xuất từ hệ thống.</li>
+          <li>Hệ thống tìm phiếu có <b>mã cụm</b> trùng với cụm đang chấm và lấy đúng cột của bạn (BCH, BKS hoặc BLĐ).</li>
           <li>Kiểm tra lại số liệu trên màn hình rồi bấm <b>Lưu</b> — file chỉ điền vào phiếu, chưa lưu.</li>
         </ol>
         <p className="text-sm text-slate-700">Thông báo <span className="rounded bg-amber-50 px-1 text-amber-800">màu vàng</span> nghĩa là mã cụm trong file không trùng (hệ thống đã lấy phiếu đầu tiên) hoặc có tiêu chí không đọc được — cần xem lại trước khi lưu.</p>

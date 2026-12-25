@@ -2,7 +2,7 @@
 /**
  * THÔNG TIN CỤM CÔNG TRÌNH (BKS thiết lập) — như sheet "4. Thông tin cụm công trình" của file KPI cụm:
  * số công trình, giá trị HĐ, kế hoạch SL cam kết / không ký, SL hoàn thành, DT theo SL hồ sơ, biên bản phạt, giải trình, nhận xét.
- * Phiếu cụm tự lấy và khoá các ô này; Cấp 1 chỉ nhập 2.6, Tiêu chí 03 và diễn giải.
+ * Cột BKS / Lãnh đạo trên phiếu cụm lấy theo các số này và khoá ô; Cấp 1 tự nhập 1.1, 1.2, 2.2, 2.3.
  */
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -73,7 +73,7 @@ export function TargetPanel({ periodId, periodName, rows, defaultOpen }: { perio
       <summary className="crit-head !mb-0 cursor-pointer">
         <div className="min-w-0">
           <h2 className="crit-title">Thông tin cụm công trình{periodName ? ` · ${periodName}` : ""}</h2>
-          <span className="crit-sub">Đủ số liệu {done}/{rows.length} cụm · phiếu cụm tự lấy, khoá các ô này · đơn vị tỷ đồng</span>
+          <span className="crit-sub">Đủ số liệu {done}/{rows.length} cụm · cột BKS / Lãnh đạo trên phiếu cụm lấy theo số này và khoá ô · đơn vị tỷ đồng</span>
         </div>
       </summary>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-[var(--shell-line)] bg-[color-mix(in_srgb,#3b82f6_6%,transparent)] px-3 py-2 text-xs">

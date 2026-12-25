@@ -46,7 +46,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
       <p className="muted">
         Mã {tpl.code} · {cfg.titles.length} chức danh · {cfg.titles.reduce((s, x) => s + x.criteria.length, 0)} tiêu chí · đang dùng ở {used} đợt.
-        <b>Mỗi chức danh là 1 bộ KPI riêng</b> (33 bộ, lấy nguyên từ file cá nhân): người giữ chức vụ gắn với chức danh nào thì phiếu của người đó chỉ gồm bộ KPI của chức danh đó. Nội dung lấy nguyên văn cột B–F của file mẫu; phần <b>Thực tế · Điểm · Diễn giải</b> để trống — người đánh giá cấp 1 và BKS nhập khi đánh giá thực tế (mục <Link className="underline" href="/kpi-bch">KPI cá nhân theo chức danh</Link>).
+        <b>Mỗi chức danh là 1 bộ KPI riêng</b> ({cfg.titles.length} bộ): người giữ chức vụ gắn với chức danh nào thì phiếu của người đó chỉ gồm bộ KPI của chức danh đó. Phần <b>Thực tế · Điểm · Diễn giải</b> để trống — người đánh giá cấp 1 và BKS nhập khi đánh giá thực tế (mục <Link className="underline" href="/kpi-bch">KPI cá nhân theo chức danh</Link>).
         Áp dụng cho đợt: <b>Đợt xét → Bước 3 · Tiêu chí → KPI cá nhân theo chức danh</b>.
       </p>
       <BindAll templateId={tpl.id} missing={missing} unmappedSuggest={unmappedSuggest} />

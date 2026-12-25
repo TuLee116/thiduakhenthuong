@@ -99,7 +99,7 @@ export function KpiTemplateEditor({ title, rows }: { title: string; rows: TplRow
                         )}
                         {p.ok && p.changes.length > 0 && (
                           <div className="flex flex-wrap items-center gap-3 pt-1">
-                            <input className="input !w-96" placeholder="Tên phiên bản mới (vd V10 – theo Hội đồng 12/2026)" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
+                            <input className="input !w-96" placeholder="Tên phiên bản mới (vd Theo Hội đồng 12/2026)" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
                             <label className="flex items-center gap-1"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />Thay bản gốc (ẩn {t.code}; đợt soạn thảo đang dùng chuyển sang bản mới)</label>
                             <button type="button" className="btn btn-primary" disabled={busy || !name.trim()} onClick={() => commit(t)}>Ghi phiên bản mới</button>
                           </div>
