@@ -251,6 +251,7 @@ async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): 
       const k = normName(en);
       if (!evalCache.has(k)) evalCache.set(k, findEval(en));
       const e = evalCache.get(k)!;
+      if (e.u) inFile.add(e.u.id); // người được ghi là người đánh giá → không coi là vắng mặt
       if (!e.u) { errors.push({ row: p.row, message: `${p.userId ? `${p.name} — ` : ""}Người đánh giá “${en}”: ${e.why}` }); continue; }
       if (e.u.id === s.u.id) warnings.push({ row: p.row, message: `“${p.name}” tự chấm chính mình (Hội đồng chấm) — vẫn phân công; BKS/Lãnh đạo duyệt như thường` });
       if (mine.some((x) => x[0] === e.u!.id)) continue; // cùng 1 người đánh giá ghi 2 lần
