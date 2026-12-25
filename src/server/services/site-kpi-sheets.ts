@@ -113,7 +113,7 @@ export async function getSheetView(actor: Actor, id: string) {
   const stages = [0, 1, 2].map((k) => {
     const input = visibleStages.includes(k) ? entryOf(s, k) : null;
     return {
-    excel: canExcel(actor), stage: k, label: STAGE_LABEL[k], input, result: input ? computeStage(cfg, input) : null, updatedAt: s.entries.find((e) => e.stage === k)?.updatedAt ?? null };
+    excel: canExcel(actor), stage: k, label: STAGE_LABEL[k], input, result: input ? computeStage(cfg, input, { noteRule: k === 0 }) : null, updatedAt: s.entries.find((e) => e.stage === k)?.updatedAt ?? null };
   });
   const changes = [1, 2].map((k) => (stages[k].input && stages[k - 1].input ? changedCells(cfg, stages[k - 1].input!, stages[k].input!) : { count: 0, cells: [] as string[] }));
   const people = await prisma.user.findMany({ where: { id: { in: [s.preparerId, s.checkerId, s.finalizerId] } }, select: { id: true, fullName: true, email: true, code: true } });
@@ -260,8 +260,9 @@ export async function listSheets(actor: Actor, periodId?: string) {
     const cfg = parseCfg(s.config);
     const stage = STAGE_OF[s.status] ?? 2;
     const l1 = s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3);
-    const latest = (l1 ? [0] : [2, 1, 0]).map((k) => entryOf(s, k)).find(Boolean) ?? null; // BCH chỉ thấy cột của mình
-    const r = latest ? computeStage(cfg, latest) : null;
+    const lk = (l1 ? [0] : [2, 1, 0]).find((k) => entryOf(s, k)); // BCH chỉ thấy cột của mình
+    const latest = lk !== undefined ? entryOf(s, lk) : null;
+    const r = latest ? computeStage(cfg, latest, { noteRule: lk === 0 }) : null;
     const acc = sheetAccess(actor, s);
     return {
       id: s.id, period: s.period, status: s.status, stage, snapshot: s.snapshot as { code: string; name: string; location: string },
@@ -303,8 +304,9 @@ export async function periodSummary(actor: Actor, periodId: string) {
   const list = sheets.map((s, i) => {
     // BCH (Cấp 1) chỉ thấy số liệu cột của mình — không lộ BKS kiểm tra / BLĐ chốt
     const l1 = s.preparerId === actor.id && !holdsLevel(actor, s.checkerId, 2) && !holdsLevel(actor, s.finalizerId, 3);
-    const input = (l1 ? [0] : [2, 1, 0]).map((k) => entryOf(s, k)).find(Boolean) ?? withTarget(s, emptySiteKpiInput());
-    const stage = computeStage(cfg, input);
+    const lk = (l1 ? [0] : [2, 1, 0]).find((k) => entryOf(s, k));
+    const input = (lk !== undefined ? entryOf(s, lk) : null) ?? withTarget(s, emptySiteKpiInput());
+    const stage = computeStage(cfg, input, { noteRule: lk === 0 }); // cột BCH: thiếu diễn giải → 50% điểm tiêu chí
     return { id: s.id, order: i + 1, input, stage, missingCount: stage.missing.length };
   });
   const all = summarize(cfg, list);
@@ -372,8 +374,9 @@ export async function siteKpiResultsBySite(periodId: string) {
   if (!sheets.length) return out;
   const cfg = parseCfg(sheets[0].config);
   const list = sheets.map((s, i) => {
-    const input = [2, 1, 0].map((k) => entryOf(s, k)).find(Boolean) ?? withTarget(s, emptySiteKpiInput());
-    const stage = computeStage(cfg, input);
+    const lk = [2, 1, 0].find((k) => entryOf(s, k));
+    const input = (lk !== undefined ? entryOf(s, lk) : null) ?? withTarget(s, emptySiteKpiInput());
+    const stage = computeStage(cfg, input, { noteRule: lk === 0 });
     return { id: s.id, order: i + 1, input, stage, missingCount: stage.missing.length };
   });
   const sum = summarize(cfg, list);

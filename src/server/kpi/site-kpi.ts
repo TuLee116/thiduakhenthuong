@@ -180,11 +180,17 @@ export type StageResult = {
   tc2m24?: number;
   tc2?: number;
   result?: string;
+  /** Cột BCH tự đánh giá: tiêu chí Tiêu chí 03 có số thực tế nhưng thiếu diễn giải → chỉ tính 50% số điểm đạt */
+  halfNote?: string[];
 };
 
+/** Cột BCH tự đánh giá (Cấp 1): Tiêu chí 03 phải có cả số thực tế + diễn giải mới đủ điểm; thiếu diễn giải → 50% điểm đạt */
+export const NOTE_HALF = 0.5;
+export type StageOpts = { noteRule?: boolean };
+
 /** Tính 1 cột phiếu (BCH / BKS / BLĐ) */
-export function computeStage(cfg: SiteKpiConfig, inp: SiteKpiInput): StageResult {
-  if (cfg.v18) return computeStageV18(cfg, cfg.v18, inp);
+export function computeStage(cfg: SiteKpiConfig, inp: SiteKpiInput, opts: StageOpts = {}): StageResult {
+  if (cfg.v18) return computeStageV18(cfg, cfg.v18, inp, opts);
   const missing: string[] = [];
   const need = (code: string, v: unknown) => { if (v === null || v === undefined || v === "") missing.push(code); };
   need("1.4", inp.contractCount); need("1.5", inp.contractValue); need("2.1", inp.plan); need("2.2", inp.actualSL);
@@ -239,7 +245,7 @@ export function computeStage(cfg: SiteKpiConfig, inp: SiteKpiInput): StageResult
 export const SITE_KQ = { none: "Chưa đánh giá", pending: "Chờ Ban Lãnh đạo xem xét", noCommit: "Chưa được xét trong năm nay" } as const;
 
 /** V18 — tái hiện phiếu "5.xx" file KPI_15_cum_CT_BCH_V18 (mục B, C) */
-function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]>, inp: SiteKpiInput): StageResult {
+function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]>, inp: SiteKpiInput, opts: StageOpts = {}): StageResult {
   const missing: string[] = [];
   const need = (code: string, x: unknown) => { if (x === null || x === undefined || x === "") missing.push(code); };
   if (!inp.noCommit) need("1.1", inp.plan); // cụm không ký cam kết: không cần kế hoạch (Tiêu chí 01 Không áp dụng)
@@ -273,6 +279,7 @@ function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]
   const tc2 = !tc2Have ? 0 : xround((m25 === "NA" ? (m24 / cfg.tc2.max41) * 100 : m24 + (m25 as number)) * (isNum(pen) && pen > 0 && inp.onTime !== "Có" ? v.lateFactor : 1), 2);
   // TC3
   const items: Record<string, NumOrNa> = {};
+  const halfNote: string[] = [];
   for (const c of cfg.criteria) {
     let raw = inp.values[c.code] ?? null;
     if (c.code === v.autoRatio) raw = isNum(inp.actualSL) && inp.actualSL > 0 && isNum(inp.docValue) ? inp.docValue / inp.actualSL : null;
@@ -281,6 +288,11 @@ function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]
     if (x === null) { items[c.code] = 0; continue; }
     if (x === "NA") { items[c.code] = "NA"; continue; }
     items[c.code] = c.method === "TL" ? xround(x < v.tlMin ? 0 : c.maxScore * Math.min(x / c.target, 1), 2) : scoreCriterion(c, x, inp);
+    // Cột BCH: có số thực tế nhưng thiếu diễn giải → 50% điểm đạt (dòng tự tính IV.5 không áp dụng)
+    if (opts.noteRule && c.code !== v.autoRatio && !(inp.notes?.[c.code] ?? "").trim() && isNum(items[c.code])) {
+      items[c.code] = xround((items[c.code] as number) * NOTE_HALF, 2);
+      halfNote.push(c.code);
+    }
   }
   if (cfg.criteria.some((c) => c.method === "LZ")) need("IV.1a", inp.iv1a);
   const groups: Record<string, NumOrNa> = {};
@@ -312,7 +324,7 @@ function computeStageV18(cfg: SiteKpiConfig, v: NonNullable<SiteKpiConfig["v18"]
   }
   return {
     missing, kTier: tier ? { label: tier.label, k: tier.k } : null, kApplied, tc1: tc1Na ? null : tc1, penaltyRate: rate24, tc2m42: m25, items, groups, tc3Sum, tc3,
-    tc1w, tc2wTemp: tc2w, tc3w, aTemp: total, classTemp: result, flags, tc1Na, tc1Ratio: ratio, tc2m24: m24, tc2, result,
+    tc1w, tc2wTemp: tc2w, tc3w, aTemp: total, classTemp: result, flags, tc1Na, tc1Ratio: ratio, tc2m24: m24, tc2, result, halfNote,
   };
 }
 

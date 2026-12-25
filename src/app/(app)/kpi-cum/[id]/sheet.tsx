@@ -39,7 +39,8 @@ const fmtPct = (v: number | null | undefined) => (v === null || v === undefined 
 /** Hướng dẫn ô như ghi chú file Excel gốc (mẫu V8): cách nhập · N/A khi · để trống */
 /** Ghi chú ô nhập theo file Excel V22 (bỏ dòng tiêu đề trùng tên dòng); không có thì dùng hướng dẫn trong mẫu KPI */
 const note22 = (code: string) => { const t = SITE_NOTES_V22[code]; return t ? t.replace(new RegExp(`^${code.replace(/\./g, "\\.")}\\s*[–-][^\n]*\n`), "") : undefined; };
-const guideOf = (c: { code?: string; hint?: string; naWhen?: string }) => (c.code && note22(c.code)) || [c.hint ? `Cách nhập: ${c.hint}` : "", c.naWhen ? `N/A khi: ${c.naWhen}` : ""].filter(Boolean).join("\n");
+const HALF_NOTE = "\nLưu ý: cột BCH tự đánh giá phải có cả số thực tế và diễn giải mới được đủ điểm; thiếu diễn giải chỉ tính 50% điểm.";
+const guideOf = (c: { code?: string; hint?: string; naWhen?: string }) => (c.code && note22(c.code) && c.code !== "IV.5" ? note22(c.code) + HALF_NOTE : c.code && note22(c.code)) || [c.hint ? `Cách nhập: ${c.hint}` : "", c.naWhen ? `N/A khi: ${c.naWhen}` : ""].filter(Boolean).join("\n");
 const toNum = (s: string) => { const t = s.trim().replace(",", "."); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null; };
 
 export default function SiteKpiSheet({ view }: { view: View }) {
@@ -107,7 +108,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   }, [dirty]);
 
   // Cột đang nhập tính lại ngay khi gõ
-  const cols = useMemo(() => view.stages.map((s) => (s.stage === es && draft ? { input: draft, result: computeStage(cfg, draft) } : { input: s.input, result: s.result })), [view.stages, es, draft, cfg]);
+  const cols = useMemo(() => view.stages.map((s) => (s.stage === es && draft ? { input: draft, result: computeStage(cfg, draft, { noteRule: s.stage === 0 }) } : { input: s.input, result: s.result })), [view.stages, es, draft, cfg]);
   const prevOf = (k: number) => (k > 0 ? cols[k - 1].input : null);
 
   const setField = (f: Field, v: number | null) => setDraft((d) => (d ? { ...d, [f]: v } : d));
@@ -273,7 +274,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
       {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{COLS[focus]}</b>. Mở trên máy tính để xem đủ 3 cột BCH – BKS – BLĐ.</p>}
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">Đã bị trả lại: {view.returnReason}</div>}
       {es !== null
-        ? <div className="ok sheet-guide"><span>Bạn đang nhập cột <b>{COLS[es]}</b>{es > 0 && " — số bên trước đã điền sẵn, chỉ sửa ô cần điều chỉnh (chữ đỏ)"}.</span>
+        ? <div className="ok sheet-guide"><span>Bạn đang nhập cột <b>{COLS[es]}</b>{es > 0 && " — số bên trước đã điền sẵn, chỉ sửa ô cần điều chỉnh (chữ đỏ)"}.{es === 0 && v18 && <> Tiêu chí 03: nhập <b>số thực tế + diễn giải</b> mới được đủ điểm; thiếu diễn giải chỉ tính <b>50%</b> điểm.</>}</span>
           <Help label="Quy tắc nhập" items={[<>Tỷ lệ nhập theo %, ví dụ 92.</>, <>Tiêu chí đếm số lần: không phát sinh nhập 0.</>]} /></div>
         : view.status !== "FINALIZED" && <div className="muted text-sm">Phiếu đang ở bước {COLS[view.stage]} — bạn chỉ xem.</div>}
       {es !== null && view.excel && !v18 && (
@@ -418,7 +419,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
                         <td className={`text-right ${sc(k, true)}`}><CellGuide guide={guideOf(c)} title={`${c.code} – ${c.short || c.name}`}>{c.code === cfg.v18?.autoRatio
                           ? <span className="text-slate-600" title="Tự tính = doanh thu theo SL hồ sơ (BKS nhập ở Thông tin cụm công trình) ÷ SL hoàn thành">{(() => { const i = cols[k].input; return i && i.actualSL && i.docValue != null ? fmtPct(i.docValue / i.actualSL) : "Chờ BKS nhập"; })()}</span>
                           : cell(k, (i) => i.values[c.code], { pct: isPct(c), int: !isPct(c), allowNa: c.allowNa, set: (v) => setValue(c.code, v), label: c.code })}</CellGuide></td>
-                        <td className={`text-right ${sc(k)}`}>{scoreCell(k, cols[k].result?.items[c.code], c.maxScore)}</td>
+                        <td className={`text-right ${sc(k)}`}>{scoreCell(k, cols[k].result?.items[c.code], c.maxScore)}{cols[k].result?.halfNote?.includes(c.code) && <div className="text-[11px] font-semibold text-amber-700" title="Cột BCH: có số thực tế nhưng chưa ghi diễn giải → chỉ tính 50% số điểm đạt. Ghi diễn giải để được đủ điểm.">½ · thiếu diễn giải</div>}</td>
                         {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(c.code)}</td>}
                       </Fragment>
                     ))}
