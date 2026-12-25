@@ -51,8 +51,8 @@ export function SampleGuide({ cfg, part }: { cfg: SiteKpiConfig; part: "tc1" | "
   if (part === "tc1") {
     title = "Tiêu chí 01 – Theo sản lượng";
     rows.push(
-      { code: "1.1", name: "Kế hoạch sản lượng năm của cụm", who: "Cấp 1", value: `${num(SAMPLE.plan)} tỷ`, note: "BCH cung cấp theo sản lượng cam kết năm 2026 = tháng 1–6 + cam kết tháng 7–12. Ban Lãnh đạo duyệt kế hoạch khác thì cung cấp theo kế hoạch đã duyệt." },
-      { code: "1.2", name: "Sản lượng thực hiện trong năm", who: "Cấp 1", value: `${num(SAMPLE.actualSL)} tỷ`, note: "BCH cung cấp theo sản lượng thực tế thi công năm 2026 = tháng 1–11 + tháng 12." },
+      { code: "1.1", name: "Kế hoạch sản lượng năm của cụm", who: "Cấp 1", value: `${num(SAMPLE.plan)} tỷ`, note: "BCH cung cấp theo sản lượng cam kết năm 2026. Ban Lãnh đạo duyệt kế hoạch khác thì cung cấp theo kế hoạch đã duyệt." },
+      { code: "1.2", name: "Sản lượng thực hiện trong năm", who: "Cấp 1", value: `${num(SAMPLE.actualSL)} tỷ`, note: "BCH cung cấp theo sản lượng thực tế thi công năm 2026." },
       { code: "1.3", name: "Tỷ lệ sản lượng thực hiện / kế hoạch", who: "Tự tính", value: r.tc1Ratio != null ? pct(r.tc1Ratio) : "—", note: `${num(SAMPLE.actualSL)} ÷ ${num(SAMPLE.plan)} → bậc từ 90% đến dưới 95%.` },
       { code: "1.4", name: "BKS đánh giá giải trình chưa đạt kế hoạch", who: "BKS", value: "Phù hợp", note: `Chỉ khi dưới 100%. Cấp 1 gửi giải trình (vd: CĐT dừng thi công hạng mục B 2 tháng); BKS ghi “Giải trình phù hợp” ở Thông tin cụm → điểm × ${(1 + (v?.tc1Bonus ?? 0)).toLocaleString("vi-VN", { minimumFractionDigits: 2 })}.` },
       { code: "", name: "ĐIỂM TIÊU CHÍ 01", who: "Tự tính", value: "", score: pts(v?.tc1Points ? r.tc1w : r.tc1), note: "Điểm theo bậc × (1 + thưởng giải trình), không vượt điểm tối đa. Cụm không ký cam kết: Không áp dụng, không xét thi đua.", strong: true },
