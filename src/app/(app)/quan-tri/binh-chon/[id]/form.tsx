@@ -88,10 +88,10 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
           <label className="block"><span className="label">Cách chấm</span>
             <select className="input" value={f.mode} onChange={(e) => set({ mode: e.target.value as "SCORE" | "GRADE" })}>
               <option value="SCORE">Đánh giá theo thang điểm</option>
-              <option value="GRADE">Xếp loại: Xuất sắc / Tốt / Không đánh giá (Tiêu chí 3 KPI Khối)</option>
+              <option value="GRADE">Xếp loại: mỗi người chọn 1 Xuất sắc + 1 Tốt</option>
             </select>
           </label>
-          {f.mode === "GRADE" && <p className="text-xs text-slate-500">Mỗi người chấm mỗi đơn vị 1 phiếu: Xuất sắc, Tốt hoặc Không đánh giá. Khi đóng bình chọn, số phiếu Xuất sắc + Tốt của từng Khối tự đổ vào Tiêu chí 3 phiếu KPI Khối (tổng phiếu = số người tham gia).</p>}
+          {f.mode === "GRADE" && <p className="text-xs text-slate-500">Mỗi người bình chọn chọn đúng <b>1 đơn vị Xuất sắc</b> và <b>1 đơn vị Tốt</b> (khác nhau); đơn vị còn lại không đánh giá. Bảng tổng hợp thống kê số phiếu Xuất sắc / Tốt từng đơn vị (Kết quả → Giải Tập thể Khối Phòng/Ban), không quy đổi điểm — Ban Lãnh đạo chốt.</p>}
           <div className={`grid gap-3 sm:grid-cols-3 ${f.mode === "GRADE" ? "hidden" : ""}`}>
             <label><span className="label">Điểm tối thiểu</span><input className="input" type="number" value={f.scoreMin} onChange={(e) => set({ scoreMin: e.target.value })} /></label>
             <label><span className="label">Điểm tối đa</span><input className="input" type="number" value={f.scoreMax} onChange={(e) => set({ scoreMax: e.target.value })} /></label>
@@ -109,7 +109,7 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
             {f.targetTypes.includes("BLOCK") && <CheckList title="Giới hạn khối (bỏ trống = tất cả)" opts={props.blocks} value={f.blockIds} onChange={(v) => set({ blockIds: v })} disabled={!draft} />}
             {f.targetTypes.includes("DEPARTMENT") && <CheckList title="Giới hạn phòng/ban (bỏ trống = tất cả)" opts={props.depts} value={f.departmentIds} onChange={(v) => set({ departmentIds: v })} disabled={!draft} />}
           </div>
-          <div className="flex flex-wrap items-end gap-4 text-sm">
+          <div className={`flex flex-wrap items-end gap-4 text-sm ${f.mode === "GRADE" ? "hidden" : ""}`}>
             <label className="flex items-center gap-1"><input type="radio" checked={f.requireAll} onChange={() => set({ requireAll: true })} />Bắt buộc chấm đủ mọi đơn vị</label>
             <label className="flex items-center gap-1"><input type="radio" checked={!f.requireAll} onChange={() => set({ requireAll: false })} />Chấm tối thiểu</label>
             {!f.requireAll && <input className="input w-24" type="number" min={1} value={f.minTargets} onChange={(e) => set({ minTargets: Number(e.target.value) })} />}

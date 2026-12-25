@@ -19,6 +19,8 @@ import { essaySummary } from "./essay";
 import { blockSummary } from "./block-kpi-sheets";
 import { bchConfigSchema } from "@/server/kpi/bch-kpi";
 import { awardName, awardTitles } from "./award-titles";
+import { blockVoteTally } from "./votes";
+import { BLOCK_KPI_ENABLED } from "@/config/features";
 import { rankOf } from "./nominations";
 
 /**
@@ -95,9 +97,11 @@ export async function periodReport(actor: Actor, periodId: string) {
     period.siteKpiTemplateId && (vs.all || vs.siteIds.length) ? periodSummary(actor, periodId) : Promise.resolve(null),
     period.bchKpiTemplateId && (vs.all || vs.assigned) ? bchSummary(actor, periodId) : Promise.resolve(null),
     period.essayIndividualTemplateId || period.essayUnitTemplateId ? essaySummary(actor, periodId) : Promise.resolve(null),
-    period.blockKpiTemplateId && (vs.all || vs.blockIds.length) ? blockSummary(actor, periodId) : Promise.resolve(null),
+    BLOCK_KPI_ENABLED && period.blockKpiTemplateId && (vs.all || vs.blockIds.length) ? blockSummary(actor, periodId) : Promise.resolve(null),
     officeNominations(actor, periodId, vs.all),
   ]);
+  // Năm 2026: Giải Tập thể Khối Phòng/Ban theo số phiếu bình chọn Xuất sắc / Tốt (chỉ người xem toàn bộ)
+  const blockVotes = !BLOCK_KPI_ENABLED && vs.all ? await blockVoteTally(periodId) : null;
   const units = vs.all ? null : {
     sites: await prisma.site.findMany({ where: { id: { in: vs.siteIds } }, select: { code: true, name: true } }),
     blocks: await prisma.block.findMany({ where: { id: { in: vs.blockIds } }, select: { name: true } }),
@@ -122,6 +126,8 @@ export async function periodReport(actor: Actor, periodId: string) {
     essayInd: essay ? { rows: essayInd, progress: progressOf(essayInd), classes: own ? [] : byClass(essayInd), sections: essay.sectionMeta.USER } : null,
     /** Giải Cá nhân Khối Phòng/Ban: danh sách đề xuất BTH văn phòng (xếp hạng + ưu tiên) */
     officeNom,
+    /** Bình chọn xếp loại Khối (thay KPI Khối năm 2026) */
+    blockVotes,
     essayUnit: essay ? { rows: essayUnit, progress: progressOf(essayUnit), classes: own ? [] : byClass(essayUnit), sections: essay.sectionMeta.BLOCK } : null,
   };
 }

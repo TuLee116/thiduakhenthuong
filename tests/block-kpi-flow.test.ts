@@ -1,3 +1,4 @@
+import { BLOCK_KPI_ENABLED } from "@/config/features";
 import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { openPeriod, validatePeriod, adminFinalizePeriod } from "@/server/services/periods";
@@ -125,7 +126,7 @@ describe("KPI Khối: bổ sung phiếu cho Khối có đại diện sau khi m�
 });
 
 describe("KPI Khối: tự thêm phiếu khi gán đại diện lúc đợt đang mở", () => {
-  it("không cần tạm dừng: lưu đại diện Ban Kiểm soát → có phiếu ngay; lưu lại không tạo trùng", async () => {
+  it.skipIf(!BLOCK_KPI_ENABLED)("không cần tạm dừng: lưu đại diện Ban Kiểm soát → có phiếu ngay; lưu lại không tạo trùng", async () => {
     const f = await buildFixture({ open: false });
     const ktkh = await prisma.block.create({ data: { code: "KTKH", name: "Khối Kinh tế - Kế hoạch" } });
     const bks = await prisma.block.create({ data: { code: "BKS", name: "Ban Kiểm soát" } });

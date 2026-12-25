@@ -1,3 +1,4 @@
+import { BLOCK_KPI_ENABLED } from "@/config/features";
 /**
  * Việc của tôi (chuông thông báo, số đếm menu, Tổng quan) — quy trình đại diện đơn vị 3 cấp:
  *  phiếu KPI cụm, KPI cá nhân theo chức danh, phiếu tự luận văn phòng đến lượt mình; bình chọn chưa gửi.
@@ -14,7 +15,7 @@ import { myNominationTasks } from "./nominations";
 const LEVEL = (s: string) => (s === "IN_REVIEW" ? "Cấp 2 – duyệt" : s === "PENDING_FINAL" ? "Cấp 3 – xác nhận" : s === "RETURNED" ? "Bị trả lại – sửa" : "Cấp 1 – chấm");
 
 export const myTasks = cache(async (actor: Actor) => {
-  const [kpi, bch, essay, votes, block, nom] = await Promise.all([myKpiSheetTasks(actor), myBchTasks(actor), myEssayTasks(actor), myVotes(actor), myBlockTasks(actor), myNominationTasks(actor)]);
+  const [kpi, bch, essay, votes, block, nom] = await Promise.all([myKpiSheetTasks(actor), myBchTasks(actor), myEssayTasks(actor), myVotes(actor), BLOCK_KPI_ENABLED ? myBlockTasks(actor) : Promise.resolve([]), myNominationTasks(actor)]);
   const allVotes = await myVoteList(actor); // kể cả cuộc chưa mở / đã đóng: người chỉ bình chọn vẫn vào được trang Bình chọn
   const tone = (s: string) => (s === "RETURNED" ? "warn" as const : "info" as const);
   const openVotes = votes.filter((v) => !v.submittedAt);

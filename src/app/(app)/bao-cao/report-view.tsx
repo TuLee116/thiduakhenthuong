@@ -61,7 +61,7 @@ export async function ReportView({ sp, slug }: { sp: SP; slug?: string }) {
       ]} />}
 
 
-      {cur && cur.has(r) && (
+      {cur && cur.has(r) && !(cur.key === "pb" && r.blockVotes && !r.block) /* bảng số phiếu bình chọn: không lọc */ && (
         <div className="crit-card rv-filter flex flex-wrap items-end gap-3">
           <form action={base} className="flex flex-1 flex-wrap items-end gap-2 text-sm">
             <input type="hidden" name="periodId" value={pid} />{!slug && <input type="hidden" name="muc" value={cur.key} />}

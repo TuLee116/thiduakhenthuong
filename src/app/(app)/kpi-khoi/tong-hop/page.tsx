@@ -1,3 +1,5 @@
+import { BLOCK_KPI_ENABLED } from "@/config/features";
+import { Denied } from "@/components/denied";
 import { viewAdmin } from "@/lib/auth";
 import { fillBlockKpiSheets } from "@/server/services/block-kpi";
 import Link from "next/link";
@@ -19,6 +21,7 @@ const pct = (v: number | null | undefined) => (v === null || v === undefined ? "
 /** Bảng tổng hợp KPI 7 Khối của đợt: kết quả xét thi đua, xếp hạng + tỷ lệ đạt theo nhóm (cột chính thức mới nhất) */
 export default async function Page({ searchParams }: { searchParams: Promise<{ periodId?: string }> }) {
   const a = await guard(requireActor());
+  if (!BLOCK_KPI_ENABLED) return <Denied title="Tạm ẩn năm 2026">KPI tập thể Khối / Phòng / Ban (Tiêu chí 01–03) tạm không áp dụng năm 2026. Giải Tập thể Khối Phòng/Ban xét theo số phiếu bình chọn Xuất sắc / Tốt của cán bộ Ban điều hành — xem ở Kết quả đánh giá.</Denied>;
   // Quản trị đợt mở trang: tự thêm phiếu cho Khối có đại diện & khớp mã nhưng chưa có phiếu (vd Ban Kiểm soát có đại diện sau khi mở đợt)
   if (viewAdmin(a)) await fillBlockKpiSheets(a.id);
   const sp = await searchParams;

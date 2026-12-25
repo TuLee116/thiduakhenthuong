@@ -90,7 +90,12 @@ function criteria(r: PeriodReport): Crit[] {
   });
 }
 
-function Overview({ r }: SecProps) {
+function Overview(p: SecProps) {
+  if (p.r.blockVotes && !p.r.block) return null; // năm 2026: chỉ bảng số phiếu
+  return <KpiOverview {...p} />;
+}
+
+function KpiOverview({ r }: SecProps) {
   const b = r.block;
   const done = b?.rows.filter((x) => !x.pending && x.total !== null) ?? [];
   return (
@@ -104,7 +109,39 @@ function Overview({ r }: SecProps) {
   );
 }
 
-function Report({ r, pid, keep, order }: SecProps) {
+/* ── Năm 2026: thống kê số phiếu bình chọn Xuất sắc / Tốt của cán bộ Ban điều hành (không quy đổi điểm, Lãnh đạo chốt) ── */
+type Votes = NonNullable<PeriodReport["blockVotes"]>;
+function VoteTally({ v }: { v: Votes }) {
+  const max = Math.max(1, ...v.rows.map((x) => x.total));
+  return (
+    <section className="crit-card space-y-3">
+      <SecHead title={`Số phiếu bình chọn${v.status === "OPEN" ? " · tạm tính" : ""}`} sub={`${v.name} · ${v.ballots}/${v.voters} người đã bình chọn · mỗi người chọn 1 Khối Xuất sắc + 1 Khối Tốt · không quy đổi điểm, Ban Lãnh đạo chốt kết quả`} />
+      {v.status === "OPEN" && <div className="warn text-sm">Bình chọn đang mở — số phiếu tạm tính, còn thay đổi đến khi đóng bình chọn.</div>}
+      <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "46rem" }}>
+        <Cols w={["4rem", null, "8rem", "8rem", "8rem", "14rem"]} />
+        <thead><tr><th className="text-center">#</th><th>Khối / Phòng ban</th><th className="text-right">Phiếu Xuất sắc</th><th className="text-right">Phiếu Tốt</th><th className="text-right">Tổng phiếu</th><th>Tỷ trọng</th></tr></thead>
+        <tbody>{v.rows.map((x, i) => (
+          <tr key={x.id}>
+            <td className="text-center text-[var(--shell-muted)]">{i + 1}</td>
+            <td className="font-semibold">{x.name}<div className="text-xs font-normal text-[var(--shell-muted)]">{x.code}</div></td>
+            <td className="text-right text-base font-bold tabular-nums text-emerald-700">{x.xs}</td>
+            <td className="text-right text-base font-bold tabular-nums text-sky-700">{x.tot}</td>
+            <td className="text-right font-semibold tabular-nums">{x.total}</td>
+            <td><span className="flex h-2.5 overflow-hidden rounded-full bg-[var(--shell-line)]"><i className="block h-full bg-emerald-600" style={{ width: `${(x.xs / max) * 100}%` }} /><i className="block h-full bg-sky-500" style={{ width: `${(x.tot / max) * 100}%` }} /></span></td>
+          </tr>
+        ))}</tbody>
+        <tfoot><tr className="font-bold"><td /><td>Tổng cộng</td><td className="text-right tabular-nums">{v.xs}</td><td className="text-right tabular-nums">{v.tot}</td><td className="text-right tabular-nums">{v.xs + v.tot}</td><td /></tr></tfoot>
+      </table></div>
+    </section>
+  );
+}
+
+function Report(props: SecProps) {
+  if (props.r.blockVotes && !props.r.block) return <VoteTally v={props.r.blockVotes} />;
+  return <KpiReport {...props} />;
+}
+
+function KpiReport({ r, pid, keep, order }: SecProps) {
   const b = r.block;
   const key = (x: { snapshot: { code?: string | null; key?: string | null } }) => x.snapshot.key ?? x.snapshot.code ?? "";
   const rows = (b?.rows.filter((x) => keep(x.status, x.snapshot.name, x.snapshot.code)) ?? [])
@@ -125,7 +162,7 @@ function Report({ r, pid, keep, order }: SecProps) {
 
 export const PHONG_BAN: SecDef = {
   key: "pb", no: 2, title: "Giải Tập thể Khối Phòng/Ban", slug: "phong-ban", award: "Giải Tập thể Khối Phòng/Ban", criteria,
-  summary: (r) => ({ n: (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0), unit: "khối / phòng ban", p: r.block || r.essayUnit ? sumProgress([r.block?.progress, r.essayUnit?.progress]) : null, ...(r.block?.rows.length ? { avgNum: r.block.totals.average ?? null, avgLabel: "Tổng điểm bình quân", extra: { v: r.block.totals.eligible ?? 0, l: (r.block.labels?.pass ?? "Được xét thi đua").toLowerCase(), sub: r.block.threshold ? `ngưỡng ${r.block.threshold} điểm` : undefined } } : { avgNum: avg(r.essayUnit?.rows.map((x) => x.percent) ?? []), avgLabel: "Tỷ lệ bình quân (%)" }) }),
-  has: (r) => !!r.block || !!r.essayUnit, count: (r) => (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0),
+  summary: (r) => (r.blockVotes && !r.block ? { n: r.blockVotes.rows.length, unit: "khối / phòng ban", p: null, avgNum: r.blockVotes.voters ? Math.round((r.blockVotes.ballots / r.blockVotes.voters) * 100) : null, avgLabel: `Đã bình chọn (%) · ${r.blockVotes.ballots}/${r.blockVotes.voters}`, avgFixed: true, extra: { v: r.blockVotes.xs, l: "phiếu Xuất sắc", sub: `${r.blockVotes.tot} phiếu Tốt${r.blockVotes.status === "OPEN" ? " · tạm tính" : ""}` } } : { n: (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0), unit: "khối / phòng ban", p: r.block || r.essayUnit ? sumProgress([r.block?.progress, r.essayUnit?.progress]) : null, ...(r.block?.rows.length ? { avgNum: r.block.totals.average ?? null, avgLabel: "Tổng điểm bình quân", extra: { v: r.block.totals.eligible ?? 0, l: (r.block.labels?.pass ?? "Được xét thi đua").toLowerCase(), sub: r.block.threshold ? `ngưỡng ${r.block.threshold} điểm` : undefined } } : { avgNum: avg(r.essayUnit?.rows.map((x) => x.percent) ?? []), avgLabel: "Tỷ lệ bình quân (%)" }) }),
+  has: (r) => !!r.block || !!r.essayUnit || !!r.blockVotes, count: (r) => (r.block?.rows.length ?? 0) + (r.essayUnit?.rows.length ?? 0) + (r.block ? 0 : r.blockVotes?.rows.length ?? 0),
   Overview, Report,
 };

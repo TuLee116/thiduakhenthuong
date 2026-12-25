@@ -1,3 +1,4 @@
+import { BLOCK_KPI_ENABLED } from "@/config/features";
 /**
  * KPI tập thể Khối / Phòng / Ban văn phòng — cấu hình theo đợt (mẫu + kế hoạch năm) và tạo phiếu khi mở đợt.
  * Mỗi Khối có trong mẫu (khớp theo MÃ Khối ở Tổ chức) và có đại diện → 1 phiếu: Khối tự đánh giá → BKS → Ban lãnh đạo.
@@ -85,6 +86,7 @@ export async function validateBlockKpi(p: { blockKpiTemplateId: string | null; b
  * Gọi sau khi lưu đại diện Khối, sửa Khối, tiếp tục đợt — phiếu đã có giữ nguyên.
  */
 export async function fillBlockKpiSheets(actorId: string) {
+  if (!BLOCK_KPI_ENABLED) return 0; // năm 2026 tạm ẩn KPI Khối
   const ps = await prisma.period.findMany({ where: { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, blockKpiTemplateId: { not: null } } });
   let n = 0;
   for (const p of ps) {

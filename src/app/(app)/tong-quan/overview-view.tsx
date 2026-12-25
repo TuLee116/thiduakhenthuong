@@ -84,7 +84,16 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
                     )}
                   </Link>
                   <div className="aw-crit-wrap">
-                  {m.key === "vp" && !cs.length && r?.officeNom ? (
+                  {m.key === "pb" && r?.blockVotes && !r.block ? (
+                    <Link href={href(m.slug)} className="aw-crit no-underline" title="Xem bảng số phiếu bình chọn">
+                      <div className="aw-crit-head"><span>Số phiếu bình chọn{r.blockVotes.status === "OPEN" ? " · tạm tính" : ""}</span><span aria-hidden>→</span></div>
+                      {/* Chỉ tổng số phiếu — chi tiết từng Khối xem ở Kết quả */}
+                      <ol>
+                        <li className="aw-li"><b>XS</b><CritLabel text="Phiếu Xuất sắc" /><em className="aw-pt text-emerald-700">{r.blockVotes.xs}<small> phiếu</small></em></li>
+                        <li className="aw-li"><b>Tốt</b><CritLabel text="Phiếu Tốt" /><em className="aw-pt text-sky-700">{r.blockVotes.tot}<small> phiếu</small></em></li>
+                      </ol>
+                    </Link>
+                  ) : m.key === "vp" && !cs.length && r?.officeNom ? (
                     <Link href={href(m.slug)} className="aw-crit no-underline" title="Xem danh sách đề xuất">
                       <div className="aw-crit-head"><span>Danh hiệu</span><span aria-hidden>→</span></div>
                       <ol>{mainTitles.map((t, k) => <li key={t.code} className="aw-li"><b>{k + 1}</b><CritLabel text={t.name} /><em className="aw-pt" title="Số người được đề xuất">{vpCount(t.code)}<small> người</small></em></li>)}</ol>

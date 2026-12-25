@@ -1,3 +1,4 @@
+import { BLOCK_KPI_ENABLED } from "@/config/features";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { canAdmin, getActor } from "@/lib/auth";
@@ -75,7 +76,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       title: "Đánh giá",
       items: [
         ...(kpiCum ? [{ href: "/kpi-cum", label: "Tập thể Công trình", icon: "site" as const, badge: tasks.kpi }] : []),
-        ...(kpiKhoi ? [{ href: "/kpi-khoi", label: "Tập thể Khối Phòng/Ban", icon: "office" as const, badge: tasks.block }] : []),
+        ...(kpiKhoi && BLOCK_KPI_ENABLED ? [{ href: "/kpi-khoi", label: "Tập thể Khối Phòng/Ban", icon: "office" as const, badge: tasks.block }] : []),
         ...(kpiBch || (rep && repKind.site) ? [{ href: "/kpi-bch", label: "Cá nhân Công trình", icon: "self" as const, badge: tasks.bch }] : []),
         ...(essay || (rep && repKind.block) ? [{ href: "/phieu-tu-luan", label: "Cá nhân Khối Phòng/Ban", icon: "briefcase" as const, badge: tasks.essay }] : []),
       ],
