@@ -1864,3 +1864,11 @@ select.rk:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
 
 /* Báo cáo: dòng tiêu đề nhóm theo Khối / Phòng ban */
 tr.rp-grp td { background: color-mix(in srgb, var(--aw, #4f46e5) 9%, var(--shell-panel)); padding-top: .55rem; padding-bottom: .55rem; border-top: 2px solid color-mix(in srgb, var(--aw, #4f46e5) 35%, transparent); }
+
+/* Trang đăng nhập: khung đăng nhập giữa màn hình, dòng ghi nhận nằm sát đáy, khung video 16:9 trong thẻ */
+.auth-bg.auth-bg--login { justify-content: flex-start; padding-top: 4rem; padding-bottom: 1.25rem; }
+@media (min-width: 640px) { .auth-bg.auth-bg--login { padding-top: 2.5rem; } }
+.auth-bg--login .auth-card { margin-block: auto; }
+.auth-bg--login .auth-credit { padding-top: 1.5rem; }
+.auth-video { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: .85rem; overflow: hidden; background: #0b1d3f; box-shadow: 0 8px 22px -10px rgb(10 25 55 / 45%); }
+.auth-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }

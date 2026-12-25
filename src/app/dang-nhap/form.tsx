@@ -8,6 +8,9 @@ import { NOTICE } from "@/config/notice";
 import { loginDestination } from "@/lib/next-path";
 
 type Texts = { heading: string; subtitle: string; idLabel: string; help: string };
+/** Video YouTube hiện dưới khung đăng nhập (mã video trong link youtu.be/<mã>) */
+const LOGIN_VIDEO = "hMzCe-VkeyU";
+
 export default function LoginForm({ domain, next, logo, texts }: { domain: string; next: string; logo?: string | null; texts: Texts; canReset?: boolean }) {
   const ready = useHydrated();
   const [code, setCode] = useState("");
@@ -30,7 +33,7 @@ export default function LoginForm({ domain, next, logo, texts }: { domain: strin
     }
   }
   return (
-    <main className="auth-bg">
+    <main className="auth-bg auth-bg--login">
       <SignatureIntro />
       <AuthTopbar homeHref={null} />
       <form onSubmit={submit} className="auth-card space-y-4">
@@ -70,6 +73,10 @@ export default function LoginForm({ domain, next, logo, texts }: { domain: strin
         <button className="btn btn-primary w-full" disabled={busy || !ready}>{busy ? "Đang đăng nhập…" : "Đăng nhập"}</button>
         <p className="!mt-3 text-center"><a href="/quen-mat-khau" className="auth-forgot">Quên mật khẩu? <span>Gửi yêu cầu cấp lại</span></a></p>
         {texts.help && !/^Quên mật khẩu/i.test(texts.help.trim()) && <p className="auth-help">{texts.help}</p>}
+        <div className="auth-video">
+          <iframe src={`https://www.youtube-nocookie.com/embed/${LOGIN_VIDEO}?rel=0&modestbranding=1&playsinline=1`} title="Video giới thiệu hệ thống Thi đua – Khen thưởng"
+            loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen />
+        </div>
       </form>
       <p className="auth-credit">
         <span className="block">{NOTICE.builder}</span>
