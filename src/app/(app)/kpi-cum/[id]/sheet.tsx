@@ -419,7 +419,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
                         <td className={`text-right ${sc(k, true)}`}><CellGuide guide={guideOf(c)} title={`${c.code} – ${c.short || c.name}`}>{c.code === cfg.v18?.autoRatio
                           ? <span className="text-slate-600" title="Tự tính = doanh thu theo SL hồ sơ (BKS nhập ở Thông tin cụm công trình) ÷ SL hoàn thành">{(() => { const i = cols[k].input; return i && i.actualSL && i.docValue != null ? fmtPct(i.docValue / i.actualSL) : "Chờ BKS nhập"; })()}</span>
                           : cell(k, (i) => i.values[c.code], { pct: isPct(c), int: !isPct(c), allowNa: c.allowNa, set: (v) => setValue(c.code, v), label: c.code })}</CellGuide></td>
-                        <td className={`text-right ${sc(k)}`}>{scoreCell(k, cols[k].result?.items[c.code], c.maxScore)}{cols[k].result?.halfNote?.includes(c.code) && <div className="text-[11px] font-semibold text-amber-700" title="Cột BCH: có số thực tế nhưng chưa ghi diễn giải → chỉ tính 50% số điểm đạt. Ghi diễn giải để được đủ điểm.">½ · thiếu diễn giải</div>}</td>
+                        <td className={`text-right ${sc(k)}`}>{scoreCell(k, cols[k].result?.items[c.code], c.maxScore)}</td>
                         {k === 0 && <td className={`kpi-note-col ${ro ? "kpi-note-col--ro" : ""} ${sc(k)}`}>{noteCell(c.code)}</td>}
                       </Fragment>
                     ))}
