@@ -189,6 +189,8 @@ export type AssignPreview = {
   diff: { added: number; removed: number; unchanged: number; reweighted: number };
   /** File có sheet "CBNV chưa đủ 6 tháng": số CBNV đủ / chưa đủ 6 tháng và số người đổi so với hiện tại (null = file không có sheet này) */
   tenure: { full: number; short: number; changed: number } | null;
+  /** File đủ danh sách (có sheet chưa đủ 6 tháng): CBNV đang hoạt động trên hệ thống nhưng KHÔNG có trong file (có thể đã nghỉ việc) — null = không xét */
+  absent: { id: string; name: string; position: string; unit: string }[] | null;
 };
 
 export async function previewAssignments(actor: Actor, fileName: string, buf: Buffer): Promise<AssignPreview> {
@@ -233,10 +235,12 @@ async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): 
   const tenure = parsed.some((p) => p.short !== undefined) ? new Map<string, boolean>() : null; // userId → chưa đủ 6 tháng
   const evalCache = new Map<string, ReturnType<typeof find>>();
   let skipped = 0, multi = 0;
+  const inFile = new Set<string>(); // mọi CBNV có tên trong file (kể cả Lãnh đạo / Không xét)
   for (const p of parsed) {
-    if (p.skip) { skipped++; continue; }
+    if (p.skip) { skipped++; const x = p.userId ? p.userId : find(p.name).u?.id; if (x) inFile.add(x); continue; }
     const s = p.userId ? { u: users.find((x) => x.id === p.userId) ?? null, why: "không có trong danh sách" } : find(p.name);
     if (!s.u) { warnings.push({ row: p.row, message: `CBNV “${p.name}”: ${s.why} — bỏ qua` }); continue; }
+    inFile.add(s.u.id);
     if (seen.has(s.u.id)) { errors.push({ row: p.row, message: `CBNV “${p.name}” lặp lại (đã có ở dòng ${seen.get(s.u.id)})${p.sheet ? ` — sheet ${p.sheet}` : ""}` }); continue; }
     seen.set(s.u.id, p.row);
     if (tenure) tenure.set(s.u.id, !!p.short);
@@ -287,17 +291,22 @@ async function previewParsed(actor: Actor, fileName: string, parsed: Parsed[]): 
     const vals = [...tenure.entries()];
     tenureOut = { full: vals.filter(([, v]) => !v).length, short: vals.filter(([, v]) => v).length, changed: vals.filter(([id, v]) => now.get(id) !== v).length };
   }
-  const batch = await prisma.importBatch.create({ data: { createdById: actor.id, fileName: `phan-cong:${fileName}`, rows: { kind: "assign", pairs, ...(tenure ? { tenure: Object.fromEntries(tenure) } : {}) } as unknown as Prisma.InputJsonValue, errorCount: errors.length } });
+  // File đủ danh sách (CBNV + chưa đủ 6 tháng): người đang hoạt động không có tên trong file → đề xuất khoá. Không đụng tài khoản đánh giá / có vai trò.
+  const absent = tenure ? (await prisma.user.findMany({
+    where: { isDemo: false, deletedAt: null, active: true, evaluator: false, roles: { none: {} }, id: { notIn: [...inFile] } },
+    select: { id: true, fullName: true, titleText: true, position: { select: { name: true } }, site: { select: { name: true } }, department: { select: { name: true } } }, orderBy: { fullName: "asc" },
+  })).map((u) => ({ id: u.id, name: u.fullName, position: u.titleText || u.position.name, unit: u.site?.name ?? u.department.name })) : null;
+  const batch = await prisma.importBatch.create({ data: { createdById: actor.id, fileName: `phan-cong:${fileName}`, rows: { kind: "assign", pairs, ...(tenure ? { tenure: Object.fromEntries(tenure) } : {}), ...(absent ? { absent: absent.map((x) => x.id) } : {}) } as unknown as Prisma.InputJsonValue, errorCount: errors.length } });
   return {
     batchId: batch.id, fileName, rows: parsed.length, pairs: pairs.length, subjects: seen.size, multi, skipped, errors, warnings, evaluators,
-    weightSheet: parsed.find((p) => p.weightSheet)?.weightSheet ?? null, weighted, tenure: tenureOut,
+    weightSheet: parsed.find((p) => p.weightSheet)?.weightSheet ?? null, weighted, tenure: tenureOut, absent,
     diff: { added: [...next].filter((k) => !cur.has(k)).length, removed: [...cur].filter((k) => !next.has(k)).length, unchanged: [...next].filter((k) => cur.has(k)).length,
       reweighted: pairs.filter(([e, u, w]) => cur.has(key(e, u)) && curW.get(key(e, u)) !== r2(w)).length },
   };
 }
 
 /** Ghi phân công (thay toàn bộ phân công cũ) + cập nhật người chấm của phiếu CHƯA CHỐT trong đợt đang chạy */
-export async function commitAssignments(actor: Actor, batchId: string) {
+export async function commitAssignments(actor: Actor, batchId: string, opts: { lockAbsent?: boolean } = {}) {
   assertAdmin(actor);
   const b = await prisma.importBatch.findUnique({ where: { id: batchId } });
   if (!b || !b.fileName.startsWith("phan-cong:")) throw notFound("Không tìm thấy bản xem trước — tải file lên lại");
@@ -305,7 +314,7 @@ export async function commitAssignments(actor: Actor, batchId: string) {
   if (b.committedAt) throw conflict("Bản này đã được ghi");
   if (b.errorCount) throw invalid("File còn lỗi — sửa file và tải lên lại");
   if (Date.now() - b.createdAt.getTime() > 60 * 60_000) throw invalid("Bản xem trước đã quá 1 giờ — tải file lên lại");
-  const { pairs, tenure } = b.rows as { pairs: [string, string, (number | null)?][]; tenure?: Record<string, boolean> };
+  const { pairs, tenure, absent } = b.rows as { pairs: [string, string, (number | null)?][]; tenure?: Record<string, boolean>; absent?: string[] };
   return prisma.$transaction(async (tx) => {
     const done = await tx.importBatch.updateMany({ where: { id: batchId, committedAt: null }, data: { committedAt: new Date() } });
     if (!done.count) throw conflict("Bản này đã được ghi");
@@ -313,10 +322,16 @@ export async function commitAssignments(actor: Actor, batchId: string) {
     for (let i = 0; i < pairs.length; i += 1000) await tx.evalAssign.createMany({ data: pairs.slice(i, i + 1000).map(([evaluatorId, userId, w]) => ({ evaluatorId, userId, weight: w === null || w === undefined ? null : Math.round(w * 100) / 100 })), skipDuplicates: true });
     // Đủ / chưa đủ 6 tháng (file có sheet "CBNV chưa đủ 6 tháng") — CBNV không có trong file giữ nguyên
     if (tenure) for (const v of [true, false]) await tx.user.updateMany({ where: { id: { in: Object.entries(tenure).filter(([, x]) => x === v).map(([id]) => id) } }, data: { tenureShort: v } });
+    // Khoá CBNV không còn trong danh sách (quản trị chọn) — mở lại được ở Tài khoản; không đụng tài khoản đánh giá / có vai trò
+    let locked = 0;
+    if (opts.lockAbsent && absent?.length) {
+      locked = (await tx.user.updateMany({ where: { id: { in: absent }, active: true, evaluator: false, roles: { none: {} } }, data: { active: false } })).count;
+      await audit({ actorId: actor.id, action: "assign.locked_absent", entityType: "User", entityId: null, reason: "Không có trong danh sách CBNV mới nhập", after: { locked, ids: absent.slice(0, 500) } });
+    }
     const synced = await syncOpenSheets(tx);
     await audit({ actorId: actor.id, action: "assign.imported", entityType: "EvalAssign", entityId: null, reason: b.fileName.slice("phan-cong:".length),
       before: { pairs: removed.count }, after: { pairs: pairs.length, tenureShort: tenure ? Object.values(tenure).filter(Boolean).length : null, weighted: new Set(pairs.filter((p) => p[2] !== null && p[2] !== undefined).map((p) => p[1])).size, subjects: new Set(pairs.map((p) => p[1])).size, evaluators: new Set(pairs.map((p) => p[0])).size, sheetsUpdated: synced } }, tx);
-    return { pairs: pairs.length, sheetsUpdated: synced };
+    return { pairs: pairs.length, sheetsUpdated: synced, ...(locked ? { locked } : {}) };
   }, { timeout: 120_000 });
 }
 

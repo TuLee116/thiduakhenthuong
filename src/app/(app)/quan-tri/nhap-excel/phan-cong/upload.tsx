@@ -9,7 +9,8 @@ import { Fact, FilePick, Panel, Stats, Status, Step, Steps } from "@/components/
 export function AssignUpload() {
   const router = useRouter();
   const [p, setP] = useState<AssignPreview | null>(null);
-  const [done, setDone] = useState<{ pairs: number; sheetsUpdated: number } | null>(null);
+  const [done, setDone] = useState<{ pairs: number; sheetsUpdated: number; locked?: number } | null>(null);
+  const [lockAbsent, setLockAbsent] = useState(false);
   const [err, setErr] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   /** Nguồn của bản xem trước đang hiện: tên file hoặc ghi chú NĐG */
@@ -29,9 +30,10 @@ export function AssignUpload() {
   }
   async function commit() {
     if (!p) return;
-    if (!await uiConfirm(`Ghi ${p.pairs} phân công cho ${p.subjects} CBNV (thay toàn bộ phân công cũ)?`)) return;
+    const lock = lockAbsent && !!p.absent?.length;
+    if (!await uiConfirm(`Ghi ${p.pairs} phân công cho ${p.subjects} CBNV (thay toàn bộ phân công cũ)${lock ? ` và KHOÁ ${p.absent!.length} CBNV không còn trong danh sách` : ""}?`)) return;
     setBusy(true); setErr(null);
-    try { setDone(await api("/api/admin/import/assign/commit", { body: { batchId: p.batchId } })); setP(null); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
+    try { setDone(await api("/api/admin/import/assign/commit", { body: { batchId: p.batchId, lockAbsent: lock } })); setP(null); setLockAbsent(false); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   }
 
   return (
@@ -54,7 +56,7 @@ export function AssignUpload() {
         </Steps>
       </Panel>
       <ErrorBox error={err} />
-      {done && <Status tone="ok">✓ Đã ghi {done.pairs} phân công{done.sheetsUpdated ? ` · cập nhật ${done.sheetsUpdated} phiếu chưa chốt` : ""}</Status>}
+      {done && <Status tone="ok">✓ Đã ghi {done.pairs} phân công{done.sheetsUpdated ? ` · cập nhật ${done.sheetsUpdated} phiếu chưa chốt` : ""}{done.locked ? ` · đã khoá ${done.locked} CBNV không còn trong danh sách` : ""}</Status>}
       {p && (
         <div className="space-y-2">
           <Status tone={p.errors.length ? "bad" : "ok"}>{p.errors.length ? `✕ ${p.errors.length} lỗi — sửa file rồi chọn lại` : "✓ Không có lỗi — sẵn sàng ghi"}</Status>
@@ -90,7 +92,17 @@ export function AssignUpload() {
               </tbody>
             </table>
           </div>
-          <button className="btn btn-primary" disabled={busy || p.errors.length > 0} onClick={commit}>Ghi phân công</button>
+          {p.absent && p.absent.length > 0 && (
+            <details className="warn text-sm" open={p.absent.length <= 20}>
+              <summary className="cursor-pointer"><b>{p.absent.length} CBNV đang có trên hệ thống nhưng không có trong file</b> (cả danh sách đủ và chưa đủ 6 tháng) — có thể đã nghỉ việc</summary>
+              <div className="tbl-wrap mt-2"><table className="tbl text-sm">
+                <thead><tr><th className="w-10 text-right">#</th><th>Họ tên</th><th>Chức vụ</th><th>Đơn vị</th></tr></thead>
+                <tbody>{p.absent.map((x, i) => <tr key={x.id}><td className="text-right tabular-nums">{i + 1}</td><td>{x.name}</td><td>{x.position}</td><td>{x.unit}</td></tr>)}</tbody>
+              </table></div>
+              <label className="mt-2 flex items-center gap-2 font-semibold"><input type="checkbox" checked={lockAbsent} onChange={(e) => setLockAbsent(e.target.checked)} /> Khoá {p.absent.length} người này khi ghi (không còn được đánh giá, đề xuất, bình chọn; mở lại được ở Quản trị → Tài khoản)</label>
+            </details>
+          )}
+          <button className="btn btn-primary" disabled={busy || p.errors.length > 0} onClick={commit}>Ghi phân công{lockAbsent && p.absent?.length ? ` · khoá ${p.absent.length} người` : ""}</button>
         </div>
       )}
     </div>

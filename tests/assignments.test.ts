@@ -232,6 +232,7 @@ describe("Phân công: sheet CBNV chưa đủ 6 tháng", () => {
     const ws = wb.addWorksheet("CBNV");
     ws.getRow(10).values = ["SĐ", "STT", "HỌ VÀ TÊN", "NGÀY SINH", "GIỚI TÍNH", "CHỨC VỤ", "CÔNG TRÌNH", "KHU VỰC", "TÊN CỤM CÔNG TRÌNH", "NGƯỜI ĐÁNH GIÁ"];
     ws.getRow(11).values = [1, 1, "EMP", null, null, "Kỹ sư", null, null, null, "CHT"];
+    const gone = await prisma.user.create({ data: { code: "NGHI01", fullName: "Người Đã Nghỉ", positionId: f.emp.positionId, gradeId: f.emp.gradeId, departmentId: f.emp.departmentId, locationId: f.emp.locationId } });
     const sh = wb.addWorksheet("DS CHUA DU 6 THANG");
     sh.getCell("A1").value = "DANH SÁCH CBNV CHƯA ĐỦ 6 THÁNG LÀM VIỆC";
     sh.getRow(4).values = ["STT", "HỌ VÀ TÊN", "NGÀY SINH", "GIỚI TÍNH", "CHỨC VỤ", "CÔNG TRÌNH", "KHU VỰC", "TÊN CỤM CÔNG TRÌNH", "NGƯỜI ĐÁNH GIÁ"];
@@ -245,7 +246,18 @@ describe("Phân công: sheet CBNV chưa đủ 6 tháng", () => {
     const us = await prisma.user.findMany({ where: { id: { in: [f.emp.id, f.empB.id, f.empVP.id] } }, select: { id: true, tenureShort: true } });
     expect(Object.fromEntries(us.map((u) => [u.id, u.tenureShort]))).toEqual({ [f.emp.id]: false, [f.empB.id]: true, [f.empVP.id]: false });
     expect(await prisma.evalAssign.count({ where: { userId: f.empB.id, evaluatorId: f.tpB.id } })).toBe(1);
-    // File không có sheet chưa đủ 6 tháng → giữ nguyên
-    expect((await previewAssignments(f.adminA, "ds.xlsx", await fileOf([["EMP", "CHT"]]))).tenure).toBeNull();
+    // CBNV không có trong file (cả 2 sheet) → liệt kê; chỉ khoá khi quản trị chọn; không đụng tài khoản đánh giá
+    expect(p.absent!.map((x) => x.id)).toContain(gone.id);
+    expect(p.absent!.map((x) => x.id)).not.toContain(f.emp.id);
+    expect(p.absent!.some((x) => x.id === f.tpB.id)).toBe(false);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: gone.id } })).active).toBe(true);
+    const p2 = await previewAssignments(f.adminA, "ds.xlsx", buf);
+    const c2 = await commitAssignments(f.adminA, p2.batchId, { lockAbsent: true });
+    expect(c2.locked).toBe(p2.absent!.length);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: gone.id } })).active).toBe(false);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id } })).active).toBe(true);
+    // File không có sheet chưa đủ 6 tháng → giữ nguyên, không xét người vắng mặt
+    const p3 = await previewAssignments(f.adminA, "ds.xlsx", await fileOf([["EMP", "CHT"]]));
+    expect([p3.tenure, p3.absent]).toEqual([null, null]);
   });
 });
