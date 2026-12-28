@@ -8,7 +8,7 @@ import { forbidden, notFound } from "@/lib/errors";
 import type { Actor } from "@/lib/auth";
 import { assertSeePeriod } from "@/lib/demo";
 import { viewScope } from "./access";
-import { rankOf } from "./nominations";
+import { bthRanks } from "./nominations";
 import { awardTitles } from "./award-titles";
 
 /** Danh hiệu chính (giải Cá nhân Công trình / Khối) — không thuộc Giải khác */
@@ -48,10 +48,9 @@ export async function otherAwardBoard(actor: Actor, periodId: string) {
     prisma.site.findMany({ where: { id: { in: siteIds } }, select: { id: true, name: true } }),
     prisma.block.findMany({ where: { id: { in: blockIds } }, select: { id: true, name: true } }),
     // Xếp hạng Cấp 1 tính trong cả BTH của người đề xuất (mọi danh hiệu)
-    prisma.nomination.findMany({ where: { listId: { in: [...new Set(items.map((i) => i.listId))] } }, select: { id: true, listId: true, rank: true, createdAt: true } }),
+    prisma.nominationList.findMany({ where: { periodId, proposerId: { in: [...new Set(items.map((i) => i.list.proposerId))] } }, select: { id: true, periodId: true, unitType: true, proposerId: true, items: { select: { id: true, rank: true, createdAt: true } } } }),
   ]);
-  const rankById = new Map<string, number>();
-  for (const lid of new Set(peers.map((x) => x.listId))) for (const [id, r] of rankOf(peers.filter((x) => x.listId === lid))) rankById.set(id, r);
+  const { rank: rankById, ranked } = bthRanks(peers);
   const U = new Map(users.map((u) => [u.id, u]));
   const unitName = new Map([...sites, ...blocks].map((x) => [x.id, x.name]));
   // Gộp theo người + danh hiệu (kiêm nhiệm: nhiều Cấp 1 cùng đề xuất → 1 dòng, ghi đủ người đề xuất)
@@ -72,7 +71,7 @@ export async function otherAwardBoard(actor: Actor, periodId: string) {
     }
     rows.set(k, { userId: i.userId, award: i.award, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code ?? "", short: !!u?.tenureShort,
       unitType: i.list.unitType, units: [unit], proposers: [by], awardOther: i.awardOther, priority: i.finalPriority ?? i.reviewPriority ?? i.priority, reviewNote: i.finalNote ?? i.reviewNote, status: i.list.status,
-      rank: i.list.unitType === "BLOCK" ? rankById.get(i.id) ?? null : null, cap1Priority: i.priority,
+      rank: ranked.has(i.id) ? rankById.get(i.id) ?? null : null, cap1Priority: i.priority,
       review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason }, final: { note: i.finalNote, priority: i.finalPriority, reason: i.finalReason } });
   }
   const all = [...rows.values()];

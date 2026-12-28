@@ -8,7 +8,7 @@ import { api, ErrorBox, type ApiError } from "@/components/client";
 import { LimitBar, NO_CAPS, type LimitView } from "./limits";
 import { awardLabel, type AwardOpt } from "./awards";
 
-type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; /** chưa đủ 6 tháng */ short?: boolean; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; /** xếp hạng Cấp 1 trong BTH */ rank?: number; sheetId: string | null; sheetType: string; kpi: number | null; review: Op; /** Cấp 3 – Lãnh đạo */ final?: Op };
+type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; /** chưa đủ 6 tháng */ short?: boolean; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; /** xếp hạng Cấp 1 trong BTH (null = Cấp 1 chưa xếp) */ rank?: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: Op; /** Cấp 3 – Lãnh đạo */ final?: Op };
 type Op = { note: string | null; priority: number | null; reason: string | null };
 type Lv = { l2: boolean; l3: boolean; /** BKS / quản trị đợt: chọn & xoá người khỏi BTH văn phòng */ purge?: boolean };
 export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; items: Item[] };
@@ -72,8 +72,8 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
   const sentN = ls.filter((l) => ORDER.indexOf(l.status) >= 2).length;
   const st = [...ls.map((l) => l.status)].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)).find((x) => x !== "DRAFT") ?? "DRAFT";
   const label = sentN && sentN < ls.length ? `Đã gửi ${sentN}/${ls.length} đơn vị` : ST[st]?.[0] ?? st;
-  // Công trình: theo cấp bậc (2D → 3A → 3B → 4A → 5), chức danh, họ tên · Phòng/Ban: theo xếp hạng Cấp 1 (1, 2, 3…)
-  const rows = ls.flatMap((l) => l.items.map((it) => ({ it, l }))).sort((a, b) => site ? gradeCmp(a.it.grade, b.it.grade) || a.it.position.localeCompare(b.it.position, "vi") || a.it.name.localeCompare(b.it.name, "vi") : a.l.proposer.localeCompare(b.l.proposer, "vi") || (a.it.rank ?? 0) - (b.it.rank ?? 0));
+  // Theo xếp hạng Cấp 1 (1, 2, 3…); Công trình chưa xếp hạng: theo cấp bậc (2D → 3A → 3B → 4A → 5), chức danh, họ tên
+  const rows = ls.flatMap((l) => l.items.map((it) => ({ it, l }))).sort((a, b) => site ? (a.it.rank ?? 1e9) - (b.it.rank ?? 1e9) || gradeCmp(a.it.grade, b.it.grade) || a.it.position.localeCompare(b.it.position, "vi") || a.it.name.localeCompare(b.it.name, "vi") : a.l.proposer.localeCompare(b.l.proposer, "vi") || (a.it.rank ?? 0) - (b.it.rank ?? 0));
   const who = site ? `cho ${l0.proposer}` : `của ${l0.unit}`;
   const run = async (targets: ReviewList[], body: Record<string, string>) => {
     setBusy(true); setErr(null);
@@ -94,9 +94,9 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
     if (await uiConfirm(`Chốt danh sách đề xuất ${who}?${miss ? `\n\n${miss} người chưa có ý kiến Lãnh đạo sẽ lấy theo ý kiến BKS.` : ""}`)) await run(atL3, { action: "finalize" });
   };
   const unitWord = site ? "Cụm công trình" : "Khối / phòng ban";
-  const cols = 11 + (anyEdit ? 1 : 0);
-  // Độ rộng cột (rem): số dòng · STT · Họ tên · Chức danh · Cấp bậc · Đơn vị · Nội dung · Ưu tiên · KPI / Xếp hạng · Phiếu · Cấp 2 BKS · Cấp 3 Lãnh đạo · [Lưu]
-  const w = [2.2, lv.purge && !site ? 3.8 : 2.6, 10.5, 8, 4.5, 8, 10.5, 6, 6, site ? 9.5 : 7, 12.5, 12.5, ...(anyEdit ? [4.8] : [])]; // Công trình: 2 nút Đề xuất + KPI
+  const cols = (site ? 12 : 11) + (anyEdit ? 1 : 0);
+  // Độ rộng cột (rem): số dòng · STT · Họ tên · Chức danh · Cấp bậc · Đơn vị · Nội dung · Ưu tiên · Xếp hạng · [Điểm KPI: Công trình] · Phiếu · Cấp 2 BKS · Cấp 3 Lãnh đạo · [Lưu]
+  const w = [2.2, lv.purge && !site ? 3.8 : 2.6, 10.5, 8, 4.5, 8, 10.5, 6, 6, ...(site ? [6] : []), site ? 9.5 : 7, 12.5, 12.5, ...(anyEdit ? [4.8] : [])]; // Công trình: 2 nút Đề xuất + KPI
   const letters = Array.from({ length: cols }, (_, i) => String.fromCharCode(65 + i));
   const lim = ls.find((l) => l.limit)?.limit ?? null;
   const canPurge = !!lv.purge && !site;
@@ -142,7 +142,7 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
           <tr className="xl-cap"><td className="xl-n">2</td><td colSpan={cols}>{site ? <>Người đánh giá (Cấp 1): <b>{l0.proposer}</b></> : <>Đơn vị: <b>{l0.unit}</b></>} · {l0.period}</td></tr>
           <tr className="xl-h">
             <td className="xl-n">3</td><td>STT</td><td>Họ và tên</td><td>Chức danh</td><td>Cấp bậc</td><td>{site ? "Cụm" : "Người đề xuất"}</td><td>Nội dung khen thưởng</td><td>Ưu tiên<span className="th-sub">Cấp 1</span></td>
-            {site ? <td>Điểm KPI<span className="th-sub">BCH đánh giá</span></td> : <td>Xếp hạng<span className="th-sub">Cấp 1</span></td>}
+            <td>Xếp hạng<span className="th-sub">Cấp 1</span></td>{site && <td>Điểm KPI<span className="th-sub">BCH đánh giá</span></td>}
             <td>Phiếu</td><td>Cấp 2 · BKS<span className="th-sub">ý kiến · điều chỉnh ưu tiên</span></td><td>Cấp 3 · Lãnh đạo<span className="th-sub">ý kiến · điều chỉnh ưu tiên</span></td>{anyEdit && <td />}
           </tr>
           {rows.map(({ it, l }, i) => <Row key={it.id} pick={canPurge ? { on: pick.has(it.id), set: (v: boolean) => setPick((p) => { const n = new Set(p); if (v) n.add(it.id); else n.delete(it.id); return n; }) } : undefined} it={it} i={i} unit={site ? l.unit : l.proposer} site={site} edit={l.status === "SUBMITTED" && lv.l2 ? "review" : l.status === "PENDING_FINAL" && lv.l3 ? "final" : null} saveCol={anyEdit} awards={awards} />)}
@@ -201,7 +201,8 @@ function Row({ it, i, unit, site, edit, saveCol, awards, pick }: { pick?: { on: 
       <td className="xl-n">{i + 4}</td><td className="text-center">{pick ? <label className="inline-flex items-center gap-1"><input type="checkbox" checked={pick.on} onChange={(e) => pick.set(e.target.checked)} aria-label={`Chọn ${it.name}`} />{i + 1}</label> : i + 1}</td><td className="font-semibold">{it.name}{it.short && <> <span className="nb-new font-semibold">Chưa đủ 6 tháng</span></>}{it.proposedBy && <span className="nb-by font-normal">Kiêm nhiệm · do <b>{it.proposedBy}</b> đề xuất</span>}</td><td>{it.position}</td><td className="text-center font-semibold">{it.grade || "—"}</td><td className="text-xs">{unit}</td>
       <td>{awardLabel(awards, it.award, it.awardOther)}</td>
       <td className="whitespace-nowrap text-center font-semibold">{it.priority ? `Ưu tiên ${it.priority}` : "—"}</td>
-      {site ? <td className="text-center font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td> : <td className="text-center">{it.rank ? <span className={`rk rk-${it.rank}`}>{it.rank}</span> : "—"}</td>}
+      <td className="text-center">{it.rank ? <span className={`rk rk-${it.rank}`}>{it.rank}</span> : <span className="text-[var(--shell-muted)]" title="Cấp 1 chưa xếp hạng">—</span>}</td>
+      {site && <td className="text-center font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td>}
       <td className="text-center"><span className="inline-flex flex-nowrap gap-1"><Link href={`/de-xuat/${it.id}`} className="btn btn-sm no-underline">Đề xuất</Link>{kpiHref && <Link href={kpiHref} className="btn btn-sm no-underline">KPI</Link>}</span></td>
       <td>{edit === "review" ? editor : <OpView o={it.review} />}</td>
       <td>{edit === "final" ? editor : <OpView o={it.final} />}</td>

@@ -69,6 +69,28 @@ export function rankOf<T extends { id: string; rank: number | null; createdAt: D
   return new Map(s.map((x, i) => [x.id, i + 1]));
 }
 
+/**
+ * Phạm vi xếp hạng: Phòng/Ban = từng BTH (1 Khối/Ban); CÔNG TRÌNH = cả BTH của 1 người đánh giá Cấp 1 trong đợt (gộp mọi cụm,
+ * đúng như bảng BKS / Lãnh đạo xem) — mỗi hạng 1 người, không lặp giữa các cụm.
+ */
+export const rankScope = (l: { id: string; periodId: string; unitType: string; proposerId: string }) => (l.unitType === "SITE" ? `SITE:${l.periodId}:${l.proposerId}` : l.id);
+type RankItem = { id: string; rank: number | null; createdAt: Date };
+/** Hạng của mọi đề xuất trong các BTH truyền vào (phải gồm ĐỦ BTH cùng phạm vi). ranked = Cấp 1 đã xếp hạng (đã sắp hoặc đã gửi) */
+export function bthRanks(lists: { id: string; periodId: string; unitType: string; proposerId: string; items: RankItem[] }[]) {
+  const by = new Map<string, RankItem[]>();
+  for (const l of lists) { const k = rankScope(l); by.set(k, [...(by.get(k) ?? []), ...l.items]); }
+  const rank = new Map<string, number>(), ranked = new Set<string>();
+  for (const [k, items] of by) {
+    for (const [id, r] of rankOf(items)) rank.set(id, r);
+    if (!k.startsWith("SITE:") || items.some((x) => x.rank !== null)) items.forEach((x) => ranked.add(x.id));
+  }
+  return { rank, ranked };
+}
+/** Mọi BTH cùng phạm vi xếp hạng với BTH này */
+const scopeLists = (l: { id: string; periodId: string; unitType: string; proposerId: string }) =>
+  prisma.nominationList.findMany({ where: l.unitType === "SITE" ? { periodId: l.periodId, unitType: "SITE", proposerId: l.proposerId } : { id: l.id }, select: { id: true, status: true, items: { select: { id: true, rank: true, createdAt: true } } } });
+const writeRanks = (order: string[]) => prisma.$transaction(order.map((x, i) => prisma.nomination.update({ where: { id: x }, data: { rank: i + 1 } })));
+
 /** BTH của Cấp 1: theo đợt → đơn vị (cụm / Khối-Ban) → CBNV được phân công (đã chọn đề xuất hay chưa) */
 export async function nominationBoard(actor: Actor) {
   const b = await proposalBoard(actor);
@@ -93,9 +115,9 @@ export async function nominationBoard(actor: Actor) {
   }
   const lv = new Map<string, Awaited<ReturnType<typeof limitView>>>();
   await Promise.all(b.periods.flatMap((pp) => (["SITE", "BLOCK"] as const).map(async (t) => lv.set(`${pp.period.id}:${t}`, await limitView(pp.period.id, t, t === "SITE" ? pp.sites.map((s) => s.site.id) : pp.blocks.map((x) => x.block.id), actor.id)))));
+  const { rank: rk } = bthRanks(lists);
   const unit = (periodId: string, type: "SITE" | "BLOCK", id: string, name: string, members: { id: string; name: string; position: string; title?: string | null; selectable: boolean }[]) => {
     const l = lists.find((x) => x.periodId === periodId && x.unitType === type && x.unitId === id) ?? null;
-    const rk = rankOf(l?.items ?? []);
     return {
       type, id, name, limit: lv.get(`${periodId}:${type}`)?.get(id) ?? null,
       list: l ? { id: l.id, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt } : null,
@@ -228,12 +250,18 @@ export async function saveNomination(actor: Actor, id: string, input: unknown) {
   };
   const ut = it.list.unitType as "SITE" | "BLOCK";
   if (d.rank !== undefined) {
-    // Sắp lại cả BTH: rút người này ra rồi chèn vào hạng mới, ghi 1..N
-    const all = await prisma.nomination.findMany({ where: { listId: it.listId }, select: { id: true, rank: true, createdAt: true } });
+    // Sắp lại cả BTH: rút người này ra rồi chèn vào hạng mới, ghi 1..N. Công trình: xếp chung mọi cụm; người ở cụm ĐÃ GỬI giữ nguyên hạng
+    const scope = await scopeLists(it.list);
+    const all = scope.flatMap((l) => l.items);
     const rk = rankOf(all);
-    const order = all.map((x) => x.id).sort((a, b) => rk.get(a)! - rk.get(b)!).filter((x) => x !== id);
-    order.splice(Math.min(d.rank, order.length + 1) - 1, 0, id);
-    await prisma.$transaction(order.map((x, i) => prisma.nomination.update({ where: { id: x }, data: { rank: i + 1 } })));
+    const order = all.map((x) => x.id).sort((a, b) => rk.get(a)! - rk.get(b)!);
+    const locked = new Set(scope.filter((l) => !editable(l.status)).flatMap((l) => l.items.map((x) => x.id)));
+    const slots = order.map((_, i) => i).filter((i) => !locked.has(order[i]));
+    const moving = order.filter((x) => !locked.has(x) && x !== id);
+    const at = slots.findIndex((i) => i + 1 >= d.rank!);
+    moving.splice(at < 0 ? moving.length : at, 0, id);
+    slots.forEach((slot, k) => { order[slot] = moving[k]; });
+    await writeRanks(order);
   }
   if (d.award && d.award !== it.award) {
     const t = (await awardTitles()).find((x) => x.code === d.award);
@@ -281,6 +309,11 @@ export async function submitNominationList(actor: Actor, listId: string) {
   const unitName = (l.unitType === "SITE" ? await prisma.site.findUnique({ where: { id: l.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: l.unitId }, select: { name: true } }))?.name ?? "Đơn vị";
   const over = await overLimits(l.periodId, l.unitType as "SITE" | "BLOCK", l.unitId, unitName, l.proposerId);
   if (over.length) throw invalid(`Vượt giới hạn BKS đặt — bỏ bớt người / đổi nội dung khen thưởng: ${over.join(" · ")}`);
+  // Công trình: gửi = xác nhận thứ tự đang hiện → ghi hạng (BTH chưa từng xếp thì BKS thấy "—")
+  if (l.unitType === "SITE") {
+    const all = (await scopeLists(l)).flatMap((x) => x.items), rk = rankOf(all);
+    if (all.some((x) => x.rank !== rk.get(x.id))) await writeRanks(all.map((x) => x.id).sort((p, q) => rk.get(p)! - rk.get(q)!));
+  }
   await prisma.nominationList.update({ where: { id: listId }, data: { status: "SUBMITTED", submittedAt: new Date(), returnReason: null } });
   await audit({ actorId: actor.id, action: "nomination.submitted", entityType: "NominationList", entityId: listId, after: { items: l.items.length } });
   return { ok: true };
@@ -411,13 +444,14 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
     const k = `${l.periodId}|${l.proposerId}`;
     lv.set(k, (lv.get(k) ?? new Map()).set(l.unitId, viewers.get(l.periodId)!(l.unitId, l.proposerId)));
   }
+  const { rank, ranked } = bthRanks(lists);
   return vis.map((l) => ({
     id: l.id, limit: lv.get(`${l.periodId}|${l.proposerId}`)?.get(l.unitId) ?? null, periodId: l.periodId, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt, period: l.period.name,
     unit: units.find((x) => x.id === l.unitId)?.name ?? "—", proposer: users.get(l.proposerId)?.fullName ?? "—",
-    items: (() => { const rk = rankOf(l.items); return l.items.map((i) => ({ i, r: rk.get(i.id)! })).sort((a, b) => a.r - b.r); })().map(({ i, r }) => {
+    items: l.items.map((i) => ({ i, r: rank.get(i.id)! })).sort((a, b) => a.r - b.r).map(({ i, r }) => {
       const u = users.get(i.userId);
       const by = firstBy.get(`${l.periodId}:${i.userId}`);
-      return { proposedBy: by && by !== l.proposerId ? pnames.get(by) ?? "—" : null, short: !!u?.tenureShort, id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code || "", award: i.award, awardOther: i.awardOther, priority: i.priority, rank: r, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason }, final: { note: i.finalNote, priority: i.finalPriority, reason: i.finalReason } };
+      return { proposedBy: by && by !== l.proposerId ? pnames.get(by) ?? "—" : null, short: !!u?.tenureShort, id: i.id, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code || "", award: i.award, awardOther: i.awardOther, priority: i.priority, rank: ranked.has(i.id) ? r : null, sheetId: i.sheetId, sheetType: i.sheetType, kpi: i.sheetType === "BCH" && i.sheetId ? scores.get(i.sheetId) ?? null : null, review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason }, final: { note: i.finalNote, priority: i.finalPriority, reason: i.finalReason } };
     }),
   }));
 }

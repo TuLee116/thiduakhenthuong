@@ -74,9 +74,11 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
   /** Phản hồi tức thì: đổi trên màn hình ngay, gửi máy chủ theo hàng đợi, xong hết mới tải lại; lỗi thì hoàn lại */
   const [opt, setOpt] = useState<Record<string, boolean>>({});
   const [edits, setEdits] = useState<Record<string, { award?: string; priority?: number | null }>>({});
-  // BTH văn phòng: sắp theo xếp hạng Cấp 1 (1, 2, 3…) trong từng đơn vị
-  const byRank = [...picked].sort((a, b) => a.u.name.localeCompare(b.u.name, "vi") || a.m.item!.rank - b.m.item!.rank);
-  const unitN = (u: BoardUnit) => u.members.filter((x) => x.item).length;
+  // Sắp theo xếp hạng Cấp 1 (1, 2, 3…): Phòng/Ban trong từng đơn vị · Công trình chung mọi cụm của mình
+  const byRank = [...picked].sort((a, b) => (site ? 0 : a.u.name.localeCompare(b.u.name, "vi")) || a.m.item!.rank - b.m.item!.rank);
+  const unitN = (u: BoardUnit) => (site ? units : [u]).reduce((t, x) => t + x.members.filter((m) => m.item).length, 0);
+  /** Hạng của người ở cụm đã gửi BKS: giữ nguyên, không chọn được */
+  const heldRank = new Set(site ? units.filter((u) => !editable(u)).flatMap((u) => u.members.flatMap((m) => (m.item ? [m.item.rank] : []))) : []);
   const [, startRefresh] = useTransition();
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const inflight = useRef(0);
@@ -278,18 +280,18 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
         <div className="nb-block">
           <div className="nb-block-h">
             {edit && <span className="nb-no">2</span>}
-            <div className="min-w-0 flex-1"><b>Danh sách đề xuất</b><div className="crit-sub">{edit ? (site ? "Chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất và chấm KPI cho từng người" : "Xếp hạng 1, 2, 3… (hạng 1 = xứng đáng nhất), chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất cho từng người") : "Chỉ xem"}</div></div>
+            <div className="min-w-0 flex-1"><b>Danh sách đề xuất</b><div className="crit-sub">{edit ? (site ? "Xếp hạng 1, 2, 3… chung mọi cụm (hạng 1 = xứng đáng nhất), chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất và chấm KPI cho từng người" : "Xếp hạng 1, 2, 3… (hạng 1 = xứng đáng nhất), chọn nội dung khen thưởng, ưu tiên; điền phiếu đề xuất cho từng người") : "Chỉ xem"}</div></div>
           </div>
-          <div className="tbl-wrap"><table className="tbl nb-tbl text-sm" style={{ minWidth: site ? "64rem" : "58rem" }}>
+          <div className="tbl-wrap"><table className="tbl nb-tbl text-sm" style={{ minWidth: site ? "70rem" : "58rem" }}>
             <thead>
               <tr>
-                <th className="w-10">#</th>{!site && <th className="w-24 text-center" title="Cấp 1 xếp thứ tự trong BTH — khi điều chỉnh số lượng sẽ lấy theo hạng, xét thêm ưu tiên">Xếp hạng</th>}<th>Cá nhân</th><th className="w-64">Nội dung khen thưởng</th><th className="w-28 text-center">Ưu tiên</th>
+                <th className="w-10">#</th><th className="w-24 text-center" title="Cấp 1 xếp thứ tự trong BTH — khi điều chỉnh số lượng sẽ lấy theo hạng, xét thêm ưu tiên">Xếp hạng</th><th>Cá nhân</th><th className="w-64">Nội dung khen thưởng</th><th className="w-28 text-center">Ưu tiên</th>
                 {site && <th className="w-20 text-right">Điểm KPI</th>}
                 <th className="w-36">Phiếu đề xuất</th>{site && <th className="w-36">Phiếu KPI</th>}<th className="w-40">Ý kiến BKS / LĐ</th>
               </tr>
             </thead>
             <tbody>
-              {(site ? picked : byRank).map(({ u, m }, i) => {
+              {byRank.map(({ u, m }, i) => {
                 const it = { ...m.item!, ...edits[m.item!.id] };
                 const ed = editable(u);
                 const sb = it.sheetStatus ? EVAL_STATUS[it.sheetStatus as keyof typeof EVAL_STATUS] : null;
@@ -297,13 +299,13 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                 return (
                   <tr key={m.userId}>
                     <td className="text-[var(--shell-muted)]">{i + 1}</td>
-                    {!site && <td className="text-center">
+                    <td className="text-center">
                       {ed ? (
                         <span className="rk-wrap"><select className={`rk rk-${it.rank}`} value={it.rank} disabled={busy} onChange={(e) => save(it.id, { rank: Number(e.target.value) })} aria-label="Xếp hạng" title="Đổi hạng — người khác tự dồn theo">
-                          {Array.from({ length: unitN(u) }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}
+                          {Array.from({ length: unitN(u) }, (_, k) => <option key={k} value={k + 1} disabled={heldRank.has(k + 1)}>{k + 1}</option>)}
                         </select></span>
                       ) : <span className={`rk rk-${it.rank}`}>{it.rank}</span>}
-                    </td>}
+                    </td>
                     <td><div className="font-semibold">{m.name}</div><div className="text-xs text-[var(--shell-muted)]">{m.position}{m.grade ? ` · ${m.grade}` : ""}{multi ? ` · ${u.name}` : ""}</div>{m.short && <span className="nb-new">Chưa đủ 6 tháng</span>}</td>
                     <td>
                       {ed ? (
@@ -351,7 +353,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                   </tr>
                 );
               })}
-              {!picked.length && <tr><td colSpan={site ? 8 : 7} className="py-3 text-center text-[var(--shell-muted)]">Chưa có người được đề xuất.</td></tr>}
+              {!picked.length && <tr><td colSpan={site ? 9 : 7} className="py-3 text-center text-[var(--shell-muted)]">Chưa có người được đề xuất.</td></tr>}
             </tbody>
           </table></div>
         </div>

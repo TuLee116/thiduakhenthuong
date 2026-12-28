@@ -162,3 +162,31 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     await expectCode(toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId: (await nominationBoard(rep)).flatMap((x) => x.units).find((u) => u.members.some((m) => m.userId === f.emp.id))!.id, userId: f.emp.id, on: true }), "VALIDATION"); // chưa gắn cụm: báo quản trị cập nhật
   });
 });
+
+describe("Xếp hạng BTH Công trình: chung mọi cụm của 1 người đánh giá Cấp 1", () => {
+  it("hạng 1..N không lặp giữa các cụm; đổi hạng dồn người khác; chưa xếp → BKS thấy trống; gửi thì chốt hạng; cụm đã gửi giữ nguyên hạng", async () => {
+    const { f, rep, bks } = await setup();
+    const site2 = await prisma.site.create({ data: { code: "CTX2", name: "Cụm 2", locationId: f.site.locationId } });
+    const base = await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id } });
+    const mk = async (code: string, siteId: string) => {
+      const u = await prisma.user.create({ data: { code, fullName: code, positionId: base.positionId, gradeId: base.gradeId, departmentId: base.departmentId, locationId: base.locationId, siteId } });
+      await prisma.evalAssign.create({ data: { evaluatorId: f.cht.id, userId: u.id } });
+      return u.id;
+    };
+    const a = f.emp.id, b = await mk("XB", f.site.id), c = await mk("XC", site2.id), d = await mk("XD", site2.id);
+    for (const [userId, unitId] of [[a, f.site.id], [b, f.site.id], [c, site2.id], [d, site2.id]]) await toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId, userId, on: true });
+    const items = async () => (await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.units.flatMap((u) => u.members.flatMap((m) => (m.item ? [{ u: m.userId, id: m.item.id, rank: m.item.rank }] : [])));
+    const order = async () => (await items()).sort((x, y) => x.rank - y.rank).map((x) => [x.u, x.rank]);
+    const idOf = async (u: string) => (await items()).find((x) => x.u === u)!.id;
+    expect(await order()).toEqual([[a, 1], [b, 2], [c, 3], [d, 4]]);
+    const seen = async () => (await nominationReviewBoard(bks, "SITE")).flatMap((l) => l.items.map((i) => i.rank));
+    expect(await seen()).toEqual([null, null, null, null]); // Cấp 1 chưa xếp
+    await saveNomination(rep, await idOf(d), { rank: 1 });
+    expect(await order()).toEqual([[d, 1], [a, 2], [b, 3], [c, 4]]);
+    expect((await seen()).sort()).toEqual([1, 2, 3, 4]);
+    // Cụm 2 (d hạng 1, c hạng 4) đã gửi → xếp lại Cụm 1 không đổi hạng của c, d
+    await prisma.nominationList.updateMany({ where: { unitId: site2.id }, data: { status: "SUBMITTED" } });
+    await saveNomination(rep, await idOf(b), { rank: 1 });
+    expect(await order()).toEqual([[d, 1], [b, 2], [a, 3], [c, 4]]);
+  });
+});
