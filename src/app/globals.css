@@ -1891,3 +1891,6 @@ tr.rp-grp td { background: color-mix(in srgb, var(--aw, #4f46e5) 9%, var(--shell
 .pdf-ic { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 44px; border-radius: 8px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 800; }
 :root[data-theme="dark"] .pdf-box { background: #2a2210; border-color: #b45309; color: #e2e8f0; }
 :root[data-theme="dark"] .pdf-box--ok { background: #0f2a22; border-color: #1d5a45; }
+
+/* Đề xuất cá nhân: suất giải khác (1 người / 1 giải mỗi Cấp 1) */
+.nb-other { border: 1px solid var(--shell-line, #dbe3ee); border-left: 4px solid #0d9488; border-radius: 10px; padding: 8px 12px; font-size: 0.875rem; }

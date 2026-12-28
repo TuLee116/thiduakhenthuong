@@ -17,6 +17,10 @@ import { canAdmin, type Actor } from "@/lib/auth";
 import { isLevel2 } from "@/lib/levels";
 
 const KEY = "nomination-awards";
+/** Danh hiệu chính (giải Cá nhân Công trình / Khối) — không thuộc Giải khác */
+export const MAIN_AWARDS = ["XS", "TOT"];
+/** Giải khác = mọi danh hiệu ngoài 2 giải chính. Mỗi Cấp 1 chỉ đề xuất 1 người cho 1 giải khác trong cả đợt */
+export const isOtherAward = (code: string) => !!code && !MAIN_AWARDS.includes(code);
 /** Điều kiện thời gian làm việc (tính đến cuối kỳ): ALL = mọi CBNV · FULL = chỉ CBNV đủ 6 tháng · NEW = chỉ CBNV chưa đủ 6 tháng */
 export type Tenure = "ALL" | "FULL" | "NEW";
 export type AwardTitle = { code: string; name: string; short: string; needsText: boolean; active: boolean; tenure: Tenure };

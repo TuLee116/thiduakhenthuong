@@ -12,11 +12,12 @@ import { EVAL_STATUS } from "@/lib/labels";
 import { RangeQuota, fullAward, fullFor, ruleText, type LimitView, type Pick } from "./limits";
 import { gradeCmp } from "./review-board";
 import { PdfAttach, type PdfInfo } from "@/components/pdf-attach";
-import { awardChoices, awardLabel, awardNeedsText, awardOf, shortAward, tenureOk, TENURE_HINT, type AwardOpt } from "./awards";
+import { awardChoices, awardLabel, awardNeedsText, awardOf, isOther, shortAward, tenureOk, TENURE_HINT, type AwardOpt } from "./awards";
 
 export type BoardUnit = {
   type: "SITE" | "BLOCK"; id: string; name: string; limit: LimitView | null; periodId: string; periodName: string; open: boolean;
   /** Công trình: bản in BTH (PDF) đính kèm — bắt buộc trước khi gửi BKS */ pdf?: { refId: string; file: PdfInfo | null; stale: boolean; required: boolean } | null;
+  /** Người mình đang đề xuất giải khác trong cả đợt (mọi cụm + Phòng/Ban) */ others?: { userId: string; name: string; award: string }[];
   list: { id: string; status: string; returnReason: string | null } | null;
   members: {
     userId: string; name: string; position: string; title: string | null; grade: string | null; selectable: boolean; /** chưa đủ 6 tháng */ short?: boolean;
@@ -151,6 +152,13 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
   const AW_COLORS = ["#7c3aed", "#2563eb", "#0d9488", "#db2777", "#0891b2", "#4f46e5", "#65a30d", "#be185d"]; // tránh vàng / cam (màu của "Chưa chọn giải")
   const colorOf = (code: string) => { const i = awards.findIndex((a) => a.code === code); return i < 0 ? "#64748b" : AW_COLORS[i % AW_COLORS.length]; };
   const awardNow = (r: Row) => (r.m.item ? edits[r.m.item.id]?.award ?? r.m.item.award : "") || "";
+  /** Suất giải khác: 1 người / 1 giải cho mỗi Cấp 1 trong cả đợt — người đang giữ (gồm người ở trang Công trình / Phòng Ban kia) */
+  const here = new Set(people.map((r) => r.m.userId));
+  const holders = [...picked.filter((r) => isOther(awardNow(r))).map((r) => ({ userId: r.m.userId, name: r.m.name, award: awardNow(r) })), ...(units[0].others ?? []).filter((x) => !here.has(x.userId))];
+  const takenBy = (self: string) => holders.find((x) => x.userId !== self) ?? null;
+  const hasOther = awards.some((a) => a.active && isOther(a.code));
+  /** Chỉ còn giải khác để chọn (chưa đủ 6 tháng) mà suất đã có người giữ → không chọn thêm */
+  const noSlot = (m: Member) => !!takenBy(m.userId) && !awards.some((a) => a.active && !isOther(a.code) && tenureOk(a, !!m.short));
   const selGroups = (() => {
     const order = ["", ...awards.map((a) => a.code)];
     const by = new Map<string, Row[]>();
@@ -187,6 +195,8 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
       {fullUnits.length > 0 && <div className="warn text-sm">Đã đủ trần BKS đặt: {fullUnits.join(", ")} — bỏ bớt người mới chọn thêm được.</div>}
       {cur === 1 && edit && sentUnits.length > 0 && <div className="warn text-sm"><b>Đã gửi BKS: {sentUnits.map((u) => u.name).join(", ")}</b> — người thuộc {site ? "các cụm" : "các đơn vị"} này không chọn thêm được. Cần bổ sung thì đề nghị BKS bấm <b>Trả lại Cấp 1</b>.</div>}
       {returned.map((u) => <div key={u.id} className="warn text-sm">BKS / Lãnh đạo trả lại{multi ? ` (${u.name})` : ""}: {u.list!.returnReason}</div>)}
+      {edit && cur !== 3 && hasOther && holders.length < 2 && <div className="nb-other"><b>Giải khác {holders.length}/1</b> — {holders.length ? <>đã dành cho <b>{holders[0].name}</b> ({awardLabel(awards, holders[0].award)}). Muốn đổi người thì đổi giải của người này trước.</> : <>bạn được đề xuất 1 người duy nhất cho 1 trong các giải: {awards.filter((a) => a.active && isOther(a.code)).map((a) => a.name).join(" · ")}.</>}</div>}
+      {edit && holders.length > 1 && <div className="warn text-sm"><b>Giải khác đang chọn {holders.length} người, chỉ được 1:</b> {holders.map((x) => `${x.name} (${awardLabel(awards, x.award)})`).join(" · ")}. Giữ lại 1 người, những người còn lại đổi giải hoặc bỏ khỏi danh sách rồi mới gửi BKS được.</div>}
       <ErrorBox error={err} />
 
       {cur === 1 && !edit && <div className="nb-empty">Danh sách đã gửi BKS hoặc đợt đã đóng — xem ở Bước 2.</div>}
@@ -220,12 +230,12 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                             const rf = fullFor(r.u.limit, r.m.grade, picks);
                             const full = !!rf;
                             // Lý do không chọn được — hiện ngay cạnh tên (không chỉ khi rê chuột)
-                            const why = !r.u.open ? "Đợt đã đóng" : !editable(r.u) ? "Cụm đã gửi BKS" : !r.m.selectable ? "Chưa gắn chức danh KPI" : full ? "Đủ giới hạn BKS đặt" : null;
+                            const why = !r.u.open ? "Đợt đã đóng" : !editable(r.u) ? "Cụm đã gửi BKS" : !r.m.selectable ? "Chưa gắn chức danh KPI" : full ? "Đủ giới hạn BKS đặt" : noSlot(r.m) ? "Đã dùng suất giải khác" : null;
                             const dis = busy || !!why;
                             return (
                               <li key={r.m.userId}>
                                 <button type="button" disabled={dis} onClick={() => toggle(r, true)}
-                                  title={!editable(r.u) ? "Danh sách của đơn vị này đã gửi BKS — BKS trả lại mới thêm được người" : !r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : rf ? `Đã đủ giới hạn BKS đặt: ${ruleText(rf.r, awards)} — tối đa ${rf.r.max} người` : "Thêm vào danh sách đề xuất"}>
+                                  title={!editable(r.u) ? "Danh sách của đơn vị này đã gửi BKS — BKS trả lại mới thêm được người" : !r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : rf ? `Đã đủ giới hạn BKS đặt: ${ruleText(rf.r, awards)} — tối đa ${rf.r.max} người` : noSlot(r.m) ? `Chưa đủ 6 tháng chỉ được giải khác — suất này đã dành cho ${takenBy(r.m.userId)!.name}` : "Thêm vào danh sách đề xuất"}>
                                   <span className="nb-name">{r.m.name}</span>{multi && <span className="nb-unit-tag">{r.u.name}</span>}{why ? <span className="nb-why">{site ? why : why.replace("Cụm", "Đơn vị")}</span> : <span className="nb-add" aria-hidden>＋</span>}
                                 </button>
                               </li>
@@ -263,7 +273,8 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                                     {awardChoices(awards, award).map((a) => {
                                       const full = a.code !== award && !!fullAward(r.u.limit, r.m.grade, a.code, picks, r.m.userId);
                                       const no6 = !tenureOk(a, !!r.m.short);
-                                      return <option key={a.code} value={a.code} disabled={full || !a.active || no6}>{shortAward(a)}{no6 && a.tenure && a.tenure !== "ALL" ? ` (${TENURE_HINT[a.tenure]})` : full ? " (hết suất)" : ""}</option>;
+                                      const tk = a.code !== award && isOther(a.code) ? takenBy(r.m.userId) : null;
+                                      return <option key={a.code} value={a.code} disabled={full || !a.active || no6 || !!tk}>{shortAward(a)}{no6 && a.tenure && a.tenure !== "ALL" ? ` (${TENURE_HINT[a.tenure]})` : tk ? ` (đã chọn ${tk.name})` : full ? " (hết suất)" : ""}</option>;
                                     })}
                                   </select>
                                 ) : award ? <span className="nb-aw nb-aw--ro" style={{ "--ac": colorOf(award) } as React.CSSProperties}>{(() => { const a = awards.find((x) => x.code === award); return a ? shortAward(a) : award; })()}</span> : null}
@@ -324,7 +335,8 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                             {awardChoices(awards, it.award).map((a) => {
                               const full = a.code !== it.award && !!fullAward(u.limit, m.grade, a.code, picks, m.userId);
                               const no = !tenureOk(a, !!m.short); // điều kiện đủ / chưa đủ 6 tháng
-                              return <option key={a.code} value={a.code} disabled={full || !a.active || no}>{a.name}{no && a.tenure && a.tenure !== "ALL" ? ` (${TENURE_HINT[a.tenure]})` : full ? " (hết suất)" : !a.active ? " (đã ẩn)" : ""}</option>;
+                              const tk = a.code !== it.award && isOther(a.code) ? takenBy(m.userId) : null;
+                              return <option key={a.code} value={a.code} disabled={full || !a.active || no || !!tk}>{a.name}{no && a.tenure && a.tenure !== "ALL" ? ` (${TENURE_HINT[a.tenure]})` : tk ? ` (đã chọn ${tk.name})` : full ? " (hết suất)" : !a.active ? " (đã ẩn)" : ""}</option>;
                             })}
                           </select>
                           {awardNeedsText(awards, it.award) && <input className="input !py-1 text-sm" defaultValue={it.awardOther ?? ""} placeholder="Ghi rõ nội dung…" onBlur={(e) => e.target.value !== (it.awardOther ?? "") && save(it.id, { awardOther: e.target.value })} />}

@@ -3,6 +3,8 @@ export type AwardOpt = { code: string; name: string; short: string; needsText: b
 /** Danh hiệu cho được người này không (short = chưa đủ 6 tháng) */
 export const tenureOk = (a: AwardOpt | undefined, short: boolean) => !a || !a.tenure || a.tenure === "ALL" || (a.tenure === "FULL" ? !short : short);
 export const TENURE_HINT = { FULL: "chỉ CBNV đủ 6 tháng", NEW: "chỉ CBNV chưa đủ 6 tháng" } as const;
+/** Giải khác (ngoài Xuất sắc / Tốt): mỗi Cấp 1 chỉ đề xuất 1 người cho 1 giải trong cả đợt */
+export const isOther = (code: string) => !!code && code !== "XS" && code !== "TOT";
 export const awardOf = (list: AwardOpt[], code: string) => list.find((x) => x.code === code);
 /** Tên hiển thị: tên danh hiệu (+ nội dung ghi rõ nếu danh hiệu cần ghi rõ) */
 export const awardLabel = (list: AwardOpt[], code: string, other?: string | null) => {

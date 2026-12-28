@@ -20,7 +20,7 @@ import { boardMember, proposalBoard, proposeBch, withdrawBch } from "./proposals
 import { withdrawEssay } from "./essay";
 import { level1Scores } from "./bch-kpi-sheets";
 import { ensureRoom, limitView, limitViewer, lockLimits, overLimits } from "./nomination-limits";
-import { awardTitles, tenureOk } from "./award-titles";
+import { awardTitles, isOtherAward, tenureOk } from "./award-titles";
 
 export const REVIEW_NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"] as const;
 export const CONDITIONS = [
@@ -92,6 +92,14 @@ const scopeLists = (l: { id: string; periodId: string; unitType: string; propose
   prisma.nominationList.findMany({ where: l.unitType === "SITE" ? { periodId: l.periodId, unitType: "SITE", proposerId: l.proposerId } : { id: l.id }, select: { id: true, status: true, items: { select: { id: true, rank: true, createdAt: true } } } });
 const writeRanks = (order: string[]) => prisma.$transaction(order.map((x, i) => prisma.nomination.update({ where: { id: x }, data: { rank: i + 1 } })));
 
+/** Người Cấp 1 này đang đề xuất giải khác trong đợt (mọi cụm + Phòng/Ban) — quy tắc: tối đa 1 người */
+async function otherPicks(db: Pick<Prisma.TransactionClient, "nomination" | "user">, periodId: string, proposerId: string, skipUserId?: string) {
+  const its = (await db.nomination.findMany({ where: { list: { periodId, proposerId }, ...(skipUserId ? { userId: { not: skipUserId } } : {}) }, orderBy: { createdAt: "asc" }, select: { userId: true, award: true } })).filter((x) => isOtherAward(x.award));
+  if (!its.length) return [];
+  const names = new Map((await db.user.findMany({ where: { id: { in: its.map((x) => x.userId) } }, select: { id: true, fullName: true } })).map((x) => [x.id, x.fullName]));
+  return [...new Map(its.map((x) => [x.userId, { userId: x.userId, name: names.get(x.userId) ?? "—", award: x.award }])).values()];
+}
+
 /** BTH của Cấp 1: theo đợt → đơn vị (cụm / Khối-Ban) → CBNV được phân công (đã chọn đề xuất hay chưa) */
 export async function nominationBoard(actor: Actor) {
   const b = await proposalBoard(actor);
@@ -148,8 +156,9 @@ export async function nominationBoard(actor: Actor) {
     const f = pdfs.get(bthRef(periodId, actor.id)) ?? null;
     return { refId: bthRef(periodId, actor.id), required: !!need.get(periodId), file: f, stale: !!f && lists.some((l) => l.periodId === periodId && l.unitType === "SITE" && editable(l.status) && l.items.some((i) => +i.updatedAt > +new Date(f.at))) };
   };
+  const others = new Map(await Promise.all(b.periods.map(async (pp) => [pp.period.id, await otherPicks(prisma, pp.period.id, actor.id)] as const)));
   return b.periods.map((pp) => ({
-    pdf: pdfOf(pp.period.id),
+    pdf: pdfOf(pp.period.id), others: others.get(pp.period.id) ?? [],
     period: pp.period, open: openPeriod({ status: pp.period.status as PeriodStatus, paused: pp.period.paused }),
     units: [
       ...pp.sites.map((s) => unit(pp.period.id, "SITE", s.site.id, s.site.name, s.members.map((m) => ({ id: m.id, name: m.name, position: m.position, title: m.titleNo ? `${String(m.titleNo).padStart(2, "0")}. ${m.title}` : null, selectable: !!m.titleNo && pp.period.bch })))),
@@ -280,6 +289,11 @@ export async function saveNomination(actor: Actor, id: string, input: unknown) {
     const unitName = (ut === "SITE" ? await prisma.site.findUnique({ where: { id: it.list.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: it.list.unitId }, select: { name: true } }))?.name;
     await prisma.$transaction(async (tx) => {
       await lockLimits(tx, it.list.periodId, ut);
+      if (isOtherAward(d.award!)) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`nom-other:${it.list.periodId}:${it.list.proposerId}`}))`;
+        const had = await otherPicks(tx, it.list.periodId, it.list.proposerId, it.userId);
+        if (had.length) throw invalid(`Mỗi người đánh giá Cấp 1 chỉ đề xuất 1 người cho 1 giải khác — bạn đã chọn ${had.map((x) => x.name).join(", ")}. Đổi giải của người đó trước.`);
+      }
       await ensureRoom(tx, { periodId: it.list.periodId, unitType: ut, unitId: it.list.unitId, unitName, proposerId: it.list.proposerId, userId: it.userId, award: d.award!, people: false, skipItemId: id });
       await tx.nomination.update({ where: { id }, data });
     });
@@ -313,6 +327,10 @@ export async function submitNominationList(actor: Actor, listId: string) {
       ...(i.sheetType === "BCH" && !short.has(i.userId) && (!i.sheetId || !SENT.has(st.get(i.sheetId) as EvalStatus)) ? ["phiếu KPI chưa gửi Cấp 2"] : []),
     ];
     if (why.length) miss.push(`${names.get(i.userId) ?? "—"}: ${why.join(", ")}`);
+  }
+  if (l.items.some((i) => isOtherAward(i.award))) {
+    const had = await otherPicks(prisma, l.periodId, l.proposerId);
+    if (had.length > 1) throw invalid(`Mỗi người đánh giá Cấp 1 chỉ đề xuất 1 người cho 1 giải khác — bạn đang chọn ${had.length} người: ${had.map((x) => x.name).join(", ")}. Giữ lại 1 người rồi gửi.`);
   }
   if (miss.length) throw invalid(`Chưa gửi được BTH — ${miss.join(" · ")}`);
   const unitName = (l.unitType === "SITE" ? await prisma.site.findUnique({ where: { id: l.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: l.unitId }, select: { name: true } }))?.name ?? "Đơn vị";
@@ -491,6 +509,8 @@ export async function getNomination(actor: Actor, id: string) {
     sheetId: it.sheetId, sheetType: it.sheetType, kpi,
     review: { note: it.reviewNote, priority: it.reviewPriority, reason: it.reviewReason },
     canEdit: mine && editable(it.list.status) && openPeriod(it.list.period),
+    /** Người khác đang giữ suất giải khác của Cấp 1 này (chỉ người lập BTH thấy) */
+    otherBy: mine ? (await otherPicks(prisma, it.list.periodId, it.list.proposerId, it.userId)).map((x) => x.name).join(", ") || null : null,
     peers,
   };
 }

@@ -212,3 +212,36 @@ describe("Xoá phiếu KPI công trình: cụm được mở lại cho Cấp 1",
     expect((await toggleNomination(rep, key(f.emp.id))).id).toBeTruthy(); // trước đây bị báo "BTH đã gửi BKS"
   });
 });
+
+describe("Giải khác: mỗi Cấp 1 chỉ 1 người, 1 giải trong cả đợt", () => {
+  it("chọn 1 người → người khác (kể cả cụm khác) bị chặn mọi giải khác; đổi giải chính người đó được; nhường suất thì chọn lại được; dư từ trước → không gửi được", async () => {
+    const { f, rep } = await setup();
+    const { awardTitles, saveAwardTitles } = await import("@/server/services/award-titles");
+    await saveAwardTitles(f.adminA, { items: [...(await awardTitles()), { code: "", name: "Cống hiến", short: "Cống hiến" }] });
+    const ch = (await awardTitles()).find((t) => t.name === "Cống hiến")!.code;
+    const site2 = await prisma.site.create({ data: { code: "CTX2", name: "Cụm 2", locationId: f.site.locationId } });
+    const base = await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id } });
+    const u2 = await prisma.user.create({ data: { code: "G2", fullName: "Người Hai", positionId: base.positionId, gradeId: base.gradeId, departmentId: base.departmentId, locationId: base.locationId, siteId: site2.id } });
+    await prisma.evalAssign.create({ data: { evaluatorId: f.cht.id, userId: u2.id } });
+    const a = (await toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId: f.site.id, userId: f.emp.id, on: true })).id!;
+    const b = (await toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId: site2.id, userId: u2.id, on: true })).id!;
+    await saveNomination(rep, a, { award: ch });
+    await expectCode(saveNomination(rep, b, { award: ch }), "VALIDATION"); // cùng giải, người khác
+    await expectCode(saveNomination(rep, b, { award: "KHAC" }), "VALIDATION"); // giải khác còn lại
+    await saveNomination(rep, b, { award: "XS" }); // giải chính không bị ảnh hưởng
+    expect((await getNomination(rep, b)).otherBy).toBe(base.fullName);
+    expect((await nominationBoard(rep)).find((x) => x.period.id === f.period.id)!.others.map((x) => x.userId)).toEqual([f.emp.id]);
+    await saveNomination(rep, a, { award: "KHAC" }); // chính người đó đổi giải
+    await saveNomination(rep, a, { award: "TOT" }); // nhường suất
+    await saveNomination(rep, b, { award: ch });
+    // 2 lệnh cùng lúc: chỉ 1 lệnh được
+    await saveNomination(rep, b, { award: "XS" });
+    const both = await Promise.allSettled([saveNomination(rep, a, { award: ch }), saveNomination(rep, b, { award: "KHAC" })]);
+    expect(both.filter((x) => x.status === "fulfilled").length).toBe(1);
+    // Dữ liệu chọn từ trước quy tắc: 2 người → chặn gửi, nêu tên
+    await prisma.nomination.updateMany({ where: { id: { in: [a, b] } }, data: { award: ch } });
+    const l = await prisma.nomination.findUniqueOrThrow({ where: { id: a } });
+    const e = await submitNominationList(rep, l.listId).catch((x) => x);
+    expect(e.message).toContain("Người Hai");
+  });
+});

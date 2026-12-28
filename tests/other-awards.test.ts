@@ -30,8 +30,9 @@ describe("BTH Giải cá nhân khác — tự gom từ BTH Cấp 1", () => {
     expect(await otherAwardCounts(f.period.id)).toEqual({ KHAC: 1 });
 
     // Đổi ở BTH Cấp 1 → BTH Giải khác cập nhật
-    await saveNomination(rep, await id(e2.id), { award: "KHAC" });
+    await expectCode(saveNomination(rep, await id(e2.id), { award: "KHAC" }), "VALIDATION"); // suất giải khác đang của emp
     await saveNomination(rep, await id(f.emp.id), { award: "TOT" });
+    await saveNomination(rep, await id(e2.id), { award: "KHAC" });
     expect((await otherAwardBoard(bks, f.period.id)).groups.find((x) => x.code === "KHAC")!.rows.map((r) => r.name)).toEqual(["Nguyễn Văn Hai"]);
     await expectCode(otherAwardBoard(rep, f.period.id), "FORBIDDEN");
   });

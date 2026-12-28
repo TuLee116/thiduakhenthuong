@@ -9,10 +9,9 @@ import type { Actor } from "@/lib/auth";
 import { assertSeePeriod } from "@/lib/demo";
 import { viewScope } from "./access";
 import { bthRanks } from "./nominations";
-import { awardTitles } from "./award-titles";
+import { MAIN_AWARDS, awardTitles } from "./award-titles";
 
-/** Danh hiệu chính (giải Cá nhân Công trình / Khối) — không thuộc Giải khác */
-export const MAIN_AWARDS = ["XS", "TOT"];
+export { MAIN_AWARDS };
 
 export async function otherAwardTitles() {
   return (await awardTitles()).filter((t) => !MAIN_AWARDS.includes(t.code));
