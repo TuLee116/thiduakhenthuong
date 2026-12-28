@@ -104,6 +104,7 @@ async function otherPicks(db: Pick<Prisma.TransactionClient, "nomination" | "use
 export async function nominationBoard(actor: Actor) {
   const b = await proposalBoard(actor);
   await adoptExisting(actor, b);
+  await rehome(actor, b);
   const [lists, users] = await Promise.all([
     prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: true } }),
     prisma.user.findMany({ where: { id: { in: [...new Set(b.periods.flatMap((pp) => [...pp.sites.flatMap((s) => s.members.map((m) => m.id)), ...pp.blocks.flatMap((x) => x.members.map((m) => m.id))]))] } }, select: { id: true, tenureShort: true, grade: { select: { code: true } } } }),
@@ -182,6 +183,30 @@ async function adoptExisting(actor: Actor, b: Awaited<ReturnType<typeof proposal
   }
 }
 
+/**
+ * CBNV được đổi cụm / Khối sau khi đã đề xuất → chuyển dòng BTH (đang lập / bị trả lại) sang BTH của đơn vị mới, giữ nguyên phiếu,
+ * giải, xếp hạng. Không chuyển thì người này nằm khuất ở BTH đơn vị cũ, Cấp 1 không thấy mà vẫn chặn gửi. BTH đã gửi: giữ nguyên.
+ */
+async function rehome(actor: Actor, b: Awaited<ReturnType<typeof proposalBoard>>) {
+  const at = new Map<string, string>();
+  for (const pp of b.periods) {
+    if (!openPeriod({ status: pp.period.status as PeriodStatus, paused: pp.period.paused })) continue;
+    for (const s of pp.sites) for (const m of s.members) at.set(`${pp.period.id}:SITE:${m.id}`, s.site.id);
+    for (const x of pp.blocks) for (const m of x.members) at.set(`${pp.period.id}:BLOCK:${m.id}`, x.block.id);
+  }
+  const lists = await prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: { select: { id: true, userId: true } } } });
+  for (const l of lists.filter((x) => editable(x.status))) for (const i of l.items) {
+    const to = at.get(`${l.periodId}:${l.unitType}:${i.userId}`);
+    if (!to || to === l.unitId) continue;
+    // Đã có dòng ở đơn vị khác của mình → không tạo trùng; BTH đích đã gửi → để nguyên, trang Kiểm tra dữ liệu báo
+    if (lists.some((x) => x.id !== l.id && x.periodId === l.periodId && x.items.some((y) => y.userId === i.userId))) continue;
+    const t = await listFor(actor, l.periodId, l.unitType as "SITE" | "BLOCK", to);
+    if (!editable(t.status)) continue;
+    await prisma.nomination.update({ where: { id: i.id }, data: { listId: t.id } });
+    await audit({ actorId: actor.id, action: "nomination.moved_unit", entityType: "Nomination", entityId: i.id, before: { unitId: l.unitId }, after: { unitId: to } });
+  }
+}
+
 async function listFor(actor: Actor, periodId: string, unitType: "SITE" | "BLOCK", unitId: string) {
   return prisma.nominationList.upsert({ where: { periodId_unitType_unitId_proposerId: { periodId, unitType, unitId, proposerId: actor.id } }, update: {}, create: { periodId, unitType, unitId, proposerId: actor.id } });
 }
@@ -202,6 +227,12 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
   const sheetType = b.unitType === "SITE" ? "BCH" : "ESSAY";
   if (b.on) {
     if (m.item) return { id: m.item.id, sheetId: m.item.sheetId };
+    // Đã nằm trong BTH khác của mình (đổi cụm sau khi gửi) → không đề xuất lần 2
+    const dup = await prisma.nomination.findFirst({ where: { userId: b.userId, list: { periodId: b.periodId, proposerId: actor.id } }, select: { list: { select: { unitId: true, unitType: true } } } });
+    if (dup) {
+      const un = dup.list.unitType === "SITE" ? await prisma.site.findUnique({ where: { id: dup.list.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: dup.list.unitId }, select: { name: true } });
+      throw invalid(`Người này đã được bạn đề xuất trong danh sách ${un?.name ?? "đơn vị khác"} — cần đổi thì đề nghị BKS trả lại danh sách đó`);
+    }
     if (!m.selectable) throw invalid("Chức vụ của người này chưa gắn chức danh KPI — liên hệ quản trị");
     const where = { periodId: b.periodId, unitType: b.unitType, unitId: b.unitId, unitName: u.name, proposerId: actor.id, userId: b.userId };
     await ensureRoom(prisma, { ...where, award: "", people: true }); // vượt trần số người → chặn trước khi tạo phiếu KPI

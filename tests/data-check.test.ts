@@ -1,0 +1,61 @@
+import ExcelJS from "exceljs";
+import { describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db";
+import { openPeriod } from "@/server/services/periods";
+import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
+import { nominationBoard, saveNomination, toggleNomination } from "@/server/services/nominations";
+import { dataCheck, dataCheckExcel } from "@/server/services/data-check";
+import { previewImport } from "@/server/services/importExcel";
+import { actorOf, buildFixture, expectCode } from "./helpers";
+
+async function setup() {
+  const f = await buildFixture({ open: false });
+  const pos = await prisma.position.create({ data: { code: "CHT4", name: "Chỉ huy trưởng", defaultGradeId: f.grade.id } });
+  await savePositionTitles(f.adminA, [{ positionId: pos.id, titleNo: 4 }]);
+  await prisma.user.update({ where: { id: f.emp.id }, data: { positionId: pos.id } });
+  await prisma.evalAssign.deleteMany({ where: { userId: f.emp.id } });
+  await prisma.evalAssign.create({ data: { evaluatorId: f.cht.id, userId: f.emp.id } });
+  await saveBchSetup(f.adminA, f.period.id, { templateId: (await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { code: "B4" } })).id });
+  await openPeriod(f.adminA, f.period.id);
+  return { f, rep: await actorOf(f.cht) };
+}
+
+describe("Kiểm tra dữ liệu", () => {
+  it("bắt đúng người chỉ ghi Khu vực; Excel trang 1 sửa cụm rồi nhập lại được; người thường bị chặn", async () => {
+    const { f, rep } = await setup();
+    const g = async (k: string) => (await dataCheck(f.adminA)).groups.find((x) => x.key === k)!.rows;
+    expect(await g("khu-vuc")).toEqual([]);
+    await prisma.user.update({ where: { id: f.emp.id }, data: { siteId: null } });
+    expect((await g("khu-vuc")).map((r) => [r.userId, r.detail])).toEqual([[f.emp.id, `Đang tạm xếp: ${f.site.name}`]]);
+    await expectCode(dataCheck(rep), "FORBIDDEN");
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await dataCheckExcel(f.adminA)) as unknown as ArrayBuffer);
+    const ws = wb.worksheets[0];
+    expect(ws.rowCount).toBe(2);
+    expect(ws.getCell(2, 2).value).toBe("EMP");
+    const col = (ws.getRow(1).values as string[]).findIndex((v) => String(v ?? "").startsWith("Nơi làm việc"));
+    // chưa sửa: nhập lại không đổi gì · sửa cụm: báo Cập nhật nơi làm việc
+    const pv = async () => previewImport(f.adminA, "a.xlsx", Buffer.from(await wb.xlsx.writeBuffer()));
+    expect((await pv()).summary).toMatchObject({ create: 0, update: 0, same: 1 });
+    ws.getCell(2, col).value = f.site.name;
+    const p = await pv();
+    expect([p.errorCount, p.rows[0].changes]).toEqual([0, ["Nơi làm việc"]]);
+  });
+
+  it("đổi cụm sau khi đề xuất: dòng BTH tự sang cụm mới, giữ giải và phiếu; cụm cũ đã gửi → giữ nguyên, chặn đề xuất lần 2, trang kiểm tra báo", async () => {
+    const { f, rep } = await setup();
+    const s2 = await prisma.site.create({ data: { code: "CT-Z", name: "Cụm Z", locationId: f.mt.id } });
+    const r = await toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId: f.site.id, userId: f.emp.id, on: true });
+    await saveNomination(rep, r.id!, { award: "TOT" });
+    await prisma.user.update({ where: { id: f.emp.id }, data: { siteId: s2.id } });
+    const where = async () => (await nominationBoard(rep)).flatMap((x) => x.units).flatMap((u) => u.members.filter((m) => m.item).map((m) => [u.id, m.item!.award, m.item!.sheetId]));
+    expect(await where()).toEqual([[s2.id, "TOT", r.sheetId]]);
+    expect(await prisma.nomination.count()).toBe(1);
+    // đã gửi rồi mới đổi cụm
+    await prisma.nominationList.updateMany({ where: { unitId: s2.id }, data: { status: "SUBMITTED" } });
+    await prisma.user.update({ where: { id: f.emp.id }, data: { siteId: f.site.id } });
+    expect(await where()).toEqual([]);
+    await expectCode(toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId: f.site.id, userId: f.emp.id, on: true }), "VALIDATION");
+    expect((await dataCheck(f.adminA)).groups.find((x) => x.key === "bth")!.rows[0].detail).toContain(`nay thuộc ${f.site.name}`);
+  });
+});

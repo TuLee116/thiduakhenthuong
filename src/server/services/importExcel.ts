@@ -45,7 +45,8 @@ const cellText = (v: ExcelJS.CellValue): string => {
 };
 
 /** File mẫu; withUsers = điền sẵn danh sách CBNV đang hoạt động để sửa rồi nhập lại (cập nhật theo email) */
-export async function buildTemplate(withUsers = false): Promise<Buffer> {
+/** pick: chỉ xuất những người này + thêm cột phụ ở cuối (cột ngoài mẫu được bỏ qua khi nhập lại) */
+export async function buildTemplate(withUsers = false, pick?: { heads: string[]; rows: Map<string, string[]> }): Promise<Buffer> {
   const [positions, grades, depts, locs, sites] = await Promise.all([
     prisma.position.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.grade.findMany({ where: { active: true }, orderBy: [{ level: "desc" }, { code: "asc" }] }),
@@ -56,7 +57,7 @@ export async function buildTemplate(withUsers = false): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Tài khoản");
   const cols = IMPORT_COLUMNS.filter((c) => !("legacy" in c));
-  ws.columns = cols.map((c) => ({ header: c.header + (c.required ? " *" : ""), key: c.key, width: c.width }));
+  ws.columns = cols.map((c) => ({ header: c.header + (c.required ? " *" : ""), key: c.key as string, width: c.width as number })).concat((pick?.heads ?? []).map((h, i) => ({ header: h, key: `x${i}`, width: 36 })));
   ws.getRow(1).font = { bold: true };
   ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFDCE8F7" } };
   ws.views = [{ state: "frozen", ySplit: 1 }];
@@ -73,7 +74,8 @@ export async function buildTemplate(withUsers = false): Promise<Buffer> {
     const P = label(allPos), D = label(allDept);
     const users = await prisma.user.findMany({ where: { active: true, isDemo: false }, include: { grade: true, roles: true, projects: { orderBy: { order: "asc" } } }, orderBy: [{ department: { name: "asc" } }, { fullName: "asc" }] });
     const wOf = (u: (typeof users)[number], id: string) => { const v = (u.projectWeights as Record<string, unknown>)[id]; return typeof v === "number" ? v : null; };
-    users.forEach((u, i) => ws.addRow({
+    users.filter((u) => !pick || pick.rows.has(u.id)).forEach((u, i) => ws.addRow({
+      ...Object.fromEntries((pick?.rows.get(u.id) ?? []).map((v, k) => [`x${k}`, v])),
       stt: i + 1, fullName: u.fullName, email: u.email ?? "", position: P(u.positionId), grade: u.grade.code, department: D(u.departmentId),
       roles: u.roles.map((r) => ROLE_EXCEL[r.role]).filter(Boolean).join(", "), note: u.note ?? "", // 1 công trình: Nơi làm việc = Mã CT; kiêm nhiệm: Nơi làm việc = Cụm chính, cột Kiêm nhiệm = Mã CT:% (có thể khác cụm)
       place: u.projects.length === 1 ? u.projects[0].code : placeLabel(u.siteId ?? u.locationId),

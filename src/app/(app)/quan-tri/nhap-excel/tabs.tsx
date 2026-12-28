@@ -4,6 +4,7 @@ import Link from "next/link";
 const TABS = [
   { key: "duoc", n: "1", title: "CBNV được đánh giá", sub: "Danh sách CBNV cần đánh giá", href: "/quan-tri/nhap-excel" },
   { key: "danh-gia", n: "2", title: "Phân công chấm", sub: "Ai chấm ai · kiêm nhiệm · đủ / chưa đủ 6 tháng", href: "/quan-tri/nhap-excel/phan-cong" },
+  { key: "kiem-tra", n: "3", title: "Kiểm tra dữ liệu", sub: "Tìm lỗi · xuất Excel để sửa", href: "/quan-tri/nhap-excel/kiem-tra" },
 ] as const;
 
 export function ImportTabs({ active }: { active: (typeof TABS)[number]["key"] }) {
@@ -17,7 +18,7 @@ export function ImportTabs({ active }: { active: (typeof TABS)[number]["key"] })
             <Link key={t.key} href={t.href} aria-current={on ? "page" : undefined} className={`ik-tab no-underline ${on ? "is-on" : ""}`}>
               <span className="ik-n" aria-hidden>{t.n}</span>
               <span className="min-w-0"><span className="ik-tab-t">{t.title}</span><span className="ik-tab-s">{t.sub}</span></span>
-              {i === 0 && <span className="ik-tab-arrow" aria-hidden>→</span>}
+              {i < TABS.length - 1 && <span className="ik-tab-arrow" aria-hidden>→</span>}
             </Link>
           );
         })}
