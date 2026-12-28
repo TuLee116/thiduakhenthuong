@@ -12,10 +12,11 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { AppError, forbidden, invalid, notFound } from "@/lib/errors";
+import { AppError, conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { canAdmin, type Actor } from "@/lib/auth";
 import { isAssessor, isLevel2, isLevel3 } from "@/lib/levels";
 import { periodScope } from "@/lib/demo";
+import { assignedUserIds, evaluatorsOf } from "./assignments";
 import { boardMember, proposalBoard, proposeBch, purgeBchSheets, withdrawBch } from "./proposals";
 import { withdrawEssay } from "./essay";
 import { level1Scores } from "./bch-kpi-sheets";
@@ -62,6 +63,17 @@ export const SENT_LIST = ["SUBMITTED", "PENDING_FINAL", "FINALIZED"];
 export const isSentList = (s: string) => SENT_LIST.includes(s);
 const editable = (status: string) => status === "DRAFT" || status === "RETURNED";
 const openPeriod = (p: { status: PeriodStatus; paused: boolean }) => p.status === PeriodStatus.OPEN && !p.paused;
+/** Cấp 1 sửa / gửi BTH: đợt đang mở; đợt đã đóng đề xuất thì chỉ BTH bị trả lại (không để BTH trả lại bị kẹt) */
+export const listWorkable = (p: { status: PeriodStatus; paused: boolean }, status: string) => openPeriod(p) || (p.status === PeriodStatus.CLOSED && !p.paused && status === "RETURNED");
+/** BKS / Lãnh đạo duyệt được đến khi công bố, trừ lúc đợt tạm dừng */
+function assertReviewable(p: { status: PeriodStatus; paused: boolean }) {
+  if (p.paused) throw invalid("Đợt xét đang tạm dừng — chưa duyệt được");
+  if (p.status !== PeriodStatus.OPEN && p.status !== PeriodStatus.CLOSED) throw invalid("Đợt đã công bố — không đổi được danh sách đề xuất");
+}
+/** Đổi bước BTH: chỉ khi vẫn đang ở bước cũ (2 người bấm cùng lúc → người sau được báo tải lại) */
+async function moveList(id: string, from: string, data: Prisma.NominationListUncheckedUpdateManyInput, db: Pick<Prisma.TransactionClient, "nominationList"> = prisma) {
+  if (!(await db.nominationList.updateMany({ where: { id, status: from }, data })).count) throw conflict("Danh sách vừa được người khác xử lý — tải lại trang");
+}
 const SENT = new Set<EvalStatus>([EvalStatus.IN_REVIEW, EvalStatus.PENDING_FINAL, EvalStatus.FINALIZED]);
 
 /** Hạng hiệu lực trong 1 BTH: theo rank đã sắp, người chưa sắp xếp sau theo thứ tự chọn → 1..N liên tục */
@@ -103,8 +115,10 @@ async function otherPicks(db: Pick<Prisma.TransactionClient, "nomination" | "use
 /** BTH của Cấp 1: theo đợt → đơn vị (cụm / Khối-Ban) → CBNV được phân công (đã chọn đề xuất hay chưa) */
 export async function nominationBoard(actor: Actor) {
   const b = await proposalBoard(actor);
+  await reassign(actor, b); // đổi người chấm giữa chừng → đề xuất đi theo người chấm mới
   await adoptExisting(actor, b);
   await rehome(actor, b);
+  await fillSheets(actor, b);
   const [lists, users] = await Promise.all([
     prisma.nominationList.findMany({ where: { proposerId: actor.id, periodId: { in: b.periods.map((x) => x.period.id) } }, include: { items: true } }),
     prisma.user.findMany({ where: { id: { in: [...new Set(b.periods.flatMap((pp) => [...pp.sites.flatMap((s) => s.members.map((m) => m.id)), ...pp.blocks.flatMap((x) => x.members.map((m) => m.id))]))] } }, select: { id: true, tenureShort: true, grade: { select: { code: true } } } }),
@@ -160,7 +174,7 @@ export async function nominationBoard(actor: Actor) {
   const others = new Map(await Promise.all(b.periods.map(async (pp) => [pp.period.id, await otherPicks(prisma, pp.period.id, actor.id)] as const)));
   return b.periods.map((pp) => ({
     pdf: pdfOf(pp.period.id), others: others.get(pp.period.id) ?? [],
-    period: pp.period, open: openPeriod({ status: pp.period.status as PeriodStatus, paused: pp.period.paused }),
+    period: pp.period, closed: pp.period.status === PeriodStatus.CLOSED && !pp.period.paused, open: openPeriod({ status: pp.period.status as PeriodStatus, paused: pp.period.paused }),
     units: [
       ...pp.sites.map((s) => unit(pp.period.id, "SITE", s.site.id, s.site.name, s.members.map((m) => ({ id: m.id, name: m.name, position: m.position, title: m.titleNo ? `${String(m.titleNo).padStart(2, "0")}. ${m.title}` : null, selectable: !!m.title && pp.period.bch })))),
       ...pp.blocks.map((bl) => unit(pp.period.id, "BLOCK", bl.block.id, bl.block.name, bl.members.map((m) => ({ id: m.id, name: m.name, position: m.position, selectable: true })))),
@@ -180,6 +194,53 @@ async function adoptExisting(actor: Actor, b: Awaited<ReturnType<typeof proposal
   for (const x of todo.filter((t) => !have.has(t.sheetId))) {
     const l = await listFor(actor, x.periodId, x.unitType, x.unitId);
     await prisma.nomination.upsert({ where: { listId_userId: { listId: l.id, userId: x.userId } }, update: {}, create: { listId: l.id, userId: x.userId, sheetType: x.sheetType, sheetId: x.sheetId } });
+  }
+}
+
+/**
+ * Phân công chấm đổi sau khi đã đề xuất: dòng BTH (đang lập / bị trả lại) của người chấm cũ → chuyển sang người chấm mới, giữ giải + phiếu đề xuất.
+ * Mọi người chấm mới đã có dòng riêng → bỏ dòng thừa. Không còn ai chấm / BTH đã gửi → giữ nguyên (trang Kiểm tra dữ liệu báo).
+ */
+async function reassign(actor: Actor, b: Awaited<ReturnType<typeof proposalBoard>>) {
+  const pids = b.periods.filter((pp) => openPeriod({ status: pp.period.status as PeriodStatus, paused: pp.period.paused })).map((pp) => pp.period.id);
+  if (!pids.length) return;
+  const mine = await assignedUserIds(actor.id);
+  const items = await prisma.nomination.findMany({ where: { list: { periodId: { in: pids }, status: { in: ["DRAFT", "RETURNED"] } }, OR: [{ list: { proposerId: actor.id } }, { userId: { in: mine } }] }, include: { list: true } });
+  const evs = await evaluatorsOf([...new Set(items.map((i) => i.userId))]);
+  const lost = items.filter((i) => { const e = evs.get(i.userId); return !!e?.length && !e.includes(i.list.proposerId); });
+  for (const i of lost) {
+    const same = await prisma.nomination.findMany({ where: { userId: i.userId, id: { not: i.id }, list: { periodId: i.list.periodId } }, select: { list: { select: { proposerId: true } } } });
+    const free = evs.get(i.userId)!.filter((e) => !same.some((x) => x.list.proposerId === e));
+    const sh = i.sheetId ? await prisma.bchKpiSheet.findUnique({ where: { id: i.sheetId }, select: { assessorIds: true } }) : null;
+    const to = free.find((e) => sh?.assessorIds.includes(e)) ?? free[0];
+    try {
+      if (!to) await prisma.nomination.delete({ where: { id: i.id } });
+      else {
+        const t = await listFor({ id: to } as Actor, i.list.periodId, i.list.unitType as "SITE" | "BLOCK", i.list.unitId);
+        if (!editable(t.status)) continue;
+        await prisma.nomination.update({ where: { id: i.id }, data: { listId: t.id, rank: null, ...(sh && !sh.assessorIds.includes(to) ? { sheetId: null } : {}) } });
+      }
+    } catch { continue; } // 2 người cùng mở trang: người kia đã chuyển rồi
+    await audit({ actorId: actor.id, action: "nomination.moved_unit", entityType: "Nomination", entityId: i.id, before: { proposerId: i.list.proposerId }, after: { proposerId: to ?? null } });
+  }
+}
+
+/** Đề xuất công trình thiếu phiếu KPI (vd trước chưa đủ 6 tháng nay đủ, phiếu đã bị xoá) → tạo phiếu, không bắt bỏ chọn rồi chọn lại */
+async function fillSheets(actor: Actor, b: Awaited<ReturnType<typeof proposalBoard>>) {
+  const pids = b.periods.filter((pp) => pp.period.bch && openPeriod({ status: pp.period.status as PeriodStatus, paused: pp.period.paused })).map((pp) => pp.period.id);
+  if (!pids.length) return;
+  const items = await prisma.nomination.findMany({ where: { sheetType: "BCH", list: { proposerId: actor.id, unitType: "SITE", periodId: { in: pids }, status: { in: ["DRAFT", "RETURNED"] } } }, include: { list: { select: { periodId: true, unitId: true } } } });
+  if (!items.length) return;
+  const live = new Set((await prisma.bchKpiSheet.findMany({ where: { id: { in: items.flatMap((i) => (i.sheetId ? [i.sheetId] : [])) } }, select: { id: true } })).map((x) => x.id));
+  const need = items.filter((i) => !i.sheetId || !live.has(i.sheetId));
+  if (!need.length) return;
+  const short = new Set((await prisma.user.findMany({ where: { id: { in: need.map((i) => i.userId) }, tenureShort: true }, select: { id: true } })).map((u) => u.id));
+  for (const i of need.filter((x) => !short.has(x.userId))) {
+    const have = (await prisma.bchKpiSheet.findMany({ where: { periodId: i.list.periodId, userId: i.userId } })).find((x) => isAssessor(actor, x))?.id;
+    try {
+      const sheetId = have ?? (await proposeBch(actor, i.list.periodId, i.userId, i.list.unitId)).id;
+      await prisma.nomination.update({ where: { id: i.id }, data: { sheetId } });
+    } catch (e) { if (!(e instanceof AppError)) throw e; } // chức vụ chưa gắn chức danh… → vẫn hiện để quản trị xử lý
   }
 }
 
@@ -215,7 +276,7 @@ async function listFor(actor: Actor, periodId: string, unitType: "SITE" | "BLOCK
 export async function toggleNomination(actor: Actor, b: { periodId: string; unitType: "SITE" | "BLOCK"; unitId: string; userId: string; on: boolean; force?: boolean }) {
   const p = await prisma.period.findUnique({ where: { id: b.periodId } });
   if (!p) throw notFound();
-  if (!openPeriod(p)) throw invalid("Đợt không mở để đề xuất");
+  if (!openPeriod(p) && (b.on || p.paused || p.status !== PeriodStatus.CLOSED)) throw invalid(p.paused ? "Đợt đang tạm dừng" : "Đợt đã đóng đề xuất — không thêm người được, chỉ sửa danh sách bị trả lại");
   // Chỉ CBNV mình được phân công trong đơn vị này
   // Kiểm tra nhanh đúng 1 người (không dựng lại cả bảng đề xuất mỗi lần bấm)
   const bm = await boardMember(actor, b.periodId, b.unitType, b.unitId, b.userId);
@@ -223,6 +284,7 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
   const l = await listFor(actor, b.periodId, b.unitType, b.unitId);
   const u = { name: bm.unitName };
   const m = { short: bm.short, selectable: bm.selectable, item: await prisma.nomination.findUnique({ where: { listId_userId: { listId: l.id, userId: b.userId } }, select: { id: true, sheetId: true } }) };
+  if (!openPeriod(p) && l.status !== "RETURNED") throw invalid("Đợt đã đóng đề xuất");
   if (!editable(l.status)) throw invalid("BTH đã gửi BKS — chờ duyệt hoặc trả lại mới sửa được");
   const sheetType = b.unitType === "SITE" ? "BCH" : "ESSAY";
   if (b.on) {
@@ -291,7 +353,7 @@ async function loadItem(id: string) {
 export async function saveNomination(actor: Actor, id: string, input: unknown) {
   const it = await loadItem(id);
   if (it.list.proposerId !== actor.id) throw forbidden();
-  if (!editable(it.list.status) || !openPeriod(it.list.period)) throw invalid("BTH đã gửi BKS hoặc đợt không mở");
+  if (!editable(it.list.status) || !listWorkable(it.list.period, it.list.status)) throw invalid("BTH đã gửi BKS hoặc đợt không mở");
   const d = itemSchema.parse(input);
   const data = {
     ...(d.award ? { award: d.award } : {}), ...(d.awardOther !== undefined ? { awardOther: d.awardOther || null } : {}),
@@ -337,7 +399,7 @@ export async function submitNominationList(actor: Actor, listId: string) {
   const l = await prisma.nominationList.findUnique({ where: { id: listId }, include: { items: true, period: true } });
   if (!l) throw notFound();
   if (l.proposerId !== actor.id) throw forbidden();
-  if (!editable(l.status) || !openPeriod(l.period)) throw invalid("BTH đã gửi hoặc đợt không mở");
+  if (!editable(l.status) || !listWorkable(l.period, l.status)) throw invalid("BTH đã gửi hoặc đợt không mở");
   if (!l.items.length) throw invalid("Chưa chọn CBNV nào để đề xuất");
   const us = await prisma.user.findMany({ where: { id: { in: l.items.map((i) => i.userId) } }, select: { id: true, fullName: true, tenureShort: true } });
   const names = new Map(us.map((u) => [u.id, u.fullName]));
@@ -373,7 +435,7 @@ export async function submitNominationList(actor: Actor, listId: string) {
     const all = (await scopeLists(l)).flatMap((x) => x.items), rk = rankOf(all);
     if (all.some((x) => x.rank !== rk.get(x.id))) await writeRanks(all.map((x) => x.id).sort((p, q) => rk.get(p)! - rk.get(q)!));
   }
-  await prisma.nominationList.update({ where: { id: listId }, data: { status: "SUBMITTED", submittedAt: new Date(), returnReason: null } });
+  await moveList(listId, l.status, { status: "SUBMITTED", submittedAt: new Date(), returnReason: null });
   await audit({ actorId: actor.id, action: "nomination.submitted", entityType: "NominationList", entityId: listId, after: { items: l.items.length } });
   return { ok: true };
 }
@@ -386,6 +448,7 @@ export async function submitNominationList(actor: Actor, listId: string) {
 export async function reviewNomination(actor: Actor, id: string, input: unknown) {
   if (!canReview(actor)) throw forbidden("Chỉ Ban Kiểm soát / Lãnh đạo duyệt BTH đề xuất");
   const it = await loadItem(id);
+  assertReviewable(it.list.period);
   const d = reviewSchema.parse(input);
   if (it.list.status === "SUBMITTED") {
     if (!isLevel2(actor)) throw forbidden("BTH đang chờ Ban Kiểm soát (Cấp 2) duyệt");
@@ -414,12 +477,13 @@ export async function reviewNomination(actor: Actor, id: string, input: unknown)
 /** Cấp 2 – BKS chuyển BTH lên Lãnh đạo: mọi người đã có ý kiến BKS */
 export async function forwardNominationList(actor: Actor, listId: string) {
   if (!isLevel2(actor)) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) chuyển BTH lên Lãnh đạo");
-  const l = await prisma.nominationList.findUnique({ where: { id: listId }, include: { items: { select: { reviewNote: true } } } });
+  const l = await prisma.nominationList.findUnique({ where: { id: listId }, include: { period: true, items: { select: { reviewNote: true } } } });
   if (!l) throw notFound();
+  assertReviewable(l.period);
   if (l.status !== "SUBMITTED") throw invalid("BTH không ở bước chờ BKS duyệt");
   const miss = l.items.filter((i) => !i.reviewNote).length;
   if (miss) throw invalid(`Còn ${miss} người chưa có ý kiến BKS — ghi ý kiến rồi mới chuyển Lãnh đạo`);
-  await prisma.nominationList.update({ where: { id: listId }, data: { status: "PENDING_FINAL", forwardedAt: new Date(), returnReason: null } });
+  await moveList(listId, "SUBMITTED", { status: "PENDING_FINAL", forwardedAt: new Date(), returnReason: null });
   await audit({ actorId: actor.id, action: "nomination.forwarded", entityType: "NominationList", entityId: listId, after: { items: l.items.length } });
   return { ok: true };
 }
@@ -455,14 +519,15 @@ export async function purgeNominations(actor: Actor, ids: string[], reason: stri
 /** Cấp 3 – Lãnh đạo chốt BTH: người chưa có ý kiến Lãnh đạo = theo ý kiến BKS */
 export async function finalizeNominationList(actor: Actor, listId: string) {
   if (!isLevel3(actor)) throw forbidden("Chỉ Ban Lãnh đạo (Cấp 3) chốt BTH");
-  const l = await prisma.nominationList.findUnique({ where: { id: listId }, include: { items: { select: { id: true, finalNote: true, reviewNote: true } } } });
+  const l = await prisma.nominationList.findUnique({ where: { id: listId }, include: { period: true, items: { select: { id: true, finalNote: true, reviewNote: true } } } });
   if (!l) throw notFound();
+  assertReviewable(l.period);
   if (l.status !== "PENDING_FINAL") throw invalid("BTH không ở bước chờ Lãnh đạo chốt");
   const now = new Date();
-  await prisma.$transaction([
-    ...l.items.filter((i) => !i.finalNote).map((i) => prisma.nomination.update({ where: { id: i.id }, data: { finalNote: i.reviewNote, finalById: actor.id, finalAt: now } })),
-    prisma.nominationList.update({ where: { id: listId }, data: { status: "FINALIZED", finalizedAt: now, returnReason: null } }),
-  ]);
+  await prisma.$transaction(async (tx) => {
+    await moveList(listId, "PENDING_FINAL", { status: "FINALIZED", finalizedAt: now, returnReason: null }, tx);
+    for (const i of l.items.filter((x) => !x.finalNote)) await tx.nomination.update({ where: { id: i.id }, data: { finalNote: i.reviewNote, finalById: actor.id, finalAt: now } });
+  });
   await audit({ actorId: actor.id, action: "nomination.finalized", entityType: "NominationList", entityId: listId, after: { items: l.items.length } });
   return { ok: true };
 }
@@ -471,15 +536,20 @@ export async function finalizeNominationList(actor: Actor, listId: string) {
 export async function returnNominationList(actor: Actor, listId: string, reason: string) {
   if (!canReview(actor)) throw forbidden("Chỉ Ban Kiểm soát / Lãnh đạo trả lại BTH đề xuất");
   if (!reason.trim()) throw invalid("Cần ghi lý do trả lại");
-  const l = await prisma.nominationList.findUnique({ where: { id: listId } });
+  const l = await prisma.nominationList.findUnique({ where: { id: listId }, include: { period: true } });
   if (!l) throw notFound();
+  assertReviewable(l.period);
   if (l.status === "SUBMITTED") {
     if (!isLevel2(actor)) throw forbidden("BTH đang chờ Ban Kiểm soát — Lãnh đạo chưa trả lại được");
-    await prisma.nominationList.update({ where: { id: listId }, data: { status: "RETURNED", returnReason: reason.trim() } });
+    await moveList(listId, "SUBMITTED", { status: "RETURNED", returnReason: reason.trim() });
   } else if (l.status === "PENDING_FINAL") {
     if (!isLevel3(actor)) throw forbidden("BTH đang chờ Lãnh đạo chốt");
-    await prisma.nominationList.update({ where: { id: listId }, data: { status: "SUBMITTED", returnReason: `Lãnh đạo trả lại: ${reason.trim()}` } });
-  } else throw invalid("BTH chưa gửi hoặc đã chốt");
+    await moveList(listId, "PENDING_FINAL", { status: "SUBMITTED", returnReason: `Lãnh đạo trả lại: ${reason.trim()}` });
+  } else if (l.status === "FINALIZED") {
+    // Mở lại BTH đã chốt nhầm: về bước Lãnh đạo, giữ nguyên ý kiến các cấp
+    if (!isLevel3(actor)) throw forbidden("BTH đã chốt — chỉ Ban Lãnh đạo mở lại được");
+    await moveList(listId, "FINALIZED", { status: "PENDING_FINAL", finalizedAt: null, returnReason: null });
+  } else throw invalid("BTH chưa gửi");
   await audit({ actorId: actor.id, action: "nomination.returned", entityType: "NominationList", entityId: listId, after: { reason, from: l.status } });
   return { ok: true };
 }
@@ -487,7 +557,7 @@ export async function returnNominationList(actor: Actor, listId: string, reason:
 /** BTH của mọi đơn vị — cả đang lập (Cấp 1 chọn chưa xong) — BKS / Lãnh đạo xem; duyệt khi đã gửi; người xem toàn bộ chỉ xem — có điểm KPI Cấp 1 (Công trình) */
 export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BLOCK") {
   if (!canReview(actor) && !actor.seesAllResults) return [];
-  const lists = await prisma.nominationList.findMany({ where: { unitType, period: periodScope(actor) }, include: { items: { orderBy: { createdAt: "asc" } }, period: { select: { id: true, name: true, isDemo: true } } }, orderBy: [{ submittedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }] });
+  const lists = await prisma.nominationList.findMany({ where: { unitType, period: periodScope(actor) }, include: { items: { orderBy: { createdAt: "asc" } }, period: { select: { id: true, name: true, isDemo: true, status: true } } }, orderBy: [{ submittedAt: { sort: "desc", nulls: "last" } }, { updatedAt: "desc" }] });
   // BTH do chính mình lập (Lãnh đạo / BKS kiêm Cấp 1): đang lập / bị trả lại → chỉ ở khung đề xuất của mình (vai trò Cấp 1);
   // đã gửi BKS → hiện ở bảng duyệt như mọi BTH khác (vai trò Cấp 2 / Cấp 3 — mỗi cấp một chức năng)
   const vis = lists.filter((l) => l.proposerId !== actor.id || isSentList(l.status));
@@ -511,7 +581,7 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
   return vis.map((l) => ({
     pdf: pdfs?.get(bthRef(l.periodId, l.proposerId)) ?? null,
     id: l.id, limit: lv.get(`${l.periodId}|${l.proposerId}`)?.get(l.unitId) ?? null, periodId: l.periodId, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt, period: l.period.name,
-    unit: units.find((x) => x.id === l.unitId)?.name ?? "—", proposer: users.get(l.proposerId)?.fullName ?? "—",
+    published: l.period.status === PeriodStatus.PUBLISHED, unit: units.find((x) => x.id === l.unitId)?.name ?? "—", proposer: users.get(l.proposerId)?.fullName ?? "—",
     items: l.items.map((i) => ({ i, r: rank.get(i.id)! })).sort((a, b) => a.r - b.r).map(({ i, r }) => {
       const u = users.get(i.userId);
       const by = firstBy.get(`${l.periodId}:${i.userId}`);
@@ -542,7 +612,7 @@ export async function getNomination(actor: Actor, id: string) {
     award: it.award, awardOther: it.awardOther, priority: it.priority, form: formSchema.parse(it.form ?? {}),
     sheetId: it.sheetId, sheetType: it.sheetType, kpi,
     review: { note: it.reviewNote, priority: it.reviewPriority, reason: it.reviewReason },
-    canEdit: mine && editable(it.list.status) && openPeriod(it.list.period),
+    canEdit: mine && editable(it.list.status) && listWorkable(it.list.period, it.list.status),
     /** Người khác đang giữ suất giải khác của Cấp 1 này (chỉ người lập BTH thấy) */
     otherBy: mine ? (await otherPicks(prisma, it.list.periodId, it.list.proposerId, it.userId)).map((x) => x.name).join(", ") || null : null,
     peers,

@@ -71,8 +71,8 @@ export function blockAccess(a: Actor, s: Pick<BlockKpiSheet, "status" | "prepare
   const stage = STAGE_OF[s.status] ?? null;
   const mine = stage === 0 ? s.preparerId === a.id : stage === 1 ? holdsLevel(a, s.checkerId, 2) : stage === 2 ? holdsLevel(a, s.finalizerId, 3) : false;
   const live = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused;
-  // Khối chỉ nhập / gửi khi đợt đang mở; BKS / Ban lãnh đạo xử lý đến khi công bố
-  const edit = stage !== null && mine && live && (stage > 0 || s.period.status === PeriodStatus.OPEN);
+  // Khối chỉ nhập / gửi khi đợt đang mở (phiếu bị trả lại: đến khi công bố); BKS / Ban lãnh đạo xử lý đến khi công bố
+  const edit = stage !== null && mine && live && (stage > 0 || s.period.status === PeriodStatus.OPEN || s.status === EvalStatus.RETURNED);
   return {
     view, involved, edit, editStage: edit ? stage : null, myTurn: edit,
     canSubmit: edit && stage === 0, canForward: edit && stage === 1, canFinalize: edit && stage === 2, canReturn: edit && (stage === 1 || stage === 2),

@@ -60,7 +60,7 @@ async function access(actor: Actor, kind: AttachKind, refId: string) {
   return {
     periodId,
     view: canSeePeriod(actor, p) && (mine || isLevel2(actor) || isLevel3(actor) || !!actor.seesAllResults || canAdmin(actor, "dot-xet")),
-    edit: mine && p.status === PeriodStatus.OPEN && !p.paused && lists.some((l) => l.status === "DRAFT" || l.status === "RETURNED"),
+    edit: mine && !p.paused && ((p.status === PeriodStatus.OPEN && lists.some((l) => l.status === "DRAFT")) || ((p.status === PeriodStatus.OPEN || p.status === PeriodStatus.CLOSED) && lists.some((l) => l.status === "RETURNED"))),
   };
 }
 

@@ -87,6 +87,12 @@ export async function dataCheck(actor: Actor) {
   }
   for (const [k, m] of others) if (m.size > 1) bth.push({ userId: "", name: [...m.values()].join(", "), code: "", position: "", place: "", evaluators: pname(k.split(":")[1]), detail: `${pname(k.split(":")[1])} chọn ${m.size} người cho giải khác (chỉ được 1) — phải giữ lại 1 người mới gửi BKS được` });
 
+  const old = await prisma.bchKpiSheet.findMany({ where: { status: { not: "FINALIZED" }, period: { isDemo: false, status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] } } }, select: { userId: true, assessorIds: true } });
+  for (const x of old) {
+    const u = byId.get(x.userId), evs = u?.assignsReceived.map((a) => a.evaluatorId) ?? [];
+    if (u && evs.length && !x.assessorIds.some((id) => evs.includes(id))) bth.push(row(u, `Còn phiếu KPI của người chấm cũ ${x.assessorIds.map(pname).join(", ")} (không còn được phân công) — BKS xoá phiếu nếu không dùng`));
+  }
+
   const groups: CheckGroup[] = [
     { key: "khu-vuc", level: "bad", title: "Chỉ ghi Khu vực, chưa gắn cụm", effect: "Hệ thống tự xếp tạm vào một cụm, có thể sai cụm.", fix: "Tải Excel, chọn đúng cụm ở cột Nơi làm việc rồi nhập lại ở bước 1.", rows: area },
     { key: "chuc-danh", level: "bad", title: "Chức vụ chưa gắn chức danh KPI", effect: "Cấp 1 không chọn được người này.", fix: "Quản trị → Hệ quy chiếu → KPI cá nhân: gắn chức vụ với chức danh; hoặc sửa cột Chức vụ.", rows: title },

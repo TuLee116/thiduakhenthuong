@@ -118,8 +118,8 @@ export default function PeriodConfig(props: Props) {
     else if (!await uiConfirm(q)) return;
     setBusy(true); setErr(null); setMsg(null);
     try {
-      const r = await api<{ siteKpi?: number; bchKpi?: number; essay?: number }>(`/api/admin/periods/${p.id}/action`, { body: { action: a, reason } });
-      setMsg(a === "finalize" && r ? `Đã chốt đợt: ${r.siteKpi ?? 0} phiếu KPI cụm, ${r.bchKpi ?? 0} phiếu KPI chức danh, ${r.essay ?? 0} phiếu tự luận. Có thể Công bố.` : "Đã thực hiện");
+      const r = await api<{ siteKpi?: number; bchKpi?: number; essay?: number; nominationLists?: number }>(`/api/admin/periods/${p.id}/action`, { body: { action: a, reason } });
+      setMsg(a === "finalize" && r ? `Đã chốt đợt: ${r.siteKpi ?? 0} phiếu KPI cụm, ${r.bchKpi ?? 0} phiếu KPI chức danh, ${r.essay ?? 0} phiếu tự luận, ${r.nominationLists ?? 0} danh sách đề xuất. Có thể Công bố.` : "Đã thực hiện");
       router.refresh();
     } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
   };

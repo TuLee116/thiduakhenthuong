@@ -437,7 +437,8 @@ export async function assignmentOverview(actor: Actor) {
  */
 export async function setUserEvaluators(actor: Actor, userId: string, evaluatorIds: string[]) {
   assertAdmin(actor);
-  const ids = [...new Set(evaluatorIds)].filter((x) => x !== userId);
+  const self = (await isAssigned(userId, userId)) ? userId : null; // tự chấm (Hội đồng) chỉ đặt qua file phân công — sửa hồ sơ không làm mất
+  const ids = [...new Set(evaluatorIds)].filter((x) => x !== userId || x === self);
   if (ids.length > 3) throw invalid("Tối đa 3 người đánh giá (kiêm nhiệm)");
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { isDemo: true } });
   if (!u) throw notFound();

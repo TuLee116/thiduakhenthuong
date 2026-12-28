@@ -78,10 +78,13 @@ export async function syncBchParts(tx: Pick<Tx, "user" | "unitRep" | "evalAssign
       const locked = list.some((x) => x.status === EvalStatus.FINALIZED); // đã có phần chốt → giữ trọng số đợt này
       const left = [...list];
       const take = (f: (s: (typeof list)[number]) => boolean) => { const i = left.findIndex(f); return i < 0 ? null : left.splice(i, 1)[0]; };
+      // Người chấm bị thay: phiếu chưa chốt của họ bàn giao cho người chấm mới chưa có phiếu (giữ số liệu đã nhập)
+      const evs = plan.flatMap((p) => (p.evaluatorId ? [p.evaluatorId] : []));
+      const handOver = opts.assessors && evs.length ? list.filter((x) => x.status !== EvalStatus.FINALIZED && !x.assessorIds.some((id) => evs.includes(id))) : [];
       for (const part of plan) {
         // Khớp phiếu: người chấm (ưu tiên người lập) → cụm
         const s = part.evaluatorId
-          ? take((x) => x.assessorId === part.evaluatorId) ?? take((x) => x.assessorIds.includes(part.evaluatorId!))
+          ? take((x) => x.assessorId === part.evaluatorId) ?? take((x) => x.assessorIds.includes(part.evaluatorId!)) ?? take((x) => handOver.includes(x))
           : take((x) => x.siteId === part.siteId) ?? (plan.length === 1 ? take(() => true) : null);
         if (!s) continue;
         // Chỉ còn 1 phiếu cho người này → 100%; còn phần chưa đề xuất → giữ trọng số theo kế hoạch
@@ -96,6 +99,9 @@ export async function syncBchParts(tx: Pick<Tx, "user" | "unitRep" | "evalAssign
         }
         if (Object.keys(data).length) { await tx.bchKpiSheet.update({ where: { id: s.id }, data }); n++; }
       }
+      // Bớt người chấm: phiếu nháp CHƯA NHẬP GÌ của người bị bớt → bỏ, nếu không BKS chờ mãi phần này. Đã có số liệu → giữ (Kiểm tra dữ liệu báo)
+      const drop = left.filter((x) => handOver.includes(x) && x.status === EvalStatus.DRAFT).map((x) => x.id);
+      if (drop.length) n += (await tx.bchKpiSheet.deleteMany({ where: { id: { in: drop }, entries: { none: {} } } })).count;
     }
   }
   return n;

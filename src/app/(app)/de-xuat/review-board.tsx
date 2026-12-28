@@ -12,7 +12,7 @@ import { awardLabel, type AwardOpt } from "./awards";
 type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; /** chưa đủ 6 tháng */ short?: boolean; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; /** xếp hạng Cấp 1 trong BTH (null = Cấp 1 chưa xếp) */ rank?: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: Op; /** Cấp 3 – Lãnh đạo */ final?: Op };
 type Op = { note: string | null; priority: number | null; reason: string | null };
 type Lv = { l2: boolean; l3: boolean; /** BKS / quản trị đợt: chọn & xoá người khỏi BTH */ purge?: boolean };
-export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; /** bản in BTH công trình */ pdf?: PdfInfo | null; items: Item[] };
+export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; /** đợt đã công bố */ published?: boolean; /** bản in BTH công trình */ pdf?: PdfInfo | null; items: Item[] };
 const NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"];
 /** Cấp bậc so tự nhiên (2D < 3A < 3B < 4A < 5); chưa có xếp cuối */
 export const gradeCmp = (a: string | null | undefined, b: string | null | undefined) => (a && b ? a.localeCompare(b, "vi", { numeric: true }) : a ? -1 : b ? 1 : 0);
@@ -68,6 +68,7 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
   const [busy, setBusy] = useState(false);
   const l0 = ls[0];
   const atL2 = ls.filter((l) => l.status === "SUBMITTED"), atL3 = ls.filter((l) => l.status === "PENDING_FINAL");
+  const fin = ls.filter((l) => l.status === "FINALIZED");
   const myL2 = lv.l2 && atL2.length > 0, myL3 = lv.l3 && atL3.length > 0;
   const anyEdit = myL2 || myL3;
   const sentN = ls.filter((l) => ORDER.indexOf(l.status) >= 2).length;
@@ -122,6 +123,7 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
         <span className={`badge ${site ? "" : "ml-auto"} ${ST[st]?.[1] ?? ""}`}>{label}</span>
         {myL2 && <><button type="button" className="btn btn-sm" disabled={busy} onClick={() => ret(atL2, "Cấp 1")}>Trả lại Cấp 1</button><button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={forward}>Chuyển Lãnh đạo →</button></>}
         {myL3 && <><button type="button" className="btn btn-sm" disabled={busy} onClick={() => ret(atL3, "Ban Kiểm soát")}>Trả lại BKS</button><button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={finalize}>✓ Chốt danh sách</button></>}
+        {lv.l3 && !myL2 && !myL3 && fin.length > 0 && !fin.some((l) => l.published) && <button type="button" className="btn btn-sm" disabled={busy} title="Chốt nhầm: đưa về bước Lãnh đạo, giữ nguyên ý kiến" onClick={() => ret(fin, "bước Lãnh đạo (mở lại)")}>↺ Mở lại</button>}
       </header>
       {anyEdit && <div className="rb-step text-sm">{myL2 ? <><b>Bước Cấp 2 · Ban Kiểm soát:</b> chọn ý kiến (và điều chỉnh ưu tiên nếu cần) cho từng người → <b>Lưu</b> → <b>Chuyển Lãnh đạo</b>.</> : <><b>Bước Cấp 3 · Ban Lãnh đạo:</b> xem ý kiến BKS, ghi ý kiến của Lãnh đạo nếu khác → <b>Lưu</b> → <b>Chốt danh sách</b> (người không ghi = theo BKS).</>}</div>}
       {lim && <LimitBar l={{ ...lim, unit: NO_CAPS }} unitName="" awards={awards} meLabel="Cấp 1" />}

@@ -42,8 +42,8 @@ export function sheetAccess(a: Actor, s: Pick<SiteKpiSheet, "status" | "preparer
   const stage = STAGE_OF[s.status] ?? null;
   const mine = stage === 0 ? s.preparerId === a.id : stage === 1 ? holdsLevel(a, s.checkerId, 2) : stage === 2 ? holdsLevel(a, s.finalizerId, 3) : false;
   const periodLive = (s.period.status === PeriodStatus.OPEN || s.period.status === PeriodStatus.CLOSED) && !s.period.paused; // tạm dừng: chặn mọi thao tác
-  // BCH chỉ nhập/gửi khi đợt đang mở; BKS/BLĐ xử lý được đến khi công bố
-  const edit = stage !== null && mine && periodLive && (stage > 0 || s.period.status === PeriodStatus.OPEN);
+  // BCH chỉ nhập/gửi khi đợt đang mở (phiếu bị trả lại: đến khi công bố); BKS/BLĐ xử lý được đến khi công bố
+  const edit = stage !== null && mine && periodLive && (stage > 0 || s.period.status === PeriodStatus.OPEN || s.status === EvalStatus.RETURNED);
   return {
     view, edit, editStage: edit ? stage : null,
     canSubmit: edit && stage === 0,

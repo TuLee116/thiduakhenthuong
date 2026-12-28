@@ -200,8 +200,12 @@ export async function adminFinalizePeriod(admin: Actor, periodId: string, reason
   const bch = await prisma.bchKpiSheet.updateMany({ where: open, data: fin });
   const essay = await prisma.essaySheet.updateMany({ where: open, data: fin });
   const block = await prisma.blockKpiSheet.updateMany({ where: open, data: fin });
+  // Danh sách đề xuất đã gửi: chốt theo ý kiến mới nhất (Lãnh đạo → BKS). Danh sách Cấp 1 chưa gửi: giữ nguyên, công bố sẽ báo
+  const bth = await prisma.nominationList.findMany({ where: { periodId, status: { in: ["SUBMITTED", "PENDING_FINAL"] } }, select: { id: true } });
+  await prisma.$executeRaw`UPDATE "Nomination" SET "finalNote" = "reviewNote", "finalAt" = ${now}, "finalById" = ${admin.id} WHERE "finalNote" IS NULL AND "reviewNote" IS NOT NULL AND "listId" = ANY(${bth.map((l) => l.id)})`;
+  await prisma.nominationList.updateMany({ where: { id: { in: bth.map((l) => l.id) } }, data: { status: "FINALIZED", finalizedAt: now } });
   await prisma.period.update({ where: { id: periodId }, data: { paused: false, pausedAt: null, pausedReason: null, version: { increment: 1 } } });
-  const summary = { siteKpi: site.count, bchKpi: bch.count, essay: essay.count, blockKpi: block.count };
+  const summary = { nominationLists: bth.length, siteKpi: site.count, bchKpi: bch.count, essay: essay.count, blockKpi: block.count };
   await audit({ actorId: admin.id, action: "period.admin_finalized", entityType: "Period", entityId: periodId, after: summary, reason });
   return summary;
 }
@@ -218,6 +222,11 @@ export async function publishPeriod(admin: Actor, periodId: string) {
   if (bch) throw invalid(`Còn ${bch} phiếu KPI cá nhân theo chức danh chưa chốt`);
   if (essay) throw invalid(`Còn ${essay} phiếu tự luận văn phòng chưa chốt`);
   if (block) throw invalid(`Còn ${block} phiếu KPI Khối / Phòng / Ban chưa chốt`);
+  const bth = await prisma.nominationList.findMany({ where: { periodId, status: { not: "FINALIZED" }, items: { some: {} } }, select: { status: true } });
+  const sent = bth.filter((l) => l.status === "SUBMITTED" || l.status === "PENDING_FINAL").length;
+  if (sent) throw invalid(`Còn ${sent} danh sách đề xuất khen thưởng chưa được BKS / Lãnh đạo duyệt xong`);
+  if (bth.length) throw invalid(`Còn ${bth.length} danh sách đề xuất Cấp 1 chưa gửi — Cấp 1 gửi, hoặc BKS xoá đề xuất trước khi công bố`);
+  if (await prisma.voteCampaign.count({ where: { periodId, status: "OPEN" } })) throw invalid("Bình chọn của đợt đang mở — đóng bình chọn trước khi công bố");
   await prisma.period.update({ where: { id: periodId }, data: { status: PeriodStatus.PUBLISHED, publishedAt: new Date(), version: { increment: 1 } } });
   await audit({ actorId: admin.id, action: "period.published", entityType: "Period", entityId: periodId });
 }

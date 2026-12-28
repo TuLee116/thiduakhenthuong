@@ -184,6 +184,7 @@ export async function campaignAction(admin: Actor, id: string, action: "open" | 
   return prisma.$transaction(async (tx) => {
     const c = await tx.voteCampaign.findUnique({ where: { id }, include: { _count: { select: { ballots: true } } } });
     if (!c) throw notFound("Không tìm thấy cuộc bình chọn");
+    if (action !== "close" && c.periodId && (await tx.period.findUnique({ where: { id: c.periodId }, select: { status: true } }))?.status === "PUBLISHED") throw invalid("Đợt đã công bố — không mở / điều chỉnh bình chọn được (sẽ làm đổi kết quả đã công bố)");
     let data: Prisma.VoteCampaignUpdateManyMutationInput;
     if (action === "open") {
       if (c.status !== VoteStatus.DRAFT) throw invalid("Chỉ mở được bình chọn đang cấu hình");
