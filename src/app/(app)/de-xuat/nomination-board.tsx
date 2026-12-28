@@ -370,7 +370,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
 
       {cur === 3 && pdf0 && picked.length > 0 && (
         <div className="nb-block space-y-2">
-          <div><b>Bản in bảng tổng hợp đề xuất (PDF){pdf0.required && !sentAll && <span className="text-red-600"> *</span>}</b><div className="crit-sub">{sentAll ? "Tệp đã gửi kèm Ban Kiểm soát" : "Bắt buộc trước khi gửi BKS · 1 tệp chung cho mọi cụm của bạn"}</div></div>
+          <div><b>Tài liệu đính kèm (PDF){pdf0.required && !sentAll && <span className="text-red-600"> *</span>}</b><div className="crit-sub">{sentAll ? "Biên bản họp Hội đồng xét thi đua khen thưởng của cụm công trình · đã gửi kèm Ban Kiểm soát" : "Biên bản họp Hội đồng xét thi đua khen thưởng của cụm công trình · bắt buộc trước khi gửi BKS · 1 tệp chung cho mọi cụm của bạn"}</div></div>
           <PdfAttach kind="BTH_SITE" refId={pdf0.refId} file={pdf} canEdit={!sentAll && edit} stale={!upPdf && pdf0.stale} onDone={(f) => { setUpPdf(f); router.refresh(); }} />
         </div>
       )}
@@ -389,10 +389,10 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
               <div className="nb-sum"><span><b>{picked.length}</b> người</span>{awards.filter((a) => a.active || cnt(a.code) > 0).map((a) => <span key={a.code}>{a.short} <b>{cnt(a.code)}</b></span>)}<span>Hoàn thành <b>{doneN}/{picked.length}</b></span></div>
               {!picked.length ? <div className="text-sm text-amber-700">Chưa có người được đề xuất.</div>
                 : todo.length ? <div className="text-sm text-amber-700">Còn {todo.length} người chưa xong ({todo.slice(0, 5).map((x) => x.r.m.name).join(", ")}{todo.length > 5 ? "…" : ""}) — cần: {[...new Set(todo.flatMap((x) => x.miss))].join(", ")}. <button type="button" className="underline" onClick={() => go(2)}>Về Bước 2</button></div>
-                : needPdf ? <div className="text-sm text-amber-700">Đã đủ {picked.length}/{picked.length} người — còn thiếu <b>bản in PDF</b> ở khung trên.</div>
+                : needPdf ? <div className="text-sm text-amber-700">Đã đủ {picked.length}/{picked.length} người — còn thiếu <b>tài liệu đính kèm (PDF)</b> ở khung trên.</div>
                 : <div className="text-sm text-emerald-700">✓ Đủ {picked.length}/{picked.length} người — sẵn sàng gửi.</div>}
             </div>
-            <button type="button" className="btn btn-primary" disabled={busy || syncing || !toSend.length || todo.length > 0 || needPdf} title={needPdf ? "Cần đính kèm bản in (PDF) trước khi gửi" : undefined} onClick={submit}>{busy ? "Đang gửi…" : "Gửi BKS →"}</button>
+            <button type="button" className="btn btn-primary" disabled={busy || syncing || !toSend.length || todo.length > 0 || needPdf} title={needPdf ? "Cần tài liệu đính kèm (PDF) trước khi gửi" : undefined} onClick={submit}>{busy ? "Đang gửi…" : "Gửi BKS →"}</button>
           </div>
         )
       )}

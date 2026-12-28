@@ -118,7 +118,7 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
           <h2 className="crit-title">Đề xuất khen thưởng · {site ? `Cấp 1: ${l0.proposer}` : l0.unit}</h2>
           <span className="crit-sub">{l0.period} · {rows.length} người · {site ? `${ls.length} ${unitWord.toLowerCase()}` : `Cấp 1: ${[...new Set(ls.map((l) => l.proposer))].join(", ")}`}</span>
         </div>
-        {site && (l0.pdf ? <a href={`/api/dinh-kem/${l0.pdf.id}`} target="_blank" rel="noopener" className="btn btn-sm ml-auto no-underline" title={`${l0.pdf.fileName} · ${l0.pdf.by}`}>📄 Bản in PDF</a> : <span className="ml-auto text-xs text-[var(--shell-muted)]">Chưa có bản in PDF</span>)}
+        {site && (l0.pdf ? <a href={`/api/dinh-kem/${l0.pdf.id}`} target="_blank" rel="noopener" className="btn btn-sm ml-auto no-underline" title={`${l0.pdf.fileName} · ${l0.pdf.by}`}>📄 Tài liệu đính kèm</a> : <span className="ml-auto text-xs text-[var(--shell-muted)]">Chưa có tài liệu đính kèm</span>)}
         <span className={`badge ${site ? "" : "ml-auto"} ${ST[st]?.[1] ?? ""}`}>{label}</span>
         {myL2 && <><button type="button" className="btn btn-sm" disabled={busy} onClick={() => ret(atL2, "Cấp 1")}>Trả lại Cấp 1</button><button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={forward}>Chuyển Lãnh đạo →</button></>}
         {myL3 && <><button type="button" className="btn btn-sm" disabled={busy} onClick={() => ret(atL3, "Ban Kiểm soát")}>Trả lại BKS</button><button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={finalize}>✓ Chốt danh sách</button></>}

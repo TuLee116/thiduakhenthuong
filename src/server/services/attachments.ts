@@ -38,7 +38,7 @@ export async function pdfRequired(periodId: string) {
 }
 export async function requirePdf(kind: AttachKind, refId: string, periodId: string) {
   if (!(await pdfRequired(periodId))) return;
-  if (!(await prisma.attachment.count({ where: { kind, refId, replacedAt: null } }))) throw invalid("Chưa đính kèm bản in (PDF) — tải tệp lên trước khi gửi Ban Kiểm soát");
+  if (!(await prisma.attachment.count({ where: { kind, refId, replacedAt: null } }))) throw invalid("Chưa có tài liệu đính kèm (PDF: Biên bản họp Hội đồng xét thi đua khen thưởng của cụm công trình) — tải lên trước khi gửi Ban Kiểm soát");
 }
 
 /** Bỏ tệp đang dùng (phiếu đánh giá lại từ đầu → phải đính kèm bản in mới) */
@@ -68,14 +68,14 @@ async function access(actor: Actor, kind: AttachKind, refId: string) {
 export function assertPdf(buf: Buffer) {
   if (!buf.length) throw invalid("Tệp rỗng");
   if (buf.length > PDF_MAX_MB * 1024 * 1024) throw invalid(`File tối đa ${PDF_MAX_MB} MB`);
-  if (!buf.subarray(0, 1024).includes("%PDF-")) throw invalid("Tệp không phải PDF — in ra PDF hoặc scan thành PDF rồi tải lên");
+  if (!buf.subarray(0, 1024).includes("%PDF-")) throw invalid("Tệp không phải PDF — scan hoặc xuất tài liệu thành PDF rồi tải lên");
   if (!buf.subarray(-4096).includes("%%EOF")) throw invalid("Tệp PDF bị lỗi hoặc tải chưa đủ — xuất lại PDF rồi thử lại");
 }
-const cleanName = (n: string) => (n.normalize("NFC").replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, " ").replace(/\s+/g, " ").trim().slice(-150) || "ban-in.pdf").replace(/(\.pdf)?$/i, ".pdf");
+const cleanName = (n: string) => (n.normalize("NFC").replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, " ").replace(/\s+/g, " ").trim().slice(-150) || "tai-lieu.pdf").replace(/(\.pdf)?$/i, ".pdf");
 
 export async function uploadPdf(actor: Actor, kind: AttachKind, refId: string, name: string, buf: Buffer): Promise<AttachInfo> {
   const acc = await access(actor, kind, refId);
-  if (!acc.edit) throw forbidden("Chỉ người đánh giá Cấp 1 đính kèm bản in, khi phiếu chưa gửi hoặc bị trả lại");
+  if (!acc.edit) throw forbidden("Chỉ người đánh giá Cấp 1 đính kèm tài liệu, khi phiếu chưa gửi hoặc bị trả lại");
   assertPdf(buf);
   const sha256 = createHash("sha256").update(buf).digest("hex");
   return prisma.$transaction(async (tx) => {

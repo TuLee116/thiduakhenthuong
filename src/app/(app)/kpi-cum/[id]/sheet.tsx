@@ -530,8 +530,8 @@ export default function SiteKpiSheet({ view }: { view: View }) {
 
       {(view.access.canSubmit || view.pdf) && (
         <section className="card space-y-2">
-          <h2 className="xf-h">BẢN IN ĐÍNH KÈM (PDF){view.access.canSubmit && view.pdfRequired && <span className="text-red-600"> *</span>}</h2>
-          {view.access.canSubmit && <p className="muted text-sm">Bắt buộc trước khi gửi BKS: in phiếu, ký xác nhận, scan thành 1 tệp PDF rồi tải lên.</p>}
+          <h2 className="xf-h">TÀI LIỆU ĐÍNH KÈM (PDF){view.access.canSubmit && view.pdfRequired && <span className="text-red-600"> *</span>}</h2>
+          <p className="muted text-sm">Biên bản họp Hội đồng xét thi đua khen thưởng của cụm công trình{view.access.canSubmit ? " · bắt buộc trước khi gửi BKS" : ""}</p>
           <PdfAttach kind="SITE_KPI" refId={view.id} file={pdf} canEdit={view.access.canSubmit} stale={!!pdf && !!view.stages[0].updatedAt && +new Date(view.stages[0].updatedAt) > +new Date(pdf.at)} onDone={setPdf} />
         </section>
       )}
@@ -542,7 +542,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           {dirty && <button type="button" className="btn" disabled={busy} onClick={() => run(() => save(), "Đã lưu")}>Lưu</button>}
           {local.status}
           {view.access.canReturn && <button type="button" className="btn" disabled={busy} onClick={() => act("return", "", es === 1 ? "Lý do trả lại BCH bổ sung:" : "Lý do trả lại BKS kiểm tra lại:", true)}>Trả lại</button>}
-          {view.access.canSubmit && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0 || needPdf} title={missing.length ? "Cần nhập đủ dữ liệu" : needPdf ? "Cần đính kèm bản in (PDF)" : undefined} onClick={() => act("submit", "Gửi phiếu cho BKS kiểm tra? Sau khi gửi bạn không sửa được trừ khi bị trả lại.")}>Gửi BKS kiểm tra</button>}
+          {view.access.canSubmit && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0 || needPdf} title={missing.length ? "Cần nhập đủ dữ liệu" : needPdf ? "Cần tài liệu đính kèm (PDF)" : undefined} onClick={() => act("submit", "Gửi phiếu cho BKS kiểm tra? Sau khi gửi bạn không sửa được trừ khi bị trả lại.")}>Gửi BKS kiểm tra</button>}
           {view.access.canApprove && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0} onClick={() => act("approve", "", "Ý kiến kiểm tra (không bắt buộc):")}>Xác nhận & chuyển BLĐ</button>}
           {view.access.canFinalize && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0} onClick={() => act("finalize", "", "Ý kiến chốt (không bắt buộc):")}>Chốt kết quả</button>}
           {view.access.canReopen && <button type="button" className="btn btn-danger" disabled={busy} onClick={() => act("reopen", "", "Lý do mở lại phiếu đã chốt:", true)}>Mở lại</button>}

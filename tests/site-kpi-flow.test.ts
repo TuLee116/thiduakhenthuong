@@ -34,7 +34,7 @@ describe("Phiếu KPI cụm — luồng BCH → BKS → BLĐ", () => {
     let v = (await saveSheet(bch, sheet.id, 1, { ...inputOf(0, "BCH"), values: {} })).version;
     await expectCode(submitSheet(bch, sheet.id, v), "VALIDATION");
     v = (await saveSheet(bch, sheet.id, v, inputOf(0, "BCH"))).version;
-    await expect(submitSheet(bch, sheet.id, v)).rejects.toThrow(/Chưa đính kèm bản in/); // đủ số liệu nhưng thiếu PDF
+    await expect(submitSheet(bch, sheet.id, v)).rejects.toThrow(/Chưa có tài liệu đính kèm/); // đủ số liệu nhưng thiếu PDF
     await withPdf("SITE_KPI", sheet.id, (await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } })).periodId);
     await submitSheet(bch, sheet.id, v);
     let view = await getSheetView(bks, sheet.id);
