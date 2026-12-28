@@ -4,7 +4,7 @@ import { openPeriod } from "@/server/services/periods";
 import { saveBchSetup, savePositionTitles } from "@/server/services/bch-kpi";
 import { awardTitles, saveAwardTitles } from "@/server/services/award-titles";
 import { nominationBoard, saveNomination, submitNominationList, toggleNomination } from "@/server/services/nominations";
-import { actorOf, buildFixture, expectCode } from "./helpers";
+import { actorOf, buildFixture, expectCode, withPdf } from "./helpers";
 
 describe("Điều kiện đủ / chưa đủ 6 tháng của danh hiệu đề xuất", () => {
   it("mặc định Xuất sắc / Tốt chỉ CBNV đủ 6 tháng; CBNV chưa đủ 6 tháng: không cần phiếu KPI, chỉ chọn giải phụ", async () => {
@@ -32,6 +32,8 @@ describe("Điều kiện đủ / chưa đủ 6 tháng của danh hiệu đề xu
     await expectCode(saveNomination(rep, r.id!, { award: "XS" }), "VALIDATION");
     await saveNomination(rep, r.id!, { award: d1.code, form: { reason: "Hòa nhập tốt" } });
     // Gửi BKS: không đòi phiếu KPI
+    const nl = (await prisma.nomination.findUniqueOrThrow({ where: { id: r.id! }, include: { list: true } })).list;
+    await withPdf("BTH_SITE", `${nl.periodId}:${nl.proposerId}`, nl.periodId);
     await submitNominationList(rep, (await prisma.nomination.findUniqueOrThrow({ where: { id: r.id! } })).listId);
 
     // CBNV đủ 6 tháng: không chọn được giải chỉ dành cho nhân sự mới

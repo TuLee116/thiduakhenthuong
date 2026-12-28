@@ -263,6 +263,7 @@ enum PeriodStatus {
 }
 
 model Period {
+  attachments               Attachment[]
   id                        String              @id @default(cuid())
   code                      String              @unique
   name                      String
@@ -861,4 +862,26 @@ model LoginRequest {
 
   @@index([status])
   @@index([userId])
+}
+
+/// Bản in PDF đính kèm trước khi gửi BKS — nội dung lưu trong CSDL. Luôn select bỏ cột data khi chỉ cần thông tin
+model Attachment {
+  id             String    @id @default(cuid())
+  /// SITE_KPI (refId = phiếu KPI cụm) | BTH_SITE (refId = "đợt:người đề xuất" — BTH cá nhân công trình)
+  kind           String
+  refId          String
+  periodId       String
+  period         Period    @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  fileName       String
+  size           Int
+  sha256         String
+  data           Bytes
+  uploadedById   String
+  uploadedByName String
+  createdAt      DateTime  @default(now())
+  /// Đã bị thay bằng tệp mới (null = đang dùng; CSDL có chỉ mục duy nhất cho tệp đang dùng)
+  replacedAt     DateTime?
+
+  @@index([kind, refId])
+  @@index([periodId])
 }

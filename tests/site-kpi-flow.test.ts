@@ -6,7 +6,7 @@ import { openPeriod } from "@/server/services/periods";
 import { saveSiteKpiSetup } from "@/server/services/site-kpi";
 import { approveSheet, finalizeSheet, getSheetView, listSheets, myKpiSheetTasks, periodSummary, reopenSheet, returnSheet, saveSheet, submitSheet } from "@/server/services/site-kpi-sheets";
 import type { SiteKpiInput } from "@/server/kpi/site-kpi";
-import { actorOf, buildFixture, expectCode } from "./helpers";
+import { actorOf, buildFixture, expectCode, withPdf } from "./helpers";
 
 const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/kpi-cum-v8-v02.json"), "utf8"));
 const inputOf = (k: number, st: "BCH" | "BKS" | "BLD"): SiteKpiInput => {
@@ -34,6 +34,8 @@ describe("Phiếu KPI cụm — luồng BCH → BKS → BLĐ", () => {
     let v = (await saveSheet(bch, sheet.id, 1, { ...inputOf(0, "BCH"), values: {} })).version;
     await expectCode(submitSheet(bch, sheet.id, v), "VALIDATION");
     v = (await saveSheet(bch, sheet.id, v, inputOf(0, "BCH"))).version;
+    await expect(submitSheet(bch, sheet.id, v)).rejects.toThrow(/Chưa đính kèm bản in/); // đủ số liệu nhưng thiếu PDF
+    await withPdf("SITE_KPI", sheet.id, (await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } })).periodId);
     await submitSheet(bch, sheet.id, v);
     let view = await getSheetView(bks, sheet.id);
     expect(view.status).toBe("IN_REVIEW");
@@ -54,11 +56,13 @@ describe("Phiếu KPI cụm — luồng BCH → BKS → BLĐ", () => {
   it("trả lại: BKS → BCH (gửi lại được), BLĐ → BKS; quản trị mở lại phiếu đã chốt; tổng hợp chỉ cho người được xem", async () => {
     const { f, sheet, bch, bks, bld } = await opened();
     const v = (await saveSheet(bch, sheet.id, 1, inputOf(0, "BCH"))).version;
+    await withPdf("SITE_KPI", sheet.id, (await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } })).periodId);
     await submitSheet(bch, sheet.id, v);
     await expectCode(returnSheet(bks, sheet.id, v + 1, " "), "VALIDATION");
     await returnSheet(bks, sheet.id, v + 1, "Bổ sung chứng từ I.4");
     let view = await getSheetView(bch, sheet.id);
     expect([view.status, view.returnReason, view.access.canSubmit]).toEqual(["RETURNED", "Bổ sung chứng từ I.4", true]);
+    await withPdf("SITE_KPI", sheet.id, (await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } })).periodId);
     await submitSheet(bch, sheet.id, view.version);
     view = await getSheetView(bks, sheet.id);
     await approveSheet(bks, sheet.id, view.version);
@@ -91,6 +95,7 @@ describe("KPI cụm — diễn biến qua các đợt", () => {
     const { siteKpiHistory } = await import("@/server/services/site-kpi-sheets");
     // Đợt 1 (cũ hơn): đã chốt theo số liệu CT01
     let v = (await saveSheet(bch, sheet.id, 1, inputOf(0, "BCH"))).version;
+    await withPdf("SITE_KPI", sheet.id, (await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } })).periodId);
     await submitSheet(bch, sheet.id, v);
     v = (await saveSheet(bks, sheet.id, v + 1, inputOf(0, "BKS"))).version;
     await approveSheet(bks, sheet.id, v);

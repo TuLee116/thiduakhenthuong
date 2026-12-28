@@ -40,6 +40,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "nomination.reviewed": "Cấp 2 – BKS ghi ý kiến BTH", "nomination.finalReviewed": "Cấp 3 – Lãnh đạo ghi ý kiến BTH", "nomination.forwarded": "BKS chuyển BTH lên Lãnh đạo", "nomination.finalized": "Lãnh đạo chốt BTH", "period.block_kpi_filled": "Tự thêm phiếu KPI Khối còn thiếu", "nomination.purged": "BKS xoá người khỏi BTH đề xuất", "nomination.awards_saved": "Sửa danh mục danh hiệu đề xuất", "nomination.limit": "Đặt giới hạn đề xuất", "nomination.limit.rules": "Đặt quy tắc giới hạn đề xuất",
   "award.custom_created": "Thêm giải bổ sung", "award.custom_updated": "Sửa giải bổ sung", "award.custom_deleted": "Xoá giải bổ sung",
   // Phiếu KPI cụm
+  "attachment.uploaded": "Đính kèm bản in PDF",
   "sitekpi.submitted": "Gửi phiếu KPI cụm", "sitekpi.checked": "BKS duyệt phiếu KPI cụm", "sitekpi.returned": "Trả lại phiếu KPI cụm", "sitekpi.finalized": "Chốt phiếu KPI cụm", "sitekpi.reopened": "Mở lại phiếu KPI cụm",
   "sitekpi.reset": "Đánh giá lại từ đầu phiếu KPI cụm", "sitekpi.exported": "Xuất Excel phiếu KPI cụm", "sitekpi.target_set": "Nhập Thông tin cụm (target)", "sitekpi.target_exported": "Xuất Excel Thông tin cụm",
   "sitekpi.test_filled": "Nạp dữ liệu thử KPI cụm", "sitekpi.test_reverted": "Xoá dữ liệu thử KPI cụm",

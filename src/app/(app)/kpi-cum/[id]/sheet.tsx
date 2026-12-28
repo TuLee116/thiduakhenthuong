@@ -1,4 +1,5 @@
 "use client";
+import { PdfAttach, type PdfInfo } from "@/components/pdf-attach";
 import { FreshInput } from "@/components/fresh-input";
 import { uiConfirm, uiPrompt } from "@/components/dialog";
 import { useLocalDraft } from "@/components/local-draft";
@@ -15,7 +16,7 @@ import { SampleGuide } from "./sample";
 import { changedCells, computeStage, emptySiteKpiInput, type NumOrNa, type SiteKpiConfig, type SiteKpiCriterion, type SiteKpiInput, type StageResult } from "@/server/kpi/site-kpi";
 import { Help } from "@/components/page-intro";
 
-type Stage = { stage: number; label: string; input: SiteKpiInput | null; result: StageResult | null };
+type Stage = { updatedAt?: string | null; stage: number; label: string; input: SiteKpiInput | null; result: StageResult | null };
 type View = {
   /** Nhập / xuất Excel phiếu: chỉ quản trị */
   excel: boolean;
@@ -27,6 +28,8 @@ type View = {
   config: SiteKpiConfig; stages: Stage[]; visibleStages: number[]; changes: { count: number; cells: string[] }[];
   access: { edit: boolean; editStage: number | null; canSubmit: boolean; canApprove: boolean; canFinalize: boolean; canReturn: boolean; canReopen: boolean; canReset?: boolean };
   people: { preparer: string; checker: string; finalizer: string };
+  /** Bản in PDF đính kèm trước khi gửi BKS (đợt mô phỏng không bắt buộc) */
+  pdf?: PdfInfo | null; pdfRequired?: boolean;
   /** Tham chiếu so sánh trong đợt (không gửi cho Cấp 1) */
   peer?: { rank: number | null; of: number; avg: number | null; best: number | null; a: number | null } | null;
 };
@@ -47,6 +50,8 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   const router = useRouter();
   const cfg = view.config;
   const es = view.access.editStage;
+  const [pdf, setPdf] = useState<PdfInfo | null>(view.pdf ?? null);
+  const needPdf = view.pdfRequired && !pdf;
   const ro = es !== 0; // cột Diễn giải chỉ nhập ở bước BCH → các bước khác thu hẹp
   const initial0 = es !== null ? view.stages[es].input ?? (es > 0 ? view.stages[es - 1].input : null) ?? emptySiteKpiInput() : null;
   // Mục tiêu BKS giao luôn đè số kế hoạch (kể cả bản nháp lưu trên máy)
@@ -523,13 +528,21 @@ export default function SiteKpiSheet({ view }: { view: View }) {
         </section>
       )}
 
+      {(view.access.canSubmit || view.pdf) && (
+        <section className="card space-y-2">
+          <h2 className="xf-h">BẢN IN ĐÍNH KÈM (PDF){view.access.canSubmit && view.pdfRequired && <span className="text-red-600"> *</span>}</h2>
+          {view.access.canSubmit && <p className="muted text-sm">Bắt buộc trước khi gửi BKS: in phiếu, ký xác nhận, scan thành 1 tệp PDF rồi tải lên.</p>}
+          <PdfAttach kind="SITE_KPI" refId={view.id} file={pdf} canEdit={view.access.canSubmit} stale={!!pdf && !!view.stages[0].updatedAt && +new Date(view.stages[0].updatedAt) > +new Date(pdf.at)} onDone={setPdf} />
+        </section>
+      )}
+
       <div className="shell-actionbar sticky bottom-3 z-20 flex flex-wrap items-center gap-2">
         <span className={`text-sm ${dirty ? "font-semibold text-amber-700" : "text-slate-500"}`}>{dirty ? "● Có thay đổi chưa lưu" : es !== null ? "Đã lưu" : `Trạng thái: ${st.label}`}</span>
         <span className="ml-auto flex flex-wrap gap-2">
           {dirty && <button type="button" className="btn" disabled={busy} onClick={() => run(() => save(), "Đã lưu")}>Lưu</button>}
           {local.status}
           {view.access.canReturn && <button type="button" className="btn" disabled={busy} onClick={() => act("return", "", es === 1 ? "Lý do trả lại BCH bổ sung:" : "Lý do trả lại BKS kiểm tra lại:", true)}>Trả lại</button>}
-          {view.access.canSubmit && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0} title={missing.length ? "Cần nhập đủ dữ liệu" : undefined} onClick={() => act("submit", "Gửi phiếu cho BKS kiểm tra? Sau khi gửi bạn không sửa được trừ khi bị trả lại.")}>Gửi BKS kiểm tra</button>}
+          {view.access.canSubmit && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0 || needPdf} title={missing.length ? "Cần nhập đủ dữ liệu" : needPdf ? "Cần đính kèm bản in (PDF)" : undefined} onClick={() => act("submit", "Gửi phiếu cho BKS kiểm tra? Sau khi gửi bạn không sửa được trừ khi bị trả lại.")}>Gửi BKS kiểm tra</button>}
           {view.access.canApprove && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0} onClick={() => act("approve", "", "Ý kiến kiểm tra (không bắt buộc):")}>Xác nhận & chuyển BLĐ</button>}
           {view.access.canFinalize && <button type="button" className="btn btn-primary" disabled={busy || missing.length > 0} onClick={() => act("finalize", "", "Ý kiến chốt (không bắt buộc):")}>Chốt kết quả</button>}
           {view.access.canReopen && <button type="button" className="btn btn-danger" disabled={busy} onClick={() => act("reopen", "", "Lý do mở lại phiếu đã chốt:", true)}>Mở lại</button>}

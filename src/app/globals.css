@@ -1883,3 +1883,11 @@ tr.rp-grp td { background: color-mix(in srgb, var(--aw, #4f46e5) 9%, var(--shell
 .nb-list button:disabled:has(.nb-why) { opacity: 1; }
 .nb-list button:disabled:has(.nb-why) .nb-name, .nb-list button:disabled:has(.nb-why) .nb-unit-tag { opacity: .55; }
 :root[data-theme="dark"] .nb-why { background: #3b2f10; color: #fcd34d; }
+
+/* Khung đính kèm bản in PDF (components/pdf-attach.tsx) */
+.pdf-box { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border: 1.5px dashed #f59e0b; border-radius: 12px; background: #fffbeb; font-size: 14px; color: #1e293b; }
+.pdf-box--ok { border: 1.5px solid #a7f3d0; background: #f0fdf4; }
+.pdf-box--drag { border-color: #1e3a8a; background: #eff6ff; }
+.pdf-ic { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 44px; border-radius: 8px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 800; }
+:root[data-theme="dark"] .pdf-box { background: #2a2210; border-color: #b45309; color: #e2e8f0; }
+:root[data-theme="dark"] .pdf-box--ok { background: #0f2a22; border-color: #1d5a45; }

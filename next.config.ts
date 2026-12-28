@@ -31,6 +31,8 @@ const nextConfig: NextConfig = {
     const assetCache = [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }];
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Tệp PDF mở bằng trình xem của trình duyệt: chính sách riêng (nội dung luôn là application/pdf, không chạy mã trang)
+      { source: "/api/dinh-kem/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'none'; form-action 'none'" }] },
       { source: "/theme/:path*", headers: assetCache },
       { source: "/brand/:path*", headers: assetCache },
     ];

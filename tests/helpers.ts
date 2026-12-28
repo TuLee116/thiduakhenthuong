@@ -92,3 +92,12 @@ export async function expectCode(p: Promise<unknown>, code: string) {
   }
   throw new Error(`Mong đợi lỗi ${code} nhưng thao tác thành công`);
 }
+
+/** PDF tối thiểu hợp lệ để thử đính kèm */
+export const pdfBuf = (text = "ban in") => Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n% ${text}\ntrailer<</Root 1 0 R>>\n%%EOF\n`);
+/** Đính kèm sẵn bản in (điều kiện trước khi gửi BKS) — ghi thẳng CSDL */
+export async function withPdf(kind: "SITE_KPI" | "BTH_SITE", refId: string, periodId: string) {
+  if (await prisma.attachment.count({ where: { kind, refId, replacedAt: null } })) return;
+  const b = pdfBuf();
+  await prisma.attachment.create({ data: { kind, refId, periodId, fileName: "ban-in.pdf", size: b.length, sha256: "x", data: new Uint8Array(b), uploadedById: "t", uploadedByName: "Test" } });
+}

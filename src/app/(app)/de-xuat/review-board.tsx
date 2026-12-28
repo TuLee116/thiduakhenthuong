@@ -6,12 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { LimitBar, NO_CAPS, type LimitView } from "./limits";
+import type { PdfInfo } from "@/components/pdf-attach";
 import { awardLabel, type AwardOpt } from "./awards";
 
 type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; /** chưa đủ 6 tháng */ short?: boolean; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; /** xếp hạng Cấp 1 trong BTH (null = Cấp 1 chưa xếp) */ rank?: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: Op; /** Cấp 3 – Lãnh đạo */ final?: Op };
 type Op = { note: string | null; priority: number | null; reason: string | null };
 type Lv = { l2: boolean; l3: boolean; /** BKS / quản trị đợt: chọn & xoá người khỏi BTH văn phòng */ purge?: boolean };
-export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; items: Item[] };
+export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; /** bản in BTH công trình */ pdf?: PdfInfo | null; items: Item[] };
 const NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"];
 /** Cấp bậc so tự nhiên (2D < 3A < 3B < 4A < 5); chưa có xếp cuối */
 export const gradeCmp = (a: string | null | undefined, b: string | null | undefined) => (a && b ? a.localeCompare(b, "vi", { numeric: true }) : a ? -1 : b ? 1 : 0);
@@ -117,7 +118,8 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
           <h2 className="crit-title">Đề xuất khen thưởng · {site ? `Cấp 1: ${l0.proposer}` : l0.unit}</h2>
           <span className="crit-sub">{l0.period} · {rows.length} người · {site ? `${ls.length} ${unitWord.toLowerCase()}` : `Cấp 1: ${[...new Set(ls.map((l) => l.proposer))].join(", ")}`}</span>
         </div>
-        <span className={`badge ml-auto ${ST[st]?.[1] ?? ""}`}>{label}</span>
+        {site && (l0.pdf ? <a href={`/api/dinh-kem/${l0.pdf.id}`} target="_blank" rel="noopener" className="btn btn-sm ml-auto no-underline" title={`${l0.pdf.fileName} · ${l0.pdf.by}`}>📄 Bản in PDF</a> : <span className="ml-auto text-xs text-[var(--shell-muted)]">Chưa có bản in PDF</span>)}
+        <span className={`badge ${site ? "" : "ml-auto"} ${ST[st]?.[1] ?? ""}`}>{label}</span>
         {myL2 && <><button type="button" className="btn btn-sm" disabled={busy} onClick={() => ret(atL2, "Cấp 1")}>Trả lại Cấp 1</button><button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={forward}>Chuyển Lãnh đạo →</button></>}
         {myL3 && <><button type="button" className="btn btn-sm" disabled={busy} onClick={() => ret(atL3, "Ban Kiểm soát")}>Trả lại BKS</button><button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={finalize}>✓ Chốt danh sách</button></>}
       </header>

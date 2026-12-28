@@ -7,7 +7,7 @@ import { getNomination, myNominationTasks, nominationBoard, nominationReviewBoar
 import { proposeBch } from "@/server/services/proposals";
 import { saveUnitReps } from "@/server/services/org";
 import { BCH_KPI_B4 } from "@/server/kpi/bch-kpi-b4";
-import { actorOf, buildFixture, expectCode } from "./helpers";
+import { actorOf, buildFixture, expectCode, withPdf } from "./helpers";
 
 const t4 = BCH_KPI_B4.titles.find((t) => t.no === 4)!;
 const input = {
@@ -60,6 +60,8 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     await submitBch(rep, sh.id, v);
     u = await unitOf();
     expect(typeof u.members.find((m) => m.userId === f.emp.id)!.item!.kpi).toBe("number"); // điểm KPI Cấp 1
+    await expectCode(submitNominationList(rep, u.list!.id), "VALIDATION"); // chưa đính kèm bản in PDF
+    await withPdf("BTH_SITE", `${f.period.id}:${f.cht.id}`, f.period.id);
     await submitNominationList(rep, u.list!.id);
     expect((await myNominationTasks(bks)).map((x) => [x.name, x.returned])).toEqual([[f.site.name, false]]); // BKS: BTH chờ duyệt
     expect(await myNominationTasks(rep)).toEqual([]);

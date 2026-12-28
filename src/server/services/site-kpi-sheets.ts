@@ -1,4 +1,5 @@
 import { viewScope } from "./access";
+import { activeAttachments, pdfRequired, requirePdf, retireAttachment } from "./attachments";
 import { BY_ROLE, holdsLevel, isLevel2, isLevel3, levelLabel, stageView } from "@/lib/levels";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
 /**
@@ -126,8 +127,9 @@ export async function getSheetView(actor: Actor, id: string) {
     const me = sum?.rows.find((r) => r.id === s.id);
     if (rows.length) peer = { rank: me && me.a !== null ? me.overallRank ?? null : null, of: rows.length, a: me?.a ?? null, avg: Math.round((rows.reduce((t, r) => t + r.a, 0) / rows.length) * 10) / 10, best: Math.max(...rows.map((r) => r.a)) };
   }
+  const pdf = (await activeAttachments("SITE_KPI", [id])).get(id) ?? null;
   return {
-    peer,
+    peer, pdf, pdfRequired: await pdfRequired(s.periodId),
     id: s.id, version: s.version, status: s.status, stage: STAGE_OF[s.status] ?? 2, returnReason: s.returnReason,
     period: s.period, snapshot: s.snapshot as { code: string; name: string; location: string; template: { code: string; name: string } },
     // Cấp 1 không thấy target (tự nhập số Tiêu chí 01–02); Cấp 2–3 thấy để đối chiếu
@@ -179,7 +181,12 @@ const requireComplete = (s: Loaded, stage: number, cfg: SiteKpiConfig) => {
 };
 
 /** BCH gửi phiếu → BKS kiểm tra (BKS nhận sẵn số liệu BCH) */
-export const submitSheet = (actor: Actor, id: string, version: number) => move(actor, id, version, (s, acc, cfg) => {
+export async function submitSheet(actor: Actor, id: string, version: number) {
+  const s0 = await load(id);
+  if (sheetAccess(actor, s0).canSubmit) { requireComplete(s0, 0, parseCfg(s0.config)); await requirePdf("SITE_KPI", id, s0.periodId); }
+  return submitMove(actor, id, version);
+}
+const submitMove = (actor: Actor, id: string, version: number) => move(actor, id, version, (s, acc, cfg) => {
   if (!acc.canSubmit) throw forbidden();
   requireComplete(s, 0, cfg);
   return { to: EvalStatus.IN_REVIEW, copyTo: 1, data: { stage: 1, submittedAt: new Date(), returnReason: null }, action: "sitekpi.submitted" };
@@ -222,6 +229,7 @@ export async function resetSheet(actor: Actor, id: string, version: number, reas
     const r = await tx.siteKpiSheet.updateMany({ where: { id, version }, data: { status: EvalStatus.DRAFT, stage: 0, submittedAt: null, finalizedAt: null, returnReason: null, version: { increment: 1 } } });
     if (!r.count) throw conflict();
     await tx.siteKpiEntry.deleteMany({ where: { sheetId: id } });
+    await retireAttachment(tx, "SITE_KPI", id); // chấm lại từ đầu → bản in cũ hết hiệu lực
     await audit({ actorId: actor.id, action: "sitekpi.reset", entityType: "SiteKpiSheet", entityId: id, before: { status: s.status, entries: s.entries.map((e) => ({ stage: e.stage, input: e.input })) }, after: { status: EvalStatus.DRAFT }, reason: reason.trim() }, tx);
   });
 }
@@ -238,6 +246,7 @@ export async function resetPeriodSheets(actor: Actor, periodId: string, reason: 
     for (const s of sheets) {
       await tx.siteKpiSheet.update({ where: { id: s.id }, data: { status: EvalStatus.DRAFT, stage: 0, submittedAt: null, finalizedAt: null, returnReason: null, version: { increment: 1 } } });
       await tx.siteKpiEntry.deleteMany({ where: { sheetId: s.id } });
+      await retireAttachment(tx, "SITE_KPI", s.id);
       await audit({ actorId: actor.id, action: "sitekpi.reset", entityType: "SiteKpiSheet", entityId: s.id, before: { status: s.status, entries: s.entries.map((e) => ({ stage: e.stage, input: e.input })) }, after: { status: EvalStatus.DRAFT }, reason: `${reason.trim()} (toàn đợt)` }, tx);
     }
   }, { timeout: 120_000 });

@@ -11,10 +11,12 @@ import { api, ErrorBox, type ApiError } from "@/components/client";
 import { EVAL_STATUS } from "@/lib/labels";
 import { RangeQuota, fullAward, fullFor, ruleText, type LimitView, type Pick } from "./limits";
 import { gradeCmp } from "./review-board";
+import { PdfAttach, type PdfInfo } from "@/components/pdf-attach";
 import { awardChoices, awardLabel, awardNeedsText, awardOf, shortAward, tenureOk, TENURE_HINT, type AwardOpt } from "./awards";
 
 export type BoardUnit = {
   type: "SITE" | "BLOCK"; id: string; name: string; limit: LimitView | null; periodId: string; periodName: string; open: boolean;
+  /** Công trình: bản in BTH (PDF) đính kèm — bắt buộc trước khi gửi BKS */ pdf?: { refId: string; file: PdfInfo | null; stale: boolean; required: boolean } | null;
   list: { id: string; status: string; returnReason: string | null } | null;
   members: {
     userId: string; name: string; position: string; title: string | null; grade: string | null; selectable: boolean; /** chưa đủ 6 tháng */ short?: boolean;
@@ -121,6 +123,10 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
     if (Object.keys(vis).length) setEdits((e) => ({ ...e, [id]: { ...e[id], ...vis } }));
     enqueue(() => api(`/api/khen-thuong/${id}`, { method: "PUT", body }), () => setEdits((e) => { const n = { ...e }; delete n[id]; return n; }));
   };
+  const pdf0 = units[0].pdf ?? null;
+  const [upPdf, setUpPdf] = useState<PdfInfo | null>(null); // vừa tải lên, chưa làm mới trang
+  const pdf = upPdf ?? pdf0?.file ?? null;
+  const needPdf = !!pdf0?.required && !pdf;
   const submit = async () => {
     const n = toSend.reduce((a, u) => a + u.members.filter((m) => m.item).length, 0);
     if (!(await uiConfirm(`Gửi danh sách đề xuất (${n} người) cho Ban Kiểm soát?`))) return;
@@ -362,6 +368,13 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
         </div>
       )}
 
+      {cur === 3 && pdf0 && picked.length > 0 && (
+        <div className="nb-block space-y-2">
+          <div><b>Bản in bảng tổng hợp đề xuất (PDF){pdf0.required && !sentAll && <span className="text-red-600"> *</span>}</b><div className="crit-sub">{sentAll ? "Tệp đã gửi kèm Ban Kiểm soát" : "Bắt buộc trước khi gửi BKS · 1 tệp chung cho mọi cụm của bạn"}</div></div>
+          <PdfAttach kind="BTH_SITE" refId={pdf0.refId} file={pdf} canEdit={!sentAll && edit} stale={!upPdf && pdf0.stale} onDone={(f) => { setUpPdf(f); router.refresh(); }} />
+        </div>
+      )}
+
       {cur === 3 && (
         sentAll ? (
           <div className="nb-done-box">
@@ -376,9 +389,10 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
               <div className="nb-sum"><span><b>{picked.length}</b> người</span>{awards.filter((a) => a.active || cnt(a.code) > 0).map((a) => <span key={a.code}>{a.short} <b>{cnt(a.code)}</b></span>)}<span>Hoàn thành <b>{doneN}/{picked.length}</b></span></div>
               {!picked.length ? <div className="text-sm text-amber-700">Chưa có người được đề xuất.</div>
                 : todo.length ? <div className="text-sm text-amber-700">Còn {todo.length} người chưa xong ({todo.slice(0, 5).map((x) => x.r.m.name).join(", ")}{todo.length > 5 ? "…" : ""}) — cần: {[...new Set(todo.flatMap((x) => x.miss))].join(", ")}. <button type="button" className="underline" onClick={() => go(2)}>Về Bước 2</button></div>
+                : needPdf ? <div className="text-sm text-amber-700">Đã đủ {picked.length}/{picked.length} người — còn thiếu <b>bản in PDF</b> ở khung trên.</div>
                 : <div className="text-sm text-emerald-700">✓ Đủ {picked.length}/{picked.length} người — sẵn sàng gửi.</div>}
             </div>
-            <button type="button" className="btn btn-primary" disabled={busy || syncing || !toSend.length || todo.length > 0} onClick={submit}>{busy ? "Đang gửi…" : "Gửi BKS →"}</button>
+            <button type="button" className="btn btn-primary" disabled={busy || syncing || !toSend.length || todo.length > 0 || needPdf} title={needPdf ? "Cần đính kèm bản in (PDF) trước khi gửi" : undefined} onClick={submit}>{busy ? "Đang gửi…" : "Gửi BKS →"}</button>
           </div>
         )
       )}

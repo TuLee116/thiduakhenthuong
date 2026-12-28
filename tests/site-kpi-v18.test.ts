@@ -36,7 +36,7 @@ import { prisma } from "@/lib/db";
 import { openPeriod } from "@/server/services/periods";
 import { saveSiteKpiSetup } from "@/server/services/site-kpi";
 import { approveSheet, finalizeSheet, getSheetView, periodSummary, saveSheet, saveSiteTargets, submitSheet } from "@/server/services/site-kpi-sheets";
-import { actorOf, buildFixture, expectCode } from "./helpers";
+import { actorOf, buildFixture, expectCode, withPdf } from "./helpers";
 
 describe("Phiếu KPI cụm V18 — luồng Cấp 1 → Cấp 2 → Cấp 3 giữ nguyên", () => {
   it("mẫu V18 trong danh mục; thiếu giải trình (1.4) / 2.6 thì không gửi được; chốt xong tổng hợp ra đúng điểm và kết quả file", async () => {
@@ -56,6 +56,7 @@ describe("Phiếu KPI cụm V18 — luồng Cấp 1 → Cấp 2 → Cấp 3 gi�
     const err = await expectCode(submitSheet(bch, sheet.id, v), "VALIDATION");
     expect(String((err as Error).message)).toMatch(/2\.6/);
     v = (await saveSheet(bch, sheet.id, v, inp(0))).version;
+    await withPdf("SITE_KPI", sheet.id, (await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } })).periodId);
     await submitSheet(bch, sheet.id, v);
     let view = await getSheetView(bks, sheet.id);
     v = (await saveSheet(bks, sheet.id, view.version, inp(1))).version;

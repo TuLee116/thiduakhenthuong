@@ -6,6 +6,7 @@
  *  - Gửi BKS: cả BTH. BKS / Lãnh đạo: Ghi chú (Đồng ý / Không đồng ý / Xem xét lại), điều chỉnh ưu tiên KÈM LÝ DO, trả lại kèm lý do.
  *  - Cấp 1 không thấy điểm KPI của BKS.
  */
+import { activeAttachments, bthRef, pdfRequired, requirePdf } from "./attachments";
 import { EvalStatus, PeriodStatus } from "@prisma/client";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -140,7 +141,15 @@ export async function nominationBoard(actor: Actor) {
       }),
     };
   };
+  const pdfs = await activeAttachments("BTH_SITE", b.periods.map((pp) => bthRef(pp.period.id, actor.id)));
+  const need = new Map(await Promise.all(b.periods.map(async (pp) => [pp.period.id, await pdfRequired(pp.period.id)] as const)));
+  /** Bản in của BTH công trình + danh sách có sửa sau khi đính kèm không */
+  const pdfOf = (periodId: string) => {
+    const f = pdfs.get(bthRef(periodId, actor.id)) ?? null;
+    return { refId: bthRef(periodId, actor.id), required: !!need.get(periodId), file: f, stale: !!f && lists.some((l) => l.periodId === periodId && l.unitType === "SITE" && editable(l.status) && l.items.some((i) => +i.updatedAt > +new Date(f.at))) };
+  };
   return b.periods.map((pp) => ({
+    pdf: pdfOf(pp.period.id),
     period: pp.period, open: openPeriod({ status: pp.period.status as PeriodStatus, paused: pp.period.paused }),
     units: [
       ...pp.sites.map((s) => unit(pp.period.id, "SITE", s.site.id, s.site.name, s.members.map((m) => ({ id: m.id, name: m.name, position: m.position, title: m.titleNo ? `${String(m.titleNo).padStart(2, "0")}. ${m.title}` : null, selectable: !!m.titleNo && pp.period.bch })))),
@@ -309,6 +318,7 @@ export async function submitNominationList(actor: Actor, listId: string) {
   const unitName = (l.unitType === "SITE" ? await prisma.site.findUnique({ where: { id: l.unitId }, select: { name: true } }) : await prisma.block.findUnique({ where: { id: l.unitId }, select: { name: true } }))?.name ?? "Đơn vị";
   const over = await overLimits(l.periodId, l.unitType as "SITE" | "BLOCK", l.unitId, unitName, l.proposerId);
   if (over.length) throw invalid(`Vượt giới hạn BKS đặt — bỏ bớt người / đổi nội dung khen thưởng: ${over.join(" · ")}`);
+  if (l.unitType === "SITE") await requirePdf("BTH_SITE", bthRef(l.periodId, l.proposerId), l.periodId);
   // Công trình: gửi = xác nhận thứ tự đang hiện → ghi hạng (BTH chưa từng xếp thì BKS thấy "—")
   if (l.unitType === "SITE") {
     const all = (await scopeLists(l)).flatMap((x) => x.items), rk = rankOf(all);
@@ -445,7 +455,9 @@ export async function nominationReviewBoard(actor: Actor, unitType: "SITE" | "BL
     lv.set(k, (lv.get(k) ?? new Map()).set(l.unitId, viewers.get(l.periodId)!(l.unitId, l.proposerId)));
   }
   const { rank, ranked } = bthRanks(lists);
+  const pdfs = unitType === "SITE" ? await activeAttachments("BTH_SITE", vis.map((l) => bthRef(l.periodId, l.proposerId))) : null;
   return vis.map((l) => ({
+    pdf: pdfs?.get(bthRef(l.periodId, l.proposerId)) ?? null,
     id: l.id, limit: lv.get(`${l.periodId}|${l.proposerId}`)?.get(l.unitId) ?? null, periodId: l.periodId, status: l.status, returnReason: l.returnReason, submittedAt: l.submittedAt, period: l.period.name,
     unit: units.find((x) => x.id === l.unitId)?.name ?? "—", proposer: users.get(l.proposerId)?.fullName ?? "—",
     items: l.items.map((i) => ({ i, r: rank.get(i.id)! })).sort((a, b) => a.r - b.r).map(({ i, r }) => {

@@ -8,7 +8,7 @@ import { saveSiteKpiSetup } from "@/server/services/site-kpi";
 import { approveSheet, finalizeSheet, getSheetView, saveSheet, submitSheet } from "@/server/services/site-kpi-sheets";
 import { exportSiteKpiSummary, importV8ForSheet, parseV8Workbook } from "@/server/services/site-kpi-excel";
 import { SITE_KPI_V8 } from "@/server/kpi/site-kpi-v8";
-import { actorOf, buildFixture, expectCode } from "./helpers";
+import { actorOf, buildFixture, expectCode, withPdf } from "./helpers";
 
 const fx = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/kpi-cum-v8-v02.json"), "utf8"));
 
@@ -96,6 +96,7 @@ describe("KPI cụm — Excel", () => {
     const imp = await importV8ForSheet(bch, sheet.id, await v8File(["CT-A"]));
     expect(imp.matched).toBe(true);
     let v = (await saveSheet(bch, sheet.id, 1, imp.input)).version;
+    await withPdf("SITE_KPI", sheet.id, (await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } })).periodId);
     await submitSheet(bch, sheet.id, v);
     v = (await getSheetView(bks, sheet.id)).version; await approveSheet(bks, sheet.id, v);
     v = (await getSheetView(bld, sheet.id)).version;
