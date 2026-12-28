@@ -59,3 +59,25 @@ describe("Kiểm tra dữ liệu", () => {
     expect((await dataCheck(f.adminA)).groups.find((x) => x.key === "bth")!.rows[0].detail).toContain(`nay thuộc ${f.site.name}`);
   });
 });
+
+describe("BKS xoá đề xuất cá nhân Công trình ngay trên bảng duyệt", () => {
+  it("chưa đủ 6 tháng (không có phiếu KPI) → xoá được; có phiếu KPI → xoá cùng phiếu; Cấp 1 chọn lại được", async () => {
+    const { purgeNominations } = await import("@/server/services/nominations");
+    const { f, rep } = await setup();
+    const bks = await actorOf(f.viewer);
+    const u = await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id } });
+    const n = await prisma.user.create({ data: { code: "MOI", fullName: "Người mới", tenureShort: true, positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId, siteId: u.siteId } });
+    await prisma.evalAssign.create({ data: { evaluatorId: f.cht.id, userId: n.id } });
+    const key = (userId: string) => ({ periodId: f.period.id, unitType: "SITE" as const, unitId: f.site.id, userId, on: true });
+    const a = await toggleNomination(rep, key(n.id)), b = await toggleNomination(rep, key(f.emp.id));
+    expect([a.sheetId, !!b.sheetId]).toEqual([null, true]);
+    await expectCode(purgeNominations(rep, [a.id!], "x"), "FORBIDDEN");
+    await purgeNominations(bks, [a.id!], "chọn nhầm");
+    expect(await prisma.nomination.count()).toBe(1);
+    await toggleNomination(rep, key(n.id));
+    await prisma.nominationList.updateMany({ data: { status: "SUBMITTED" } });
+    expect((await purgeNominations(bks, (await prisma.nomination.findMany()).map((x) => x.id), "làm lại")).items).toBe(2);
+    expect([await prisma.nomination.count(), await prisma.bchKpiSheet.count()]).toEqual([0, 0]);
+    expect((await toggleNomination(rep, key(f.emp.id))).id).toBeTruthy();
+  });
+});

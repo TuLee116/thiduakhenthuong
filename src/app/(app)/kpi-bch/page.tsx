@@ -58,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ q
           { v: `${rows.length ? Math.round((rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100) : 0}%`, ring: rows.length ? (rows.filter((r) => r.status === "FINALIZED").length / rows.length) * 100 : 0, l: `đã chốt ${rows.filter((r) => r.status === "FINALIZED").length}/${rows.length}` },
         ]} />
       {units.length > 0 && <NominationBoard units={units} awards={awards} />}
-      {review.length > 0 && <ReviewBoard lists={review} site={true} lv={{ l2: isLevel2(a), l3: isLevel3(a) }} awards={awards} />}
+      {review.length > 0 && <ReviewBoard lists={review} site={true} lv={{ l2: isLevel2(a), l3: isLevel3(a), purge }} awards={awards} />}
       {(others.length > 0 || !!sp.q || !!sp.turn) && <form className="crit-card flex flex-wrap items-center gap-2" method="get">
         <input name="q" defaultValue={sp.q ?? ""} className="input max-w-72" placeholder="Tìm tên, mã, chức danh, cụm…" />
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" name="turn" value="1" defaultChecked={!!sp.turn} /> Chỉ phiếu đến lượt tôi ({mine})</label>

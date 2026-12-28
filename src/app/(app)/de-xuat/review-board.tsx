@@ -11,7 +11,7 @@ import { awardLabel, type AwardOpt } from "./awards";
 
 type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; /** chưa đủ 6 tháng */ short?: boolean; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; /** xếp hạng Cấp 1 trong BTH (null = Cấp 1 chưa xếp) */ rank?: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: Op; /** Cấp 3 – Lãnh đạo */ final?: Op };
 type Op = { note: string | null; priority: number | null; reason: string | null };
-type Lv = { l2: boolean; l3: boolean; /** BKS / quản trị đợt: chọn & xoá người khỏi BTH văn phòng */ purge?: boolean };
+type Lv = { l2: boolean; l3: boolean; /** BKS / quản trị đợt: chọn & xoá người khỏi BTH */ purge?: boolean };
 export type ReviewList = { id: string; limit: LimitView | null; status: string; returnReason: string | null; period: string; unit: string; proposer: string; /** bản in BTH công trình */ pdf?: PdfInfo | null; items: Item[] };
 const NOTES = ["Đồng ý", "Không đồng ý", "Xem xét lại"];
 /** Cấp bậc so tự nhiên (2D < 3A < 3B < 4A < 5); chưa có xếp cuối */
@@ -97,15 +97,15 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
   const unitWord = site ? "Cụm công trình" : "Khối / phòng ban";
   const cols = (site ? 12 : 11) + (anyEdit ? 1 : 0);
   // Độ rộng cột (rem): số dòng · STT · Họ tên · Chức danh · Cấp bậc · Đơn vị · Nội dung · Ưu tiên · Xếp hạng · [Điểm KPI: Công trình] · Phiếu · Cấp 2 BKS · Cấp 3 Lãnh đạo · [Lưu]
-  const w = [2.2, lv.purge && !site ? 3.8 : 2.6, 10.5, 8, 4.5, 8, 10.5, 6, 6, ...(site ? [6] : []), site ? 9.5 : 7, 12.5, 12.5, ...(anyEdit ? [4.8] : [])]; // Công trình: 2 nút Đề xuất + KPI
+  const w = [2.2, lv.purge ? 3.8 : 2.6, 10.5, 8, 4.5, 8, 10.5, 6, 6, ...(site ? [6] : []), site ? 9.5 : 7, 12.5, 12.5, ...(anyEdit ? [4.8] : [])]; // Công trình: 2 nút Đề xuất + KPI
   const letters = Array.from({ length: cols }, (_, i) => String.fromCharCode(65 + i));
   const lim = ls.find((l) => l.limit)?.limit ?? null;
-  const canPurge = !!lv.purge && !site;
+  const canPurge = !!lv.purge;
   const [pick, setPick] = useState<Set<string>>(new Set());
   const purge = async () => {
     const sel = rows.filter((r) => pick.has(r.it.id));
     if (!sel.length) { setErr(new Error("Tích chọn ít nhất 1 người ở cột STT.")); return; }
-    if (!(await uiConfirm(`Xoá ${sel.length} người khỏi BTH (${sel.map((r) => r.it.name).join(", ")})? Xoá cả phiếu đề xuất, xếp hạng, ý kiến BKS / Lãnh đạo — Cấp 1 chọn lại từ đầu.`, { danger: true, ok: "Xoá đề xuất" }))) return;
+    if (!(await uiConfirm(`Xoá ${sel.length} người khỏi BTH (${sel.map((r) => r.it.name).join(", ")})? Xoá cả phiếu đề xuất, xếp hạng, ý kiến BKS / Lãnh đạo${sel.some((r) => r.it.sheetId) ? " và PHIẾU KPI đã chấm (kể cả phần của người chấm kiêm nhiệm)" : ""} — Cấp 1 chọn lại từ đầu.`, { danger: true, ok: "Xoá đề xuất" }))) return;
     const reason = await uiPrompt("Lý do xoá (lưu vào nhật ký):");
     if (!reason?.trim()) return;
     setBusy(true); setErr(null);
