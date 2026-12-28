@@ -49,6 +49,8 @@ export async function purgeUsers(admin: Actor, ids: string[], reason: string) {
     const ph = await placeholderUser(tx);
     const IN = { in: ids };
     // Dữ liệu CỦA người bị xoá
+    await tx.nomination.deleteMany({ where: { userId: IN } }); // đề xuất khen thưởng của người bị xoá
+    await tx.nominationList.updateMany({ where: { items: { none: {} }, status: { not: "DRAFT" } }, data: { status: "DRAFT", submittedAt: null, forwardedAt: null, finalizedAt: null } });
     await tx.bchKpiSheet.deleteMany({ where: { userId: IN } });
     await tx.essaySheet.deleteMany({ where: { subjectType: "USER", subjectId: IN } });
     await tx.voteBallot.deleteMany({ where: { voterId: IN } });

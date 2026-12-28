@@ -67,6 +67,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
   const shown = useMemo(() => { const k = q.trim().toLowerCase(); return k ? people.filter(({ u, m }) => `${m.name} ${m.position} ${m.grade ?? ""} ${u.name}`.toLowerCase().includes(k)) : people; }, [q, people]);
   const todo = picked.map((r) => ({ r, miss: missing(r.m, awards) })).filter((x) => x.miss.length && editable(x.r.u));
   const [openG, setOpenG] = useState<Set<string>>(new Set());
+  const sentUnits = units.filter((u) => ["SUBMITTED", "PENDING_FINAL", "FINALIZED"].includes(u.list?.status ?? ""));
   const returned = units.filter((u) => u.list?.status === "RETURNED" && u.list.returnReason);
   const toSend = units.filter((u) => editable(u) && u.list && u.members.some((m) => m.item));
   const sentAll = picked.length > 0 && !toSend.length && units.every((u) => !u.members.some((m) => m.item) || ["SUBMITTED", "PENDING_FINAL", "FINALIZED"].includes(u.list?.status ?? ""));
@@ -178,6 +179,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
         ))}
       </ol>
       {fullUnits.length > 0 && <div className="warn text-sm">Đã đủ trần BKS đặt: {fullUnits.join(", ")} — bỏ bớt người mới chọn thêm được.</div>}
+      {cur === 1 && edit && sentUnits.length > 0 && <div className="warn text-sm"><b>Đã gửi BKS: {sentUnits.map((u) => u.name).join(", ")}</b> — người thuộc {site ? "các cụm" : "các đơn vị"} này không chọn thêm được. Cần bổ sung thì đề nghị BKS bấm <b>Trả lại Cấp 1</b>.</div>}
       {returned.map((u) => <div key={u.id} className="warn text-sm">BKS / Lãnh đạo trả lại{multi ? ` (${u.name})` : ""}: {u.list!.returnReason}</div>)}
       <ErrorBox error={err} />
 
@@ -211,12 +213,14 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                           {rest.map((r) => {
                             const rf = fullFor(r.u.limit, r.m.grade, picks);
                             const full = !!rf;
-                            const dis = busy || !editable(r.u) || !r.m.selectable || full;
+                            // Lý do không chọn được — hiện ngay cạnh tên (không chỉ khi rê chuột)
+                            const why = !r.u.open ? "Đợt đã đóng" : !editable(r.u) ? "Cụm đã gửi BKS" : !r.m.selectable ? "Chưa gắn chức danh KPI" : full ? "Đủ giới hạn BKS đặt" : null;
+                            const dis = busy || !!why;
                             return (
                               <li key={r.m.userId}>
                                 <button type="button" disabled={dis} onClick={() => toggle(r, true)}
-                                  title={!r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : !editable(r.u) ? "Đã gửi BKS" : rf ? `Đã đủ giới hạn BKS đặt: ${ruleText(rf.r, awards)} — tối đa ${rf.r.max} người` : "Thêm vào danh sách đề xuất"}>
-                                  <span className="nb-name">{r.m.name}</span>{multi && <span className="nb-unit-tag">{r.u.name}</span>}<span className="nb-add" aria-hidden>＋</span>
+                                  title={!editable(r.u) ? "Danh sách của đơn vị này đã gửi BKS — BKS trả lại mới thêm được người" : !r.m.selectable ? "Chức vụ chưa gắn chức danh KPI — liên hệ quản trị" : rf ? `Đã đủ giới hạn BKS đặt: ${ruleText(rf.r, awards)} — tối đa ${rf.r.max} người` : "Thêm vào danh sách đề xuất"}>
+                                  <span className="nb-name">{r.m.name}</span>{multi && <span className="nb-unit-tag">{r.u.name}</span>}{why ? <span className="nb-why">{site ? why : why.replace("Cụm", "Đơn vị")}</span> : <span className="nb-add" aria-hidden>＋</span>}
                                 </button>
                               </li>
                             );
@@ -285,20 +289,19 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
           <div className="tbl-wrap"><table className="tbl nb-tbl text-sm" style={{ minWidth: site ? "70rem" : "58rem" }}>
             <thead>
               <tr>
-                <th className="w-10">#</th><th className="w-24 text-center" title="Cấp 1 xếp thứ tự trong BTH — khi điều chỉnh số lượng sẽ lấy theo hạng, xét thêm ưu tiên">Xếp hạng</th><th>Cá nhân</th><th className="w-64">Nội dung khen thưởng</th><th className="w-28 text-center">Ưu tiên</th>
+                <th className="w-24 text-center" title="Cấp 1 xếp thứ tự trong BTH — khi điều chỉnh số lượng sẽ lấy theo hạng, xét thêm ưu tiên">Xếp hạng</th><th>Cá nhân</th><th className="w-64">Nội dung khen thưởng</th><th className="w-28 text-center">Ưu tiên</th>
                 {site && <th className="w-20 text-right">Điểm KPI</th>}
                 <th className="w-36">Phiếu đề xuất</th>{site && <th className="w-36">Phiếu KPI</th>}<th className="w-40">Ý kiến BKS / LĐ</th>
               </tr>
             </thead>
             <tbody>
-              {byRank.map(({ u, m }, i) => {
+              {byRank.map(({ u, m }) => {
                 const it = { ...m.item!, ...edits[m.item!.id] };
                 const ed = editable(u);
                 const sb = it.sheetStatus ? EVAL_STATUS[it.sheetStatus as keyof typeof EVAL_STATUS] : null;
                 const kpiTodo = it.sheetStatus === "DRAFT" || it.sheetStatus === "RETURNED";
                 return (
                   <tr key={m.userId}>
-                    <td className="text-[var(--shell-muted)]">{i + 1}</td>
                     <td className="text-center">
                       {ed ? (
                         <span className="rk-wrap"><select className={`rk rk-${it.rank}`} value={it.rank} disabled={busy} onChange={(e) => save(it.id, { rank: Number(e.target.value) })} aria-label="Xếp hạng" title="Đổi hạng — người khác tự dồn theo">
@@ -353,7 +356,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
                   </tr>
                 );
               })}
-              {!picked.length && <tr><td colSpan={site ? 9 : 7} className="py-3 text-center text-[var(--shell-muted)]">Chưa có người được đề xuất.</td></tr>}
+              {!picked.length && <tr><td colSpan={site ? 8 : 6} className="py-3 text-center text-[var(--shell-muted)]">Chưa có người được đề xuất.</td></tr>}
             </tbody>
           </table></div>
         </div>

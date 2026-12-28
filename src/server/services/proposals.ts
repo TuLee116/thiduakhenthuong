@@ -216,6 +216,11 @@ export async function purgeBchSheets(actor: Actor, periodId: string, userIds: st
   await prisma.$transaction(async (tx) => {
     await tx.nomination.deleteMany({ where: { id: { in: noms.map((n) => n.id) } } });
     await tx.bchKpiSheet.deleteMany({ where: { id: { in: sheets.map((s) => s.id) } } });
+    // Mở lại BTH chứa người vừa xoá để Cấp 1 đề xuất lại (cùng quy tắc với xoá đề xuất Phòng/Ban) — không để cụm kẹt ở "đã gửi BKS"
+    for (const lid of new Set(noms.map((n) => n.listId))) {
+      const gone = noms.filter((n) => n.listId === lid).length, left = await tx.nomination.count({ where: { listId: lid } });
+      await tx.nominationList.updateMany({ where: { id: lid, status: { not: "DRAFT" } }, data: { status: "DRAFT", submittedAt: null, forwardedAt: null, finalizedAt: null, returnReason: left ? `BKS xoá ${gone} người khỏi BTH: ${reason.trim()}` : null } });
+    }
     for (const u of users) {
       const mine = sheets.filter((s) => s.userId === u);
       await audit({ actorId: actor.id, action: "proposal.bch_purged", entityType: "BchKpiSheet", entityId: mine[0].id, reason: reason.trim(),

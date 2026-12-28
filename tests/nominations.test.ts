@@ -190,3 +190,23 @@ describe("Xếp hạng BTH Công trình: chung mọi cụm của 1 người đá
     expect(await order()).toEqual([[d, 1], [b, 2], [a, 3], [c, 4]]);
   });
 });
+
+describe("Xoá phiếu KPI công trình: cụm được mở lại cho Cấp 1", () => {
+  it("xoá hết người trong BTH đã gửi → BTH về đang lập, chọn lại được; còn người → cũng mở lại kèm lý do", async () => {
+    const { purgeBchSheets } = await import("@/server/services/proposals");
+    const { f, rep, bks } = await setup();
+    const base = await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id } });
+    const u2 = await prisma.user.create({ data: { code: "X2", fullName: "X2", positionId: base.positionId, gradeId: base.gradeId, departmentId: base.departmentId, locationId: base.locationId, siteId: f.site.id } });
+    await prisma.evalAssign.create({ data: { evaluatorId: f.cht.id, userId: u2.id } });
+    const key = (userId: string) => ({ periodId: f.period.id, unitType: "SITE" as const, unitId: f.site.id, userId, on: true });
+    const status = async () => { const l = await prisma.nominationList.findFirstOrThrow({ where: { unitId: f.site.id, proposerId: f.cht.id } }); return [l.status, l.returnReason]; };
+    await toggleNomination(rep, key(f.emp.id)); await toggleNomination(rep, key(u2.id));
+    await prisma.nominationList.updateMany({ data: { status: "SUBMITTED", submittedAt: new Date() } });
+    await purgeBchSheets(bks, f.period.id, [f.emp.id], "Chấm lại");
+    expect(await status()).toEqual(["DRAFT", "BKS xoá 1 người khỏi BTH: Chấm lại"]);
+    await prisma.nominationList.updateMany({ data: { status: "SUBMITTED" } });
+    await purgeBchSheets(bks, f.period.id, [u2.id], "Chấm lại");
+    expect(await status()).toEqual(["DRAFT", null]);
+    expect((await toggleNomination(rep, key(f.emp.id))).id).toBeTruthy(); // trước đây bị báo "BTH đã gửi BKS"
+  });
+});
