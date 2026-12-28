@@ -1,5 +1,5 @@
 "use client";
-import { uiConfirm } from "@/components/dialog";
+import { uiAlert, uiConfirm } from "@/components/dialog";
 /**
  * BTH ĐỀ XUẤT KHEN THƯỞNG (Cấp 1): chọn CBNV → nội dung khen thưởng, Ưu tiên 1 / 2, phiếu đề xuất, phiếu KPI → Gửi BKS.
  * Cột Ghi chú do BKS / Lãnh đạo chọn (Cấp 1 chỉ xem). Không có điểm KPI của BKS.
@@ -87,9 +87,10 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const inflight = useRef(0);
   const [syncing, setSyncing] = useState(false);
-  const enqueue = (fn: () => Promise<unknown>, undo: () => void) => {
+  const enqueue = (fn: () => Promise<unknown>, undo: () => void, who = "") => {
     inflight.current++; setSyncing(true); setErr(null);
-    queue.current = queue.current.then(fn).catch((e) => { undo(); setErr(e as ApiError); }).finally(() => {
+    queue.current = queue.current.then(fn).catch((e) => { undo(); setErr(e as ApiError); void uiAlert(`${who ? `${who}: ` : ""}${(e as Error).message || "Chưa lưu được — thử lại"}`); }) // báo ngay giữa màn hình, không để lỗi nằm khuất đầu trang
+.finally(() => {
       if (--inflight.current === 0) { setSyncing(false); startRefresh(() => router.refresh()); }
     });
   };
@@ -117,7 +118,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
       if (!on && (e.details as { confirmWithdraw?: boolean } | undefined)?.confirmWithdraw && await uiConfirm(`${m.name}: ${e.message}`, { danger: true, ok: "Xoá phiếu và bỏ đề xuất" })) return api("/api/khen-thuong/chon", { body: { ...body, force: true } });
       throw e;
     }),
-      () => setOpt((o) => { const n = { ...o }; delete n[m.userId]; return n; }));
+      () => setOpt((o) => { const n = { ...o }; delete n[m.userId]; return n; }), m.name);
   };
   const save = (id: string, body: { award?: string; priority?: number | null; awardOther?: string; rank?: number }) => {
     const { awardOther, ...vis } = body; void awardOther;
@@ -195,7 +196,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
       {fullUnits.length > 0 && <div className="warn text-sm">Đã đủ trần BKS đặt: {fullUnits.join(", ")} — bỏ bớt người mới chọn thêm được.</div>}
       {cur === 1 && edit && sentUnits.length > 0 && <div className="warn text-sm"><b>Đã gửi BKS: {sentUnits.map((u) => u.name).join(", ")}</b> — người thuộc {site ? "các cụm" : "các đơn vị"} này không chọn thêm được. Cần bổ sung thì đề nghị BKS bấm <b>Trả lại Cấp 1</b>.</div>}
       {returned.map((u) => <div key={u.id} className="warn text-sm">BKS / Lãnh đạo trả lại{multi ? ` (${u.name})` : ""}: {u.list!.returnReason}</div>)}
-      {edit && cur !== 3 && hasOther && holders.length < 2 && <div className="nb-other"><b>Giải khác {holders.length}/1</b> — {holders.length ? <>đã dành cho <b>{holders[0].name}</b> ({awardLabel(awards, holders[0].award)}). Muốn đổi người thì đổi giải của người này trước.</> : <>bạn được đề xuất 1 người duy nhất cho 1 trong các giải: {awards.filter((a) => a.active && isOther(a.code)).map((a) => a.name).join(" · ")}.</>}</div>}
+      {edit && cur === 2 && hasOther && holders.length < 2 && <div className="nb-other"><b>Giải khác {holders.length}/1</b> — {holders.length ? <>đã dành cho <b>{holders[0].name}</b> ({awardLabel(awards, holders[0].award)}). Muốn đổi người thì đổi giải của người này trước.</> : <>bạn được đề xuất 1 người duy nhất cho 1 trong các giải: {awards.filter((a) => a.active && isOther(a.code)).map((a) => a.name).join(" · ")}.</>}</div>}
       {edit && holders.length > 1 && <div className="warn text-sm"><b>Giải khác đang chọn {holders.length} người, chỉ được 1:</b> {holders.map((x) => `${x.name} (${awardLabel(awards, x.award)})`).join(" · ")}. Giữ lại 1 người, những người còn lại đổi giải hoặc bỏ khỏi danh sách rồi mới gửi BKS được.</div>}
       <ErrorBox error={err} />
 
@@ -208,7 +209,7 @@ function Board({ units, periodName, awards }: { units: BoardUnit[]; periodName: 
             {people.length > 8 && <input className="input !w-56 !py-1 text-sm" placeholder={multi ? "Tìm tên, chức danh, cụm…" : "Tìm tên, chức danh…"} value={q} onChange={(e) => setQ(e.target.value)} />}
           </div>
           {/* Giới hạn chọn (BKS đặt) — dải ngang trên 2 khung, kèm hướng dẫn đọc */}
-          <RangeQuota l={lim} picks={picks} awards={awards} unit={!multi} unitName={multi ? undefined : units[0].name} />
+          <RangeQuota l={lim} picks={picks} awards={awards} unit={!multi} unitName={multi ? undefined : units[0].name} other={hasOther ? holders : null} />
           <div className="nb-dual">
             <div className="nb-pane">
               <div className="nb-pane-h"><span className="nb-pane-ic" aria-hidden>☰</span><span className="nb-pane-t">Danh sách đề xuất</span><span className="nb-pane-s">Theo cấp bậc · chức danh — bấm tên để chọn</span><span className="nb-count">{people.length - chosen.length}</span></div>

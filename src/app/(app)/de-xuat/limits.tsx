@@ -6,7 +6,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
-import { shortAward, type AwardOpt } from "./awards";
+import { isOther, shortAward, type AwardOpt } from "./awards";
 
 /** grades null = mọi cấp bậc · award "" = mọi giải (đếm khi chọn người) */
 export type RangeCap = { from: string; to: string; award: string; max: number; grades: string[] | null };
@@ -39,16 +39,16 @@ const aname = (awards: AwardOpt[], k: string, short = false) => (k ? (short ? aw
 export const ruleText = (r: RangeCap, awards: AwardOpt[]) => `${rangeName(r)} · ${aname(awards, r.award, true)}`;
 
 /** Dải "Giới hạn chọn" (Bước 1 — trên 2 khung): mỗi quy tắc 1 thẻ, kèm hướng dẫn đọc */
-export function RangeQuota({ l, picks, awards, unit = true, unitName }: { l: LimitView | null; picks: Pick[]; awards: AwardOpt[]; unit?: boolean; unitName?: string }) {
+export function RangeQuota({ l, picks, awards, unit = true, unitName, other = null }: { /** Giải khác: người đang giữ suất (1 người / 1 giải mỗi Cấp 1); null = không có giải khác */ other?: { name: string; award: string }[] | null; l: LimitView | null; picks: Pick[]; awards: AwardOpt[]; unit?: boolean; unitName?: string }) {
   const ts = tiersOf(l, picks).filter((x) => unit || x.key !== "unit");
-  if (!ts.length) return null;
-  const full = ts.filter((x) => x.used >= x.r.max).length;
+  if (!ts.length && !other) return null;
+  const full = ts.filter((x) => x.used >= x.r.max).length + (other?.length ? 1 : 0);
   return (
     <section className="rq" aria-label="Giới hạn chọn cá nhân do BKS đặt">
       <div className="rq-h">
         <span className="rq-t">Giới hạn chọn <em>BKS đặt</em></span>
         <QuotaGuide />
-        {full > 0 && <span className="rq-flag">{full}/{ts.length} đã đủ</span>}
+        {full > 0 && <span className="rq-flag">{full}/{ts.length + (other ? 1 : 0)} đã đủ</span>}
       </div>
       <ul className="rq-list">
         {ts.map((x, i) => {
@@ -61,6 +61,13 @@ export function RangeQuota({ l, picks, awards, unit = true, unitName }: { l: Lim
             </li>
           );
         })}
+        {other && (
+          <li className={other.length > 1 ? "is-over" : other.length ? "is-full" : ""} title={other.length ? other.map((x) => `${x.name} — ${aname(awards, x.award)}`).join(" · ") : `Chọn 1 người duy nhất cho 1 trong các giải: ${awards.filter((a) => a.active && isOther(a.code)).map((a) => a.name).join(" · ")}`}>
+            <div className="rq-k"><span className="rq-g">Giải khác</span><span className="rq-a">{other.length ? other.map((x) => x.name).join(", ") : "1 người · 1 giải"}</span></div>
+            <div className="rq-v"><b>{other.length}</b>/1</div>
+            <div className="rq-bar" aria-hidden><i style={{ width: other.length ? "100%" : "0%" }} /></div>
+          </li>
+        )}
       </ul>
     </section>
   );

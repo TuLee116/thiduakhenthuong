@@ -153,7 +153,8 @@ async function assertAssignedTo(actor: Actor, userId: string) {
   if (!(await isAssigned(actor.id, userId))) throw forbidden("Bạn không được phân công chấm người này");
 }
 
-export async function proposeBch(actor: Actor, periodId: string, userId: string) {
+/** homeSiteId: cụm mà khung chọn đang xếp người này vào (đã kiểm bằng boardMember) — dùng khi hồ sơ chỉ ghi Khu vực, chưa gắn cụm / công trình */
+export async function proposeBch(actor: Actor, periodId: string, userId: string, homeSiteId?: string) {
   const p = await prisma.period.findUnique({ where: { id: periodId } });
   if (!p) throw notFound();
   if (p.status !== PeriodStatus.OPEN || p.paused) throw invalid("Đợt không mở để đề xuất");
@@ -161,6 +162,7 @@ export async function proposeBch(actor: Actor, periodId: string, userId: string)
   const u = await prisma.user.findUnique({ where: { id: userId }, include: { position: true, location: { select: { type: true } }, projects: { select: { id: true, code: true, name: true, siteId: true }, orderBy: { order: "asc" } } } });
   if (!u || !u.active || u.isDemo !== isSimPeriod(p)) throw notFound();
   await assertAssignedTo(actor, userId);
+  if (!u.siteId && !u.projects.length && homeSiteId && u.location.type === "CLUSTER") u.siteId = homeSiteId; // chỉ dùng cho phiếu này, không đổi hồ sơ
   if (!u.siteId && !u.projects.length) throw invalid(u.location.type === "CLUSTER" ? "Người này chưa gắn cụm / công trình làm việc — quản trị cập nhật ở Quản trị → Tài khoản" : "Người này làm ở văn phòng — chấm bằng phiếu tự luận cá nhân");
   if (await prisma.essaySheet.findFirst({ where: { periodId, subjectType: "USER", subjectId: userId } })) throw conflict("Người này đã có phiếu tự luận trong đợt");
   const tpl = await prisma.bchKpiTemplate.findUniqueOrThrow({ where: { id: p.bchKpiTemplateId } });

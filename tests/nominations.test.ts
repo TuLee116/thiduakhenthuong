@@ -161,7 +161,18 @@ describe("Đề xuất khen thưởng cá nhân: chọn CBNV → phiếu đề x
     const cl = await prisma.location.findFirstOrThrow({ where: { type: "CLUSTER" } });
     await prisma.user.update({ where: { id: f.emp.id }, data: { locationId: cl.id, projects: { set: [] } } });
     expect(await where()).toEqual(["SITE"]);
-    await expectCode(toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId: (await nominationBoard(rep)).flatMap((x) => x.units).find((u) => u.members.some((m) => m.userId === f.emp.id))!.id, userId: f.emp.id, on: true }), "VALIDATION"); // chưa gắn cụm: báo quản trị cập nhật
+    // Hồ sơ chỉ ghi Khu vực: chọn được, phiếu KPI lấy cụm đang hiện trên khung chọn; hồ sơ không đổi
+    const unitId = (await nominationBoard(rep)).flatMap((x) => x.units).find((u) => u.members.some((m) => m.userId === f.emp.id))!.id;
+    const r = await toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId, userId: f.emp.id, on: true });
+    expect((await prisma.bchKpiSheet.findUniqueOrThrow({ where: { id: r.sheetId! } })).siteId).toBe(unitId);
+    const m = (await nominationBoard(rep)).flatMap((x) => x.units).flatMap((u) => u.members).find((x) => x.userId === f.emp.id)!;
+    expect(m.item?.sheetId).toBe(r.sheetId);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id } })).siteId).toBeNull();
+    // Kiêm nhiệm 2 người chấm: mỗi người 1 phiếu, cùng cụm
+    await toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId, userId: f.emp.id, on: false });
+    await prisma.evalAssign.create({ data: { evaluatorId: f.tpB.id, userId: f.emp.id } });
+    await toggleNomination(rep, { periodId: f.period.id, unitType: "SITE", unitId, userId: f.emp.id, on: true });
+    expect((await prisma.bchKpiSheet.findMany({ where: { userId: f.emp.id } })).map((x) => [x.siteId, Number(x.weight)])).toEqual([[unitId, 50], [unitId, 50]]);
   });
 });
 

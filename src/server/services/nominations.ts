@@ -161,7 +161,7 @@ export async function nominationBoard(actor: Actor) {
     pdf: pdfOf(pp.period.id), others: others.get(pp.period.id) ?? [],
     period: pp.period, open: openPeriod({ status: pp.period.status as PeriodStatus, paused: pp.period.paused }),
     units: [
-      ...pp.sites.map((s) => unit(pp.period.id, "SITE", s.site.id, s.site.name, s.members.map((m) => ({ id: m.id, name: m.name, position: m.position, title: m.titleNo ? `${String(m.titleNo).padStart(2, "0")}. ${m.title}` : null, selectable: !!m.titleNo && pp.period.bch })))),
+      ...pp.sites.map((s) => unit(pp.period.id, "SITE", s.site.id, s.site.name, s.members.map((m) => ({ id: m.id, name: m.name, position: m.position, title: m.titleNo ? `${String(m.titleNo).padStart(2, "0")}. ${m.title}` : null, selectable: !!m.title && pp.period.bch })))),
       ...pp.blocks.map((bl) => unit(pp.period.id, "BLOCK", bl.block.id, bl.block.name, bl.members.map((m) => ({ id: m.id, name: m.name, position: m.position, selectable: true })))),
     ],
   }));
@@ -209,7 +209,7 @@ export async function toggleNomination(actor: Actor, b: { periodId: string; unit
     let fresh = true;
     // Cá nhân Khối Phòng/Ban và CBNV chưa đủ 6 tháng: chỉ điền phiếu đề xuất — không tạo phiếu KPI / tự luận
     if (sheetType === "BCH" && !m.short) try {
-      sheetId = (await proposeBch(actor, b.periodId, b.userId)).id;
+      sheetId = (await proposeBch(actor, b.periodId, b.userId, b.unitId)).id;
     } catch (e) {
       if (!(e instanceof AppError && e.code === "CONFLICT")) throw e; // đã có phiếu → dùng phiếu của mình
       fresh = false;
