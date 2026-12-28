@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { lateText, lateWork } from "@/server/services/overdue";
 import { redirect } from "next/navigation";
 import { guard } from "@/lib/page";
 import { requireActor } from "@/lib/auth";
-import { PERIOD_STATUS } from "@/lib/labels";
+import { fmtDate, PERIOD_STATUS } from "@/lib/labels";
 import { canSeeOverview, mucFor } from "@/server/services/access";
 import { fallbackHome } from "@/server/services/account-scope";
 import { periodReport, reportPeriods } from "@/server/services/reports";
@@ -26,7 +27,7 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
   if (!see) redirect(await fallbackHome(a));
   const pid = sp.periodId && periods.some((p) => p.id === sp.periodId) ? sp.periodId : (periods.find((p) => p.status === "OPEN") ?? periods[0])?.id;
   // Báo cáo, mục được xem, giải bổ sung, trọng số: tải song song
-  const [r, others, counts, weights, titles] = await Promise.all([pid ? periodReport(a, pid) : null, otherAwardTitles(), pid ? otherAwardCounts(pid) : ({} as Record<string, number>), allow.includes("ct") ? bchWeightTable() : null, awardTitles()]);
+  const [r, others, counts, weights, titles, late] = await Promise.all([pid ? periodReport(a, pid) : null, otherAwardTitles(), pid ? otherAwardCounts(pid) : ({} as Record<string, number>), allow.includes("ct") ? bchWeightTable() : null, awardTitles(), lateWork(a, false)]);
   // Giải Cá nhân Khối Phòng/Ban theo BTH (không phiếu chấm): thống kê 2 danh hiệu chính thay cho tiêu chí chấm
   const mainTitles = titles.filter((t) => MAIN_AWARDS.includes(t.code));
   const vpCount = (code: string) => r?.officeNom?.rows.filter((x) => x.awardCode === code).length ?? 0;
@@ -50,6 +51,12 @@ export async function OverviewView({ sp }: { sp: { periodId?: string } }) {
           {periods.length > 1 && pid && <div className="mt-3"><PeriodPicker periods={periods} value={pid} action="/tong-quan" /></div>}
         </div>
       </section>
+      {late.map((x) => (
+        <details key={x.period} className="warn text-sm">
+          <summary className="cursor-pointer"><b>Quá hạn nộp {x.days} ngày</b> (hạn {fmtDate(x.deadline)}) · {x.period}: còn <b>{x.people.length} người đánh giá</b> chưa gửi — bấm xem</summary>
+          <ul className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{x.people.map((p) => <li key={p.id}><b>{p.name}</b>: {lateText(p)}</li>)}</ul>
+        </details>
+      ))}
       {r && <KpiRow kpis={[
         { v: objects.toLocaleString("vi-VN"), l: "Đối tượng được đánh giá", icon: "people", tone: "accent" },
         { v: (all.IN_REVIEW + all.PENDING_FINAL).toLocaleString("vi-VN"), l: "Phiếu chờ duyệt", sub: `BKS ${all.IN_REVIEW} · Lãnh đạo ${all.PENDING_FINAL}`, icon: "clock", tone: "amber" },

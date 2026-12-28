@@ -187,7 +187,7 @@ export default function PeriodConfig(props: Props) {
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <Field label="① Bắt đầu"><DateInput disabled={!draft} value={g.startDate} onChange={(v) => setG({ ...g, startDate: v })} /></Field>
-            <Field label="② Hạn đề xuất & chấm cấp 1"><DateInput value={g.submitDeadline} onChange={(v) => setG({ ...g, submitDeadline: v })} /></Field>
+            <Field label="② Hạn đề xuất & chấm cấp 1 (quá hạn chỉ cảnh báo)"><DateInput value={g.submitDeadline} onChange={(v) => setG({ ...g, submitDeadline: v })} /></Field>
             <Field label="③ Kết thúc (hết hạn duyệt/chốt)"><DateInput value={g.endDate} onChange={(v) => setG({ ...g, endDate: v })} /></Field>
           </div>
           <p className={`text-sm ${dateErr ? "text-amber-700" : "text-emerald-700"}`}>{dateErr ?? "Thứ tự hợp lệ: Bắt đầu → Hạn nộp → Kết thúc."}</p>

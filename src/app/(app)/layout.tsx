@@ -20,7 +20,8 @@ import { NameWatermark } from "@/components/name-watermark";
 import { ScreenGuard } from "@/components/screen-guard";
 import { Role } from "@prisma/client";
 import { isLevel2, isLevel3 } from "@/lib/levels";
-import { ROLE_LABEL } from "@/lib/labels";
+import { lateText, lateWork } from "@/server/services/overdue";
+import { ROLE_LABEL, fmtDate } from "@/lib/labels";
 import { AppShell, type NavGroup } from "@/components/app-shell";
 import { ADMIN_MODULES, OWNER_ONLY } from "@/config/admin-modules";
 import { themeImage } from "@/lib/theme";
@@ -36,9 +37,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (a.mustChangePassword) redirect("/doi-mat-khau");
   const logo = themeImage("logo");
   // Mọi truy vấn của khung (menu, chuông, quyền) chạy song song — 1 lượt chờ CSDL thay vì nhiều lượt nối tiếp
-  const [essay, tasks, kpiCum, kpiBch, rep, overview, paused, kpiKhoi, muc, repKind, loginReqs] = await Promise.all([hasEssayAccess(a), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a), canSeeOverview(a),
+  const [essay, tasks, kpiCum, kpiBch, rep, overview, paused, kpiKhoi, muc, repKind, loginReqs, late] = await Promise.all([hasEssayAccess(a), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a), canSeeOverview(a),
     prisma.period.findFirst({ where: { paused: true, status: { in: ["OPEN", "CLOSED"] }, ...periodScope(a) }, select: { name: true } }), hasBlockKpiAccess(a),
-    mucFor(a), repKinds(a), canHandleLoginRequests(a) ? pendingLoginRequests(a) : Promise.resolve(0)]);
+    mucFor(a), repKinds(a), canHandleLoginRequests(a) ? pendingLoginRequests(a) : Promise.resolve(0), lateWork(a, true)]);
   const adminNav = [
     ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
     ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }, { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }] : []),
@@ -104,6 +105,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           ⏸ Đợt “{paused.name}” đang tạm dừng — chỉ xem được, chưa lưu/gửi/duyệt/chốt.
         </div>
       )}
+      {/* Quá hạn nộp: chỉ nhắc Cấp 1 phần của mình, không khoá */}
+      {late.map((x) => (
+        <div key={x.period} role="status" className="bg-orange-100 px-3 py-1.5 text-center text-sm font-medium text-orange-900">
+          ⚠ Quá hạn nộp {x.days} ngày (hạn {fmtDate(x.deadline)}): bạn còn {lateText(x.people[0])} chưa gửi Ban Kiểm soát. Vẫn chấm và gửi được.
+        </div>
+      ))}
       {env.appEnv !== "production" && (
         <div className="bg-amber-400 px-3 py-1 text-center text-[11px] font-semibold text-amber-950 sm:text-xs" title="Dữ liệu minh họa, không dùng cho quyết định khen thưởng">
           <span className="sm:hidden">{env.appEnv.toUpperCase()} · dữ liệu minh họa</span>
