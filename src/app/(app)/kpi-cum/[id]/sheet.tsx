@@ -43,7 +43,8 @@ const fmtPct = (v: number | null | undefined) => (v === null || v === undefined 
 /** Ghi chú ô nhập theo file Excel V22 (bỏ dòng tiêu đề trùng tên dòng); không có thì dùng hướng dẫn trong mẫu KPI */
 const note22 = (code: string) => { const t = SITE_NOTES_V22[code]; return t ? t.replace(new RegExp(`^${code.replace(/\./g, "\\.")}\\s*[–-][^\n]*\n`), "") : undefined; };
 const HALF_NOTE = "\nLưu ý: cột BCH tự đánh giá phải có cả số thực tế và diễn giải mới được đủ điểm; thiếu diễn giải chỉ tính 50% điểm.";
-const guideOf = (c: { code?: string; hint?: string; naWhen?: string }) => (c.code && note22(c.code) && c.code !== "IV.5" ? note22(c.code) + HALF_NOTE : c.code && note22(c.code)) || [c.hint ? `Cách nhập: ${c.hint}` : "", c.naWhen ? `N/A khi: ${c.naWhen}` : ""].filter(Boolean).join("\n");
+const guideOf = (c: { code?: string; hint?: string; naWhen?: string; allowNa?: boolean }) => baseGuide(c) + (c.allowNa ? "\nN/A: chỉ BKS / Lãnh đạo ghi. BCH vẫn nhập kết quả." : "");
+const baseGuide = (c: { code?: string; hint?: string; naWhen?: string }) => (c.code && note22(c.code) && c.code !== "IV.5" ? note22(c.code) + HALF_NOTE : c.code && note22(c.code)) || [c.hint ? `Cách nhập: ${c.hint}` : "", c.naWhen ? `BKS / Lãnh đạo ghi N/A khi: ${c.naWhen}` : ""].filter(Boolean).join("\n");
 const toNum = (s: string) => { const t = s.trim().replace(",", "."); if (!t) return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null; };
 
 export default function SiteKpiSheet({ view }: { view: View }) {
@@ -142,7 +143,9 @@ export default function SiteKpiSheet({ view }: { view: View }) {
   /** Ô thực tế của 1 cột: ô nhập nếu là cột đang xử lý; đỏ đậm nếu khác cột trước */
   const cell = (k: number, get: (i: SiteKpiInput) => number | "NA" | null | undefined, opts: { pct?: boolean; int?: boolean; set?: (v: number | "NA" | null) => void; allowNa?: boolean; label: string }) => {
     const inp = cols[k].input;
-    const v = inp ? get(inp) ?? null : null;
+    const l1 = k === 0 && k === es; // BCH đang nhập: không có N/A — BKS / Lãnh đạo quyết định
+    const raw = inp ? get(inp) ?? null : null;
+    const v = l1 && raw === "NA" ? null : raw;
     const prev = prevOf(k);
     const pv = prev ? get(prev) ?? null : null;
     const changed = k > 0 && prev && v !== null && pv !== null && v !== pv;
@@ -153,7 +156,7 @@ export default function SiteKpiSheet({ view }: { view: View }) {
           <span className={`kpi-sfx ${opts.pct && v !== "NA" ? "kpi-sfx--pct" : ""}`}><FreshInput className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`${opts.label} – ${COLS[k]}`}
             disabled={v === "NA"} value={shown} placeholder={v === "NA" ? "N/A" : ""}
             onChange={(e) => { const n = toNum(e.target.value); opts.set!(n === null ? null : opts.pct ? n / 100 : opts.int ? Math.round(n) : n); }} />{opts.pct && v !== "NA" && <i aria-hidden>%</i>}</span>
-          {opts.allowNa && <label className="kpi-na" title="Không áp dụng"><input type="checkbox" checked={v === "NA"} onChange={(e) => opts.set!(e.target.checked ? "NA" : null)} />N/A</label>}
+          {opts.allowNa && !l1 && <label className="kpi-na" title="Không áp dụng"><input type="checkbox" checked={v === "NA"} onChange={(e) => opts.set!(e.target.checked ? "NA" : null)} />N/A</label>}
         </div>
       );
     }

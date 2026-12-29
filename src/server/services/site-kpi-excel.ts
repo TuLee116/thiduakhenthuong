@@ -158,7 +158,7 @@ export async function parseV8Workbook(buffer: Buffer, cfg: SiteKpiConfig, siteCo
   for (const c of cfg.criteria) {
     if (!rowOf.has(c.code)) { warnings.push(`Không thấy tiêu chí ${c.code} trong file`); continue; }
     const raw = get(c.code, column);
-    if (typeof raw === "string" && raw.trim().toUpperCase() === "N/A") { if (c.allowNa) input.values[c.code] = "NA"; else warnings.push(`${c.code}: file ghi N/A nhưng tiêu chí không được N/A — bỏ qua`); continue; }
+    if (typeof raw === "string" && raw.trim().toUpperCase() === "N/A") { if (stage === 0) warnings.push(`${c.code}: BCH không ghi N/A — nhập kết quả thực tế`); else if (c.allowNa) input.values[c.code] = "NA"; else warnings.push(`${c.code}: file ghi N/A nhưng tiêu chí không được N/A — bỏ qua`); continue; }
     input.values[c.code] = num(raw);
   }
   // Diễn giải / mô tả (v02, chỉ cột BCH)

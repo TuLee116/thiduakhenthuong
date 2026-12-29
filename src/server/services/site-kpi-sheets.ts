@@ -97,9 +97,13 @@ export const withTarget = (s: { target: Prisma.JsonValue | null }, input: SiteKp
 const v18Of = (s: { config: Prisma.JsonValue }) => !!(s.config as { v18?: unknown })?.v18;
 const clearOwnOf = (s: { config: Prisma.JsonValue; status: EvalStatus }, stage: number) =>
   stage === 0 && (s.status === EvalStatus.DRAFT || s.status === EvalStatus.RETURNED) && v18Of(s);
+/** Cấp 1 (BCH) KHÔNG ghi N/A; chỉ BKS, Lãnh đạo ghi. Phiếu nháp cũ có N/A → coi như chưa nhập */
+const noNa = (x: SiteKpiInput): SiteKpiInput => ({ ...x, values: Object.fromEntries(Object.entries(x.values).map(([k, v]) => [k, v === "NA" ? null : v])) });
 const entryOf = (s: Loaded, stage: number): SiteKpiInput | null => {
   const e = s.entries.find((x) => x.stage === stage);
-  return e ? withTarget(s, siteKpiInputSchema.parse(e.input), clearOwnOf(s, stage), stage === 0 && v18Of(s)) : null;
+  if (!e) return null;
+  const inp = withTarget(s, siteKpiInputSchema.parse(e.input), clearOwnOf(s, stage), stage === 0 && v18Of(s));
+  return stage === 0 && (s.status === EvalStatus.DRAFT || s.status === EvalStatus.RETURNED) ? noNa(inp) : inp;
 };
 
 /** Dữ liệu màn hình phiếu: 3 cột nhập + kết quả tính từng cột + ô điều chỉnh */
@@ -143,7 +147,8 @@ export async function saveSheet(actor: Actor, id: string, version: number, input
   const s = await load(id);
   const acc = sheetAccess(actor, s);
   if (!acc.edit || acc.editStage === null) throw forbidden("Phiếu không ở bước của bạn hoặc đợt đã đóng");
-  const data = withTarget(s, siteKpiInputSchema.parse(input), clearOwnOf(s, acc.editStage), acc.editStage === 0 && v18Of(s));
+  const parsed = siteKpiInputSchema.parse(input);
+  const data = withTarget(s, acc.editStage === 0 ? noNa(parsed) : parsed, clearOwnOf(s, acc.editStage), acc.editStage === 0 && v18Of(s));
   const cfg = parseCfg(s.config);
   for (const c of cfg.criteria) if (data.values[c.code] === "NA" && !c.allowNa) throw invalid(`Tiêu chí ${c.code} không được nhập N/A`);
   await prisma.$transaction(async (tx) => {
@@ -167,7 +172,9 @@ async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, a
     const r = await tx.siteKpiSheet.updateMany({ where: { id, version, status: s.status }, data: { status: m.to, version: { increment: 1 }, ...m.data } });
     if (!r.count) throw conflict();
     if (m.copyTo !== undefined) {
-      const from = entryOf(s, m.copyTo - 1) ?? withTarget(s, emptySiteKpiInput());
+      let from = entryOf(s, m.copyTo - 1) ?? withTarget(s, emptySiteKpiInput());
+      // BCH gửi lại: giữ N/A mà BKS đã tự ghi lần trước
+      if (m.copyTo === 1 && s.entries.find((e) => e.stage === 1)?.byUserId) from = { ...from, values: { ...from.values, ...Object.fromEntries(Object.entries(entryOf(s, 1)!.values).filter(([, v]) => v === "NA")) } };
       await tx.siteKpiEntry.upsert({ where: { sheetId_stage: { sheetId: id, stage: m.copyTo } }, create: { sheetId: id, stage: m.copyTo, input: from, byUserId: null }, update: { input: from, byUserId: null } });
     }
     await audit({ actorId: actor.id, action: m.action, entityType: "SiteKpiSheet", entityId: id, before: { status: s.status }, after: { status: m.to }, reason: m.reason }, tx);

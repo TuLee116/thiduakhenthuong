@@ -169,7 +169,7 @@ export default async function Page() {
               ...cfg.criteria.filter((c) => c.group === g.code).map((c) => (
                 <tr key={c.code}>
                   <td className="tabular-nums">{c.code}</td>
-                  <td>{c.short || c.name}{c.allowNa && <span className="muted text-xs"> · được chọn Không áp dụng</span>}{v?.autoRatio === c.code && <span className="muted text-xs"> · hệ thống tự tính</span>}</td>
+                  <td>{c.short || c.name}{c.allowNa && <span className="muted text-xs"> · BKS / Lãnh đạo được chọn Không áp dụng</span>}{v?.autoRatio === c.code && <span className="muted text-xs"> · hệ thống tự tính</span>}</td>
                   <td>{c.unit}</td>
                   <td className="text-right tabular-nums">{c.method === "TL" || c.method === "LZ" ? pct(c.target) : vn(c.target)}</td>
                   <td className="text-right tabular-nums">{vn(c.maxScore)}</td>

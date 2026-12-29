@@ -170,7 +170,7 @@ export function computeBch(cfg: Pick<BchConfig, "grading" | "fallback" | "dkkcCa
   for (const c of title.criteria) {
     const key = String(c.no);
     const v = inp.values[key] ?? null;
-    const note = (inp.notes[key] ?? "").trim() !== "";
+    const note = (inp.notes[key] ?? "").trim() !== "" || (isNA(v) && !!(inp as { bksNotes?: Record<string, string> }).bksNotes?.[key]?.trim());
     if (v === null || v === "") missing.push(key);
     if (b5 && c.method === "KH" && !isNum(inp.plans?.[key])) missing.push(`${key} (kế hoạch)`);
     items[key] = b5 ? scoreBchB5(c, v, inp.subs?.[key] ?? null, inp.projects ?? null, inp.plans?.[key] ?? null) : scoreBchItem(c, v, note, inp.subs?.[key] ?? null, inp.projects ?? null);

@@ -116,4 +116,22 @@ describe("KPI cụm — diễn biến qua các đợt", () => {
     const [a2, a1] = row.cells.map((c) => c!.a!);
     expect(row.delta).toBe(Math.round((a2 - a1) * 10) / 10);
   });
+
+  it("N/A chỉ BKS / Lãnh đạo ghi: BCH ghi N/A bị bỏ và phải nhập; BKS ghi N/A được, giữ lại khi BCH gửi lại", async () => {
+    const { sheet, bch, bks } = await opened();
+    const na = (sheet.config as unknown as { criteria: { code: string; allowNa: boolean }[] }).criteria.find((c) => c.allowNa)!.code;
+    const base = inputOf(0, "BCH"), own = { ...base, values: { ...base.values, ...Object.fromEntries(Object.entries(base.values).filter(([, x]) => x === "NA").map(([k]) => [k, 0])), [na]: 1 } };
+    const ver = async () => (await prisma.siteKpiSheet.findUniqueOrThrow({ where: { id: sheet.id } })).version;
+    const val = async (stage: number) => ((await prisma.siteKpiEntry.findUniqueOrThrow({ where: { sheetId_stage: { sheetId: sheet.id, stage } } })).input as { values: Record<string, unknown> }).values[na];
+    await withPdf("SITE_KPI", sheet.id, sheet.periodId);
+    await saveSheet(bch, sheet.id, await ver(), { ...own, values: { ...own.values, [na]: "NA" } });
+    expect(await val(0)).toBeNull();
+    await expectCode(submitSheet(bch, sheet.id, await ver()), "VALIDATION");
+    await saveSheet(bch, sheet.id, await ver(), own);
+    await submitSheet(bch, sheet.id, await ver());
+    await saveSheet(bks, sheet.id, await ver(), { ...own, values: { ...own.values, [na]: "NA" } });
+    await returnSheet(bks, sheet.id, await ver(), "Bổ sung");
+    await submitSheet(bch, sheet.id, await ver());
+    expect([await val(0), await val(1)]).toEqual([1, "NA"]);
+  });
 });

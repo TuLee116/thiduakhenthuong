@@ -37,8 +37,8 @@ type View = {
 };
 const COLS = ["NGƯỜI ĐÁNH GIÁ CẤP 1", "BKS DUYỆT", "LÃNH ĐẠO DUYỆT (chính thức)"];
 /** Ghi chú cột như trong file Excel gốc (mẫu B4) */
-const GUIDE_NOTE_L1 = "Người đánh giá cấp 1 ghi căn cứ: số, ngày văn bản, biên bản, email. 0 lỗi ghi “Không phát sinh”. N/A ghi lý do.\nĐể trống: tiêu chí tính 50% điểm. N/A không ghi lý do: 0 điểm.";
-const GUIDE_NOTE_B5 = "Ghi căn cứ: số, ngày văn bản, biên bản, email. Bắt buộc khi tiêu chí mất điểm hoặc Không áp dụng (ghi lý do).";
+const GUIDE_NOTE_L1 = "Người đánh giá cấp 1 ghi căn cứ: số, ngày văn bản, biên bản, email. 0 lỗi ghi “Không phát sinh”. Tiêu chí không phát sinh: vẫn nhập kết quả và ghi rõ; BKS / Lãnh đạo quyết định N/A.\nĐể trống: tiêu chí tính 50% điểm.";
+const GUIDE_NOTE_B5 = "Ghi căn cứ: số, ngày văn bản, biên bản, email. Bắt buộc khi tiêu chí mất điểm. Tiêu chí không phát sinh: vẫn nhập kết quả và ghi rõ; BKS / Lãnh đạo quyết định N/A.";
 const GUIDE_BKS = "Ô tự lấy số của cấp 1. BKS chỉ gõ đè khi có căn cứ, ghi căn cứ ở cột Căn cứ điều chỉnh.\nChữ đỏ đậm: BKS đã điều chỉnh. Xóa trắng ô: 0 điểm.";
 const GUIDE_L3 = "Ô tự lấy số của BKS. Lãnh đạo chỉ gõ đè khi có căn cứ, ghi căn cứ ở cột Căn cứ điều chỉnh.\nChữ đỏ đậm: Lãnh đạo đã điều chỉnh so với BKS. Điểm cột này là điểm chính thức.";
 const GROUP_NAME: Record<string, string> = { I: "AN TOÀN", II: "CHẤT LƯỢNG", III: "TIẾN ĐỘ", IV: "HIỆU QUẢ" };
@@ -92,7 +92,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
   const projects = cols[0].input?.projects ?? draft?.projects ?? null;
 
   const b5 = cfg.formula === "B5";
-  const hintOf = (c: BchCriterion) => (b5 ? b5Hint(c, projects) : c.hint);
+  const hintOf = (c: BchCriterion) => `${(b5 ? b5Hint(c, projects) : c.hint) ?? ""}${c.allowNa ? "\nN/A: chỉ BKS / Lãnh đạo ghi. Cấp 1 vẫn nhập kết quả." : ""}`.trim();
   const setPlan = (no: number, v: number | null) => setDraft((d) => (d ? { ...d, plans: { ...(d.plans ?? {}), [no]: v } } : d));
   const setVal = (no: number, v: BchValue) => setDraft((d) => (d ? { ...d, values: { ...d.values, [no]: v } } : d));
   const setNote = (no: number, v: string, bks = false) => setDraft((d) => {
@@ -125,13 +125,16 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
   /** Ô thực tế 1 cột */
   const cell = (k: number, c: BchCriterion) => {
     const key = String(c.no);
-    const v = cols[k].input?.values[key] ?? null;
+    const raw = cols[k].input?.values[key] ?? null;
+    const l1 = k === 0 && k === es; // Cấp 1 đang nhập: không có N/A
+    const naOk = c.allowNa && !l1;
+    const v = l1 && raw === "N/A" ? null : raw;
     const pv = k >= 1 ? cols[k - 1].input?.values[key] ?? null : null;
     const changed = k >= 1 && !!cols[k].input && !!cols[k - 1].input && String(v ?? "") !== String(pv ?? ""); // so với cột trước (BKS ↔ cấp 1, Lãnh đạo ↔ BKS)
     if (k === es && draft) {
       if (c.method === "PASS" || c.method === "DAT") return (
         <select className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} value={(v as string) ?? ""} onChange={(e) => setVal(c.no, e.target.value || null)} aria-label={`Tiêu chí ${c.no}`}>
-          <option value="">—</option><option>Đạt</option><option>Không đạt</option>{c.allowNa && <option>N/A</option>}
+          <option value="">—</option><option>Đạt</option><option>Không đạt</option>{naOk && <option>N/A</option>}
         </select>
       );
       const shown = v === null || v === "N/A" ? "" : isPct(c) ? String(Number(((v as number) * 100).toFixed(4))) : String(v);
@@ -139,7 +142,7 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
         <div className="kpi-cellin">
           <span className={`kpi-sfx ${isPct(c) && v !== "N/A" ? "kpi-sfx--pct" : ""}`}><FreshInput className={`kpi-in ${v === null ? "kpi-in--empty" : ""} ${changed ? "kpi-in--changed" : ""}`} inputMode="decimal" aria-label={`Tiêu chí ${c.no} – ${colName(k)}`} disabled={v === "N/A"}
             value={shown} placeholder={v === "N/A" ? "N/A" : ""} onChange={(e) => { const n = toNum(e.target.value); setVal(c.no, n === null ? null : isPct(c) ? n / 100 : n); }} />{isPct(c) && v !== "N/A" && <i aria-hidden>%</i>}</span>
-          {c.allowNa && <label className="kpi-na" title="Không áp dụng — ghi lý do ở Diễn giải"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.no, e.target.checked ? "N/A" : null)} />N/A</label>}
+          {naOk && <label className="kpi-na" title="Không áp dụng — ghi lý do ở Căn cứ điều chỉnh"><input type="checkbox" checked={v === "N/A"} onChange={(e) => setVal(c.no, e.target.checked ? "N/A" : null)} />N/A</label>}
         </div>
       );
     }
@@ -224,8 +227,8 @@ export default function BchSheet({ view, nominationId = null }: { view: View; no
       {view.returnReason && view.status !== "FINALIZED" && <div className="warn">BKS trả lại: {view.returnReason}</div>}
       {es === 0 && <div className="ok sheet-guide"><span>Nhập cột <b>Thực tế</b> và <b>Diễn giải</b> cho từng tiêu chí.</span>
         <Help label="Quy tắc chấm" items={b5
-          ? [<>Ô Thực tế trống: 0 điểm. Điểm tính theo Thực tế — không phụ thuộc diễn giải.</>, <><b>Không áp dụng (N/A):</b> tiêu chí không tính, trọng số chia cho các tiêu chí còn lại (tổng vẫn thang 100).</>, <>Tiêu chí mất điểm hoặc Không áp dụng: <b>bắt buộc ghi diễn giải</b> (số, ngày văn bản; lý do) — hệ thống nhắc ở mục 3.2.</>, <>0 lỗi ghi “Không phát sinh”. Lỗi chỉ đếm khi có bằng chứng.</>]
-          : [<>Diễn giải ghi số, ngày văn bản. 0 lỗi ghi “Không phát sinh”; N/A ghi lý do.</>, <>Ô trống: 0 điểm · thiếu diễn giải: 50% điểm · N/A không ghi lý do: 0 điểm.</>, <>Lỗi chỉ đếm khi có bằng chứng.</>]} /></div>}
+          ? [<>Ô Thực tế trống: 0 điểm. Điểm tính theo Thực tế — không phụ thuộc diễn giải.</>, <><b>Cấp 1 nhập đủ mọi tiêu chí.</b> Tiêu chí không phát sinh: vẫn nhập kết quả, ghi rõ ở Diễn giải; BKS / Lãnh đạo quyết định Không áp dụng (N/A).</>, <>Tiêu chí mất điểm: <b>bắt buộc ghi diễn giải</b> (số, ngày văn bản; lý do) — hệ thống nhắc ở mục 3.2.</>, <>0 lỗi ghi “Không phát sinh”. Lỗi chỉ đếm khi có bằng chứng.</>]
+          : [<>Diễn giải ghi số, ngày văn bản. 0 lỗi ghi “Không phát sinh”.</>, <><b>Cấp 1 nhập đủ mọi tiêu chí</b>; BKS / Lãnh đạo quyết định N/A.</>, <>Ô trống: 0 điểm · thiếu diễn giải: 50% điểm.</>, <>Lỗi chỉ đếm khi có bằng chứng.</>]} /></div>}
       {es === 1 && <div className="ok">BKS đối chiếu: số Cấp 1 đã điền sẵn — chỉ sửa ô có căn cứ (ô sửa chữ đỏ), ghi nhận <b>ĐKKC</b> bên dưới.{view.visibleStages.includes(2) ? " Sau đó gửi Lãnh đạo duyệt." : " Điểm cột BKS là điểm chính thức."}</div>}
       {es === 2 && <div className="ok">Lãnh đạo duyệt: số BKS đã điền sẵn — chỉ sửa ô có căn cứ (ô sửa chữ đỏ). Điểm cột Lãnh đạo là <b>điểm chính thức</b>.</div>}
       {mobile && view.visibleStages.length > 1 && <p className="muted text-xs">Điện thoại: hiện cột <b>{colName(focus)}</b>. Mở trên máy tính để xem đủ {view.visibleStages.length} cột.</p>}

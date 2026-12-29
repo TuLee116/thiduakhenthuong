@@ -279,7 +279,6 @@ async function run(admin: Actor, TOTAL: number, password: string, startedAt: str
     const penalty = rnd() < 0.3 ? 0 : int(20, 300);
     const values: SiteKpiInput["values"] = {};
     for (const c of cfg.criteria) {
-      if (c.allowNa && rnd() < 0.1) { values[c.code] = "NA"; continue; }
       values[c.code] = c.method === "TL" ? Math.round((0.7 + rnd() * 0.3) * 1000) / 1000
         : c.method === "HM" ? int(0, Math.max(1, Math.ceil(c.target) + (rnd() < 0.15 ? 2 : 0)))
         : c.method === "CL" ? (rnd() < 0.05 ? 1 : 0)

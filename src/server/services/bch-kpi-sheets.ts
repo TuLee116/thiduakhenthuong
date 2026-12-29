@@ -14,7 +14,7 @@ import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { assertExcel, canAdmin, canExcel, type Actor, viewAdmin } from "@/lib/auth";
 import { loginId } from "@/lib/email";
 import { assertSeePeriod, canSeePeriod, periodScope } from "@/lib/demo";
-import { awardBch, bchChanged, classifyBch, computeBch, mergeBchInputs, type BchConfig, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
+import { awardBch, bchChanged, classifyBch, computeBch, mergeBchInputs, type BchConfig, type BchValue, type BchDkkc, type BchInput, type BchResult, type BchTitle } from "@/server/kpi/bch-kpi";
 import { weightedScore } from "@/lib/work-parts";
 import { MERGED, gateAccess, groupOf, groupsBy, isMerged, partWeight, type Grp } from "@/lib/merge-parts";
 import { siteKpiResultsBySite } from "./site-kpi-sheets";
@@ -68,14 +68,25 @@ async function mergedL1(db: Db, s: { periodId: string; userId: string; config: P
 /** Ghi số liệu gộp vào cột BKS của phiếu chính */
 async function writeMerged(db: Db, primaryId: string, s: { periodId: string; userId: string; config: Prisma.JsonValue }) {
   const { input } = await mergedL1(db, s);
-  const data = { ...input, [MERGED]: true } as Prisma.InputJsonValue;
+  const prev = await db.bchKpiEntry.findUnique({ where: { sheetId_stage: { sheetId: primaryId, stage: 1 } }, select: { input: true, byUserId: true } });
+  const data = { ...keepNa(input, prev), [MERGED]: true } as Prisma.InputJsonValue;
   await db.bchKpiEntry.upsert({ where: { sheetId_stage: { sheetId: primaryId, stage: 1 } }, create: { sheetId: primaryId, stage: 1, input: data }, update: { input: data, byUserId: null } });
   await db.bchKpiSheet.update({ where: { id: primaryId }, data: { version: { increment: 1 } } });
 }
 const cfgOf = (s: { config: Prisma.JsonValue }) => s.config as unknown as SheetCfg;
+/** Cấp 1 KHÔNG ghi N/A (phải nhập số / Đạt – Không đạt); chỉ BKS, Lãnh đạo ghi. Phiếu nháp cũ có N/A → coi như chưa nhập */
+const noNa = <T extends { values: Record<string, BchValue> }>(x: T): T => ({ ...x, values: Object.fromEntries(Object.entries(x.values).map(([k, v]) => [k, v === "N/A" ? null : v])) });
 const entryOf = (s: Loaded, stage: number): (BchInput & { bksNotes?: Record<string, string> }) | null => {
   const e = s.entries.find((x) => x.stage === stage);
-  return e ? (bchInputSchema.parse(e.input) as BchInput & { bksNotes?: Record<string, string> }) : null;
+  if (!e) return null;
+  const inp = bchInputSchema.parse(e.input) as BchInput & { bksNotes?: Record<string, string> };
+  return stage === 0 && (s.status === EvalStatus.DRAFT || s.status === EvalStatus.RETURNED) ? noNa(inp) : inp;
+};
+/** Cấp 1 gửi lại sau khi bị trả: giữ N/A mà BKS đã tự ghi (cột BKS có người lưu), không bắt BKS tích lại */
+const keepNa = <T extends { values: Record<string, BchValue> }>(next: T, prev?: { input: Prisma.JsonValue; byUserId: string | null } | null): T => {
+  if (!prev?.byUserId) return next;
+  const na = Object.entries((bchInputSchema.parse(prev.input) as BchInput).values).filter(([, v]) => v === "N/A");
+  return na.length ? { ...next, values: { ...next.values, ...Object.fromEntries(na) } } : next;
 };
 
 /** Cột Lãnh đạo: phiếu đã tới / qua bước Lãnh đạo mà chưa có cột này (gửi trước khi Lãnh đạo được chấm) → lấy số BKS */
@@ -189,7 +200,8 @@ export async function saveBchSheet(actor: Actor, id: string, version: number, in
   const s = await load(id);
   const acc = bchAccess(actor, s, s.grp);
   if (!acc.edit || acc.editStage === null) throw forbidden("Phiếu không ở bước của bạn hoặc đợt đã đóng");
-  const data = bchInputSchema.parse(input);
+  const parsed = bchInputSchema.parse(input);
+  const data = acc.editStage === 0 ? noNa(parsed as BchInput) : parsed;
   const t = cfgOf(s).title;
   for (const c of t.criteria) {
     const v = data.values[String(c.no)];
@@ -238,7 +250,7 @@ async function move(actor: Actor, id: string, version: number, fn: (s: Loaded, a
       const left = await tx.bchKpiSheet.count({ where: { id: { in: s.grp.ids }, status: { in: [EvalStatus.DRAFT, EvalStatus.RETURNED] } } });
       if (!left) await writeMerged(tx, s.grp.primaryId, s);
     } else if (m.copy) {
-      const from = entryOf(s, 0) ?? emptyInput();
+      const from = keepNa(entryOf(s, 0) ?? emptyInput(), s.entries.find((e) => e.stage === 1));
       await tx.bchKpiEntry.upsert({ where: { sheetId_stage: { sheetId: id, stage: 1 } }, create: { sheetId: id, stage: 1, input: from as Prisma.InputJsonValue }, update: { input: from as Prisma.InputJsonValue, byUserId: null } });
     }
     await audit({ actorId: actor.id, action: m.action, entityType: "BchKpiSheet", entityId: id, before: { status: s.status }, after: { status: m.to }, reason: m.reason }, tx);
@@ -497,7 +509,7 @@ export async function importBchForSheet(actor: Actor, id: string, buffer: Buffer
     if (x && typeof x === "object" && "richText" in (x as object)) return (x as { richText: { text: string }[] }).richText.map((r) => r.text).join("");
     return x;
   };
-  const col = v.access.editStage === 0 ? 7 : 10;
+  const l1 = v.access.editStage === 0, col = l1 ? 7 : 10;
   const input: BchInput & { bksNotes?: Record<string, string> } = { values: {}, notes: {}, subs: {} };
   const warnings: string[] = [];
   const rowOf = new Map<string, number>();
@@ -507,7 +519,7 @@ export async function importBchForSheet(actor: Actor, id: string, buffer: Buffer
     if (!r) { warnings.push(`Không thấy tiêu chí ${c.no}`); continue; }
     const raw = val(ws.getRow(r).getCell(col));
     const txt = typeof raw === "string" ? raw.trim() : null;
-    input.values[String(c.no)] = raw === null || raw === undefined || txt === "" ? null : txt === "N/A" ? "N/A" : txt === "Đạt" || txt === "Không đạt" ? txt : typeof raw === "number" ? raw : Number.isFinite(Number(String(raw).replace(",", "."))) ? Number(String(raw).replace(",", ".")) : null;
+    if (l1 && txt === "N/A") { warnings.push(`Tiêu chí ${c.no}: Cấp 1 không ghi N/A — nhập kết quả thực tế`); input.values[String(c.no)] = null; } else input.values[String(c.no)] = raw === null || raw === undefined || txt === "" ? null : txt === "N/A" ? "N/A" : txt === "Đạt" || txt === "Không đạt" ? txt : typeof raw === "number" ? raw : Number.isFinite(Number(String(raw).replace(",", "."))) ? Number(String(raw).replace(",", ".")) : null;
     const note = String(val(ws.getRow(r).getCell(9)) ?? "").trim();
     if (note && note !== "—") input.notes[String(c.no)] = note.slice(0, 1000);
     if (c.sub) { const rs = rowOf.get(c.sub.code); const sv = rs ? val(ws.getRow(rs).getCell(col)) : null; input.subs![String(c.no)] = typeof sv === "number" ? sv : null; }
