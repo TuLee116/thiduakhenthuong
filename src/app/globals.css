@@ -1871,7 +1871,7 @@ tr.rp-grp td { background: color-mix(in srgb, var(--aw, #4f46e5) 9%, var(--shell
 .auth-bg--login .auth-card { margin-block: auto; }
 .auth-bg--login .auth-credit { padding-top: 1.5rem; }
 .auth-video { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: .85rem; overflow: hidden; background: #0b1d3f; box-shadow: 0 8px 22px -10px rgb(10 25 55 / 45%); }
-.auth-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.auth-video iframe, .auth-video video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
 /* Chống sao chép (components/screen-guard.tsx): không bôi đen được nội dung, trừ ô nhập liệu */
 .no-copy body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
-/** Chỉ chạy mã / tải dữ liệu từ chính hệ thống; ngoại lệ duy nhất: khung video YouTube ở trang đăng nhập */
+/** Chỉ chạy mã / tải dữ liệu từ chính hệ thống; ngoại lệ duy nhất: video ở trang đăng nhập (khung YouTube, tệp .mp4 https do quản trị đặt) */
 const csp = [
   "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:",
-  "connect-src 'self'", "frame-src https://www.youtube-nocookie.com", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+  "connect-src 'self'", "frame-src https://www.youtube-nocookie.com", "media-src 'self' https:", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
 ].join("; ");
 
 const securityHeaders = [

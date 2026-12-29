@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { api, ApiError, ErrorBox } from "@/components/client";
 import { WelcomeView, type WelcomeLogo } from "@/components/welcome-view";
 import type { UiSettings } from "@/server/services/ui-settings";
+import { LoginVideo } from "@/components/login-video";
+import { parseVideo, VIDEO_HINT } from "@/lib/video";
 import { NOTICE } from "@/config/notice";
 
 type Sec = keyof UiSettings;
@@ -102,6 +104,8 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
           <Field label="Phụ đề" value={lg.subtitle} max={200} onChange={(v) => set("login", { subtitle: v })} hint="Để trống = ẩn" />
           <Field label="Nhãn ô ID" value={lg.idLabel} max={60} onChange={(v) => set("login", { idLabel: v })} />
           <Field label="Dòng hỗ trợ" value={lg.help} max={300} area onChange={(v) => set("login", { help: v })} hint="Để trống = ẩn" />
+          <Field label="Video (link YouTube hoặc .mp4)" value={lg.video} max={500} onChange={(v) => { set("login", { video: v }); setTab("login"); }} hint={VIDEO_HINT} />
+          {lg.video.trim() && !parseVideo(lg.video) && <p className="text-xs font-semibold text-red-700">Link này không phát được. Link Google Drive, Facebook, TikTok không dùng được — tải video lên YouTube rồi dán link.</p>}
         </section>
 
         <section className="card space-y-3">
@@ -150,6 +154,7 @@ export default function UiEditor({ initial, defaults, logos, loginLogo }: { init
                   <div><span className="label">Mật khẩu</span><div className="input" /></div>
                   <div className="btn btn-primary w-full">Đăng nhập</div>
                   {lg.help && <p className="auth-help">{lg.help}</p>}
+                  <LoginVideo link={lg.video} />
                 </div>
                 <p className="auth-credit"><span className="block">{NOTICE.builder}</span><span className="block">{NOTICE.copyright}</span><span className="block font-semibold">{NOTICE.internal}</span></p>
               </div>

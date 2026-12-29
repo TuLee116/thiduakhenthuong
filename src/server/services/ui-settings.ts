@@ -2,6 +2,7 @@ import { cache } from "react";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { parseVideo, VIDEO_HINT } from "@/lib/video";
 import { assertAdmin, type Actor } from "@/lib/auth";
 
 const KEY = "ui";
@@ -24,6 +25,8 @@ export const uiSettingsSchema = z.object({
     subtitle: z.string().trim().max(200),
     idLabel: text(60),
     help: z.string().trim().max(300),
+    /** Video dưới khung đăng nhập: link YouTube / tệp video https; "" = ẩn */
+    video: z.string().trim().max(500).refine((v) => !v || !!parseVideo(v), `Link video không dùng được. ${VIDEO_HINT}`),
   }),
   home: z.object({
     eyebrow: z.string().trim().max(60),
@@ -61,6 +64,7 @@ export const UI_DEFAULTS: UiSettings = {
     subtitle: "Công ty Cổ phần Xây dựng Kiến trúc Tân Minh Nhân",
     idLabel: "ID đăng nhập",
     help: "Quên mật khẩu? Liên hệ quản trị viên để được cấp lại.",
+    video: "https://youtu.be/hMzCe-VkeyU",
   },
   home: {
     eyebrow: "Tân Minh Nhân",
