@@ -81,3 +81,28 @@ describe("BKS xoá đề xuất cá nhân Công trình ngay trên bảng duyệt
     expect((await toggleNomination(rep, key(f.emp.id))).id).toBeTruthy();
   });
 });
+
+it("Trang Xoá đề xuất: đủ mọi người (cả giải khác, chưa đủ 6 tháng, phiếu KPI sót); xoá xong biến mất ở mọi bảng; Cấp 1 không vào được", async () => {
+  const { purgeNominations, purgeRows } = await import("@/server/services/nominations");
+  const { purgeBchSheets } = await import("@/server/services/proposals");
+  const { otherAwardBoard } = await import("@/server/services/other-awards");
+  const { f, rep } = await setup();
+  const bks = await actorOf(f.viewer);
+  const u = await prisma.user.findUniqueOrThrow({ where: { id: f.emp.id } });
+  const n = await prisma.user.create({ data: { code: "MOI", fullName: "Người mới", tenureShort: true, positionId: u.positionId, gradeId: u.gradeId, departmentId: u.departmentId, locationId: u.locationId, siteId: u.siteId } });
+  await prisma.evalAssign.create({ data: { evaluatorId: f.cht.id, userId: n.id } });
+  const key = (userId: string) => ({ periodId: f.period.id, unitType: "SITE" as const, unitId: f.site.id, userId, on: true });
+  const a = await toggleNomination(rep, key(n.id)), b = await toggleNomination(rep, key(f.emp.id));
+  await saveNomination(rep, a.id!, { award: "KHAC", awardOther: "x" });
+  await prisma.nomination.delete({ where: { id: b.id! } }); // phiếu KPI còn sót, không còn dòng đề xuất
+  await expectCode(purgeRows(rep), "FORBIDDEN");
+  const rows = await purgeRows(bks);
+  expect(rows.map((r) => [r.name, r.status, r.hasKpi]).sort()).toEqual([["EMP", "SHEET", true], ["Người mới", "DRAFT", false]]);
+  const g = (await otherAwardBoard(bks, f.period.id)).groups.flatMap((x) => x.rows);
+  expect(g.map((r) => r.ids)).toEqual([[a.id]]);
+  await purgeNominations(bks, g[0].ids, "nhầm");
+  expect((await otherAwardBoard(bks, f.period.id)).total).toBe(0);
+  const s = (await purgeRows(bks))[0].sheet!;
+  await purgeBchSheets(bks, s.periodId, [s.userId], "nhầm");
+  expect(await purgeRows(bks)).toEqual([]);
+});

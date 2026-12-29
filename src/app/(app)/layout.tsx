@@ -21,6 +21,7 @@ import { ScreenGuard } from "@/components/screen-guard";
 import { Role } from "@prisma/client";
 import { isLevel2, isLevel3 } from "@/lib/levels";
 import { lateText, lateWork } from "@/server/services/overdue";
+import { canPurgeNominations } from "@/server/services/nominations";
 import { ROLE_LABEL, fmtDate } from "@/lib/labels";
 import { AppShell, type NavGroup } from "@/components/app-shell";
 import { ADMIN_MODULES, OWNER_ONLY } from "@/config/admin-modules";
@@ -81,6 +82,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         ...(kpiKhoi && BLOCK_KPI_ENABLED ? [{ href: "/kpi-khoi", label: "Tập thể Khối Phòng/Ban", icon: "office" as const, badge: tasks.block }] : []),
         ...(kpiBch || (rep && repKind.site) ? [{ href: "/kpi-bch", label: "Cá nhân Công trình", icon: "self" as const, badge: tasks.bch }] : []),
         ...(essay || (rep && repKind.block) ? [{ href: "/phieu-tu-luan", label: "Cá nhân Khối Phòng/Ban", icon: "briefcase" as const, badge: tasks.essay }] : []),
+        ...(canPurgeNominations(a) ? [{ href: "/xoa-de-xuat", label: "Xoá đề xuất cá nhân", icon: "self" as const }] : []),
       ],
     },
     ...(adminNav.length ? [{ title: "Quản trị", items: adminGroups }] : []),

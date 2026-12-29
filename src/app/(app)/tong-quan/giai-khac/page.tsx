@@ -9,6 +9,8 @@ import { reportPeriods } from "@/server/services/reports";
 import { otherAwardBoard } from "@/server/services/other-awards";
 import { PeriodPicker } from "../../bao-cao/parts";
 import { CardHead, Hero, accentOf } from "../../bao-cao/visual";
+import { canPurgeNominations } from "@/server/services/nominations";
+import { PurgeButton } from "../../de-xuat/purge-ui";
 import { MUC } from "../../bao-cao/muc";
 import { Opinion } from "../../bao-cao/muc-ca-nhan-van-phong";
 
@@ -27,11 +29,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
   const sent = b.groups.reduce((t, g) => t + g.rows.filter((r) => ["SUBMITTED", "PENDING_FINAL", "FINALIZED"].includes(r.status)).length, 0);
   const rows = b.groups.reduce((t, g) => t + g.rows.length, 0);
   const done = b.groups.reduce((t, g) => t + g.rows.filter((r) => r.status === "FINALIZED").length, 0);
+  const del = canPurgeNominations(a) && b.period.status !== "PUBLISHED";
   return (
     <div className="space-y-4" style={{ "--aw": accentOf(MUC.length + 1) } as React.CSSProperties}>
       <Hero eyebrow="Tổng quan" title="BTH Giải cá nhân khác"
         meta={<><span className={`badge ${PERIOD_STATUS[b.period.status].cls}`}>{PERIOD_STATUS[b.period.status].label}</span><span>{b.period.name} · tự gom từ BTH đề xuất của Cấp 1 (Công trình + Phòng/Ban)</span></>}
-        actions={<><Link href={`/tong-quan?periodId=${pid}`} className="btn btn-sm no-underline">← Tổng quan</Link>{periods.length > 1 && <PeriodPicker periods={periods} value={pid} action="/tong-quan/giai-khac" />}</>}
+        actions={<><Link href={`/tong-quan?periodId=${pid}`} className="btn btn-sm no-underline">← Tổng quan</Link>{del && <Link href="/xoa-de-xuat" className="btn btn-sm no-underline">🗑 Xoá nhiều người</Link>}{periods.length > 1 && <PeriodPicker periods={periods} value={pid} action="/tong-quan/giai-khac" />}</>}
         kpis={[
           { v: b.total.toLocaleString("vi-VN"), l: "Cá nhân được đề xuất", icon: "people", tone: "accent" },
           { v: rows.toLocaleString("vi-VN"), l: "Lượt đề xuất", sub: `${b.groups.filter((g) => g.rows.length).length}/${b.groups.length} danh hiệu có người` },
@@ -41,13 +44,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
         <section key={g.code} className="crit-card">
           <CardHead title={<>{k + 1}. {g.name}</>} sub={`${g.rows.length} người · Cấp 1 chọn danh hiệu này trong BTH đề xuất`} />
           {g.rows.length ? (
-            <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "84rem" }}>
-              <Cols w={["3rem", null, "11rem", "5rem", "12rem", "10rem", "5.5rem", "6.5rem", "10rem", "10rem", "8.5rem"]} />
-              <thead><tr><th>#</th><th>Cá nhân</th><th>Chức danh</th><th>Cấp bậc</th><th>Đơn vị</th><th>Cấp 1 đề xuất</th><th className="text-center" title="Xếp hạng Cấp 1 trong BTH Phòng/Ban">Xếp hạng</th><th className="text-center">Ưu tiên<span className="th-sub">Cấp 1</span></th><th>Cấp 2 · BKS</th><th>Cấp 3 · Lãnh đạo</th><th>BTH</th></tr></thead>
+            <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "85rem" }}>
+              <Cols w={["3rem", null, "9rem", "4.5rem", "10rem", "9rem", "5rem", "6rem", "8rem", "8rem", "8.5rem", ...(del ? ["5rem"] : [])]} />
+              <thead><tr><th>#</th><th>Cá nhân</th><th>Chức danh</th><th>Cấp bậc</th><th>Đơn vị</th><th>Cấp 1 đề xuất</th><th className="text-center" title="Xếp hạng Cấp 1 trong BTH Phòng/Ban">Xếp hạng</th><th className="text-center">Ưu tiên<span className="th-sub">Cấp 1</span></th><th>Cấp 2 · BKS</th><th>Cấp 3 · Lãnh đạo</th><th>BTH</th>{del && <th className="text-center">Xoá</th>}</tr></thead>
               <tbody>{g.rows.map((r, i) => (
                 <tr key={`${r.userId}:${r.award}`}>
                   <td className="text-[var(--shell-muted)]">{i + 1}</td>
-                  <td><div className="font-semibold">{r.name}</div>{r.short && <span className="nb-new">Chưa đủ 6 tháng</span>}{r.awardOther && <div className="text-xs text-[var(--shell-muted)]">Ghi rõ: {r.awardOther}</div>}</td>
+                  <td><Link href={`/de-xuat/${r.ids[0]}`} className="font-semibold" title="Mở phiếu đề xuất">{r.name}</Link><br />{r.short && <span className="nb-new">Chưa đủ 6 tháng</span>}{r.awardOther && <div className="text-xs text-[var(--shell-muted)]">Ghi rõ: {r.awardOther}</div>}</td>
                   <td>{r.position}</td>
                   <td className="tabular-nums">{r.grade}</td>
                   <td>{r.units.join(", ")}<div className="text-xs text-[var(--shell-muted)]">{r.unitType === "SITE" ? "Công trình" : "Phòng/Ban"}</div></td>
@@ -57,6 +60,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                   <td><Opinion o={r.review} /></td>
                   <td><Opinion o={r.final} /></td>
                   <td><span className={`badge ${LIST_ST[r.status]?.[1] ?? ""}`}>{LIST_ST[r.status]?.[0] ?? r.status}</span></td>
+                  {del && <td className="text-center"><PurgeButton target={{ ids: r.ids, name: r.name, hasKpi: r.hasKpi }} /></td>}
                 </tr>
               ))}</tbody>
             </table></div>

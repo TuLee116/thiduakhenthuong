@@ -35,7 +35,7 @@ export async function otherAwardBoard(actor: Actor, periodId: string) {
   const titles = await awardTitles();
   const items = await prisma.nomination.findMany({
     where: { list: { periodId }, award: { notIn: [...MAIN_AWARDS, ""] } },
-    select: { id: true, userId: true, award: true, awardOther: true, priority: true, reviewNote: true, reviewPriority: true, reviewReason: true, finalNote: true, finalPriority: true, finalReason: true, createdAt: true, listId: true,
+    select: { id: true, userId: true, award: true, awardOther: true, sheetId: true, priority: true, reviewNote: true, reviewPriority: true, reviewReason: true, finalNote: true, finalPriority: true, finalReason: true, createdAt: true, listId: true,
       list: { select: { unitType: true, unitId: true, proposerId: true, status: true } } },
     orderBy: { createdAt: "asc" },
   });
@@ -54,7 +54,7 @@ export async function otherAwardBoard(actor: Actor, periodId: string) {
   const unitName = new Map([...sites, ...blocks].map((x) => [x.id, x.name]));
   // Gộp theo người + danh hiệu (kiêm nhiệm: nhiều Cấp 1 cùng đề xuất → 1 dòng, ghi đủ người đề xuất)
   const STAGE = ["DRAFT", "RETURNED", "SUBMITTED", "PENDING_FINAL", "FINALIZED"];
-  const rows = new Map<string, { userId: string; award: string; name: string; position: string; grade: string; short: boolean; unitType: string; units: string[]; proposers: string[]; awardOther: string | null; priority: number | null; reviewNote: string | null; status: string;
+  const rows = new Map<string, { userId: string; ids: string[]; hasKpi: boolean; award: string; name: string; position: string; grade: string; short: boolean; unitType: string; units: string[]; proposers: string[]; awardOther: string | null; priority: number | null; reviewNote: string | null; status: string;
     rank: number | null; cap1Priority: number | null; review: Op; final: Op }>();
   for (const i of items) {
     const k = `${i.userId}:${i.award}`;
@@ -63,12 +63,13 @@ export async function otherAwardBoard(actor: Actor, periodId: string) {
     const by = U.get(i.list.proposerId)?.fullName ?? "—";
     const cur = rows.get(k);
     if (cur) {
+      cur.ids.push(i.id); cur.hasKpi ||= !!i.sheetId;
       if (!cur.units.includes(unit)) cur.units.push(unit);
       if (!cur.proposers.includes(by)) cur.proposers.push(by);
       if (STAGE.indexOf(i.list.status) > STAGE.indexOf(cur.status)) cur.status = i.list.status; // lấy bước xa nhất
       continue;
     }
-    rows.set(k, { userId: i.userId, award: i.award, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code ?? "", short: !!u?.tenureShort,
+    rows.set(k, { userId: i.userId, ids: [i.id], hasKpi: !!i.sheetId, award: i.award, name: u?.fullName ?? "—", position: u?.titleText || u?.position.name || "", grade: u?.grade.code ?? "", short: !!u?.tenureShort,
       unitType: i.list.unitType, units: [unit], proposers: [by], awardOther: i.awardOther, priority: i.finalPriority ?? i.reviewPriority ?? i.priority, reviewNote: i.finalNote ?? i.reviewNote, status: i.list.status,
       rank: ranked.has(i.id) ? rankById.get(i.id) ?? null : null, cap1Priority: i.priority,
       review: { note: i.reviewNote, priority: i.reviewPriority, reason: i.reviewReason }, final: { note: i.finalNote, priority: i.finalPriority, reason: i.finalReason } });

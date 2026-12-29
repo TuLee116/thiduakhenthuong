@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
-import { uiConfirm, uiPrompt } from "@/components/dialog";
+import { askPurge } from "../de-xuat/purge-ui";
 
 export function PurgeBar({ formId, periodId }: { formId: string; periodId: string }) {
   const router = useRouter();
@@ -16,10 +16,8 @@ export function PurgeBar({ formId, periodId }: { formId: string; periodId: strin
     const picked = boxes().filter((b) => b.checked);
     const ids = [...new Set(picked.map((b) => b.value))];
     if (!ids.length) { setErr(new Error("Tích chọn ít nhất 1 phiếu ở cột đầu bảng.")); return; }
-    const names = [...new Set(picked.map((b) => b.dataset.name))].join(", ");
-    if (!(await uiConfirm(`Xoá phiếu KPI của ${ids.length} người (${names})? Xoá cả phần kiêm nhiệm, số liệu đã nhập và dòng trong BTH đề xuất — Cấp 1 phải chọn lại từ đầu.`, { danger: true, ok: "Xoá phiếu" }))) return;
-    const reason = await uiPrompt("Lý do xoá (lưu vào nhật ký):");
-    if (!reason?.trim()) return;
+    const reason = await askPurge(picked.map((b) => b.dataset.name ?? ""), true);
+    if (!reason) return;
     setBusy(true); setErr(null); setMsg("");
     try {
       const r = await api<{ users: number; sheets: number; nominations: number }>("/api/de-xuat/xoa", { body: { periodId, userIds: ids, reason } });

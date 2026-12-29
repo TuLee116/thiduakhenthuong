@@ -494,7 +494,7 @@ export async function forwardNominationList(actor: Actor, listId: string) {
  * Công trình: người có phiếu KPI → xoá cùng phiếu KPI (purgeBchSheets, cả phần kiêm nhiệm); người chưa đủ 6 tháng không có phiếu KPI → chỉ xoá đề xuất.
  */
 export async function purgeNominations(actor: Actor, ids: string[], reason: string) {
-  if (!isLevel2(actor) && !canAdmin(actor, "dot-xet")) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) hoặc quản trị đợt xoá đề xuất");
+  if (!canPurgeNominations(actor)) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) hoặc quản trị đợt xoá đề xuất");
   if (!reason.trim()) throw invalid("Cần nhập lý do xoá");
   const found = await prisma.nomination.findMany({ where: { id: { in: ids }, list: { period: periodScope(actor) } }, include: { list: { include: { period: { select: { status: true } } } } } });
   if (!found.length) throw notFound("Không còn đề xuất nào để xoá");
@@ -628,4 +628,35 @@ export async function myNominationTasks(actor: Actor) {
   const sites = new Map((await prisma.site.findMany({ where: { id: { in: lists.filter((l) => l.unitType === "SITE").map((l) => l.unitId) } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
   const blocks = new Map((await prisma.block.findMany({ where: { id: { in: lists.filter((l) => l.unitType === "BLOCK").map((l) => l.unitId) } }, select: { id: true, name: true } })).map((x) => [x.id, x.name]));
   return lists.map((l) => ({ id: l.id, unitType: l.unitType as "SITE" | "BLOCK", status: l.status, returned: l.status === "RETURNED", name: (l.unitType === "SITE" ? sites : blocks).get(l.unitId) ?? "—" }));
+}
+
+/** Xoá đề xuất: Ban Kiểm soát (Cấp 2) hoặc quản trị mục Đợt xét */
+export const canPurgeNominations = (a: Actor) => isLevel2(a) || canAdmin(a, "dot-xet");
+export type PurgeRow = { key: string; ids: string[]; sheet: { periodId: string; userId: string } | null; name: string; position: string; grade: string; short: boolean; unit: string; proposer: string; award: string; /** bước của BTH; SHEET = chỉ còn phiếu KPI */ status: string; hasKpi: boolean; href: string | null };
+
+/** Mọi đề xuất cá nhân của các đợt chưa công bố (mỗi dòng BTH 1 dòng) + phiếu KPI cá nhân không còn dòng đề xuất nào */
+export async function purgeRows(actor: Actor): Promise<PurgeRow[]> {
+  if (!canPurgeNominations(actor)) throw forbidden("Chỉ Ban Kiểm soát (Cấp 2) hoặc quản trị đợt xoá đề xuất");
+  const period = { status: { in: [PeriodStatus.OPEN, PeriodStatus.CLOSED] }, ...periodScope(actor) };
+  const [lists, sheets, titles] = await Promise.all([
+    prisma.nominationList.findMany({ where: { period }, include: { items: true, period: { select: { name: true } } } }),
+    prisma.bchKpiSheet.findMany({ where: { period }, select: { id: true, periodId: true, userId: true, siteId: true, assessorId: true, period: { select: { name: true } } } }),
+    awardTitles(),
+  ]);
+  const has = new Set(lists.flatMap((l) => l.items.map((i) => `${l.periodId}:${i.userId}`)));
+  const lone = new Map<string, typeof sheets>();
+  for (const s of sheets) { const k = `${s.periodId}:${s.userId}`; if (!has.has(k)) lone.set(k, [...(lone.get(k) ?? []), s]); }
+  const uids = [...new Set([...lists.flatMap((l) => [l.proposerId, ...l.items.map((i) => i.userId)]), ...[...lone.values()].flat().flatMap((s) => [s.userId, s.assessorId])])];
+  const [users, sites, blocks] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: uids } }, select: { id: true, fullName: true, titleText: true, tenureShort: true, position: { select: { name: true } }, grade: { select: { code: true } } } }),
+    prisma.site.findMany({ select: { id: true, name: true } }), prisma.block.findMany({ select: { id: true, name: true } }),
+  ]);
+  const U = new Map(users.map((u) => [u.id, u])), unit = new Map([...sites, ...blocks].map((x) => [x.id, x.name])), live = new Set(sheets.map((s) => s.id));
+  const many = new Set([...lists, ...sheets].map((x) => x.periodId)).size > 1;
+  const who = (id: string) => { const u = U.get(id); return { name: u?.fullName ?? "Tài khoản đã xoá", position: u?.titleText || u?.position.name || "", grade: u?.grade.code ?? "", short: !!u?.tenureShort }; };
+  const place = (id: string | null, p: string) => `${(id && unit.get(id)) || "—"}${many ? ` · ${p}` : ""}`;
+  const rows: PurgeRow[] = lists.flatMap((l) => l.items.map((i) => ({ key: i.id, ids: [i.id], sheet: null, ...who(i.userId), unit: place(l.unitId, l.period.name), proposer: who(l.proposerId).name,
+    award: i.award ? titles.find((t) => t.code === i.award)?.name ?? i.award : "", status: l.status, hasKpi: !!i.sheetId && live.has(i.sheetId), href: `/de-xuat/${i.id}` })));
+  for (const [k, ss] of lone) rows.push({ key: k, ids: [], sheet: { periodId: ss[0].periodId, userId: ss[0].userId }, ...who(ss[0].userId), unit: place(ss[0].siteId, ss[0].period.name), proposer: [...new Set(ss.map((s) => who(s.assessorId).name))].join(", "), award: "", status: "SHEET", hasKpi: true, href: `/kpi-bch/${ss[0].id}` });
+  return rows.sort((a, b) => a.proposer.localeCompare(b.proposer, "vi") || a.name.localeCompare(b.name, "vi"));
 }

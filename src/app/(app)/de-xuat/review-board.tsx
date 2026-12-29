@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { api, ErrorBox, type ApiError } from "@/components/client";
 import { LimitBar, NO_CAPS, type LimitView } from "./limits";
 import type { PdfInfo } from "@/components/pdf-attach";
+import { PurgeButton, usePurge } from "./purge-ui";
 import { awardLabel, type AwardOpt } from "./awards";
 
 type Item = { /** kiêm nhiệm: Cấp 1 đề xuất (khác người lập BTH này) */ proposedBy?: string | null; /** chưa đủ 6 tháng */ short?: boolean; id: string; name: string; position: string; grade: string; award: string; awardOther: string | null; priority: number | null; /** xếp hạng Cấp 1 trong BTH (null = Cấp 1 chưa xếp) */ rank?: number | null; sheetId: string | null; sheetType: string; kpi: number | null; review: Op; /** Cấp 3 – Lãnh đạo */ final?: Op };
@@ -98,20 +99,13 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
   const unitWord = site ? "Cụm công trình" : "Khối / phòng ban";
   const cols = (site ? 12 : 11) + (anyEdit ? 1 : 0);
   // Độ rộng cột (rem): số dòng · STT · Họ tên · Chức danh · Cấp bậc · Đơn vị · Nội dung · Ưu tiên · Xếp hạng · [Điểm KPI: Công trình] · Phiếu · Cấp 2 BKS · Cấp 3 Lãnh đạo · [Lưu]
-  const w = [2.2, lv.purge ? 3.8 : 2.6, 10.5, 8, 4.5, 8, 10.5, 6, 6, ...(site ? [6] : []), site ? 9.5 : 7, 12.5, 12.5, ...(anyEdit ? [4.8] : [])]; // Công trình: 2 nút Đề xuất + KPI
+  const w = [2.2, lv.purge ? 3.8 : 2.6, 10.5, 8, 4.5, 8, 10.5, 6, 6, ...(site ? [6] : []), (site ? 9.5 : 7) + (lv.purge ? 3.6 : 0), 12.5, 12.5, ...(anyEdit ? [4.8] : [])]; // Công trình: 2 nút Đề xuất + KPI
   const letters = Array.from({ length: cols }, (_, i) => String.fromCharCode(65 + i));
   const lim = ls.find((l) => l.limit)?.limit ?? null;
   const canPurge = !!lv.purge;
   const [pick, setPick] = useState<Set<string>>(new Set());
-  const purge = async () => {
-    const sel = rows.filter((r) => pick.has(r.it.id));
-    if (!sel.length) { setErr(new Error("Tích chọn ít nhất 1 người ở cột STT.")); return; }
-    if (!(await uiConfirm(`Xoá ${sel.length} người khỏi BTH (${sel.map((r) => r.it.name).join(", ")})? Xoá cả phiếu đề xuất, xếp hạng, ý kiến BKS / Lãnh đạo${sel.some((r) => r.it.sheetId) ? " và PHIẾU KPI đã chấm (kể cả phần của người chấm kiêm nhiệm)" : ""} — Cấp 1 chọn lại từ đầu.`, { danger: true, ok: "Xoá đề xuất" }))) return;
-    const reason = await uiPrompt("Lý do xoá (lưu vào nhật ký):");
-    if (!reason?.trim()) return;
-    setBusy(true); setErr(null);
-    try { await api("/api/khen-thuong/xoa", { body: { ids: sel.map((r) => r.it.id), reason } }); setPick(new Set()); router.refresh(); } catch (e) { setErr(e as ApiError); } finally { setBusy(false); }
-  };
+  const { busy: purging, run: runPurge } = usePurge(() => setPick(new Set()));
+  const asTarget = (it: Item) => ({ ids: [it.id], name: it.name, hasKpi: !!it.sheetId });
   return (
     <section className="crit-card space-y-3">
       <header className="crit-head !mb-0 flex-wrap gap-2">
@@ -132,7 +126,7 @@ function GroupCard({ ls, site, lv, awards }: { ls: ReviewList[]; site: boolean; 
       {canPurge && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <label className="flex items-center gap-1"><input type="checkbox" checked={pick.size === rows.length} onChange={(e) => setPick(e.target.checked ? new Set(rows.map((r) => r.it.id)) : new Set())} /> Chọn tất cả</label>
-          <button type="button" className="btn btn-sm btn-danger" disabled={busy || !pick.size} onClick={purge}>{busy ? "Đang xoá…" : `Xoá đề xuất đã chọn${pick.size ? ` (${pick.size})` : ""}`}</button>
+          <button type="button" className="btn btn-sm btn-danger" disabled={busy || purging || !pick.size} onClick={() => runPurge(rows.filter((r) => pick.has(r.it.id)).map((r) => asTarget(r.it)))}>{purging ? "Đang xoá…" : `Xoá đề xuất đã chọn${pick.size ? ` (${pick.size})` : ""}`}</button>
           <span className="text-xs text-[var(--shell-muted)]">Xoá để Cấp 1 đề xuất lại từ đầu · có lưu nhật ký</span>
         </div>
       )}
@@ -207,7 +201,7 @@ function Row({ it, i, unit, site, edit, saveCol, awards, pick }: { pick?: { on: 
       <td className="whitespace-nowrap text-center font-semibold">{it.priority ? `Ưu tiên ${it.priority}` : "—"}</td>
       <td className="text-center">{it.rank ? <span className={`rk rk-${it.rank}`}>{it.rank}</span> : <span className="text-[var(--shell-muted)]" title="Cấp 1 chưa xếp hạng">—</span>}</td>
       {site && <td className="text-center font-semibold tabular-nums">{it.kpi === null ? "—" : it.kpi.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</td>}
-      <td className="text-center"><span className="inline-flex flex-nowrap gap-1"><Link href={`/de-xuat/${it.id}`} className="btn btn-sm no-underline">Đề xuất</Link>{kpiHref && <Link href={kpiHref} className="btn btn-sm no-underline">KPI</Link>}</span></td>
+      <td className="text-center"><span className="inline-flex flex-nowrap gap-1"><Link href={`/de-xuat/${it.id}`} className="btn btn-sm no-underline">Đề xuất</Link>{kpiHref && <Link href={kpiHref} className="btn btn-sm no-underline">KPI</Link>}{pick && <PurgeButton target={{ ids: [it.id], name: it.name, hasKpi: !!it.sheetId }} />}</span></td>
       <td>{edit === "review" ? editor : <OpView o={it.review} />}</td>
       <td>{edit === "final" ? editor : <OpView o={it.final} />}</td>
       {saveCol && <td>{edit && (ok && !dirty ? <span className="text-xs font-semibold text-emerald-700">✓ Đã lưu</span> : <button type="button" className="btn btn-sm btn-primary" disabled={busy || !dirty} onClick={save}>{busy ? "Đang lưu…" : "Lưu"}</button>)}</td>}
