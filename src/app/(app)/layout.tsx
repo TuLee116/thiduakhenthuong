@@ -22,6 +22,7 @@ import { Role } from "@prisma/client";
 import { isLevel2, isLevel3 } from "@/lib/levels";
 import { lateText, lateWork } from "@/server/services/overdue";
 import { canPurgeNominations } from "@/server/services/nominations";
+import { displayPosition } from "@/server/services/votes";
 import { ROLE_LABEL, fmtDate } from "@/lib/labels";
 import { AppShell, type NavGroup } from "@/components/app-shell";
 import { ADMIN_MODULES, OWNER_ONLY } from "@/config/admin-modules";
@@ -38,9 +39,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (a.mustChangePassword) redirect("/doi-mat-khau");
   const logo = themeImage("logo");
   // Mọi truy vấn của khung (menu, chuông, quyền) chạy song song — 1 lượt chờ CSDL thay vì nhiều lượt nối tiếp
-  const [essay, tasks, kpiCum, kpiBch, rep, overview, paused, kpiKhoi, muc, repKind, loginReqs, late] = await Promise.all([hasEssayAccess(a), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a), canSeeOverview(a),
+  const [essay, tasks, kpiCum, kpiBch, rep, overview, paused, kpiKhoi, muc, repKind, loginReqs, late, position] = await Promise.all([hasEssayAccess(a), myTasks(a), hasSiteKpiAccess(a), hasBchAccess(a), isRepresentative(a), canSeeOverview(a),
     prisma.period.findFirst({ where: { paused: true, status: { in: ["OPEN", "CLOSED"] }, ...periodScope(a) }, select: { name: true } }), hasBlockKpiAccess(a),
-    mucFor(a), repKinds(a), canHandleLoginRequests(a) ? pendingLoginRequests(a) : Promise.resolve(0), lateWork(a, true)]);
+    mucFor(a), repKinds(a), canHandleLoginRequests(a) ? pendingLoginRequests(a) : Promise.resolve(0), lateWork(a, true), displayPosition(a)]);
   const adminNav = [
     ...ADMIN_MODULES.filter((m) => canAdmin(a, m.key)).map((m) => ({ href: m.href, label: m.label })),
     ...(a.isOwner ? [{ href: OWNER_ONLY.href, label: OWNER_ONLY.label }, { href: "/quan-tri/mo-phong", label: "Mô phỏng đợt xét" }] : []),
@@ -123,7 +124,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
   return (
     <AppShell groups={visibleGroups} help={work} logo={logo} tasks={tasks.items} credit={<Credit />} notices={notices}
-      user={{ name: a.fullName, id: a.email ? loginId(a.email) : a.code, roles: roles.join(", ") }}>
+      user={{ name: a.fullName, id: a.email ? loginId(a.email) : a.code, roles: position ?? roles.join(", ") }}>
       <RowLinkNav />
       {/* Watermark tên: chỉ Cấp 1 (đại diện / người đánh giá) — không áp cho BKS (Cấp 2) và Lãnh đạo (Cấp 3), kể cả khi kiêm Cấp 1 */}
       <NameWatermark name={a.fullName} show={(rep || a.roles.has(Role.MANAGER)) && !isLevel2(a) && !isLevel3(a)} />

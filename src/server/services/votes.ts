@@ -5,6 +5,7 @@ import { VoteMode, VoteStatus, VoteTargetType, type Prisma, type VoteCampaign } 
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { loginId } from "@/lib/email";
+import { isLevel2, isLevel3 } from "@/lib/levels";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
 import { assertAdmin, type Actor } from "@/lib/auth";
@@ -120,6 +121,17 @@ function pickConfig(c: VoteCampaign) {
 export const ACTIVE_ACCOUNT = (demo: boolean): Prisma.UserWhereInput => ({ active: true, deletedAt: null, isDemo: demo });
 /** Cấp bậc Ban Điều hành: mã 2A–2D (Ban GĐ điều hành, GĐ dự án, QLDA, Chỉ huy trưởng…) hoặc tên nhóm có "Ban Điều hành" */
 export const BDH_GRADE: Prisma.GradeWhereInput = { OR: [{ code: { in: ["2A", "2B", "2C", "2D"] } }, { name: { contains: "Ban Điều hành", mode: "insensitive" } }] };
+/**
+ * Dòng dưới họ tên ở góc phải: Ban Điều hành → CHỨC VỤ (vd "Giám đốc Dự án"); người không giữ vai trò nào → chức vụ thay cho "CBNV".
+ * null = giữ tên vai trò (BKS, Ban Lãnh đạo, quản trị, Cấp 1 không thuộc Ban Điều hành).
+ */
+export async function displayPosition(actor: Actor): Promise<string | null> {
+  if (actor.isOwner || isLevel2(actor) || isLevel3(actor)) return null;
+  const u = await prisma.user.findUnique({ where: { id: actor.id }, select: { titleText: true, position: { select: { name: true } } } });
+  const title = u?.titleText?.trim() || u?.position.name || null;
+  if (![...actor.roles].some((r) => r !== "EMPLOYEE")) return title;
+  return (await prisma.user.count({ where: { id: actor.id, grade: BDH_GRADE } })) ? title : null;
+}
 /** Danh sách chọn người bình chọn: Ban Điều hành thuộc công trình (gồm cả CBNV chưa đủ 6 tháng) — không bắt buộc tài khoản đánh giá */
 export const SITE_EXEC = (demo: boolean): Prisma.UserWhereInput => ({
   AND: [ACTIVE_ACCOUNT(demo), { grade: BDH_GRADE },
@@ -237,7 +249,7 @@ export async function participation(campaignId: string) {
   const [eligible, ballots] = await Promise.all([
     prisma.user.findMany({
       where: voterWhere(c, await campaignDemo(c)),
-      select: { id: true, code: true, email: true, fullName: true, department: { select: { name: true } }, grade: { select: { code: true } }, position: { select: { name: true } } },
+      select: { id: true, code: true, email: true, fullName: true, titleText: true, department: { select: { name: true } }, grade: { select: { code: true } }, position: { select: { name: true } } },
       orderBy: { code: "asc" },
       take: 2000,
     }),
@@ -245,7 +257,7 @@ export async function participation(campaignId: string) {
   ]);
   const voted = new Map(ballots.map((b) => [b.voterId, b.submittedAt]));
   const rows = eligible.map((u) => ({
-    id: u.id, code: u.email ? loginId(u.email) : null, fullName: u.fullName, department: u.department.name, grade: u.grade.code, position: u.position.name,
+    id: u.id, code: u.email ? loginId(u.email) : null, fullName: u.fullName, department: u.department.name, grade: u.grade.code, position: u.titleText || u.position.name,
     submittedAt: voted.get(u.id) ?? null,
   }));
   // Người đã bầu nhưng nay không còn đủ điều kiện (đổi cấp bậc...) vẫn được tính phiếu

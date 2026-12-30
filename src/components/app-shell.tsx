@@ -298,8 +298,8 @@ export function AppShell({ groups, user, logo, tasks: tasks0, credit, notices, c
               <div ref={acctRef} className="relative ml-0.5 border-l border-[var(--shell-line)] pl-2.5 sm:ml-1 sm:pl-3">
                 <button type="button" className="flex items-center gap-2.5 rounded-lg py-0.5 text-left" aria-expanded={acct} onClick={() => setAcct((v) => !v)}>
                   <span className="hidden leading-tight sm:block">
-                    <span className="shell-title block max-w-44 truncate text-sm font-bold">{user.name}</span>
-                    <span className="block max-w-44 truncate text-xs opacity-65">{user.roles || "CBNV"}</span>
+                    <span className="shell-title block max-w-56 truncate text-sm font-bold" title={user.name}>{user.name}</span>
+                    <span className="block max-w-56 truncate text-xs opacity-65" title={user.roles}>{user.roles || "CBNV"}</span>
                   </span>
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-600 to-teal-brand text-[13px] font-bold tracking-tight text-white shadow-sm" aria-hidden>
                     {initials(user.name)}
@@ -309,13 +309,14 @@ export function AppShell({ groups, user, logo, tasks: tasks0, credit, notices, c
                   <div className="shell-pop absolute right-0 mt-2 w-64 overflow-hidden rounded-xl">
                     <div className="border-b border-[var(--shell-line)] px-4 py-3">
                       <div className="text-sm font-bold">{user.name}</div>
+                      {user.roles && <div className="text-xs opacity-80">{user.roles}</div>}
                       <div className="text-xs opacity-65">ID: {user.id}</div>
                     </div>
                     <div className="flex items-center justify-between border-b border-[var(--shell-line)] px-4 py-2.5 sm:hidden">
                       <span className="text-xs font-medium opacity-75">Giao diện</span>
                       <ThemeSwitch compact />
                     </div>
-                    <Link href="/doi-mat-khau" className="shell-pop-item flex items-center gap-2"><Icon name="key" size={16} />Đổi mật khẩu</Link>
+                    <Link href="/doi-mat-khau" className="shell-pop-item !flex items-center gap-2"><Icon name="key" size={16} />Đổi mật khẩu</Link>
                     <div className="border-t border-[var(--shell-line)] p-2"><LogoutButton /></div>
                   </div>
                 )}
