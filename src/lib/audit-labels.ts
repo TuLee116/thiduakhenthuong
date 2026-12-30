@@ -17,7 +17,7 @@ export const ACTION_LABEL: Record<string, string> = {
   "account.created_manual": "Tạo tài khoản", "account.profile_updated": "Sửa hồ sơ tài khoản", "account.roles_changed": "Đổi vai trò",
   "account.activated": "Mở khóa tài khoản", "account.deactivated": "Khóa tài khoản", "account.bulk_activated": "Mở khóa hàng loạt", "account.bulk_deactivated": "Khóa hàng loạt",
   "account.temp_issued": "Cấp mật khẩu tạm", "account.temp_reissued": "Cấp lại mật khẩu tạm", "account.bulk_temp_issued": "Cấp mật khẩu tạm hàng loạt",
-  "account.password_reset_first_login": "Reset mật khẩu (đăng nhập lại như lần đầu)", "account.login_unlocked": "Mở khóa đăng nhập (sai nhiều lần)",
+  "account.sessions_revoked": "Đăng xuất tài khoản từ xa", "account.password_reset_first_login": "Reset mật khẩu (đăng nhập lại như lần đầu)", "account.login_unlocked": "Mở khóa đăng nhập (sai nhiều lần)",
   "account.evaluator_on": "Cho làm người đánh giá", "account.evaluator_off": "Bỏ khỏi người đánh giá", "account.work_projects": "Sửa công trình / kiêm nhiệm",
   "account.purged": "Xoá tài khoản", "account.bootstrap_admin": "Tạo chủ quản trị đầu tiên",
   "admin.grants_changed": "Cấp / đổi quyền quản trị", "leader.added": "Thêm thành viên Ban Lãnh đạo", "leader.removed": "Bỏ thành viên Ban Lãnh đạo",

@@ -57,6 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1>Tài khoản</h1>
         <div className="flex gap-2">
+          <Link href="/quan-tri/tai-khoan/hoat-dong" className="btn no-underline">● Kiểm tra hoạt động / kích hoạt</Link>
           <LoginLocks />
           <NewAccount
             domain={env.companyDomain}
