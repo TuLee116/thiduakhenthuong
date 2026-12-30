@@ -139,7 +139,7 @@ function VoteTally({ v }: { v: Votes }) {
   );
 }
 
-/** Chi tiết phiếu — chỉ Ban Lãnh đạo: từng đơn vị ai bầu · từng người bầu cho ai */
+/** Chi tiết phiếu — chỉ Ban Lãnh đạo và quản trị: từng đơn vị ai bầu · từng người bầu cho ai */
 async function BallotDetails({ periodId, v }: { periodId: string; v: Votes }) {
   const a = await getActor();
   const rows = a && (await ballotDetails(a, periodId));
@@ -148,7 +148,7 @@ async function BallotDetails({ periodId, v }: { periodId: string; v: Votes }) {
   const List = ({ xs }: { xs: typeof rows }) => (xs.length ? <ul className="space-y-1">{xs.map((r) => <li key={r.id}><b>{r.name}</b><div className="text-xs text-[var(--shell-muted)]">{r.title}</div></li>)}</ul> : <span className="text-[var(--shell-muted)]">—</span>);
   return (
     <section className="crit-card space-y-4">
-      <SecHead title="Chi tiết phiếu bình chọn" sub={`Chỉ Ban Lãnh đạo xem được · ${rows.length} phiếu đã gửi`} />
+      <SecHead title="Chi tiết phiếu bình chọn" sub={`Chỉ Ban Lãnh đạo và quản trị xem được · ${rows.length} phiếu đã gửi`} />
       {!rows.length ? <p className="text-sm text-[var(--shell-muted)]">Chưa có ai gửi phiếu bình chọn.</p> : <>
         <h3 className="!mb-0 text-sm font-bold">Theo đơn vị: ai đã chọn</h3>
         <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "46rem" }}>

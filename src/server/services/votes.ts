@@ -8,7 +8,7 @@ import { loginId } from "@/lib/email";
 import { isLevel2, isLevel3 } from "@/lib/levels";
 import { audit } from "@/lib/audit";
 import { conflict, forbidden, invalid, notFound } from "@/lib/errors";
-import { assertAdmin, type Actor } from "@/lib/auth";
+import { assertAdmin, canAdmin, type Actor } from "@/lib/auth";
 import { matchesGradePosition } from "./access";
 
 /**
@@ -381,7 +381,7 @@ export async function submitBallot(actor: Actor, campaignId: string, input: z.in
         entries: { create: rows },
       },
     });
-    // Nhật ký: ghi nhận đã bầu, không ghi lựa chọn: chỉ Ban Lãnh đạo xem được từng phiếu (ballotDetails)
+    // Nhật ký: ghi nhận đã bầu, không ghi lựa chọn: chỉ Ban Lãnh đạo và quản trị xem được từng phiếu (ballotDetails)
     await audit({ actorId: actor.id, action: "vote.ballot_submitted", entityType: "VoteCampaign", entityId: campaignId, after: { ballotId: ballot.id, entries: rows.length } }, tx);
     return { ballotId: ballot.id, submittedAt: ballot.submittedAt };
   });
@@ -477,8 +477,8 @@ export async function blockVoteTally(periodId: string) {
   return { campaignId: c.id, name: c.name, status: c.status as "OPEN" | "CLOSED", ballots, voters, rows, xs: rows.reduce((t, x) => t + x.xs, 0), tot: rows.reduce((t, x) => t + x.tot, 0) };
 }
 
-/** Ai xem được từng người đã bầu cho đơn vị nào: CHỈ Ban Lãnh đạo (Cấp 3). BKS, quản trị, HĐQT chỉ thấy số phiếu */
-export const canSeeBallots = (a: Actor) => isLevel3(a);
+/** Ai xem được từng người đã bầu cho đơn vị nào: Ban Lãnh đạo (Cấp 3), chủ hệ thống và quản trị mục Bình chọn. BKS, HĐQT, người khác chỉ thấy số phiếu */
+export const canSeeBallots = (a: Actor) => isLevel3(a) || canAdmin(a, "binh-chon");
 /** Chi tiết phiếu bình chọn xếp loại: từng người chọn Xuất sắc / Tốt cho đơn vị nào. null = không có quyền hoặc đợt không có bình chọn xếp loại */
 export async function ballotDetails(actor: Actor, periodId: string) {
   if (!canSeeBallots(actor)) return null;
