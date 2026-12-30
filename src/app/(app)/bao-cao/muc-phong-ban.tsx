@@ -150,13 +150,6 @@ async function BallotDetails({ periodId, v }: { periodId: string; v: Votes }) {
     <section className="crit-card space-y-4">
       <SecHead title="Chi tiết phiếu bình chọn" sub={`Chỉ Ban Lãnh đạo và quản trị xem được · ${rows.length} phiếu đã gửi`} />
       {!rows.length ? <p className="text-sm text-[var(--shell-muted)]">Chưa có ai gửi phiếu bình chọn.</p> : <>
-        <h3 className="!mb-0 text-sm font-bold">Theo đơn vị: ai đã chọn</h3>
-        <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "46rem" }}>
-          <Cols w={["16rem", null, null]} />
-          <thead><tr><th>Khối / Phòng ban</th><th>Chọn Xuất sắc</th><th>Chọn Tốt</th></tr></thead>
-          <tbody>{v.rows.map((x) => <tr key={x.id} className="align-top"><td className="font-semibold">{x.name}<div className="text-xs font-normal text-[var(--shell-muted)]">{x.xs} Xuất sắc · {x.tot} Tốt</div></td><td><List xs={names(x.id, "xs")} /></td><td><List xs={names(x.id, "tot")} /></td></tr>)}</tbody>
-        </table></div>
-        <h3 className="!mb-0 text-sm font-bold">Theo người bình chọn</h3>
         <div className="tbl-wrap max-h-[70vh] overflow-auto"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "56rem" }}>
           <Cols w={["3.5rem", null, "16rem", "16rem", "11rem"]} />
           <thead><tr><th className="text-center">#</th><th>Người bình chọn</th><th>Xuất sắc</th><th>Tốt</th><th>Gửi lúc</th></tr></thead>
@@ -166,6 +159,17 @@ async function BallotDetails({ periodId, v }: { periodId: string; v: Votes }) {
               <td className="text-xs">{fmtDateTime(r.submittedAt)}</td></tr>
           ))}</tbody>
         </table></div>
+        {/* Thu gọn sẵn: bảng dài khi đông người bầu */}
+        <details>
+          <summary className="cursor-pointer text-sm font-bold">Xem theo đơn vị: ai đã chọn</summary>
+          <div className="mt-2">
+        <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "46rem" }}>
+          <Cols w={["16rem", null, null]} />
+          <thead><tr><th>Khối / Phòng ban</th><th>Chọn Xuất sắc</th><th>Chọn Tốt</th></tr></thead>
+          <tbody>{v.rows.map((x) => <tr key={x.id} className="align-top"><td className="font-semibold">{x.name}<div className="text-xs font-normal text-[var(--shell-muted)]">{x.xs} Xuất sắc · {x.tot} Tốt</div></td><td><List xs={names(x.id, "xs")} /></td><td><List xs={names(x.id, "tot")} /></td></tr>)}</tbody>
+        </table></div>
+          </div>
+        </details>
       </>}
     </section>
   );
