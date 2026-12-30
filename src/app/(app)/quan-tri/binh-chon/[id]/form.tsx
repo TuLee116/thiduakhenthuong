@@ -158,7 +158,7 @@ export default function VoteConfigForm(props: { campaign: Campaign; depts: Opt[]
             <button className={`btn btn-sm ${showVoters === "all" ? "btn-primary" : ""}`} onClick={() => setShowVoters("all")}>Tất cả</button>
           </div>
         </div>
-        <p className="muted">Danh sách theo cấu hình đã lưu. Không hiển thị điểm từng phiếu.</p>
+        <p className="muted">Danh sách theo cấu hình đã lưu. Lựa chọn của từng người chỉ Ban Lãnh đạo xem được (Kết quả đánh giá → Giải Tập thể Khối Phòng/Ban).</p>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>ID đăng nhập</th><th>Họ tên</th><th className="hidden md:table-cell">Phòng ban</th><th>Bậc</th><th>Đã gửi</th></tr></thead>

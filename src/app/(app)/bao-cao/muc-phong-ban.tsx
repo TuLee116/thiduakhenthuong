@@ -4,6 +4,9 @@ import { ClassBar, ClassLabel, Rank, Score, StatusBadge, fmt, sumProgress } from
 import { HBarChart } from "./charts";
 import { CritList, Panel } from "./visual";
 import { Empty, SecHead, SheetLink, avg, natural, type Crit, type SecDef, type SecProps } from "./sections";
+import { getActor } from "@/lib/auth";
+import { fmtDateTime } from "@/lib/labels";
+import { ballotDetails } from "@/server/services/votes";
 import type { PeriodReport } from "@/server/services/reports";
 
 const N = ({ v, d = 2, unit = "" }: { v: number | null | undefined; d?: number; unit?: string }) => (v === null || v === undefined ? <span className="text-[var(--shell-muted)]">—</span> : <span className="tabular-nums">{fmt(v, d)}{unit}</span>);
@@ -136,8 +139,40 @@ function VoteTally({ v }: { v: Votes }) {
   );
 }
 
+/** Chi tiết phiếu — chỉ Ban Lãnh đạo: từng đơn vị ai bầu · từng người bầu cho ai */
+async function BallotDetails({ periodId, v }: { periodId: string; v: Votes }) {
+  const a = await getActor();
+  const rows = a && (await ballotDetails(a, periodId));
+  if (!rows) return null;
+  const names = (id: string, k: "xs" | "tot") => rows.filter((r) => r[k]?.id === id);
+  const List = ({ xs }: { xs: typeof rows }) => (xs.length ? <ul className="space-y-1">{xs.map((r) => <li key={r.id}><b>{r.name}</b><div className="text-xs text-[var(--shell-muted)]">{r.title}</div></li>)}</ul> : <span className="text-[var(--shell-muted)]">—</span>);
+  return (
+    <section className="crit-card space-y-4">
+      <SecHead title="Chi tiết phiếu bình chọn" sub={`Chỉ Ban Lãnh đạo xem được · ${rows.length} phiếu đã gửi`} />
+      {!rows.length ? <p className="text-sm text-[var(--shell-muted)]">Chưa có ai gửi phiếu bình chọn.</p> : <>
+        <h3 className="!mb-0 text-sm font-bold">Theo đơn vị: ai đã chọn</h3>
+        <div className="tbl-wrap"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "46rem" }}>
+          <Cols w={["16rem", null, null]} />
+          <thead><tr><th>Khối / Phòng ban</th><th>Chọn Xuất sắc</th><th>Chọn Tốt</th></tr></thead>
+          <tbody>{v.rows.map((x) => <tr key={x.id} className="align-top"><td className="font-semibold">{x.name}<div className="text-xs font-normal text-[var(--shell-muted)]">{x.xs} Xuất sắc · {x.tot} Tốt</div></td><td><List xs={names(x.id, "xs")} /></td><td><List xs={names(x.id, "tot")} /></td></tr>)}</tbody>
+        </table></div>
+        <h3 className="!mb-0 text-sm font-bold">Theo người bình chọn</h3>
+        <div className="tbl-wrap max-h-[70vh] overflow-auto"><table className="tbl tbl-fixed text-sm" style={{ minWidth: "56rem" }}>
+          <Cols w={["3.5rem", null, "16rem", "16rem", "11rem"]} />
+          <thead><tr><th className="text-center">#</th><th>Người bình chọn</th><th>Xuất sắc</th><th>Tốt</th><th>Gửi lúc</th></tr></thead>
+          <tbody>{rows.map((r, i) => (
+            <tr key={r.id}><td className="text-center text-[var(--shell-muted)]">{i + 1}</td><td><b>{r.name}</b><div className="text-xs text-[var(--shell-muted)]">{r.title}</div></td>
+              {(["xs", "tot"] as const).map((k) => <td key={k} className={`font-semibold ${k === "xs" ? "text-emerald-700" : "text-sky-700"}`}>{r[k]?.name ?? "—"}{r[k]?.comment && <div className="text-xs font-normal text-[var(--shell-muted)]">{r[k]!.comment}</div>}</td>)}
+              <td className="text-xs">{fmtDateTime(r.submittedAt)}</td></tr>
+          ))}</tbody>
+        </table></div>
+      </>}
+    </section>
+  );
+}
+
 function Report(props: SecProps) {
-  if (props.r.blockVotes && !props.r.block) return <VoteTally v={props.r.blockVotes} />;
+  if (props.r.blockVotes && !props.r.block) return <div className="space-y-4"><VoteTally v={props.r.blockVotes} /><BallotDetails periodId={props.r.period.id} v={props.r.blockVotes} /></div>;
   return <KpiReport {...props} />;
 }
 

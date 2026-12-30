@@ -381,7 +381,7 @@ export async function submitBallot(actor: Actor, campaignId: string, input: z.in
         entries: { create: rows },
       },
     });
-    // Nhật ký: ghi nhận đã bầu, không ghi điểm để giữ bí mật phiếu với quản trị
+    // Nhật ký: ghi nhận đã bầu, không ghi lựa chọn: chỉ Ban Lãnh đạo xem được từng phiếu (ballotDetails)
     await audit({ actorId: actor.id, action: "vote.ballot_submitted", entityType: "VoteCampaign", entityId: campaignId, after: { ballotId: ballot.id, entries: rows.length } }, tx);
     return { ballotId: ballot.id, submittedAt: ballot.submittedAt };
   });
@@ -475,6 +475,28 @@ export async function blockVoteTally(periodId: string) {
     .map((x) => ({ ...x, total: x.xs + x.tot }))
     .sort((a, b) => b.xs - a.xs || b.tot - a.tot || a.name.localeCompare(b.name, "vi"));
   return { campaignId: c.id, name: c.name, status: c.status as "OPEN" | "CLOSED", ballots, voters, rows, xs: rows.reduce((t, x) => t + x.xs, 0), tot: rows.reduce((t, x) => t + x.tot, 0) };
+}
+
+/** Ai xem được từng người đã bầu cho đơn vị nào: CHỈ Ban Lãnh đạo (Cấp 3). BKS, quản trị, HĐQT chỉ thấy số phiếu */
+export const canSeeBallots = (a: Actor) => isLevel3(a);
+/** Chi tiết phiếu bình chọn xếp loại: từng người chọn Xuất sắc / Tốt cho đơn vị nào. null = không có quyền hoặc đợt không có bình chọn xếp loại */
+export async function ballotDetails(actor: Actor, periodId: string) {
+  if (!canSeeBallots(actor)) return null;
+  const c = await prisma.voteCampaign.findUnique({ where: { periodId } });
+  if (!c || c.mode !== VoteMode.GRADE || c.status === VoteStatus.DRAFT || (await campaignDemo(c)) !== !!actor.isDemo) return null;
+  const ballots = await prisma.voteBallot.findMany({ where: { campaignId: c.id }, select: { id: true, voterId: true, submittedAt: true, snapshot: true, entries: { select: { targetType: true, targetId: true, score: true, comment: true } } } });
+  const ids = (t: VoteTargetType) => [...new Set(ballots.flatMap((b) => b.entries.filter((e) => e.targetType === t).map((e) => e.targetId)))];
+  const [ds, bs, us] = await Promise.all([
+    prisma.department.findMany({ where: { id: { in: ids(VoteTargetType.DEPARTMENT) } }, select: { id: true, name: true } }),
+    prisma.block.findMany({ where: { id: { in: ids(VoteTargetType.BLOCK) } }, select: { id: true, name: true } }),
+    prisma.user.findMany({ where: { id: { in: ballots.map((b) => b.voterId) } }, select: { id: true, titleText: true, position: { select: { name: true } } } }),
+  ]);
+  const unit = new Map([...ds, ...bs].map((x) => [x.id, x.name])), title = new Map(us.map((u) => [u.id, u.titleText || u.position.name]));
+  return ballots.map((b) => {
+    const snap = b.snapshot as { fullName?: string; position?: string } | null;
+    const at = (lv: number) => { const e = b.entries.find((x) => Number(x.score) === lv); return e ? { id: e.targetId, name: unit.get(e.targetId) ?? "Đơn vị đã xoá", comment: e.comment } : null; };
+    return { id: b.id, name: snap?.fullName ?? "—", title: title.get(b.voterId) ?? snap?.position ?? "", submittedAt: b.submittedAt, xs: at(2), tot: at(1) };
+  }).sort((a, b) => a.name.localeCompare(b.name, "vi"));
 }
 
 /**

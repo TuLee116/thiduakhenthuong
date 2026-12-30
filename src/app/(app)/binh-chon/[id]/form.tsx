@@ -132,6 +132,7 @@ export default function BallotForm({ data }: { data: Data }) {
           {!grade && <li>{c.requireAll ? "Chấm đủ tất cả đơn vị trong danh sách." : `Chấm tối thiểu ${c.minTargets} đơn vị.`}</li>}
           {c.excludeOwnUnit && <li>Không chấm phòng/ban, khối của chính mình.</li>}
           <li>Mỗi người bình chọn một lần; phiếu không sửa được sau khi gửi.</li>
+          {grade && <li>Ban Lãnh đạo xem được lựa chọn của từng người; người khác chỉ thấy tổng số phiếu.</li>}
         </ul>
       </section>
       {groups.blocks.length > 0 && (
